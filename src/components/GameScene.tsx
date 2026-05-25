@@ -263,6 +263,8 @@ const _sphereCenter = new THREE.Vector3();
 const _segmentDelta = new THREE.Vector3();
 const _segmentOffset = new THREE.Vector3();
 const _segmentHit = new THREE.Vector3();
+const _projectilePrevPos = new THREE.Vector3();
+const _projectileSegmentHit = new THREE.Vector3();
 const _markerBaseNormal = new THREE.Vector3(0, 0, 1);
 // Player world position used by intersect helpers so range-culling is
 // measured from the player (not the camera). Updated each frame.
@@ -357,13 +359,27 @@ function spawnSplashCombatText(x: number, y: number, z: number) {
   spawnFloatingCombatText(x, y, z, 'Splash', 'splash');
 }
 
+function spawnThudCombatText(x: number, y: number, z: number) {
+  const now = Date.now();
+  if (now - lastFloatingThudAt < FLOATING_SPLASH_COOLDOWN_MS) return;
+  lastFloatingThudAt = now;
+  spawnFloatingCombatText(x, y, z, 'Thud', 'structure');
+}
+
+function spawnReloadCombatText(x: number, y: number, z: number) {
+  const now = Date.now();
+  if (now - lastFloatingReloadAt < 1100) return;
+  lastFloatingReloadAt = now;
+  spawnFloatingCombatText(x, y, z, 'Reloading', 'intent');
+}
+
 function shipHitCombatText(weaponType: WeaponType | LandWeaponType, damage: number, sunk: boolean, directRocket = false) {
   if (sunk) return { label: 'SUNK!', tone: 'sunk' as const };
   if (directRocket || damage >= 18 || weaponType === 'demiCannon' || weaponType === 'basilisk') {
     return { label: 'Critical Hit', tone: 'critical' as const };
   }
   if (damage <= 4) return { label: 'Glancing Hit', tone: 'glance' as const };
-  return { label: 'Hit', tone: 'hit' as const };
+  return { label: 'Hull Hit', tone: 'hit' as const };
 }
 
 function capReputationAt(nationality: Nationality, ceiling: number) {
@@ -942,6 +958,31 @@ function pointHitsBuilding(point: THREE.Vector3) {
   return hitBuilding;
 }
 
+function projectileHitsBuilding(start: THREE.Vector3, end: THREE.Vector3, outPoint: THREE.Vector3) {
+  const pointHit = pointHitsBuilding(end);
+  if (pointHit) {
+    outPoint.copy(end);
+    return pointHit;
+  }
+
+  let hitBuilding: Building | null = null;
+  let bestT = Infinity;
+  eachNearbyBuilding((building) => {
+    _sphereCenter.set(
+      building.position[0],
+      building.position[1] + building.scale[1] * 0.5,
+      building.position[2],
+    );
+    const t = intersectSegmentSphere(start, end, _sphereCenter, buildingAimRadius(building), _segmentHit, _aimObjectNormal);
+    if (t < bestT) {
+      bestT = t;
+      hitBuilding = building;
+      outPoint.copy(_segmentHit);
+    }
+  });
+  return hitBuilding;
+}
+
 function findBuildingById(buildingId: string) {
   for (const port of useGameStore.getState().ports) {
     const building = port.buildings.find((b) => b.id === buildingId);
@@ -985,6 +1026,28 @@ function pointHitsTree(point: THREE.Vector3) {
     }
   }
   return null;
+}
+
+function projectileHitsTree(start: THREE.Vector3, end: THREE.Vector3, outPoint: THREE.Vector3) {
+  const pointHit = pointHitsTree(end);
+  if (pointHit) {
+    outPoint.copy(end);
+    return pointHit;
+  }
+
+  let hitTree: ReturnType<typeof getTreeImpactTargets>[number] | null = null;
+  let bestT = Infinity;
+  for (const tree of getTreeImpactTargets()) {
+    if (isTreeFelled(tree.kind, tree.index)) continue;
+    _sphereCenter.set(tree.x, tree.y, tree.z);
+    const t = intersectSegmentSphere(start, end, _sphereCenter, tree.radius, _segmentHit, _aimObjectNormal);
+    if (t < bestT) {
+      bestT = t;
+      hitTree = tree;
+      outPoint.copy(_segmentHit);
+    }
+  }
+  return hitTree;
 }
 
 function resolveCurrentHuntFire(origin: THREE.Vector3, direction: THREE.Vector3) {
@@ -1763,7 +1826,11 @@ function tryFireLandWeapon() {
   const def = LAND_WEAPON_DEFS[weaponId];
   const now = Date.now();
   const readyAt = landWeaponReload[weaponId] ?? 0;
-  if (now < readyAt) return;
+  if (now < readyAt) {
+    const pos = getLiveWalkingTransform().pos;
+    spawnReloadCombatText(pos[0], pos[1] + 1.15, pos[2]);
+    return;
+  }
 
   if (!resolveCurrentHuntFire(_huntAimFireOrigin, _huntAimFireDir)) return;
 
@@ -1858,7 +1925,11 @@ function tryFireBowWeapon() {
   if (!state.combatMode || state.playerMode !== 'ship') return;
   const bowWeapon = resolveActiveBowWeapon(state.stats.armament);
   const reloadMs = WEAPON_DEFS[bowWeapon].reloadTime * 1000;
-  if (now - lastFireTimeGlobal.current < reloadMs) return;
+  if (now - lastFireTimeGlobal.current < reloadMs) {
+    getSwivelMountWorld(_swivelMuzzleOrigin);
+    spawnReloadCombatText(_swivelMuzzleOrigin.x, _swivelMuzzleOrigin.y + 0.45, _swivelMuzzleOrigin.z);
+    return;
+  }
   const ammoCommodity = bowWeapon === 'fireRocket'
     ? 'War Rockets'
     : bowWeapon === 'falconet'
@@ -2146,9 +2217,26 @@ function InteractionController() {
 
       nearestLandRef.current = tooSteep ? null : foundLand;
 
+      const currentPrompt = useGameStore.getState().interactionPrompt;
+      if (currentPrompt === 'Press T to Hail') {
+        promptRef.current = currentPrompt;
+        return;
+      }
+
+      let portApproachHint: string | null = null;
+      for (const port of ports) {
+        const dx = port.position[0] - playerPos[0];
+        const dz = port.position[2] - playerPos[2];
+        const distSq = dx * dx + dz * dz;
+        if (distSq > 20 * 20 && distSq < 60 * 60) {
+          portApproachHint = 'Sail closer to port';
+          break;
+        }
+      }
+
       const nextPrompt = foundLand
         ? (tooSteep ? 'Shore too steep — find lower ground' : 'Press E to Disembark')
-        : null;
+        : portApproachHint;
       if (promptRef.current !== nextPrompt) {
         promptRef.current = nextPrompt;
         setInteractionPrompt(nextPrompt);
@@ -2353,6 +2441,8 @@ const ROCKET_COUNT = 8;
 const ROCKET_NEAR_MISS_RADIUS = 6.5;
 const FLOATING_SPLASH_COOLDOWN_MS = 260;
 let lastFloatingSplashAt = 0;
+let lastFloatingThudAt = 0;
+let lastFloatingReloadAt = 0;
 const _rocketBodyUp = new THREE.Vector3(0, 1, 0);
 const _rocketBodyDir = new THREE.Vector3();
 
@@ -2417,6 +2507,7 @@ function ProjectileSystem() {
       const g = isLandWeapon ? LAND_PROJECTILE_GRAVITY : shipGravity;
       p.vel.y -= g * delta;
       const stepDistance = p.vel.length() * delta;
+      _projectilePrevPos.copy(p.pos);
       p.pos.addScaledVector(p.vel, delta);
       if (p.maxDistance !== undefined) {
         p.distanceTraveled = (p.distanceTraveled ?? 0) + stepDistance;
@@ -2469,6 +2560,7 @@ function ProjectileSystem() {
           }
           sfxShipGunImpact('land', p.weaponType);
           spawnLandSurfaceImpact(p.pos.x, p.pos.z, WEAPON_DEFS[p.weaponType as WeaponType]?.aimable ? 0.45 : broadsideImpactScale(p.weaponType) * 0.65);
+          spawnThudCombatText(p.pos.x, surfaceY, p.pos.z);
         }
         projectiles.splice(i, 1);
         continue;
@@ -2503,6 +2595,9 @@ function ProjectileSystem() {
         if (p.pos.y <= surfaceY) {
           sfxShipGunImpact(surfaceY <= SEA_LEVEL + 0.2 ? 'water' : 'land', p.weaponType);
           spawnLandSurfaceImpact(p.pos.x, p.pos.z, WEAPON_DEFS[p.weaponType as WeaponType]?.aimable ? 0.45 : 0.7);
+          if (surfaceY > SEA_LEVEL + 0.2) {
+            spawnThudCombatText(p.pos.x, surfaceY, p.pos.z);
+          }
           projectiles.splice(i, 1);
           continue;
         }
@@ -2576,8 +2671,9 @@ function ProjectileSystem() {
           projectiles.splice(i, 1);
           continue;
         }
-        const building = pointHitsBuilding(p.pos);
+        const building = projectileHitsBuilding(_projectilePrevPos, p.pos, _projectileSegmentHit);
         if (building) {
+          p.pos.copy(_projectileSegmentHit);
           const impactIntensity = p.weaponType === 'musket' ? 0.9 : 0.55;
           sfxShipGunImpact('structure', p.weaponType);
           spawnSplinters(p.pos.x, p.pos.y, p.pos.z, impactIntensity);
@@ -2595,8 +2691,9 @@ function ProjectileSystem() {
           projectiles.splice(i, 1);
           continue;
         }
-        const tree = pointHitsTree(p.pos);
+        const tree = projectileHitsTree(_projectilePrevPos, p.pos, _projectileSegmentHit);
         if (tree) {
+          p.pos.copy(_projectileSegmentHit);
           const impactIntensity = tree.kind === 'palm'
             ? (p.weaponType === 'musket' ? 1.2 : 0.78)
             : (p.weaponType === 'musket' ? 0.95 : 0.6);
@@ -2608,6 +2705,7 @@ function ProjectileSystem() {
           if (tree.kind === 'palm') {
             damagePalm(tree.index, impactIntensity);
           }
+          spawnFloatingCombatText(p.pos.x, p.pos.y + 0.35, p.pos.z, 'Tree Hit', 'structure');
           projectiles.splice(i, 1);
           continue;
         }
@@ -2615,6 +2713,9 @@ function ProjectileSystem() {
         if (p.pos.y <= surfaceY) {
           sfxShipGunImpact(surfaceY <= SEA_LEVEL + 0.2 ? 'water' : 'land', p.weaponType);
           spawnLandSurfaceImpact(p.pos.x, p.pos.z, p.weaponType === 'musket' ? 0.55 : 0.35);
+          if (surfaceY > SEA_LEVEL + 0.2) {
+            spawnThudCombatText(p.pos.x, surfaceY, p.pos.z);
+          }
           projectiles.splice(i, 1);
           continue;
         }
@@ -2755,8 +2856,9 @@ function ProjectileSystem() {
         continue;
       }
 
-      const building = pointHitsBuilding(p.pos);
+      const building = projectileHitsBuilding(_projectilePrevPos, p.pos, _projectileSegmentHit);
       if (building) {
+        p.pos.copy(_projectileSegmentHit);
         if (buildingCanDeflect(building) && tryRicochetProjectile(p, estimateBuildingRicochetNormal(building, p.pos, _aimObjectNormal), 'land')) {
           continue;
         }
@@ -2778,8 +2880,9 @@ function ProjectileSystem() {
         continue;
       }
 
-      const tree = pointHitsTree(p.pos);
+      const tree = projectileHitsTree(_projectilePrevPos, p.pos, _projectileSegmentHit);
       if (tree) {
+        p.pos.copy(_projectileSegmentHit);
         const baseImpact = WEAPON_DEFS[p.weaponType as WeaponType]?.aimable ? 0.95 : broadsideImpactScale(p.weaponType);
         const impactIntensity = tree.kind === 'palm' ? baseImpact * 1.15 : baseImpact;
         sfxShipGunImpact('foliage', p.weaponType);
@@ -2790,6 +2893,7 @@ function ProjectileSystem() {
         if (tree.kind === 'palm') {
           damagePalm(tree.index, impactIntensity);
         }
+        spawnFloatingCombatText(p.pos.x, p.pos.y + 0.35, p.pos.z, 'Tree Hit', 'structure');
         projectiles.splice(i, 1);
         continue;
       }
@@ -2804,6 +2908,8 @@ function ProjectileSystem() {
         spawnLandSurfaceImpact(p.pos.x, p.pos.z, WEAPON_DEFS[p.weaponType as WeaponType]?.aimable ? 0.45 : broadsideImpactScale(p.weaponType) * 0.65);
         if (surfaceY <= SEA_LEVEL + 0.2) {
           spawnSplashCombatText(p.pos.x, p.pos.y, p.pos.z);
+        } else {
+          spawnThudCombatText(p.pos.x, surfaceY, p.pos.z);
         }
         projectiles.splice(i, 1);
         continue;

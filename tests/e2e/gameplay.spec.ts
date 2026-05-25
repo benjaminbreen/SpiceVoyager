@@ -1,8 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const TEST_WORLD_URL = '/?testMode=1&fastWorld=1&skipOpening=1&showPerformance=1&seed=1612&port=goa&time=9';
+
+async function waitForTestWorldReady(page: Page) {
+  try {
+    await page.waitForFunction(() => Boolean(window.__SPICE_VOYAGER_TEST__?.getSnapshot().currentPortReady), null, { timeout: 60_000 });
+  } catch (err) {
+    const snapshot = await page.evaluate(() => window.__SPICE_VOYAGER_TEST__?.getSnapshot?.() ?? null).catch(() => null);
+    throw new Error(`Test world did not become ready: ${JSON.stringify(snapshot)}`, { cause: err });
+  }
+}
+
 async function bootTestWorld(page: Page) {
-  await page.goto('/?testMode=1&skipOpening=1&showPerformance=1&seed=1612&port=goa&time=9');
-  await page.waitForFunction(() => Boolean(window.__SPICE_VOYAGER_TEST__?.getSnapshot().portsReady));
+  await page.goto(TEST_WORLD_URL);
+  await waitForTestWorldReady(page);
 }
 
 test('market flow buys a seeded good through the real port UI', async ({ page }) => {

@@ -206,6 +206,13 @@ export function MarketTabLedger({
       list.push(row);
       grouped.set(row.tier, list);
     }
+    for (const list of grouped.values()) {
+      list.sort((a, b) => {
+        if (a.knowledgeLevel === 0 && b.knowledgeLevel !== 0) return -1;
+        if (a.knowledgeLevel !== 0 && b.knowledgeLevel === 0) return 1;
+        return a.displayName.localeCompare(b.displayName);
+      });
+    }
     return grouped;
   }, [visibleRows]);
 
@@ -239,6 +246,14 @@ export function MarketTabLedger({
   const selectedCargoWeight = selected ? cargoUnitWeight(selected.commodity) : 0;
   const holdAfterBuy = selected ? cargoWeight + buyQty * selectedCargoWeight : cargoWeight;
   const holdAfterSell = selected ? cargoWeight - sellQty * selectedCargoWeight : cargoWeight;
+  const noHoldSpace = selected ? cargoWeight + selectedCargoWeight > cargoCapacity : false;
+  const buyUnavailableLabel = selected && selected.portInv <= 0
+    ? 'Not for sale'
+    : noHoldSpace
+      ? 'No hold space'
+      : selected && selected.price > gold
+        ? 'Need gold'
+        : 'Unavailable';
 
   const executeTrade = (isBuy: boolean) => {
     if (!selected) return;
@@ -343,7 +358,7 @@ export function MarketTabLedger({
           <div>
             <div className="font-bold uppercase tracking-[0.12em] text-slate-600">Buy Cost</div>
             <div className="mt-0.5 font-mono text-[13px] font-bold text-slate-200">
-              {buyQty > 0 ? `${buyQty} for ${formatPrice(buyTotal)}` : 'Unavailable'}
+              {buyQty > 0 ? `${buyQty} for ${formatPrice(buyTotal)}` : buyUnavailableLabel}
             </div>
             <div className={holdAfterBuy > cargoCapacity ? 'mt-0.5 font-mono text-red-400' : 'mt-0.5 font-mono text-slate-500'}>
               Hold {holdAfterBuy}/{cargoCapacity}
@@ -370,7 +385,7 @@ export function MarketTabLedger({
             className="h-11 rounded-lg border border-emerald-300/30 bg-emerald-400/[0.10] text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90 disabled:cursor-not-allowed disabled:border-white/[0.04] disabled:bg-white/[0.015] disabled:text-slate-700"
             style={{ fontFamily: '"DM Sans", sans-serif' }}
           >
-            Buy {buyQty}
+            {buyQty > 0 ? `Buy ${buyQty}` : buyUnavailableLabel}
           </button>
         </div>
 
@@ -706,7 +721,7 @@ export function MarketTabLedger({
           <div>
             <div className="font-bold uppercase tracking-[0.14em] text-slate-600">Buy</div>
             <div className="mt-1 font-mono text-[14px] font-bold text-slate-200">
-              {buyQty > 0 ? `${buyQty} ${quantityUnit(buyQty)} for ${formatPrice(buyTotal)}` : 'Unavailable'}
+              {buyQty > 0 ? `${buyQty} ${quantityUnit(buyQty)} for ${formatPrice(buyTotal)}` : buyUnavailableLabel}
             </div>
             <div className={holdAfterBuy > cargoCapacity ? 'mt-1 font-mono text-red-400' : 'mt-1 font-mono text-slate-500'}>
               After purchase {holdAfterBuy}/{cargoCapacity}
@@ -733,7 +748,7 @@ export function MarketTabLedger({
             className="h-10 rounded-md border border-emerald-300/25 bg-emerald-300/[0.08] text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-100/85 transition-colors hover:bg-emerald-300/[0.12] active:scale-[0.99] disabled:cursor-not-allowed disabled:border-white/[0.04] disabled:bg-white/[0.015] disabled:text-slate-700 disabled:hover:bg-white/[0.015]"
             style={{ fontFamily: '"DM Sans", sans-serif' }}
           >
-            Buy {buyQty}
+            {buyQty > 0 ? `Buy ${buyQty}` : buyUnavailableLabel}
           </button>
         </div>
       </aside>

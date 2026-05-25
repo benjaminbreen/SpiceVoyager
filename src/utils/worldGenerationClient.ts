@@ -13,6 +13,7 @@ function keyForArgs(args: GenerateWorldDataArgs): string {
     devSoloPort: args.devSoloPort,
     currentWorldPortId: args.currentWorldPortId,
     waterPaletteId: args.waterPaletteId,
+    fastWorld: args.fastWorld ?? false,
   });
 }
 

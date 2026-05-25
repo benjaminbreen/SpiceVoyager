@@ -41,12 +41,6 @@ body {
   }
 }
 
-@media (max-width: 900px) {
-  body > a[href="https://vibej.am/"] {
-    display: none !important;
-  }
-}
-
 /* ── Design tokens — mirrored in src/theme/tokens.ts ───────────────────── */
 @theme {
   /* Semantic stat colors (HUD bars & icons) */

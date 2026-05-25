@@ -18,7 +18,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
 }> = {
   white: {
     grain: 0.032,
-    lowerShade: 0.001,
+    lowerShade: 0.006,
     topLift: 0.34,
     shadeLift: 0.24,
     warmLift: [1.12, 1.08, 1.00],
@@ -27,7 +27,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   mud: {
     grain: 0.075,
-    lowerShade: 0.018,
+    lowerShade: 0.026,
     topLift: 0.055,
     shadeLift: 0.03,
     warmLift: [1.06, 1.02, 0.94],
@@ -36,7 +36,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   wood: {
     grain: 0.090,
-    lowerShade: 0.018,
+    lowerShade: 0.026,
     topLift: 0.035,
     shadeLift: 0.02,
     warmLift: [1.06, 1.00, 0.92],
@@ -45,7 +45,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   terracotta: {
     grain: 0.080,
-    lowerShade: 0.010,
+    lowerShade: 0.014,
     topLift: 0.100,
     shadeLift: 0.02,
     warmLift: [1.12, 1.00, 0.90],
@@ -54,7 +54,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   stone: {
     grain: 0.060,
-    lowerShade: 0.015,
+    lowerShade: 0.023,
     topLift: 0.055,
     shadeLift: 0.04,
     warmLift: [1.06, 1.04, 0.98],
@@ -63,7 +63,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   straw: {
     grain: 0.075,
-    lowerShade: 0.012,
+    lowerShade: 0.016,
     topLift: 0.080,
     shadeLift: 0.02,
     warmLift: [1.12, 1.07, 0.90],
@@ -72,7 +72,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   tileRoof: {
     grain: 0.085,
-    lowerShade: 0.008,
+    lowerShade: 0.010,
     topLift: 0.145,
     shadeLift: 0.012,
     warmLift: [1.20, 1.03, 0.88],
@@ -81,7 +81,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   thatchRoof: {
     grain: 0.095,
-    lowerShade: 0.018,
+    lowerShade: 0.021,
     topLift: 0.100,
     shadeLift: 0.012,
     warmLift: [1.18, 1.08, 0.82],
@@ -90,7 +90,7 @@ export const BUILDING_MATERIAL_TUNING: Record<BuildingMaterialKind, {
   },
   woodRoof: {
     grain: 0.105,
-    lowerShade: 0.014,
+    lowerShade: 0.018,
     topLift: 0.095,
     shadeLift: 0.010,
     warmLift: [1.10, 1.06, 0.96],

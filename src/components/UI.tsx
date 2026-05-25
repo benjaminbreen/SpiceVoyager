@@ -21,6 +21,7 @@ import type { GenerateWorldDataArgs } from '../utils/worldGeneration';
 import { startIntroCinematic } from '../utils/cinematicIntroState';
 import { isArrivalCinematicActive } from '../utils/arrivalCinematicState';
 import { DepartureCurtain } from './ArrivalCurtain';
+import { ArrivalPortReadout } from './ArrivalPortReadout';
 import { FactionFlag } from './FactionFlag';
 import { FACTIONS } from '../constants/factions';
 import { CrewPortraitSquare } from './CrewPortrait';
@@ -70,6 +71,12 @@ const LocalMap = lazy(() => import('./LocalMap').then((module) => ({ default: mo
 const WorldMapModal = lazy(() => import('./WorldMapModal').then((module) => ({ default: module.WorldMapModal })));
 const Opening = lazy(() => import('./Opening').then((module) => ({ default: module.Opening })));
 const ClaudeSplashGlobe = lazy(() => import('./ClaudeSplashGlobe').then((module) => ({ default: module.ClaudeSplashGlobe })));
+
+type ArrivalReadoutState = {
+  portId: string;
+  newlyCharted: boolean;
+  fromPortName?: string;
+};
 
 const PORT_RADIUS_SQ = 20 * 20;
 const WALKING_PORT_SEARCH_RADIUS_SQ = 120 * 120;
@@ -293,6 +300,7 @@ function findNearbyPortWalking(
 // of truth for what SPACE/E/T actually do.
 
 function dispatchPromptKey(key: string) {
+  if (!key) return;
   window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   if (key === ' ') {
     // Some ship-fire code paths also listen for keyup to release fireHeld.
@@ -302,12 +310,14 @@ function dispatchPromptKey(key: string) {
 }
 
 function keyFromPrompt(prompt: string): string {
+  if (prompt.includes('Sail closer')) return '';
   if (prompt.includes('T to Hail') || prompt.includes('t to hail')) return 't';
   if (prompt.includes('SPACE to Harvest')) return ' ';
   return 'e';
 }
 
 function mobilePromptLabel(prompt: string): string {
+  if (prompt.includes('Sail closer')) return 'Sail closer to port';
   if (prompt.includes('T to Hail')) return 'Tap to hail';
   if (prompt.includes('E to Embark')) return 'Tap to embark';
   if (prompt.includes('E to Disembark')) return 'Tap to disembark';
@@ -1208,6 +1218,7 @@ export function UI({ startupSceneReady }: UIProps) {
   const activePort = useGameStore((state) => state.activePort);
   const setActivePort = useGameStore((state) => state.setActivePort);
   const dismissedPortRef = useRef<string | null>(null);
+  const ports = useGameStore((state) => state.ports);
   const interactionPrompt = useGameStore((state) => state.interactionPrompt);
   const timeOfDay = useGameStore((state) => Math.floor(state.timeOfDay * 4) / 4);
   const crew = useGameStore((state) => state.crew);
@@ -1264,7 +1275,13 @@ export function UI({ startupSceneReady }: UIProps) {
   const [showInstructions, setShowInstructions] = useState(() => !testMode.skipOpening);
   const [arrivalFadeActive, setArrivalFadeActive] = useState(false);
   const [arrivalFadeOpaque, setArrivalFadeOpaque] = useState(false);
+  const [arrivalReadout, setArrivalReadoutState] = useState<ArrivalReadoutState | null>(null);
+  const arrivalReadoutRef = useRef<ArrivalReadoutState | null>(null);
   const arrivalFadeTimeoutRef = useRef<number | null>(null);
+  const setArrivalReadout = useCallback((next: ArrivalReadoutState | null) => {
+    arrivalReadoutRef.current = next;
+    setArrivalReadoutState(next);
+  }, []);
   // When skipping the opening (dev/test mode), begin the voyage immediately
   // so GameScene mounts without waiting for the splash screen flow.
   const _setVoyageBegunOnce = useGameStore(s => s.setVoyageBegun);
@@ -1295,7 +1312,16 @@ export function UI({ startupSceneReady }: UIProps) {
   }, [testMode.enabled]);
 
   useEffect(() => {
-    const startArrivalFade = () => {
+    const startArrivalFade = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<ArrivalReadoutState>>).detail;
+      const portId = detail?.portId ?? useGameStore.getState().currentWorldPortId;
+      if (portId) {
+        setArrivalReadout({
+          portId,
+          newlyCharted: Boolean(detail?.newlyCharted),
+          fromPortName: detail?.fromPortName,
+        });
+      }
       if (arrivalFadeTimeoutRef.current !== null) {
         window.clearTimeout(arrivalFadeTimeoutRef.current);
       }
@@ -1317,7 +1343,7 @@ export function UI({ startupSceneReady }: UIProps) {
         window.clearTimeout(arrivalFadeTimeoutRef.current);
       }
     };
-  }, []);
+  }, [setArrivalReadout]);
 
   const [dashboardState, setDashboardState] = useState<{ tab?: string; crewId?: string; commodity?: string } | null>(null);
   const showDashboard = !!dashboardState;
@@ -1329,6 +1355,7 @@ export function UI({ startupSceneReady }: UIProps) {
   const setTimeScale = useGameStore(s => s.setTimeScale);
   const [showLearn, setShowLearn] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
+  const [lastSeenJournalCount, setLastSeenJournalCount] = useState(journalEntries.length);
   const [showQuests, setShowQuests] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -1750,7 +1777,7 @@ export function UI({ startupSceneReady }: UIProps) {
           if (!current || current.poi.id !== shipPoiHit.poi.id) {
             setActivePOIToast({ poi: shipPoiHit.poi, port: shipPoiHit.port });
           }
-        } else if (!arrivalInteractionLocked && nearest && nearest.id !== currentActivePort?.id && nearest.id !== dismissedPortRef.current) {
+        } else if (!arrivalInteractionLocked && !arrivalReadoutRef.current && nearest && nearest.id !== currentActivePort?.id && nearest.id !== dismissedPortRef.current) {
           sfxPortArrival();
           setActiveBuildingToast(null);
           setActivePort(nearest);
@@ -2063,8 +2090,18 @@ export function UI({ startupSceneReady }: UIProps) {
   if (initialCargoUsedRef.current === null) initialCargoUsedRef.current = cargoUsed;
   if (initialCrewCountRef.current === null) initialCrewCountRef.current = crew.length;
   if (initialJournalCountRef.current === null) initialJournalCountRef.current = journalEntries.length;
+  const newJournalCount = Math.max(0, journalEntries.length - lastSeenJournalCount);
+
+  useEffect(() => {
+    if (showJournal || journalEntries.length < lastSeenJournalCount) {
+      setLastSeenJournalCount(journalEntries.length);
+    }
+  }, [showJournal, journalEntries.length, lastSeenJournalCount]);
   if (initialKnownCommodityCountRef.current === null) initialKnownCommodityCountRef.current = knownCommodityCount;
   const currentPortName = getWorldPortById(currentWorldPortId)?.name ?? 'this coast';
+  const arrivalReadoutPort = arrivalReadout
+    ? ports.find((port) => port.id === arrivalReadout.portId) ?? null
+    : null;
   const suppressNudges = startupOverlayActive || showLearn || showHelp || showSettings || showDashboard || showLocalMap || showWorldMap || !!activePort || !!hailNpc;
   const hasBroadsideCannons = stats.armament.some((weapon) => !WEAPON_DEFS[weapon].aimable);
   const initialJournalCount = initialJournalCountRef.current ?? journalEntries.length;
@@ -2864,6 +2901,33 @@ export function UI({ startupSceneReady }: UIProps) {
         </Suspense>
       )}
 
+      <AnimatePresence>
+        {!startupOverlayActive && !activePort && arrivalReadout && arrivalReadoutPort && (
+          <ArrivalPortReadout
+            port={arrivalReadoutPort}
+            dayCount={dayCount}
+            cargo={cargo}
+            provisions={provisions}
+            crewCount={crew.length}
+            stats={stats}
+            reputation={reputation}
+            newlyCharted={arrivalReadout.newlyCharted}
+            fromPortName={arrivalReadout.fromPortName}
+            onVisitPort={() => {
+              sfxOpen();
+              setArrivalReadout(null);
+              setPortEntryTab(undefined);
+              setActivePort(arrivalReadoutPort);
+            }}
+            onSailAround={() => {
+              sfxClose();
+              dismissedPortRef.current = arrivalReadoutPort.id;
+              setArrivalReadout(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Port Trading Modal */}
       {!startupOverlayActive && activePort && (
         <Suspense fallback={null}>
@@ -3099,6 +3163,11 @@ export function UI({ startupSceneReady }: UIProps) {
             title="Journal"
           >
             <BookOpen size={15} />
+            {newJournalCount > 0 && !showJournal && (
+              <span className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full border border-[#0b1120] bg-amber-400 px-1 text-center font-mono text-[9px] font-bold leading-[15px] text-[#1b1304]">
+                {Math.min(newJournalCount, 9)}
+              </span>
+            )}
             <span className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-[#0b1120] border border-slate-700/50 rounded text-[9px] tracking-[0.12em] uppercase text-slate-400 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
               Journal
             </span>
@@ -3137,7 +3206,7 @@ export function UI({ startupSceneReady }: UIProps) {
                 <ActionBarButton icon={<GraduationCap size={13} />} label="Learn" accentColor="#60a5fa" glowColor="96,165,250" onClick={() => { setShowLearn(true); setShowOverflowMenu(false); }} />
                 <ActionBarButton icon={<HelpCircle size={13} />} label="Help" accentColor="#a78bfa" glowColor="167,139,250" onClick={() => { setShowHelp(true); setShowOverflowMenu(false); }} />
                 <ViewModeButton />
-                <ActionBarButton icon={<BookOpen size={13} />} label="Journal" accentColor="#f59e0b" glowColor="245,158,11" nudgeTarget="journal" onClick={() => { sfxClick(); dismissNudge('open-journal'); setShowJournal(prev => !prev); setShowOverflowMenu(false); }} />
+                <ActionBarButton icon={<BookOpen size={13} />} label={newJournalCount > 0 && !showJournal ? `Journal ${Math.min(newJournalCount, 9)}` : 'Journal'} accentColor="#f59e0b" glowColor="245,158,11" nudgeTarget="journal" onClick={() => { sfxClick(); dismissNudge('open-journal'); setShowJournal(prev => !prev); setShowOverflowMenu(false); }} />
                 <ActionBarButton icon={<Settings size={13} />} label="Settings" accentColor="#9ca3af" glowColor="156,163,175" onClick={() => { sfxOpen(); setShowSettings(true); setShowOverflowMenu(false); }} />
               </div>
             </motion.div>

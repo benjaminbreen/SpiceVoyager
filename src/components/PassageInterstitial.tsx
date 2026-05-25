@@ -256,6 +256,8 @@ export default function PassageInterstitial({
   const durationMs = passageDurationMs(resolution.actualDays);
   const onDoneRef = useRef(onDone);
   const doneRef = useRef(false);
+  const passageTimerRef = useRef<number | null>(null);
+  const passageStartedAtRef = useRef(0);
   const [phase, setPhase] = useState<'passage' | 'incident' | 'report' | 'landing'>('passage');
   const [passageLabelIndex, setPassageLabelIndex] = useState(0);
   const [resolvedVoyage, setResolvedVoyage] = useState(resolution);
@@ -269,6 +271,7 @@ export default function PassageInterstitial({
     setPhase('passage');
     setPassageLabelIndex(0);
     doneRef.current = false;
+    passageStartedAtRef.current = window.performance.now();
   }, [resolution]);
 
   const finish = async (finalResolution = resolvedVoyage) => {
@@ -279,11 +282,29 @@ export default function PassageInterstitial({
   };
 
   useEffect(() => {
-    const id = window.setTimeout(() => {
+    passageStartedAtRef.current = window.performance.now();
+    passageTimerRef.current = window.setTimeout(() => {
       setPhase(hasIncident ? 'incident' : 'report');
     }, durationMs + 250);
-    return () => window.clearTimeout(id);
+    return () => {
+      if (passageTimerRef.current !== null) {
+        window.clearTimeout(passageTimerRef.current);
+        passageTimerRef.current = null;
+      }
+    };
   }, [durationMs, hasIncident]);
+
+  function advanceFromPassage() {
+    if (phase !== 'passage') return;
+    const elapsedMs = window.performance.now() - passageStartedAtRef.current;
+    if (elapsedMs < 550) return;
+    if (passageTimerRef.current !== null) {
+      window.clearTimeout(passageTimerRef.current);
+      passageTimerRef.current = null;
+    }
+    setPassageLabelIndex(passageStatusLabels.length - 1);
+    setPhase(hasIncident ? 'incident' : 'report');
+  }
 
   const passageStatusLabels = useMemo(() => {
     const features = getSeaRouteFeatureLabels(resolution.fromPortId, toPortId);
@@ -308,6 +329,17 @@ export default function PassageInterstitial({
     });
     return () => ids.forEach((id) => window.clearTimeout(id));
   }, [durationMs, passageStatusLabels, phase]);
+
+  useEffect(() => {
+    if (phase !== 'passage') return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      advanceFromPassage();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hasIncident, passageStatusLabels.length, phase]);
 
   useEffect(() => {
     if (phase !== 'report') return;
@@ -393,7 +425,15 @@ export default function PassageInterstitial({
 
         <AnimatePresence mode="wait">
           {phase === 'passage' && (
-            <motion.div key="passage" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
+            <motion.div
+              key="passage"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22 }}
+              onClick={advanceFromPassage}
+              className="cursor-pointer"
+            >
               <h2
                 className="mx-auto mt-3 max-w-[430px] text-[28px] font-normal leading-tight sm:text-[36px]"
                 style={{

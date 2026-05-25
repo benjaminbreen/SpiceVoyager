@@ -9,6 +9,7 @@ interface TestModeConfig {
   muteAudio: boolean;
   skipOpening: boolean;
   showPerformance: boolean;
+  fastWorld: boolean;
   worldSeed: number | null;
   portId: string | null;
   timeOfDay: number | null;
@@ -20,6 +21,8 @@ interface TestModeSnapshot {
   currentWorldPortId: string | null;
   timeOfDay: number;
   portsReady: number;
+  currentPortReady: boolean;
+  lastWorldLoadError: string | null;
   playerMode: 'ship' | 'walking';
 }
 
@@ -46,6 +49,7 @@ const DISABLED_CONFIG: TestModeConfig = {
   muteAudio: false,
   skipOpening: false,
   showPerformance: false,
+  fastWorld: false,
   worldSeed: null,
   portId: null,
   timeOfDay: null,
@@ -55,6 +59,7 @@ const DISABLED_CONFIG: TestModeConfig = {
 let cachedSearch = '';
 let cachedConfig = DISABLED_CONFIG;
 let latestPerformanceStats: PerformanceStats | null = null;
+let latestWorldLoadError: string | null = null;
 
 function parseBoolean(value: string | null, fallback: boolean): boolean {
   if (value == null) return fallback;
@@ -85,6 +90,7 @@ export function getTestModeConfig(): TestModeConfig {
     muteAudio: parseBoolean(params.get('muteAudio'), true),
     skipOpening: parseBoolean(params.get('skipOpening'), true),
     showPerformance: parseBoolean(params.get('showPerformance'), false),
+    fastWorld: parseBoolean(params.get('fastWorld'), true),
     worldSeed: parseNumber(params.get('seed')),
     portId: params.get('port'),
     timeOfDay: parseNumber(params.get('time')),
@@ -96,13 +102,20 @@ export function getTestModeConfig(): TestModeConfig {
 
 function getSnapshot(): TestModeSnapshot {
   const state = useGameStore.getState();
+  const currentPortId = state.currentWorldPortId;
   return {
     worldSeed: state.worldSeed,
-    currentWorldPortId: state.currentWorldPortId,
+    currentWorldPortId: currentPortId,
     timeOfDay: state.timeOfDay,
     portsReady: state.ports.length,
+    currentPortReady: Boolean(currentPortId && state.ports.some((port) => port.id === currentPortId)),
+    lastWorldLoadError: latestWorldLoadError,
     playerMode: state.playerMode,
   };
+}
+
+export function recordTestWorldLoadError(error: unknown) {
+  latestWorldLoadError = error instanceof Error ? error.message : String(error);
 }
 
 export function installTestMode() {
@@ -115,6 +128,8 @@ export function installTestMode() {
     audioManager.setMusicVolume(0);
     ambientEngine.setVolume(0);
   }
+
+  latestWorldLoadError = null;
 
   useGameStore.setState((state) => ({
     worldSeed: config.worldSeed ?? state.worldSeed,
@@ -148,7 +163,7 @@ export function installTestMode() {
       window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
     },
     openWorldMap: () => {
-      window.dispatchEvent(new Event('__SPICE_VOYAGER_TEST_OPEN_WORLD_MAP__'));
+      useGameStore.getState().setRequestWorldMap(true);
     },
   };
 

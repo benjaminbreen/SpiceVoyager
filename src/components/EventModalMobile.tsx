@@ -6,6 +6,7 @@ import { ALL_COMMODITIES_FULL, COMMODITY_DEFS, type Commodity } from '../utils/c
 import { calculateCargoWeight } from '../utils/cargoWeight';
 import { parchment } from '../theme/tokens';
 import { FACTIONS } from '../constants/factions';
+import { STARTER_LEAD_ID } from '../utils/seedLeads';
 
 const CHARTING_MESSAGES = [
   'Charting harbors…',
@@ -199,6 +200,7 @@ export function EventModalMobile({ onDismiss, worldReady }: { onDismiss: () => v
   const ports = useGameStore(s => s.ports);
   const cargo = useGameStore(s => s.cargo);
   const dayCount = useGameStore(s => s.dayCount);
+  const starterLead = useGameStore(s => s.leads.find(lead => lead.id === STARTER_LEAD_ID));
 
   const captain = crew.find(c => c.role === 'Captain');
   const captainName = captain?.name ?? 'the Captain';
@@ -438,6 +440,30 @@ export function EventModalMobile({ onDismiss, worldReady }: { onDismiss: () => v
             <span style={{ color: parchment.crimson }}>{captainName}</span>
             <span>.</span>
           </motion.div>
+
+          {starterLead?.hint && (
+            <motion.div
+              variants={revealMotion}
+              className="mx-auto mt-4 max-w-[460px] rounded-md border px-3 py-2.5 text-left"
+              style={{
+                borderColor: 'rgba(201,168,76,0.22)',
+                background: 'rgba(201,168,76,0.055)',
+              }}
+            >
+              <div
+                className="text-[9px] font-bold uppercase tracking-[0.18em]"
+                style={{ color: parchment.warm, fontFamily: MONO }}
+              >
+                First Instructions
+              </div>
+              <div
+                className="mt-1 text-[12px] leading-snug"
+                style={{ color: parchment.txt, fontFamily: SERIF }}
+              >
+                {starterLead.hint.body}
+              </div>
+            </motion.div>
+          )}
 
           <Divider glyph="✦" />
 

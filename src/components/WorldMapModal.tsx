@@ -24,6 +24,7 @@ import {
 } from '../utils/worldPorts';
 import PassageInterstitial from './PassageInterstitial';
 import { resolveVoyage, type VoyageResolution } from '../utils/voyageResolution';
+import { formatGameDateLong } from '../utils/gameDate';
 import { modalBackdropMotion, modalContentMotion, modalPanelMotion } from '../utils/uiMotion';
 import { useIsMobile } from '../utils/useIsMobile';
 import { startArrivalCinematic } from '../utils/arrivalCinematicState';
@@ -87,7 +88,22 @@ const REGION_NAV_LABELS: Record<string, string> = {
   atlantic: 'Atlantic',
 };
 
-const VOYAGE_INCIDENT_CHANCE = 0.25;
+function voyageIncidentChance(resolution: VoyageResolution, provisions: number, hullRatio: number): number {
+  let chance = resolution.risk === 'High' ? 0.22 : resolution.risk === 'Moderate' ? 0.12 : 0.08;
+  if (resolution.routeKnown) chance -= 0.04;
+  if (provisions < resolution.provisionCost) chance += 0.12;
+  if (hullRatio < 0.35) chance += 0.1;
+  else if (hullRatio < 0.65) chance += 0.06;
+  if (resolution.hullDamage >= 8) chance += 0.04;
+  return Math.max(0.03, Math.min(0.3, chance));
+}
+
+function voyageWatchLabel(chance: number): string {
+  if (chance <= 0.06) return 'quiet watch';
+  if (chance <= 0.14) return 'ordinary watch';
+  if (chance <= 0.22) return 'close watch';
+  return 'hard watch';
+}
 
 function parseChartedRouteKey(routeKey: string): [string, string] | null {
   const parts = routeKey.split(':');
@@ -175,6 +191,24 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
     if (!port || !voyage) return null;
     return { ...voyage, port };
   }, [selectedPort, nearestPortId, devMode]);
+
+  const voyagePreview = useMemo(() => {
+    if (!travelInfo || !selectedPort) return null;
+    return resolveVoyage({
+      fromPortId: nearestPortId,
+      toPortId: selectedPort,
+      stance: 'standard',
+      crew,
+      stats,
+      provisions,
+      dayCount,
+      chartedRoutes,
+      weatherIntensity: weather.targetIntensity,
+      windSpeed,
+    });
+  }, [chartedRoutes, crew, dayCount, nearestPortId, provisions, selectedPort, stats, travelInfo, weather.targetIntensity, windSpeed]);
+
+  const hullRatio = stats.maxHull > 0 ? stats.hull / stats.maxHull : 1;
 
   useEffect(() => {
     setExpandedRegions(new Set([playerRegion]));
@@ -870,7 +904,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
       toPortId: selectedPort,
       force: devMode && !canDirectlySail(nearestPortId, selectedPort),
     };
-    const resolution = resolveVoyage({
+    const resolution = voyagePreview ?? resolveVoyage({
       fromPortId: nearestPortId,
       toPortId: selectedPort,
       stance: 'standard',
@@ -882,12 +916,13 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
       weatherIntensity: weather.targetIntensity,
       windSpeed,
     });
+    const incidentChance = voyageIncidentChance(resolution, provisions, hullRatio);
     sfxSail();
     void preloadGeneratedWorldData(worldGenerationArgsForPort(selectedPort));
     setPassageModal({
       ...modal,
       resolution,
-      hasIncident: Math.random() < VOYAGE_INCIDENT_CHANCE,
+      hasIncident: Math.random() < incidentChance,
       swapStarted: false,
     });
   };
@@ -901,7 +936,13 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
     await loadGeneratedWorldData(targetWorldArgs);
     useGameStore.getState().setViewMode('default');
     startArrivalCinematic();
-    window.dispatchEvent(new Event('spice-voyager:arrival-cinematic'));
+    window.dispatchEvent(new CustomEvent('spice-voyager:arrival-cinematic', {
+      detail: {
+        portId: modal.targetPortId,
+        fromPortName: resolution.fromPortName,
+        newlyCharted: resolution.chartedRoute,
+      },
+    }));
     setPassageModal(null);
     onClose();
   };
@@ -917,6 +958,8 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
 
   const nearestPort = getWorldPortById(nearestPortId);
   const portGroups = useMemo(() => groupPortsByRegion(worldPorts, playerRegion), [worldPorts, playerRegion]);
+  const previewIncidentChance = voyagePreview ? voyageIncidentChance(voyagePreview, provisions, hullRatio) : 0;
+  const previewCrewEffect = voyagePreview?.roleEffects[0] ?? null;
 
   const toggleRegion = (region: WorldRegion) => {
     setExpandedRegions(prev => {
@@ -1303,34 +1346,83 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                     >
                       to {travelInfo.port.name}
                     </div>
-
-                    {/* Stats row */}
-                    <div className="flex items-center justify-center gap-5 mb-3 text-[11px]"
+                    <div
+                      className="mb-2 text-center text-[10px] uppercase tracking-[0.14em] text-slate-500"
                       style={{ fontFamily: '"DM Sans", sans-serif' }}
                     >
-                      <div className="flex items-baseline gap-1">
-                        <span className="text-amber-300/90 font-bold tabular-nums text-sm">
-                          {travelInfo.days}
-                        </span>
-                        <span className="text-slate-500 uppercase tracking-wider text-[9px]">days</span>
+                      {voyagePreview?.actualDays ?? travelInfo.days} days · {voyagePreview?.provisionCost ?? 0} stores · {travelInfo.risk.toLowerCase()} risk
+                    </div>
+
+                    {/* Stats row */}
+                    <div className="grid grid-cols-2 gap-2 mb-3 text-[11px]"
+                      style={{ fontFamily: '"DM Sans", sans-serif' }}
+                    >
+                      <div className="rounded border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
+                        <div className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Passage</div>
+                        <div className="mt-0.5 flex items-baseline gap-1">
+                          <span className="text-amber-300/90 font-bold tabular-nums text-sm">
+                            {voyagePreview?.actualDays ?? travelInfo.days}
+                          </span>
+                          <span className="text-slate-500 uppercase tracking-wider text-[9px]">days</span>
+                        </div>
+                        {voyagePreview && (
+                          <div className="mt-1 truncate text-[10px] text-slate-500">
+                            arrive {formatGameDateLong(dayCount + voyagePreview.actualDays)}
+                          </div>
+                        )}
                       </div>
-                      <span className="text-slate-700">·</span>
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="w-1.5 h-1.5 rounded-full"
-                          style={{
-                            backgroundColor:
-                              travelInfo.risk === 'High' ? '#f87171' :
-                              travelInfo.risk === 'Moderate' ? '#fbbf24' : '#34d399',
-                            boxShadow: `0 0 6px ${
-                              travelInfo.risk === 'High' ? 'rgba(248,113,113,0.6)' :
-                              travelInfo.risk === 'Moderate' ? 'rgba(251,191,36,0.5)' : 'rgba(52,211,153,0.5)'
-                            }`,
-                          }}
-                        />
-                        <span className="text-slate-300">{travelInfo.risk.toLowerCase()} risk</span>
+
+                      <div className="rounded border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
+                        <div className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Stores</div>
+                        <div className="mt-0.5 text-sm font-bold tabular-nums text-slate-300">
+                          -{voyagePreview?.provisionCost ?? 0}
+                        </div>
+                        {voyagePreview && provisions < voyagePreview.provisionCost && (
+                          <div className="mt-1 text-[10px] text-red-300/85">short rations likely</div>
+                        )}
+                      </div>
+
+                      <div className="rounded border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
+                        <div className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Risk</div>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{
+                              backgroundColor:
+                                travelInfo.risk === 'High' ? '#f87171' :
+                                travelInfo.risk === 'Moderate' ? '#fbbf24' : '#34d399',
+                              boxShadow: `0 0 6px ${
+                                travelInfo.risk === 'High' ? 'rgba(248,113,113,0.6)' :
+                                travelInfo.risk === 'Moderate' ? 'rgba(251,191,36,0.5)' : 'rgba(52,211,153,0.5)'
+                              }`,
+                            }}
+                          />
+                          <span className="text-sm font-bold text-slate-300">{travelInfo.risk}</span>
+                        </div>
+                        <div className="mt-1 text-[10px] text-slate-500">
+                          {voyageWatchLabel(previewIncidentChance)}
+                        </div>
+                      </div>
+
+                      <div className="rounded border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
+                        <div className="text-[9px] uppercase tracking-[0.14em] text-slate-500">Hull</div>
+                        <div className={`mt-0.5 text-sm font-bold ${voyagePreview && voyagePreview.hullDamage > 0 ? 'text-amber-300' : 'text-emerald-300'}`}>
+                          {voyagePreview && voyagePreview.hullDamage > 0 ? `-${voyagePreview.hullDamage}` : 'sound'}
+                        </div>
+                        {voyagePreview?.routeKnown && (
+                          <div className="mt-1 text-[10px] text-slate-500">charted route</div>
+                        )}
                       </div>
                     </div>
+
+                    {previewCrewEffect && (
+                      <div
+                        className="mb-3 rounded border border-teal-300/15 bg-teal-300/[0.045] px-2.5 py-1.5 text-[10px] text-teal-100/80"
+                        style={{ fontFamily: '"DM Sans", sans-serif' }}
+                      >
+                        {previewCrewEffect}
+                      </div>
+                    )}
 
                     {/* Brass plaque — Set Sail */}
 	                    <BrassPlaqueButton onClick={handleSetSail}>

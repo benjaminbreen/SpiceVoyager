@@ -621,7 +621,7 @@ export function PortModal({ onDismiss, initialTab }: { onDismiss?: () => void; i
     activePort, setActivePort, gold, cargo, stats, ship, crew,
     buyCommodity, sellCommodity, repairShip, buyWeapon, sellWeapon, buyUpgrade,
     shipUpgrades, worldSeed, ports, dayCount, restAtInn,
-    obligations, drawCredit, repayObligation, settleObligation
+    obligations, drawCredit, repayObligation, settleObligation, reputation
   } = useGameStore();
 
   const handleClose = () => { stopTabAmbientLoop(); sfxClose(); (onDismiss ?? (() => setActivePort(null)))(); };
@@ -701,6 +701,7 @@ export function PortModal({ onDismiss, initialTab }: { onDismiss?: () => void; i
   const info = PORT_INFO[activePort.id];
   const overview = getPortOverview(activePort.id);
   const portFaction = PORT_FACTION[activePort.id];
+  const portReputation = portFaction ? reputation[portFaction] ?? 0 : null;
   const portAuthority = authorityForPort(activePort.id);
   const localObligations = obligations.filter((obligation) =>
     obligation.status === 'active' &&
@@ -917,6 +918,14 @@ export function PortModal({ onDismiss, initialTab }: { onDismiss?: () => void; i
                     <div className="font-semibold tracking-[0.15em] uppercase text-white/72 text-[10px]">Religion</div>
                     <div className="mt-0.5 text-white/70">{info.religions}</div>
                   </div>
+                  {portFaction && (
+                    <div>
+                      <div className="font-semibold tracking-[0.15em] uppercase text-white/72 text-[10px]">Standing</div>
+                      <div className="mt-0.5 font-semibold text-white/88">
+                        {portFaction} {portReputation !== null && portReputation >= 0 ? '+' : ''}{portReputation}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

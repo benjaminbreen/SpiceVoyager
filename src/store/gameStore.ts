@@ -2421,21 +2421,20 @@ export const useGameStore = create<GameState>((set, get) => ({
     // Captain reacts to profitable sale
     get().setCaptainExpression(totalGain >= 200 ? 'Smug' : 'Friendly', 3000);
 
-    // Resolve any active leads that match this sale (currently just the
-    // starter quest's "first profit at a foreign port" predicate). One sale
-    // can consume multiple cargo stacks from different acquired ports — any
-    // profitable foreign-acquired stack satisfies the predicate.
-    const profitableForeignSale = settlement.consumed.some(({ stack, taken }) => {
+    // Resolve any active leads that match this sale. One sale can consume
+    // multiple cargo stacks from different acquired ports; pass the profitable
+    // foreign-acquired stack to the starter commission predicate.
+    const profitableForeignStack = settlement.consumed.find(({ stack, taken }) => {
       if (stack.acquiredPort === port.id || stack.acquiredPort === 'unknown') return false;
       const stackNet = (claimedUnitPrice - stack.purchasePrice) * taken;
       return stackNet > 0;
     });
-    if (profitableForeignSale) {
+    if (profitableForeignStack) {
       const sale: SaleEvent = {
         commodity,
         amount: quote.amount,
         sellPort: port.id,
-        acquiredPort: settlement.consumed[0]?.stack.acquiredPort ?? '',
+        acquiredPort: profitableForeignStack.stack.acquiredPort,
         netProfit: 1, // any positive — predicate is binary
       };
       for (const lead of get().leads) {

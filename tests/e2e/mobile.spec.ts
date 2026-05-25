@@ -1,11 +1,20 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-const MOBILE_URL = '/?testMode=1&skipOpening=1&showPerformance=1&mobile=1&seed=1612&port=goa&time=9';
+const MOBILE_URL = '/?testMode=1&fastWorld=1&skipOpening=1&showPerformance=1&mobile=1&seed=1612&port=goa&time=9';
+
+async function waitForTestWorldReady(page: Page) {
+  try {
+    await page.waitForFunction(() => Boolean(window.__SPICE_VOYAGER_TEST__?.getSnapshot().currentPortReady), null, { timeout: 60_000 });
+  } catch (err) {
+    const snapshot = await page.evaluate(() => window.__SPICE_VOYAGER_TEST__?.getSnapshot?.() ?? null).catch(() => null);
+    throw new Error(`Test world did not become ready: ${JSON.stringify(snapshot)}`, { cause: err });
+  }
+}
 
 async function bootMobile(page: Page, viewport: { width: number; height: number }, options: { waitForPerf?: boolean } = {}) {
   await page.setViewportSize(viewport);
   await page.goto(MOBILE_URL);
-  await page.waitForFunction(() => Boolean(window.__SPICE_VOYAGER_TEST__?.getSnapshot().portsReady));
+  await waitForTestWorldReady(page);
   if (options.waitForPerf) {
     await page.waitForFunction(() => {
       const stats = window.__SPICE_VOYAGER_TEST__?.getPerformanceStats();

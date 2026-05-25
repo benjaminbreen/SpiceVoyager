@@ -118,6 +118,7 @@ export interface GenerateWorldDataArgs {
   devSoloPort: string | null;
   currentWorldPortId: string | null;
   waterPaletteId: WaterPaletteId;
+  fastWorld?: boolean;
   onTiming?: WorldLoadTimingSink;
 }
 
@@ -127,6 +128,7 @@ export function generateWorldData({
   devSoloPort,
   currentWorldPortId,
   waterPaletteId,
+  fastWorld = false,
   onTiming,
 }: GenerateWorldDataArgs) {
   const totalStart = nowMs();
@@ -385,7 +387,7 @@ export function generateWorldData({
   const WADING_SPECIES = WADING_BIRD_VARIANTS[0]?.species;
 
   // Single port at center: mesh covers the archetype zone + generous ocean margin
-  const size = devSoloPort ? 1000 : 900;
+  const size = fastWorld ? 420 : devSoloPort ? 1000 : 900;
   // Register mesh extent so terrain queries beyond the boundary fade to ocean
   setMeshHalf(size / 2);
   // Port center for proximity-biased spawns (orange groves, etc.). The map
@@ -395,7 +397,7 @@ export function generateWorldData({
   // Startup is CPU-bound on terrain/world generation. A slightly coarser
   // mesh keeps the local-port terrain readable while cutting mount-time
   // vertex work materially.
-  const segments = Math.min(360, Math.round(size * 0.36));
+  const segments = fastWorld ? 96 : Math.min(360, Math.round(size * 0.36));
   const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
   const colors = new Float32Array(geometry.attributes.position.count * 3);
   const posAttribute = geometry.attributes.position;
@@ -1070,9 +1072,9 @@ export function generateWorldData({
   // mesh's square silhouette is naturally hidden by atmospheric haze rather
   // than reading as a straight cut. Playable confinement is unchanged —
   // this is purely decorative.
-  const ringOuterHalf = 1100;
+  const ringOuterHalf = fastWorld ? 620 : 1100;
   const ringInnerHalf = size / 2;
-  const ringStep = 5;
+  const ringStep = fastWorld ? 20 : 5;
   const ringRawGeometry = buildBackgroundRingGeometry(ringOuterHalf, ringInnerHalf, ringStep);
   const backgroundRingGeometry = buildTerrainSurfaceGeometry(ringRawGeometry, true, COASTLINE_CLIP_LEVEL);
   ringRawGeometry.dispose();
@@ -1242,7 +1244,7 @@ export type GeneratedWorldData = ReturnType<typeof generateWorldData>;
 export function registerGeneratedWorldRuntime(args: GenerateWorldDataArgs, data: GeneratedWorldData) {
   reseedTerrain(args.worldSeed);
   refreshTerrainPaletteCache();
-  const size = args.devSoloPort ? 1000 : 900;
+  const size = args.fastWorld ? 420 : args.devSoloPort ? 1000 : 900;
   setMeshHalf(size / 2);
 
   const portId = resolveCampaignPortId(args);

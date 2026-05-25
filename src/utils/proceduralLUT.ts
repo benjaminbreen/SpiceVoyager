@@ -222,12 +222,12 @@ export function computeMoodDelta(hour: number, weatherIntensity: number): LUTPar
   const delta: LUTParams = {
     temperature:     0.10 * dusk + 0.05 * dawn - 0.04 * night,
     tint:           -0.02 * dawn,
-    saturation:      1 + 0.05 * noon - 0.06 * night,
-    contrast:        1 + 0.03 * noon,
+    saturation:      1 + 0.05 * noon - 0.09 * night,
+    contrast:        1 + 0.03 * noon + 0.025 * dusk + 0.035 * night,
     shadowWarmth:    0.08 * dusk + 0.04 * dawn,
     highlightWarmth: 0.06 * noon + 0.05 * dusk,
-    shadowLift:      0.02 * night,
-    highlightRoll:   0,
+    shadowLift:     -0.012 * night,
+    highlightRoll:  -0.020 * dusk - 0.015 * night,
   };
   return delta;
 }

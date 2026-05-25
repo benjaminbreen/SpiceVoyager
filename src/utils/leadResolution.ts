@@ -30,14 +30,15 @@ export interface SaleEvent {
 }
 
 /**
- * Starter quest predicate: "Show a profit at a foreign port within sixty days."
- * Resolves on any sale where sell port ≠ acquired port and net is positive.
- * Kept as its own helper rather than a generic predicate because it's a one-off
- * — generalizing it now would be premature.
+ * Starter commission predicate. The opening lead now names a destination; a
+ * profitable sale only auto-resolves it if the sale happens there. The player
+ * can still report through the normal arrival prompt at the target port.
  */
 export function saleResolvesStarterLead(lead: Lead, sale: SaleEvent): boolean {
   if (lead.id !== STARTER_LEAD_ID) return false;
   if (lead.status !== 'active') return false;
+  if (lead.target.port && sale.sellPort !== lead.target.port) return false;
+  if (lead.target.commodity && sale.commodity !== lead.target.commodity) return false;
   return sale.sellPort !== sale.acquiredPort && sale.netProfit > 0;
 }
 

@@ -18,6 +18,7 @@ import { type PalmEntry } from '../utils/flora';
 import { type GenerateWorldDataArgs, type GeneratedWorldData } from '../utils/worldGeneration';
 import { useFloraAssets } from './useFloraAssets';
 import { loadGeneratedWorldData } from '../utils/worldGenerationClient';
+import { getTestModeConfig, recordTestWorldLoadError } from '../test/testMode';
 
 import { ProceduralCity } from './ProceduralCity';
 import { FarmsteadFields } from './FarmsteadFields';
@@ -266,23 +267,25 @@ export function World({ onReady }: { onReady?: () => void }) {
   const devSoloPort = useGameStore((state) => state.devSoloPort);
   const currentWorldPortId = useGameStore((state) => state.currentWorldPortId);
   const waterPaletteId = useGameStore((state) => resolveWaterPaletteId(state));
+  const fastWorld = getTestModeConfig().fastWorld;
   const [worldData, setWorldData] = useState<GeneratedWorldData | null>(null);
 
   useEffect(() => {
-    const args: GenerateWorldDataArgs = { worldSeed, worldSize, devSoloPort, currentWorldPortId, waterPaletteId };
+    const args: GenerateWorldDataArgs = { worldSeed, worldSize, devSoloPort, currentWorldPortId, waterPaletteId, fastWorld };
     let cancelled = false;
     setWorldData(null);
 
     loadGeneratedWorldData(args).then((data) => {
       if (!cancelled) setWorldData(data);
     }).catch((err) => {
+      if (getTestModeConfig().enabled) recordTestWorldLoadError(err);
       console.error('[world-load] failed to generate world data', err);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [currentWorldPortId, devSoloPort, waterPaletteId, worldSeed, worldSize]);
+  }, [currentWorldPortId, devSoloPort, fastWorld, waterPaletteId, worldSeed, worldSize]);
 
   if (!worldData) return null;
   return <WorldContent worldData={worldData} onReady={onReady} />;

@@ -19,6 +19,7 @@ import {
 } from './ascii-ui-kit';
 import { ShipView } from './ShipView';
 import { calculateCargoWeight } from '../utils/cargoWeight';
+import { CREW_KNOWLEDGE_DOMAINS } from '../utils/knowledgeSystem';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ASCII Dashboard — baroque-framed game UI with tabbed panels
@@ -581,6 +582,9 @@ function CrewRow({ member, delay }: {
   const hs = HEALTH_STYLE[health] ?? HEALTH_STYLE.healthy;
   const moraleColor_ = morale > 60 ? CLR.green : morale > 30 ? CLR.yellow : CLR.red;
   const roleColor = ROLE_COLOR[role] ?? CLR.txt;
+  const knowledgeDomain = CREW_KNOWLEDGE_DOMAINS[nationality];
+  const knowledgeGoods = knowledgeDomain ? Array.from(new Set([...knowledgeDomain.masters, ...knowledgeDomain.identifies])) : [];
+  const knowledgeSample = knowledgeGoods.slice(0, 2);
 
   return (
     <motion.div
@@ -619,6 +623,15 @@ function CrewRow({ member, delay }: {
         <span className="shrink-0 opacity-80">
           <FactionFlag nationality={nationality} size={14} />
         </span>
+        {knowledgeSample.length > 0 && (
+          <span
+            className="hidden shrink-0 truncate rounded px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] sm:inline"
+            title={`Knows ${knowledgeGoods.join(', ')}`}
+            style={{ color: CLR.teal, backgroundColor: CLR.teal + '12', border: `1px solid ${CLR.teal}30`, fontFamily: SANS, maxWidth: 170 }}
+          >
+            Knows {knowledgeSample.join(', ')}
+          </span>
+        )}
       </div>
       {/* Role */}
       <span
