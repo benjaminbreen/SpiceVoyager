@@ -42,6 +42,14 @@ import {
   settleSellCommodity,
 } from '../utils/tradeQuotes';
 import { calculateCargoWeight, cargoUnitWeight } from '../utils/cargoWeight';
+import {
+  CLASSROOM_SCENARIOS,
+  createClassroomScenarioProgress,
+  recordTeachingScenarioEvent,
+  type ClassroomScenarioId,
+  type ClassroomScenarioProgress,
+  type TeachingScenarioEvent,
+} from '../utils/teachingScenario';
 import { rollCrewRelationshipEvent, type CrewRelation, type CrewRelationshipStatus } from '../utils/crewRelations';
 import { maybeCreateCrewTroubleEvent, type CrewTroubleChoice, type CrewTroubleEvent } from '../utils/crewTrouble';
 import type { CityFieldKey } from '../utils/cityFieldTypes';
@@ -636,6 +644,9 @@ export interface GameState {
   journalEntries: JournalEntry[];
   dayCount: number;
 
+  // Classroom scenario mode — optional teaching spine layered over sandbox play.
+  classroomScenario: ClassroomScenarioProgress | null;
+
   // Wind
   windDirection: number; // radians wind blows toward; 0 = north, PI/2 = east
   windSpeed: number;     // 0-1 normalized
@@ -741,6 +752,10 @@ export interface GameState {
   removeNotification: (id: string) => void;
   addJournalEntry: (category: JournalCategory, message: string, portName?: string) => void;
   addJournalNote: (entryId: string, text: string) => void;
+  startClassroomScenario: (id?: ClassroomScenarioId, routeId?: string) => void;
+  addClassroomReflection: (text: string) => void;
+  selectClassroomRoute: (routeId: string) => void;
+  markClassroomSourceUsed: (sourceCardId: string) => void;
 
   // Quest leads — see src/types/leads.ts and questplan.md.
   addLead: (lead: Lead) => void;
@@ -797,6 +812,17 @@ function deterministicRewardRoll(id: string): number {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 0xffffffff;
+}
+
+function advanceClassroomScenarioState(
+  progress: ClassroomScenarioProgress | null,
+  event: Omit<TeachingScenarioEvent, 'id'>,
+): { progress: ClassroomScenarioProgress; completedNow: boolean } | null {
+  if (!progress?.active || progress.completed) return null;
+  const definition = CLASSROOM_SCENARIOS[progress.id];
+  const next = recordTeachingScenarioEvent(definition, progress, event);
+  if (!next || next === progress) return null;
+  return { progress: next, completedNow: false };
 }
 
 // Playable factions. Each has a humble starter (the common case) and a grand
@@ -1440,6 +1466,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   shipUpgrades: [],
   journalEntries: [],
   dayCount: 1,
+  classroomScenario: null,
   windDirection: _startingWind.direction,
   windSpeed: _startingWind.speed,
   // Snap initial weather intensity to target so the opening scene doesn't
@@ -2121,6 +2148,97 @@ export const useGameStore = create<GameState>((set, get) => ({
     )
   })),
 
+  startClassroomScenario: (id = 'drugs-trust-trade-1612', routeId?: string) => {
+    const definition = CLASSROOM_SCENARIOS[id];
+    get().startNewGame({ faction: definition.start.faction, portId: definition.start.portId });
+
+    const state = get();
+    const startPort = getWorldPortById(definition.start.portId);
+    const startPortName = startPort?.name ?? definition.start.portId;
+    const startingRoute = routeId && definition.routePathways.some((route) => route.id === routeId)
+      ? routeId
+      : undefined;
+    const knowledgeState = {
+      ...state.knowledgeState,
+      Opium: 0 as KnowledgeLevel,
+      Camphor: 0 as KnowledgeLevel,
+      'Bezoar Stones': 0 as KnowledgeLevel,
+      Cinnamon: Math.min(state.knowledgeState.Cinnamon ?? 0, 1) as KnowledgeLevel,
+      'Black Pepper': 1 as KnowledgeLevel,
+      Tobacco: 1 as KnowledgeLevel,
+    };
+
+    let classroomScenario = createClassroomScenarioProgress(id, 1, startPortName);
+    if (startingRoute) {
+      classroomScenario = {
+        ...classroomScenario,
+        activeRouteId: startingRoute,
+        events: [
+          ...classroomScenario.events,
+          {
+            id: `teaching:1:route:${classroomScenario.events.length}`,
+            type: 'route' as const,
+            day: 1,
+            portName: startPortName,
+            detail: `Selected route pathway ${startingRoute}.`,
+            routeId: startingRoute,
+          },
+        ],
+      };
+    }
+
+    set({
+      gold: definition.start.gold,
+      provisions: definition.start.provisions,
+      leads: [],
+      questToasts: [],
+      knowledgeState,
+      classroomScenario,
+    });
+    get().addNotification(definition.title, 'info', {
+      size: 'grand',
+      tier: 'event',
+      subtitle: 'CLASSROOM SCENARIO',
+    });
+    get().addJournalEntry('encounter', `${definition.title}: ${definition.courseFrame}`, startPortName);
+  },
+
+  addClassroomReflection: (text) => {
+    const clean = text.trim();
+    if (!clean) return;
+    set((state) => state.classroomScenario
+      ? { classroomScenario: { ...state.classroomScenario, reflections: [...state.classroomScenario.reflections, clean].slice(-6) } }
+      : state
+    );
+  },
+
+  selectClassroomRoute: (routeId) => {
+    const state = get();
+    const routeScenario = advanceClassroomScenarioState(state.classroomScenario, {
+      type: 'route',
+      day: state.dayCount,
+      detail: `Selected route pathway ${routeId}.`,
+      routeId,
+    });
+    if (!routeScenario) return;
+    set({ classroomScenario: routeScenario.progress });
+  },
+
+  markClassroomSourceUsed: (sourceCardId) => {
+    const state = get();
+    const sourceScenario = advanceClassroomScenarioState(state.classroomScenario, {
+      type: 'source',
+      day: state.dayCount,
+      detail: `Marked source ${sourceCardId} for the voyage report.`,
+      sourceCardId,
+    });
+    if (!sourceScenario) return;
+    set({ classroomScenario: sourceScenario.progress });
+    if (sourceScenario.completedNow) {
+      get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+    }
+  },
+
   // ── Quest leads ────────────────────────────────────────────────────────────
   // The trunk type lives in src/types/leads.ts; resolution helpers in
   // src/utils/leadResolution.ts. addLead is the silent accept path — sources
@@ -2283,6 +2401,20 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       get().addNotification(`Bought ${quote.amount} ${quote.displayName} for ${quote.total}g`, 'success');
       get().addJournalEntry('commerce', commerceBuyTemplate(commodity, quote.amount, quote.total, port.name), port.name);
+      const buyScenario = advanceClassroomScenarioState(get().classroomScenario, {
+        type: 'buy',
+        day: state.dayCount,
+        portName: port.name,
+        commodity,
+        amount: quote.amount,
+        detail: `Bought ${quote.amount} ${quote.displayName} for ${quote.total}g.`,
+      });
+      if (buyScenario) {
+        set({ classroomScenario: buyScenario.progress });
+        if (buyScenario.completedNow) {
+          get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+        }
+      }
       const faction = PORT_FACTION[port.id];
       if (faction) get().adjustReputation(faction, 2);
       const factor = state.crew.find(c => c.role === 'Factor') ?? state.crew.find(c => c.role === 'Captain');
@@ -2377,6 +2509,20 @@ export const useGameStore = create<GameState>((set, get) => ({
     // Standard sell notification + journal for the honest portion.
     get().addNotification(`Sold ${quote.amount} ${commodity} for ${playerGain}g`, 'success', reservedForPatrons > 0 ? { subtitle: `${reservedForPatrons}g reserved for patrons` } : undefined);
     get().addJournalEntry('commerce', commerceSellTemplate(commodity, quote.amount, playerGain, port.name), port.name);
+    const sellScenario = advanceClassroomScenarioState(get().classroomScenario, {
+      type: 'sell',
+      day: state.dayCount,
+      portName: port.name,
+      commodity,
+      amount: quote.amount,
+      detail: `Sold ${quote.amount} ${commodity} for ${playerGain}g.`,
+    });
+    if (sellScenario) {
+      set({ classroomScenario: sellScenario.progress });
+      if (sellScenario.completedNow) {
+        get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+      }
+    }
 
     // Reveals: one notification + journal entry per mislabeled stack consumed.
     for (const r of settlement.reveals) {
@@ -2394,6 +2540,20 @@ export const useGameStore = create<GameState>((set, get) => ({
           fraudRevealTemplate(stack.commodity, stack.actualCommodity, taken, stack.acquiredPortName, port.name, loss),
           port.name,
         );
+        const fraudScenario = advanceClassroomScenarioState(get().classroomScenario, {
+          type: 'fraud',
+          day: state.dayCount,
+          portName: port.name,
+          commodity: stack.actualCommodity,
+          amount: taken,
+          detail: `${stack.commodity} bought at ${stack.acquiredPortName} proved to be ${stack.actualCommodity}; ${loss}g lost.`,
+        });
+        if (fraudScenario) {
+          set({ classroomScenario: fraudScenario.progress });
+          if (fraudScenario.completedNow) {
+            get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+          }
+        }
       } else {
         get().addNotification(
           `"${stack.commodity}" from ${stack.acquiredPortName} was actually ${stack.actualCommodity} — +${delta}g beyond expectation`,
@@ -2405,6 +2565,20 @@ export const useGameStore = create<GameState>((set, get) => ({
           windfallRevealTemplate(stack.commodity, stack.actualCommodity, taken, stack.acquiredPortName, port.name, delta),
           port.name,
         );
+        const windfallScenario = advanceClassroomScenarioState(get().classroomScenario, {
+          type: 'fraud',
+          day: state.dayCount,
+          portName: port.name,
+          commodity: stack.actualCommodity,
+          amount: taken,
+          detail: `${stack.commodity} bought at ${stack.acquiredPortName} proved to be ${stack.actualCommodity}; ${delta}g beyond expectation.`,
+        });
+        if (windfallScenario) {
+          set({ classroomScenario: windfallScenario.progress });
+          if (windfallScenario.completedNow) {
+            get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+          }
+        }
       }
     }
 
@@ -2779,6 +2953,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       windDirection: start.windDirection,
       windSpeed: start.windSpeed,
       knowledgeState: start.knowledgeState,
+      classroomScenario: null,
       provisions: 30,
       rationingDays: 0,
       dayCount: 1,
@@ -2836,6 +3011,20 @@ export const useGameStore = create<GameState>((set, get) => ({
         `Through ${source}, we identified the mysterious goods as ${commodityName}. ${def?.description ?? ''}`,
         state.activePort?.name,
       );
+      const knowledgeScenario = advanceClassroomScenarioState(get().classroomScenario, {
+        type: 'knowledge',
+        day: state.dayCount,
+        portName: state.activePort?.name,
+        commodity: commodityId as Commodity,
+        detail: `Identified ${commodityName} through ${source}.`,
+        source,
+      });
+      if (knowledgeScenario) {
+        set({ classroomScenario: knowledgeScenario.progress });
+        if (knowledgeScenario.completedNow) {
+          get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+        }
+      }
     } else if (newLevel === 2) {
       get().addNotification(
         `Mastered: ${commodityName}`,
@@ -2851,6 +3040,20 @@ export const useGameStore = create<GameState>((set, get) => ({
         `Our expertise in ${commodityName} is now complete. We know the finest grades, the best buyers, and every trick of adulteration.`,
         state.activePort?.name,
       );
+      const masteryScenario = advanceClassroomScenarioState(get().classroomScenario, {
+        type: 'knowledge',
+        day: state.dayCount,
+        portName: state.activePort?.name,
+        commodity: commodityId as Commodity,
+        detail: `Mastered ${commodityName} through ${source}.`,
+        source,
+      });
+      if (masteryScenario) {
+        set({ classroomScenario: masteryScenario.progress });
+        if (masteryScenario.completedNow) {
+          get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+        }
+      }
     }
   },
   collectCrab: () => {
@@ -2922,6 +3125,18 @@ export const useGameStore = create<GameState>((set, get) => ({
         : `After ${travelDays} days sailing, we have arrived at ${port.name}. The crew is relieved to see land again.`,
       port.name,
     );
+    const travelScenario = advanceClassroomScenarioState(get().classroomScenario, {
+      type: 'travel',
+      day: state.dayCount + travelDays,
+      portName: port.name,
+      detail: `Reached ${port.name} after ${travelDays} days at sea.`,
+    });
+    if (travelScenario) {
+      set({ classroomScenario: travelScenario.progress });
+      if (travelScenario.completedNow) {
+        get().addNotification('Scenario ready for debrief.', 'success', { tier: 'event', subtitle: 'CLASS REPORT' });
+      }
+    }
     if (newHull <= 0) {
       get().triggerGameOver('The ship foundered during the passage and sank before landfall.');
     }

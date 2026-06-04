@@ -10,6 +10,7 @@ import { sfxClick, sfxHover } from '../audio/SoundEffects';
 import { audioManager } from '../audio/AudioManager';
 import { ambientEngine } from '../audio/AmbientEngine';
 import { AudioMuteButton } from './AudioMuteButton';
+import { CLASSROOM_SCENARIOS } from '../utils/teachingScenario';
 import {
   PORT_DESCRIPTIONS,
   PORT_LABELS,
@@ -43,9 +44,12 @@ interface Props {
   gold: number;
   selectedFactionKey: FactionKey;
   selectedStartPortId: string;
+  selectedClassRouteId?: string | null;
   onCycleFaction: () => void;
   onCycleStartPort: () => void;
+  onCycleClassRoute?: () => void;
   onStart: () => void;
+  onStartClassRoute?: (routeId: string) => void;
 }
 
 // ─── fonts ────────────────────────────────────────────────────────────────────
@@ -71,6 +75,14 @@ const BODY_FONT   = '"Manrope", "Inter", "DM Sans", system-ui, sans-serif';
 // Card labels — elegant serif, sentence-case ("England", "Random", "Standard").
 const CARD_LABEL_FONT = '"Cormorant Garamond", "EB Garamond", Georgia, serif';
 const MONO        = '"SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace';
+
+const CLASS_ROUTE_LABELS: Record<string, { label: string; description: string; icon: string }> = {
+  'red-sea-coffee': {
+    label: 'Classroom Mode',
+    description: 'Goa to Surat to Mocha. A guided route about drugs, trust, source reading, and trade evidence.',
+    icon: 'C',
+  },
+};
 
 type IntroProgressRef = React.MutableRefObject<number>;
 
@@ -3449,9 +3461,12 @@ export function ClaudeSplashGlobe(props: Props) {
     loadingProgress,
     selectedFactionKey,
     selectedStartPortId,
+    selectedClassRouteId,
     onCycleFaction,
     onCycleStartPort,
+    onCycleClassRoute,
     onStart,
+    onStartClassRoute,
   } = props;
   const { isMobile } = useIsMobile();
 
@@ -3486,6 +3501,10 @@ export function ClaudeSplashGlobe(props: Props) {
   const cycleDiff    = () => setDiffIdx((i) => (i + 1) % DIFFICULTIES.length);
   const faction = STARTUP_FACTIONS.find((entry) => entry.key === selectedFactionKey) ?? STARTUP_FACTIONS[0];
   const difficulty = DIFFICULTIES[diffIdx];
+  const classRoute = selectedClassRouteId
+    ? CLASSROOM_SCENARIOS['drugs-trust-trade-1612'].routePathways.find((route) => route.id === selectedClassRouteId)
+    : null;
+  const classChoice = classRoute ? CLASS_ROUTE_LABELS[classRoute.id] : null;
 
   const portOptions = useMemo(() => portsForFaction(faction.key), [faction.key]);
   const startPortId = portOptions.includes(selectedStartPortId)
@@ -3509,7 +3528,8 @@ export function ClaudeSplashGlobe(props: Props) {
     // transitionToOverworld() (called later from UI.tsx after the commission
     // modal closes) will fade both tracks out and start the overworld rotation.
     audioManager.playSplash();
-    onStart();
+    if (selectedClassRouteId && onStartClassRoute) onStartClassRoute(selectedClassRouteId);
+    else onStart();
   };
   const keys = useGlobeControls(handleEnter);
 
@@ -3793,6 +3813,15 @@ export function ClaudeSplashGlobe(props: Props) {
               compact={isMobile}
               onClick={cycleDiff}
             />
+            <ChoiceCard
+              caption="Voyage"
+              label={classChoice?.label ?? 'Free Voyage'}
+              iconText={classChoice?.icon ?? '∞'}
+              description={classChoice?.description ?? 'Open-ended trading, travel, hunting, and port exploration without a class route.'}
+              hint="Click to cycle"
+              compact={isMobile}
+              onClick={onCycleClassRoute}
+            />
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 8 }}
@@ -3804,6 +3833,7 @@ export function ClaudeSplashGlobe(props: Props) {
             loadingMessage={loadingMessage}
             loadingProgress={loadingProgress}
             startPortLabel={startPortLabel}
+            readyLabel={classRoute ? `Begin ${classChoice?.label ?? classRoute.title}` : undefined}
             compact={isMobile}
             onClick={handleEnter}
           />
@@ -3888,6 +3918,7 @@ function BeginButton({
   loadingMessage,
   loadingProgress,
   startPortLabel,
+  readyLabel: readyLabelOverride,
   compact,
   onClick,
 }: {
@@ -3895,12 +3926,13 @@ function BeginButton({
   loadingMessage: string;
   loadingProgress: number;
   startPortLabel: string;
+  readyLabel?: string;
   compact?: boolean;
   onClick: () => void;
 }) {
   const [hover, setHover] = useState(false);
   const pct = Math.max(0, Math.min(1, loadingProgress > 1 ? loadingProgress / 100 : loadingProgress));
-  const readyLabel = compact ? 'Set Sail' : `Set Sail from ${startPortLabel}`;
+  const readyLabel = readyLabelOverride ?? (compact ? 'Set Sail' : `Set Sail from ${startPortLabel}`);
   const showKeyboardHint = ready && !compact && readyLabel.length <= 18;
   const labelLetterSpacing = ready
     ? compact ? '0.16em' : readyLabel.length > 18 ? '0.15em' : '0.2em'

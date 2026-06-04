@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore, WEAPON_DEFS, PORT_FACTION, type Nationality, type CrewRole, type CrewMember, type CrewQuality, type Humours } from '../store/gameStore';
 import type { CrewRelation, CrewRelationshipStatus } from '../utils/crewRelations';
@@ -18,7 +18,7 @@ import {
   BaroqueBorder,
 } from './ascii-ui-kit';
 import { ShipView } from './ShipView';
-import { calculateCargoWeight } from '../utils/cargoWeight';
+import { calculateCargoWeight, cargoUnitWeight } from '../utils/cargoWeight';
 import { CREW_KNOWLEDGE_DOMAINS } from '../utils/knowledgeSystem';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3717,7 +3717,16 @@ function ShipStatRow({ label, value, pct, color }: { label: string; value: strin
 // CARGO TAB
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { ALL_COMMODITIES_FULL, ALL_COMMODITIES, COMMODITY_DEFS, TIER_LABELS, type Commodity, type CommodityTier } from '../utils/commodities';
+import {
+  ALL_COMMODITIES_FULL,
+  COMMODITIES_BY_GROUP,
+  COMMODITY_DEFS,
+  COMMODITY_GROUP_LABELS,
+  COMMODITY_GROUP_ORDER,
+  TIER_LABELS,
+  getCommodityGroup,
+  type Commodity,
+} from '../utils/commodities';
 import { COMMODITY_HISTORICAL_NOTES } from '../utils/commodityHistoricalNotes';
 
 // Derive colors and icons from the central commodity definitions
@@ -3730,7 +3739,7 @@ const COMMODITY_ICONS: Record<string, string> = Object.fromEntries(
 
 function CargoTab({ initialCommodity }: { initialCommodity?: string }) {
   const [selectedCommodity, setSelectedCommodity] = useState<Commodity | null>(
-    (initialCommodity && ALL_COMMODITIES.includes(initialCommodity as Commodity)) ? (initialCommodity as Commodity) : null
+    (initialCommodity && ALL_COMMODITIES_FULL.includes(initialCommodity as Commodity)) ? (initialCommodity as Commodity) : null
   );
   const cargo = useGameStore(s => s.cargo);
   const ports = useGameStore(s => s.ports);
@@ -3747,7 +3756,7 @@ function CargoTab({ initialCommodity }: { initialCommodity?: string }) {
   }, null);
 
   // Build list of held commodities for prev/next navigation
-  const heldCommodities = ALL_COMMODITIES.filter(c => (cargo[c as keyof typeof cargo] ?? 0) > 0);
+  const heldCommodities = ALL_COMMODITIES_FULL.filter(c => (cargo[c as keyof typeof cargo] ?? 0) > 0);
 
   if (selectedCommodity) {
     const currentIndex = heldCommodities.indexOf(selectedCommodity);
@@ -3784,12 +3793,20 @@ function CargoManifest({ onSelect, nearPort }: {
   const currentCargo = calculateCargoWeight(cargo);
   const freeCargo = stats.cargoCapacity - currentCargo;
   const usedPct = Math.round((currentCargo / stats.cargoCapacity) * 100);
-  const isEmpty = currentCargo === 0;
   const dailyConsumption = Math.max(1, Math.ceil(crew.length * 0.5));
   const daysRemaining = dailyConsumption > 0 ? Math.floor(provisions / dailyConsumption) : 999;
+  const cargoGroups = useMemo(() => (
+    COMMODITY_GROUP_ORDER
+      .map(group => ({
+        group,
+        commodities: COMMODITIES_BY_GROUP[group].filter(c => (cargo[c as keyof typeof cargo] ?? 0) > 0),
+      }))
+      .filter(({ commodities }) => commodities.length > 0)
+  ), [cargo]);
   const totalValue = nearPort
     ? ALL_COMMODITIES_FULL.reduce((sum, c) => sum + (cargo[c as keyof typeof cargo] ?? 0) * Math.floor((nearPort.prices[c as keyof typeof nearPort.prices] ?? 0) * 0.8), 0)
     : null;
+  const isEmpty = cargoGroups.length === 0;
 
   return (
     <motion.div
@@ -3843,7 +3860,8 @@ function CargoManifest({ onSelect, nearPort }: {
             {ALL_COMMODITIES_FULL.map(c => {
               const qty = cargo[c as keyof typeof cargo] ?? 0;
               if (qty === 0) return null;
-              const pct = (qty / stats.cargoCapacity) * 100;
+              const pct = (qty * cargoUnitWeight(c) / stats.cargoCapacity) * 100;
+              if (pct <= 0) return null;
               return (
                 <motion.div
                   key={c}
@@ -3860,9 +3878,8 @@ function CargoManifest({ onSelect, nearPort }: {
 
           {/* Legend */}
           <div className="flex items-center gap-3 mt-2 flex-wrap">
-            {ALL_COMMODITIES_FULL.map(c => {
+            {cargoGroups.flatMap(({ commodities }) => commodities).map(c => {
               const qty = cargo[c as keyof typeof cargo] ?? 0;
-              if (qty === 0) return null;
               return (
                 <div key={c} className="flex items-center gap-1">
                   <span className="w-[8px] h-[8px] rounded-sm" style={{ backgroundColor: COMMODITY_COLORS[c] }} />
@@ -3907,75 +3924,82 @@ function CargoManifest({ onSelect, nearPort }: {
         <div className="h-[1px]" style={{ background: `linear-gradient(90deg, transparent, ${CLR.rule}60, transparent)` }} />
 
         {/* Commodity rows */}
-        {ALL_COMMODITIES_FULL.map((c, i) => {
-          const qty = cargo[c as keyof typeof cargo] ?? 0;
-          const pct = stats.cargoCapacity > 0 ? Math.round((qty / stats.cargoCapacity) * 100) : 0;
-          const color = COMMODITY_COLORS[c];
-          const icon = COMMODITY_ICONS[c];
-          const sellPrice = nearPort ? Math.floor((nearPort.prices[c as keyof typeof nearPort.prices] ?? 0) * 0.8) : null;
-          const lineValue = sellPrice !== null && qty > 0 ? qty * sellPrice : null;
-          const isClickable = qty > 0;
+        {cargoGroups.map(({ group, commodities }, groupIndex) => (
+          <div key={group} className="mt-2 first:mt-0">
+            <div className="px-3 py-2 text-[10px] tracking-[0.14em] uppercase" style={{ color: CLR.dimGold, fontFamily: SANS, fontWeight: 600 }}>
+              {COMMODITY_GROUP_LABELS[group]}
+            </div>
+            {commodities.map((c, i) => {
+              const qty = cargo[c as keyof typeof cargo] ?? 0;
+              const heldWeight = qty * cargoUnitWeight(c);
+              const pct = stats.cargoCapacity > 0 ? Math.round((heldWeight / stats.cargoCapacity) * 100) : 0;
+              const color = COMMODITY_COLORS[c];
+              const icon = COMMODITY_ICONS[c];
+              const sellPrice = nearPort ? Math.floor((nearPort.prices[c as keyof typeof nearPort.prices] ?? 0) * 0.8) : null;
+              const lineValue = sellPrice !== null && qty > 0 ? qty * sellPrice : null;
+              const delayIndex = groupIndex * 8 + i;
 
-          return (
-            <motion.div
-              key={c}
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.25, delay: 0.22 + i * 0.04 }}
-              className={`flex items-center gap-2 px-3 py-2.5 border-b transition-colors ${isClickable ? 'cursor-pointer hover:bg-white/[0.03]' : ''}`}
-              style={{
-                borderColor: CLR.rule + '20',
-                opacity: qty > 0 ? 1 : 0.35,
-              }}
-              onClick={isClickable ? () => onSelect(c) : undefined}
-            >
-              {/* Icon + name */}
-              <span className="text-[13px] w-[18px] text-center" style={{ color, fontFamily: MONO }}>{icon}</span>
-              <span className="text-[13px] flex-1" style={{ color: qty > 0 ? CLR.bright : CLR.dim, fontFamily: SANS }}>
-                {c}
-                {sellPrice !== null && qty > 0 && (
-                  <span className="text-[10px] ml-1.5" style={{ color: CLR.dim }}>
-                    @{sellPrice}g
-                  </span>
-                )}
-              </span>
-
-              {/* Mini bar */}
-              <div className="w-[100px] hidden md:flex items-center gap-1.5">
-                <div className="flex-1 h-[5px] rounded-full overflow-hidden" style={{ backgroundColor: CLR.rule + '40' }}>
-                  <motion.div
-                    className="h-full rounded-full"
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ duration: 0.5, delay: 0.3 + i * 0.04 }}
-                    style={{ backgroundColor: color, boxShadow: qty > 0 ? `0 0 4px ${color}30` : 'none' }}
-                  />
-                </div>
-                <span className="text-[9px] tabular-nums w-[24px] text-right" style={{ color: CLR.dim, fontFamily: MONO }}>
-                  {pct}%
-                </span>
-              </div>
-
-              {/* Quantity */}
-              <span
-                className="text-[14px] tabular-nums w-[44px] text-right"
-                style={{ color: qty > 0 ? CLR.bright : CLR.dim, fontFamily: MONO }}
-              >
-                {qty}
-              </span>
-
-              {/* Sell value at port */}
-              {nearPort && (
-                <span
-                  className="text-[12px] tabular-nums w-[60px] text-right"
-                  style={{ color: lineValue ? CLR.gold : CLR.rule, fontFamily: MONO }}
+              return (
+                <motion.div
+                  key={c}
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.25, delay: 0.22 + delayIndex * 0.04 }}
+                  className="flex cursor-pointer items-center gap-2 border-b px-3 py-2.5 transition-colors hover:bg-white/[0.03]"
+                  style={{
+                    borderColor: CLR.rule + '20',
+                  }}
+                  onClick={() => onSelect(c)}
                 >
-                  {lineValue ? `${lineValue}g` : '\u2014'}
-                </span>
-              )}
-            </motion.div>
-          );
-        })}
+                  {/* Icon + name */}
+                  <span className="text-[13px] w-[18px] text-center" style={{ color, fontFamily: MONO }}>{icon}</span>
+                  <span className="text-[13px] flex-1" style={{ color: CLR.bright, fontFamily: SANS }}>
+                    {c}
+                    {sellPrice !== null && qty > 0 && (
+                      <span className="text-[10px] ml-1.5" style={{ color: CLR.dim }}>
+                        @{sellPrice}g
+                      </span>
+                    )}
+                  </span>
+
+                  {/* Mini bar */}
+                  <div className="w-[100px] hidden md:flex items-center gap-1.5">
+                    <div className="flex-1 h-[5px] rounded-full overflow-hidden" style={{ backgroundColor: CLR.rule + '40' }}>
+                      <motion.div
+                        className="h-full rounded-full"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.5, delay: 0.3 + delayIndex * 0.04 }}
+                        style={{ backgroundColor: color, boxShadow: heldWeight > 0 ? `0 0 4px ${color}30` : 'none' }}
+                      />
+                    </div>
+                    <span className="text-[9px] tabular-nums w-[24px] text-right" style={{ color: CLR.dim, fontFamily: MONO }}>
+                      {pct}%
+                    </span>
+                  </div>
+
+                  {/* Quantity */}
+                  <span
+                    className="text-[14px] tabular-nums w-[44px] text-right"
+                    style={{ color: CLR.bright, fontFamily: MONO }}
+                  >
+                    {qty}
+                  </span>
+
+                  {/* Sell value at port */}
+                  {nearPort && (
+                    <span
+                      className="text-[12px] tabular-nums w-[60px] text-right"
+                      style={{ color: lineValue ? CLR.gold : CLR.rule, fontFamily: MONO }}
+                    >
+                      {lineValue ? `${lineValue}g` : '\u2014'}
+                    </span>
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
+        ))}
 
         {/* Total value row */}
         {nearPort && totalValue !== null && totalValue > 0 && (
@@ -4095,10 +4119,12 @@ function CargoDetailView({ commodity, onBack, onPrev, onNext, nearPort }: {
 
   const def = COMMODITY_DEFS[commodity];
   const qty = cargo[commodity as keyof typeof cargo] ?? 0;
-  const totalWeight = qty * def.weight;
+  const unitWeight = cargoUnitWeight(commodity);
+  const totalWeight = qty * unitWeight;
   const holdPct = stats.cargoCapacity > 0 ? Math.round((totalWeight / stats.cargoCapacity) * 100) : 0;
   const color = def.color;
   const tierLabel = TIER_LABELS[def.tier];
+  const groupLabel = COMMODITY_GROUP_LABELS[getCommodityGroup(commodity)];
   const historicalNote = COMMODITY_HISTORICAL_NOTES[commodity];
 
   // Gather known prices across ports
@@ -4209,8 +4235,9 @@ function CargoDetailView({ commodity, onBack, onPrev, onNext, nearPort }: {
 
         {/* Tier + category line */}
         <p className="text-[12px] mt-0 tracking-[0.08em]" style={{ color: CLR.dim, fontFamily: SANS }}>
-          Tier {def.tier} &middot; {tierLabel}
-          {def.weight > 1 && <> &middot; Weight: {def.weight} units</>}
+          {groupLabel} &middot; Tier {def.tier} &middot; {tierLabel}
+          {unitWeight > 1 && <> &middot; Weight: {unitWeight} units</>}
+          {unitWeight === 0 && <> &middot; Magazine cargo</>}
         </p>
 
         {/* Description */}

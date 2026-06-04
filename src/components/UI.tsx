@@ -66,6 +66,7 @@ const BuildingDetailModal = lazy(() => import('./BuildingDetailModal').then((mod
 const ASCIIDashboard = lazy(() => import('./ASCIIDashboard').then((module) => ({ default: module.ASCIIDashboard })));
 const LearnPanel = lazy(() => import('./LearnPanel').then((module) => ({ default: module.LearnPanel })));
 const JournalPanel = lazy(() => import('./Journal').then((module) => ({ default: module.JournalPanel })));
+const TeachingScenarioPanel = lazy(() => import('./TeachingScenarioPanel').then((module) => ({ default: module.TeachingScenarioPanel })));
 const SettingsModalV2 = lazy(() => import('./SettingsModalV2').then((module) => ({ default: module.SettingsModalV2 })));
 const LocalMap = lazy(() => import('./LocalMap').then((module) => ({ default: module.LocalMap })));
 const WorldMapModal = lazy(() => import('./WorldMapModal').then((module) => ({ default: module.WorldMapModal })));
@@ -99,6 +100,11 @@ type StartupSelection = {
   factionKey: FactionKey;
   portId: string;
 };
+
+const CLASS_ROUTE_START_OPTIONS = [
+  null,
+  'red-sea-coffee',
+] as const;
 
 // Splash variant: Claude is the default. Pass ?splash=legacy in the URL to
 // fall back to the original Opening overlay for comparison/testing.
@@ -1249,6 +1255,7 @@ export function UI({ startupSceneReady }: UIProps) {
   const currentWorldPortId = useGameStore((state) => state.currentWorldPortId);
   const voyageBegun = useGameStore((state) => state.voyageBegun);
   const startNewGame = useGameStore((state) => state.startNewGame);
+  const startClassroomScenario = useGameStore((state) => state.startClassroomScenario);
   const combatHudTone = combatMode
     ? playerMode === 'ship'
       ? {
@@ -1354,6 +1361,7 @@ export function UI({ startupSceneReady }: UIProps) {
   const timeScale = useGameStore(s => s.timeScale);
   const setTimeScale = useGameStore(s => s.setTimeScale);
   const [showLearn, setShowLearn] = useState(false);
+  const [showTeaching, setShowTeaching] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
   const [lastSeenJournalCount, setLastSeenJournalCount] = useState(journalEntries.length);
   const [showQuests, setShowQuests] = useState(false);
@@ -1390,6 +1398,7 @@ export function UI({ startupSceneReady }: UIProps) {
       portId: portsForFaction(factionKey)[0] ?? 'goa',
     };
   });
+  const [selectedClassRouteId, setSelectedClassRouteId] = useState<typeof CLASS_ROUTE_START_OPTIONS[number]>(null);
   const selectedFactionKey = startupSelection.factionKey;
   const selectedStartPortId = startupSelection.portId;
   const selectedStartPortLabel = PORT_LABELS[selectedStartPortId] ?? selectedStartPortId;
@@ -1595,6 +1604,12 @@ export function UI({ startupSceneReady }: UIProps) {
       };
     });
   }, []);
+  const cycleClassRoute = useCallback(() => {
+    setSelectedClassRouteId((current) => {
+      const idx = CLASS_ROUTE_START_OPTIONS.indexOf(current);
+      return CLASS_ROUTE_START_OPTIONS[(idx + 1) % CLASS_ROUTE_START_OPTIONS.length] ?? null;
+    });
+  }, []);
   const closeOpeningOverlay = useCallback(() => {
     if (splashComplete) {
       const selectedNationality = getStartupNationality(selectedFactionKey, selectedStartPortId);
@@ -1607,6 +1622,15 @@ export function UI({ startupSceneReady }: UIProps) {
       setShowVoyageCurtain(true);
     }
   }, [selectedFactionKey, selectedStartPortId, setPaused, splashComplete, setVoyageBegun, startNewGame]);
+  const closeOpeningOverlayForClassRoute = useCallback((routeId: string) => {
+    if (!splashComplete) return;
+    sfxSail();
+    startClassroomScenario('drugs-trust-trade-1612', routeId);
+    setPaused(true);
+    setShowInstructions(false);
+    setVoyageBegun();
+    setShowVoyageCurtain(true);
+  }, [setPaused, splashComplete, setVoyageBegun, startClassroomScenario]);
 
   const closeCommission = useCallback(() => {
     // Begin fade to black with the commission still visible underneath.
@@ -1943,6 +1967,7 @@ export function UI({ startupSceneReady }: UIProps) {
         if (showOverlayMenu) { sfxClose(); setShowOverlayMenu(false); }
         else if (hailNpc) { sfxClose(); closeHail(); }
         else if (showLearn) { sfxClose(); setShowLearn(false); }
+        else if (showTeaching) { sfxClose(); setShowTeaching(false); }
         else if (showHelp) { sfxClose(); setShowHelp(false); }
         else if (showDashboard) { sfxClose(); setShowDashboard(false); }
         else if (showLocalMap) { sfxClose(); setShowLocalMap(false); }
@@ -1956,7 +1981,7 @@ export function UI({ startupSceneReady }: UIProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showOverlayMenu, showLocalMap, showWorldMap, showLearn, showHelp, showDashboard, activePort, setActivePort, hailNpc, closeHail]);
+  }, [showOverlayMenu, showLocalMap, showWorldMap, showLearn, showTeaching, showHelp, showDashboard, activePort, setActivePort, hailNpc, closeHail]);
 
   useEffect(() => {
     if (!showOverlayMenu) return;
@@ -3102,6 +3127,20 @@ export function UI({ startupSceneReady }: UIProps) {
         </Suspense>
       )}
 
+      {showTeaching && (
+        <Suspense fallback={null}>
+          <TeachingScenarioPanel
+            open={showTeaching}
+            onClose={() => setShowTeaching(false)}
+            onOpenWorldMap={() => {
+              setShowTeaching(false);
+              setShowWorldMap(true);
+            }}
+            dockOffset={!isMobile && (showJournal || showQuests)}
+          />
+        </Suspense>
+      )}
+
       {/* Quests Panel — slide-out, sister to Journal. Renders above the
           Quests button. */}
       <QuestsPanel
@@ -3177,6 +3216,25 @@ export function UI({ startupSceneReady }: UIProps) {
             active={showQuests}
             onClick={() => { sfxClick(); setShowQuests(!showQuests); }}
           />
+
+          <button
+            onClick={() => { sfxClick(); setShowTeaching(!showTeaching); }}
+            aria-pressed={showTeaching}
+            className={`group relative w-11 h-11 rounded-full flex items-center justify-center
+              bg-[#1a1e2e] border-2
+              shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),inset_0_-1px_2px_rgba(255,255,255,0.05),0_2px_8px_rgba(0,0,0,0.6)]
+              transition-all active:scale-95
+              ${showTeaching
+                ? 'border-cyan-400/60 text-cyan-300 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),inset_0_-1px_2px_rgba(255,255,255,0.05),0_0_12px_rgba(34,211,238,0.25)]'
+                : 'border-[#344a55]/70 text-[#6f929c] hover:text-cyan-300 hover:border-[#4b7180]/80'
+              }`}
+            title="Class scenario"
+          >
+            <GraduationCap size={15} />
+            <span className="absolute -top-8 left-1/2 -translate-x-1/2 px-2 py-0.5 bg-[#0b1120] border border-slate-700/50 rounded text-[9px] tracking-[0.12em] uppercase text-slate-400 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+              Class
+            </span>
+          </button>
         </div>
       )}
 
@@ -3204,6 +3262,7 @@ export function UI({ startupSceneReady }: UIProps) {
             >
               <div className="flex items-center gap-3">
                 <ActionBarButton icon={<GraduationCap size={13} />} label="Learn" accentColor="#60a5fa" glowColor="96,165,250" onClick={() => { setShowLearn(true); setShowOverflowMenu(false); }} />
+                <ActionBarButton icon={<Scroll size={13} />} label="Class" accentColor="#22d3ee" glowColor="34,211,238" onClick={() => { setShowTeaching(true); setShowOverflowMenu(false); }} />
                 <ActionBarButton icon={<HelpCircle size={13} />} label="Help" accentColor="#a78bfa" glowColor="167,139,250" onClick={() => { setShowHelp(true); setShowOverflowMenu(false); }} />
                 <ViewModeButton />
                 <ActionBarButton icon={<BookOpen size={13} />} label={newJournalCount > 0 && !showJournal ? `Journal ${Math.min(newJournalCount, 9)}` : 'Journal'} accentColor="#f59e0b" glowColor="245,158,11" nudgeTarget="journal" onClick={() => { sfxClick(); dismissNudge('open-journal'); setShowJournal(prev => !prev); setShowOverflowMenu(false); }} />
@@ -3323,9 +3382,12 @@ export function UI({ startupSceneReady }: UIProps) {
                 gold={gold}
                 selectedFactionKey={selectedFactionKey}
                 selectedStartPortId={selectedStartPortId}
+                selectedClassRouteId={selectedClassRouteId}
                 onCycleFaction={cycleStartupFaction}
                 onCycleStartPort={cycleStartupPort}
+                onCycleClassRoute={cycleClassRoute}
                 onStart={closeOpeningOverlay}
+                onStartClassRoute={closeOpeningOverlayForClassRoute}
               />
             ) : (
               <Opening

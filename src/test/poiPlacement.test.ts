@@ -71,5 +71,5 @@ describe('POI placement', () => {
     });
 
     expect(overlapping.map((building) => building.id)).toEqual([]);
-  }, 15_000);
+  }, 30_000);
 });

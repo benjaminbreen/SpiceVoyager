@@ -30,6 +30,13 @@ import { useIsMobile } from '../utils/useIsMobile';
 import { startArrivalCinematic } from '../utils/arrivalCinematicState';
 import { preloadGeneratedWorldData, loadGeneratedWorldData } from '../utils/worldGenerationClient';
 import { resolveWaterPaletteId } from '../utils/waterPalettes';
+import { PORT_CLASSIFICATION_LABELS, getPortClassification } from '../utils/portClassification';
+import {
+  CLASSROOM_SCENARIOS,
+  activeTeachingRoute,
+  nextTeachingRoutePortId,
+  teachingRoutePortNames,
+} from '../utils/teachingScenario';
 
 interface WorldMapModalProps {
   onClose: () => void;
@@ -47,6 +54,9 @@ const COLORS = {
   seaLane:      'rgba(255,255,255,0.06)',
   seaLaneCharted: 'rgba(190,214,225,0.28)',
   seaLaneSel:   'rgba(226,200,122,0.55)',  // brass dashes
+  teachingRoute: 'rgba(45,212,191,0.62)',
+  teachingRouteSoft: 'rgba(45,212,191,0.22)',
+  teachingNext: '#5eead4',
   portPlayer:   '#94a8c4',           // silvered teal — distinct from brass
   portSelected: '#e2c87a',           // brass
   portReach:    '#c9a25a',
@@ -153,6 +163,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
   const weather = useGameStore(s => s.weather);
   const windSpeed = useGameStore(s => s.windSpeed);
   const chartedRoutes = useGameStore(s => s.chartedRoutes);
+  const classroomScenario = useGameStore(s => s.classroomScenario);
   const worldSeed = useGameStore(s => s.worldSeed);
   const worldSize = useGameStore(s => s.worldSize);
   const devSoloPort = useGameStore(s => s.devSoloPort);
@@ -163,6 +174,32 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
   const playerRegion = getPortRegion(nearestPortId);
   const reachablePortIds = useMemo(() => getReachableWorldPortIds(nearestPortId), [nearestPortId]);
   const seaLaneEdges = useMemo(() => getAllSeaLaneEdges(), []);
+  const activeClassroomRoute = useMemo(
+    () => classroomScenario ? activeTeachingRoute(CLASSROOM_SCENARIOS[classroomScenario.id], classroomScenario) : null,
+    [classroomScenario],
+  );
+  const activeClassroomRoutePortNames = useMemo(
+    () => activeClassroomRoute ? teachingRoutePortNames(activeClassroomRoute) : [],
+    [activeClassroomRoute],
+  );
+  const nextClassroomRoutePortId = useMemo(
+    () => activeClassroomRoute
+      ? nextTeachingRoutePortId(activeClassroomRoute, nearestPortId, classroomScenario?.visitedPorts ?? [])
+      : null,
+    [activeClassroomRoute, classroomScenario?.visitedPorts, nearestPortId],
+  );
+  const classroomRoutePortIds = useMemo(
+    () => new Set(activeClassroomRoute?.routePortIds ?? []),
+    [activeClassroomRoute],
+  );
+  const classroomRouteEdges = useMemo(() => {
+    if (!activeClassroomRoute) return [] as Array<[string, string]>;
+    const edges: Array<[string, string]> = [];
+    for (let i = 0; i < activeClassroomRoute.routePortIds.length - 1; i++) {
+      edges.push([activeClassroomRoute.routePortIds[i], activeClassroomRoute.routePortIds[i + 1]]);
+    }
+    return edges;
+  }, [activeClassroomRoute]);
 
   const [passageModal, setPassageModal] = useState<PassageModalState | null>(null);
 
@@ -292,6 +329,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
     defs.append('style').text(`
       @keyframes dash-march { to { stroke-dashoffset: -20; } }
       .route-selected { animation: dash-march 1.5s linear infinite; }
+      .route-teaching { animation: dash-march 2.4s linear infinite; }
       @keyframes pulse-glow { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.75; } }
       .port-glow { animation: pulse-glow 2s ease-in-out infinite; }
       .port-player-ring { animation: dash-march 8s linear infinite; }
@@ -468,6 +506,20 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
         .attr('pointer-events', 'none');
     }
 
+    for (const [fromId, toId] of classroomRouteEdges) {
+      const path = buildProjectedSeaLane(fromId, toId);
+      if (!path) continue;
+      seaLaneGroup.append('path')
+        .attr('class', 'route-teaching sea-lane')
+        .attr('d', path.pathD)
+        .attr('fill', 'none')
+        .attr('stroke', COLORS.teachingRoute)
+        .attr('stroke-width', 1.55)
+        .attr('stroke-linecap', 'round')
+        .attr('stroke-dasharray', '8,5')
+        .attr('pointer-events', 'none');
+    }
+
     const selectedEdge = (selectedPort && selectedPort !== nearestPortId)
       ? seaLaneEdges.find(([a, b]) =>
           (a === nearestPortId && b === selectedPort) ||
@@ -525,6 +577,8 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
       const isSelected = selectedPort === port.id;
       const isPlayer = port.id === nearestPortId;
       const isReachable = reachablePortIds.includes(port.id);
+      const isClassRoute = classroomRoutePortIds.has(port.id);
+      const isClassNext = port.id === nextClassroomRoutePortId;
       const isInteractive = devMode || isPlayer || isReachable;
 
       const portG = portGroup.append('g')
@@ -558,8 +612,21 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
           .attr('stroke-dasharray', '3,3');
       }
 
+      if (isClassRoute && !isPlayer) {
+        portG.append('circle')
+          .attr('class', 'port-glow')
+          .attr('cx', projected[0]).attr('cy', projected[1])
+          .attr('r', isClassNext ? 11 : 8)
+          .attr('fill', 'none')
+          .attr('stroke', isClassNext ? COLORS.teachingNext : COLORS.teachingRouteSoft)
+          .attr('stroke-width', isClassNext ? 2 : 1.2)
+          .attr('stroke-dasharray', isClassNext ? '4,2' : '2,3');
+      }
+
       const dotColor = isPlayer ? COLORS.portPlayer
         : isSelected ? COLORS.portSelected
+        : isClassNext ? COLORS.teachingNext
+        : isClassRoute ? COLORS.teachingRoute
         : (isReachable || devMode) ? COLORS.portReach
         : COLORS.portIdle;
       const strokeColor = isInteractive ? 'rgba(255,240,200,0.55)' : 'rgba(255,255,255,0.12)';
@@ -887,7 +954,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
       .scale(regionTransform.k * initialZoomOut);
     svg.call(zoom.transform, initialTransform);
 
-  }, [topoData, worldPorts, reachablePortIds, selectedPort, nearestPortId, playerRegion, seaLaneEdges, chartedRoutes, getBaseProjection, getRegionTransform, devMode, isMobile]);
+  }, [topoData, worldPorts, reachablePortIds, selectedPort, nearestPortId, playerRegion, seaLaneEdges, chartedRoutes, classroomRouteEdges, classroomRoutePortIds, nextClassroomRoutePortId, getBaseProjection, getRegionTransform, devMode, isMobile]);
 
   const handleSetSail = () => {
     if (!selectedPort) return;
@@ -960,6 +1027,8 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
   const portGroups = useMemo(() => groupPortsByRegion(worldPorts, playerRegion), [worldPorts, playerRegion]);
   const previewIncidentChance = voyagePreview ? voyageIncidentChance(voyagePreview, provisions, hullRatio) : 0;
   const previewCrewEffect = voyagePreview?.roleEffects[0] ?? null;
+  const nextClassroomRoutePort = getWorldPortById(nextClassroomRoutePortId);
+  const nextClassroomRouteReachable = Boolean(nextClassroomRoutePortId && reachablePortIds.includes(nextClassroomRoutePortId));
 
   const toggleRegion = (region: WorldRegion) => {
     setExpandedRegions(prev => {
@@ -1079,6 +1148,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                 if (!port) return null;
                 const isReachable = devMode || reachablePortIds.includes(hoveredPort);
                 const travel = isReachable ? estimateSeaTravel(nearestPortId, hoveredPort) : null;
+                const classification = PORT_CLASSIFICATION_LABELS[getPortClassification(port.id)];
                 return (
                   <motion.div
                     key={hoveredPort}
@@ -1099,7 +1169,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                       {port.name}
                     </div>
                     <div className="text-slate-400/80 text-[10px] tracking-wide">
-                      {port.scale} · {port.culture}
+                      {classification} · {port.scale} · {port.culture}
                     </div>
                     {travel && (
                       <div className="text-slate-300/80 text-[10px] mt-1 tabular-nums">
@@ -1193,6 +1263,77 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
               </div>
             </div>
 
+            {activeClassroomRoute && (
+              <div
+                data-testid="world-map-class-route"
+                className="border-b border-[#2a2520]/50 px-4 py-3 bg-teal-300/[0.035]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-teal-200/80">
+                      Class Route
+                    </div>
+                    <div
+                      className="mt-1 truncate text-[13px] text-slate-200"
+                      style={{ fontFamily: '"Fraunces", serif' }}
+                    >
+                      {activeClassroomRoute.title}
+                    </div>
+                  </div>
+                  <div className="rounded-full border border-teal-300/20 bg-teal-300/[0.07] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-teal-100">
+                    {activeClassroomRoutePortNames.length} ports
+                  </div>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {activeClassroomRoutePortNames.map((portName, index) => {
+                    const portId = activeClassroomRoute.routePortIds[index];
+                    const isHere = portId === nearestPortId;
+                    const isNext = portId === nextClassroomRoutePortId;
+                    const visited = classroomScenario?.visitedPorts.includes(portName) ?? false;
+                    return (
+                      <span
+                        key={`${portId}:${portName}`}
+                        className={`rounded-full border px-2 py-0.5 text-[9px] uppercase tracking-[0.1em] ${
+                          isNext
+                            ? 'border-teal-200/40 bg-teal-300/12 text-teal-100'
+                            : isHere || visited
+                              ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
+                              : 'border-white/[0.07] text-slate-500'
+                        }`}
+                      >
+                        {portName}
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 text-[11px] leading-4 text-slate-400">
+                  {nextClassroomRoutePort
+                    ? `Next evidence port: ${nextClassroomRoutePort.name}.`
+                    : 'Route evidence ports reached.'}
+                </div>
+                {nextClassroomRoutePort && (
+                  <button
+                    type="button"
+                    data-testid="world-map-class-route-next"
+                    disabled={!nextClassroomRouteReachable}
+                    onClick={() => {
+                      if (!nextClassroomRouteReachable || !nextClassroomRoutePortId) return;
+                      sfxClick();
+                      setSelectedPort(nextClassroomRoutePortId);
+                    }}
+                    className={`mt-2 inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-md border px-2 text-[9px] font-bold uppercase tracking-[0.12em] transition-all ${
+                      nextClassroomRouteReachable
+                        ? 'border-teal-300/35 bg-teal-300/[0.08] text-teal-100 hover:bg-teal-300/[0.13]'
+                        : 'cursor-not-allowed border-slate-700 bg-slate-900/45 text-slate-600'
+                    }`}
+                  >
+                    <Navigation size={11} />
+                    {nextClassroomRouteReachable ? 'Select Next Port' : 'Sail via nearer lane'}
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Port list — grouped by region */}
             <div className="flex-1 overflow-y-auto py-1 scrollbar-thin">
               {portGroups.map(({ region, label, ports }) => {
@@ -1235,8 +1376,11 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                       const isSelected = selectedPort === port.id;
                       const isPlayer = port.id === nearestPortId;
                       const isReachable = reachablePortIds.includes(port.id);
+                      const isClassRoute = classroomRoutePortIds.has(port.id);
+                      const isClassNext = port.id === nextClassroomRoutePortId;
                       const isClickable = devMode || isPlayer || isReachable;
                       const travel = (isReachable || devMode) ? estimateSeaTravel(nearestPortId, port.id) : null;
+                      const classification = PORT_CLASSIFICATION_LABELS[getPortClassification(port.id)];
                       return (
 	                        <button
 	                          key={port.id}
@@ -1251,6 +1395,8 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
 	                          className={`relative w-full text-left pl-8 pr-4 transition-all ${isMobile ? 'py-2.5' : 'py-1.5'} ${
                             isSelected
                               ? 'bg-amber-500/[0.09]'
+                              : isClassNext
+                                ? 'bg-teal-300/[0.065]'
                               : isPlayer
                                 ? 'bg-slate-500/[0.05]'
                                 : 'hover:bg-white/[0.03]'
@@ -1278,6 +1424,8 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                               style={{
                                 backgroundColor: isPlayer ? COLORS.portPlayer
                                   : isSelected ? COLORS.portSelected
+                                  : isClassNext ? COLORS.teachingNext
+                                  : isClassRoute ? COLORS.teachingRoute
                                   : isReachable ? COLORS.portReach
                                   : '#3a3528',
                               }}
@@ -1295,6 +1443,11 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                                 {travel.days}d
                               </span>
                             )}
+                            {isClassRoute && !travel && !isPlayer && (
+                              <span className="text-[9px] text-teal-200/70 ml-auto uppercase tracking-widest">
+                                route
+                              </span>
+                            )}
                             {isPlayer && !travel && (
                               <span className="text-[9px] text-slate-500/80 ml-auto uppercase tracking-widest">
                                 here
@@ -1302,8 +1455,9 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
                             )}
                           </div>
                           <div className="text-[10px] text-slate-500/80 ml-3.5 mt-0.5 tracking-wide">
-                            {port.scale} · {port.culture}
+                            {classification} · {port.scale} · {port.culture}
                             {travel && ` · ${travel.risk.toLowerCase()} risk`}
+                            {isClassNext && ' · next class port'}
                           </div>
                         </button>
                       );
@@ -1341,6 +1495,7 @@ export function WorldMapModal({ onClose }: WorldMapModalProps) {
 
                     {/* Destination line */}
                     <div
+                      data-testid="world-map-voyage-destination"
                       className="text-center text-slate-200 text-[13px] italic mb-2 truncate"
                       style={{ fontFamily: '"Fraunces", serif' }}
                     >

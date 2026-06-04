@@ -4,10 +4,6 @@ import { useGameStore, Culture, WEAPON_DEFS, WEAPON_PRICES, WEAPON_DESCRIPTIONS,
 import type { ShipUpgradeType, RestSummary } from '../store/gameStore';
 import { SleepOverlay } from './SleepOverlay';
 import { RestSummaryModal } from './RestSummaryModal';
-import type { Commodity } from '../utils/commodities';
-import {
-  COMMODITY_DEFS,
-} from '../utils/commodities';
 import { calculateCargoWeight } from '../utils/cargoWeight';
 import { audioManager } from '../audio/AudioManager';
 import { sfxTab, sfxCoin, sfxClose, sfxHover, startTabAmbient, stopTabAmbientLoop } from '../audio/SoundEffects';
@@ -621,7 +617,7 @@ export function PortModal({ onDismiss, initialTab }: { onDismiss?: () => void; i
     activePort, setActivePort, gold, cargo, stats, ship, crew,
     buyCommodity, sellCommodity, repairShip, buyWeapon, sellWeapon, buyUpgrade,
     shipUpgrades, worldSeed, ports, dayCount, restAtInn,
-    obligations, drawCredit, repayObligation, settleObligation, reputation
+    obligations, drawCredit, repayObligation, settleObligation, reputation,
   } = useGameStore();
 
   const handleClose = () => { stopTabAmbientLoop(); sfxClose(); (onDismiss ?? (() => setActivePort(null)))(); };

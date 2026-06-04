@@ -3,6 +3,7 @@ import { PORT_ARMORY } from '../store/armory';
 import { PORT_FACTION } from '../store/registries';
 import { PORT_UPGRADE_POOLS } from '../store/shipUpgrades';
 import { PORT_TRADE_PROFILES } from '../utils/commodities';
+import { PORT_CLASSIFICATION } from '../utils/portClassification';
 import { canDirectlySail, estimateSeaTravel, getSeededWorldPortId, MARKET_TRUST, resolveCampaignPortId, WORLD_PORTS } from '../utils/worldPorts';
 
 describe('worldPorts', () => {
@@ -43,5 +44,6 @@ describe('worldPorts', () => {
     expectKeys('MARKET_TRUST', MARKET_TRUST, marketPortIds);
     expectKeys('PORT_ARMORY', PORT_ARMORY, portIds);
     expectKeys('PORT_UPGRADE_POOLS', PORT_UPGRADE_POOLS, portIds);
+    expectKeys('PORT_CLASSIFICATION', PORT_CLASSIFICATION, portIds);
   });
 });

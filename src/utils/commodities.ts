@@ -603,6 +603,74 @@ export const TIER_LABELS: Record<CommodityTier, string> = {
   5: 'Extraordinary',
 };
 
+export type CommodityGroup = 'coreTrade' | 'regionalSpecial' | 'support' | 'hunting';
+
+export const CORE_TRADE_COMMODITIES: Commodity[] = [
+  'Black Pepper', 'Cinnamon', 'Cardamom', 'Ginger', 'Coffee', 'Tea',
+  'Cloves', 'Nutmeg', 'Saffron', 'Tobacco',
+  'Opium', 'Camphor', 'Benzoin', 'Frankincense', 'Myrrh',
+  'Rhubarb', 'China Root', 'Cassia Fistula', 'Aloes', 'Musk', 'Quicksilver',
+  'Indigo', 'Chinese Porcelain', 'Pearls', 'Red Coral', 'Rose Water',
+  'Ambergris', 'Bezoar Stones', "Dragon's Blood", 'Lapis de Goa',
+];
+
+export const REGIONAL_SPECIAL_COMMODITIES: Commodity[] = [
+  'Cacao', 'Cochineal', 'Bhang', 'Mumia', 'Theriac', 'Sassafras',
+  'Virginia Tobacco', 'Star Anise', 'Betel Nut', 'Japanese Silver',
+  'Murano Glass', 'Venetian Soap', 'Sugar', 'Ivory', 'Tamarind',
+];
+
+export const SUPPORT_COMMODITIES: Commodity[] = [
+  'Rice', 'Timber', 'Iron', 'Small Shot', 'Cannon Shot', 'War Rockets',
+];
+
+export const HUNTING_COMMODITIES: Commodity[] = [
+  'Hides', 'Horn', 'Wool', 'Salted Meat',
+];
+
+export const COMMODITIES_BY_GROUP: Record<CommodityGroup, Commodity[]> = {
+  coreTrade: CORE_TRADE_COMMODITIES,
+  regionalSpecial: REGIONAL_SPECIAL_COMMODITIES,
+  support: SUPPORT_COMMODITIES,
+  hunting: HUNTING_COMMODITIES,
+};
+
+export const COMMODITY_GROUP_LABELS: Record<CommodityGroup, string> = {
+  coreTrade: 'Trade Wares',
+  regionalSpecial: 'Regional Specials',
+  support: 'Supplies & Ordnance',
+  hunting: 'Hunting Goods',
+};
+
+export const COMMODITY_GROUP_SHORT_LABELS: Record<CommodityGroup, string> = {
+  coreTrade: 'Core',
+  regionalSpecial: 'Regional',
+  support: 'Supplies',
+  hunting: 'Hunting',
+};
+
+export const COMMODITY_GROUP_ORDER: CommodityGroup[] = [
+  'coreTrade',
+  'regionalSpecial',
+  'support',
+  'hunting',
+];
+
+export const COMMODITY_GROUPS: Record<Commodity, CommodityGroup> = Object.fromEntries(
+  Object.entries(COMMODITIES_BY_GROUP).flatMap(([group, commodities]) =>
+    commodities.map((commodity) => [commodity, group])
+  )
+) as Record<Commodity, CommodityGroup>;
+
+export function getCommodityGroup(commodity: Commodity): CommodityGroup {
+  return COMMODITY_GROUPS[commodity];
+}
+
+export const COMMODITY_CONTENT_DEBT: Commodity[] = [
+  'Theriac', 'Star Anise', 'Betel Nut', 'Japanese Silver', 'Murano Glass',
+  'Venetian Soap', 'Virginia Tobacco', 'Sassafras',
+];
+
 // ── Per-port trade profiles ──
 // "produces" = very cheap (0.3-0.6x base), high stock
 // "trades"   = moderate price (0.8-1.2x), moderate stock

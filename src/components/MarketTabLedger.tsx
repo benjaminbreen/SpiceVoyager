@@ -3,11 +3,14 @@ import { Anchor, Coins } from 'lucide-react';
 import { useGameStore } from '../store/gameStore';
 import type { Commodity } from '../utils/commodities';
 import {
-  ALL_COMMODITIES,
+  ALL_COMMODITIES_FULL,
+  COMMODITY_GROUP_LABELS,
+  COMMODITY_GROUP_ORDER,
   COMMODITY_DEFS,
-  TIER_LABELS,
   getGlobalAveragePrice,
+  getCommodityGroup,
   getTradeRole,
+  type CommodityGroup,
   type CommodityTier,
 } from '../utils/commodities';
 import { sfxCoin, sfxClick, sfxHover } from '../audio/SoundEffects';
@@ -44,11 +47,10 @@ interface MarketRow {
   playerInv: number;
   maxBuy: number;
   maxSell: number;
+  group: CommodityGroup;
   knowledgeLevel: KnowledgeLevel;
   displayName: string;
 }
-
-const TIERS: CommodityTier[] = [1, 2, 3, 4, 5];
 
 const FILTERS: { key: MarketFilter; label: string }[] = [
   { key: 'all', label: 'All' },
@@ -128,7 +130,7 @@ export function MarketTabLedger({
       return getGlobalAveragePrice(commodity);
     };
 
-    return ALL_COMMODITIES.flatMap((commodity) => {
+    return ALL_COMMODITIES_FULL.flatMap((commodity) => {
       const def = COMMODITY_DEFS[commodity];
       const portInv = port.inventory[commodity] ?? 0;
       const playerInv = cargo[commodity] ?? 0;
@@ -183,6 +185,7 @@ export function MarketTabLedger({
         playerInv,
         maxBuy: buyQuote.maxAmount,
         maxSell: sellQuote.maxAmount,
+        group: getCommodityGroup(commodity),
         knowledgeLevel: kLevel,
         displayName,
       }];
@@ -199,17 +202,18 @@ export function MarketTabLedger({
     });
   }, [filter, rows]);
 
-  const rowsByTier = useMemo(() => {
-    const grouped = new Map<CommodityTier, MarketRow[]>();
+  const rowsByGroup = useMemo(() => {
+    const grouped = new Map<CommodityGroup, MarketRow[]>();
     for (const row of visibleRows) {
-      const list = grouped.get(row.tier) ?? [];
+      const list = grouped.get(row.group) ?? [];
       list.push(row);
-      grouped.set(row.tier, list);
+      grouped.set(row.group, list);
     }
     for (const list of grouped.values()) {
       list.sort((a, b) => {
         if (a.knowledgeLevel === 0 && b.knowledgeLevel !== 0) return -1;
         if (a.knowledgeLevel !== 0 && b.knowledgeLevel === 0) return 1;
+        if (a.tier !== b.tier) return a.tier - b.tier;
         return a.displayName.localeCompare(b.displayName);
       });
     }
@@ -288,7 +292,7 @@ export function MarketTabLedger({
     <div data-testid="market-ledger" className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.46fr)]">
       <div
         data-testid="mobile-market-trade-dock"
-        className={`-mx-1 rounded-lg border p-3 shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl md:hidden ${
+        className={`sticky top-0 z-20 -mx-1 rounded-lg border p-3 shadow-[0_10px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl md:hidden ${
           selected.knowledgeLevel === 0
             ? 'border-amber-400/20 bg-[#1a1208]/92'
             : 'border-white/[0.08] bg-[#080c14]/94'
@@ -448,7 +452,7 @@ export function MarketTabLedger({
         </div>
 
         <div className="pr-1">
-          <div className="sticky top-0 z-10 hidden grid-cols-[minmax(220px,1.7fr)_58px_58px_78px_62px_62px] gap-3 rounded-t-md border border-white/[0.045] bg-[#080c14]/95 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-600 backdrop-blur md:grid" style={{ fontFamily: '"DM Sans", sans-serif' }}>
+          <div className="pointer-events-none sticky top-0 z-10 hidden grid-cols-[minmax(220px,1.7fr)_58px_58px_78px_62px_62px] gap-3 rounded-t-md border border-white/[0.045] bg-[#080c14]/95 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-600 backdrop-blur md:grid" style={{ fontFamily: '"DM Sans", sans-serif' }}>
             <span>Ware</span>
             <span className="text-right">Buy</span>
             <span className="text-right">Sell</span>
@@ -457,18 +461,18 @@ export function MarketTabLedger({
             <span className="text-right">Port</span>
           </div>
 
-          {TIERS.map((tier) => {
-            const tierRows = rowsByTier.get(tier);
-            if (!tierRows?.length) return null;
+          {COMMODITY_GROUP_ORDER.map((group) => {
+            const groupRows = rowsByGroup.get(group);
+            if (!groupRows?.length) return null;
 
             return (
-              <div key={tier} className="mb-2">
+              <div key={group} className="mb-2">
                 <div className="px-1 py-2 text-[9px] font-bold uppercase tracking-[0.15em] text-slate-600" style={{ fontFamily: '"DM Sans", sans-serif' }}>
-                  {TIER_LABELS[tier]} <span className="font-normal text-slate-700">/ {tierRows.length} goods</span>
+                  {COMMODITY_GROUP_LABELS[group]} <span className="font-normal text-slate-700">/ {groupRows.length} goods</span>
                 </div>
 
                 <div className="overflow-hidden rounded-lg border border-white/[0.05] bg-white/[0.018]">
-                  {tierRows.map((row) => {
+                  {groupRows.map((row) => {
                     const def = COMMODITY_DEFS[row.commodity];
                     const isSelected = row.commodity === selected.commodity;
                     const signal = getSignalLabel(row.signal);
@@ -547,6 +551,11 @@ export function MarketTabLedger({
                                   <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500" style={{ fontFamily: '"DM Sans", sans-serif' }}>
                                     {role.label}
                                   </span>
+                                  {row.group !== 'coreTrade' && (
+                                    <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600" style={{ fontFamily: '"DM Sans", sans-serif' }}>
+                                      {COMMODITY_GROUP_LABELS[row.group]}
+                                    </span>
+                                  )}
                                   {isMastered && (
                                     <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300" style={{ fontFamily: '"DM Sans", sans-serif' }}>
                                       Mastered
@@ -640,7 +649,7 @@ export function MarketTabLedger({
             <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500" style={{ fontFamily: '"DM Sans", sans-serif' }}>
               {selected.knowledgeLevel === 0
                 ? 'Unidentified'
-                : `${selectedRole.label} · ${selectedSignal.label}${selected.knowledgeLevel >= 2 ? ' · Mastered' : ''}`}
+                : `${COMMODITY_GROUP_LABELS[selected.group]} · ${selectedRole.label} · ${selectedSignal.label}${selected.knowledgeLevel >= 2 ? ' · Mastered' : ''}`}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[12px] text-slate-400">
               <span>Buy {marketPrice(selected, 'buy')}</span>

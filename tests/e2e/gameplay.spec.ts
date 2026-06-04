@@ -44,6 +44,7 @@ test('market flow buys a seeded good through the real port UI', async ({ page })
       knowledgeState: { ...state.knowledgeState, 'Black Pepper': 1 },
       notifications: [],
       journalEntries: [],
+      activePort,
       ports: state.ports.map((entry) => entry.id === activePort.id ? activePort : entry),
     });
     api.setShipTransform(activePort.position, 0, 0);
