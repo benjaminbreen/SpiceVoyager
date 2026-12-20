@@ -1,0 +1,459 @@
+import { sweep } from './action.js'
+import * as T from 'three'
+import { clamp } from './world.js'
+import { ground } from './parkour.js'
+const { sin, cos, PI, abs, min, max } = Math
+const V = T.Vector3,
+  down = new V(0, -1, 0)
+const blend = (x, y, k) => x + (y - x) * k
+const sat = (t) => clamp(t, 0, 1)
+// Solve the wrist in torso space, projecting a pole vector into the elbow plane.
+export function reach(arm, point, weight) {
+  const { upper, lower, hand, s } = arm
+  const dir = point.sub(upper.position),
+    d = clamp(dir.length(), 0.12, 0.532)
+  dir.normalize()
+  const pole = new V(s * 0.8, -1, -0.58)
+  pole.addScaledVector(dir, -pole.dot(dir)).normalize()
+  const a = (0.287 ** 2 - 0.246 ** 2 + d * d) / (2 * d)
+  const elbow = dir
+    .clone()
+    .multiplyScalar(a)
+    .addScaledVector(pole, Math.sqrt(max(0, 0.287 ** 2 - a * a)))
+  const fore = dir.multiplyScalar(d).sub(elbow).normalize()
+  const up = new T.Quaternion().setFromUnitVectors(down, elbow.normalize())
+  const low = up.clone().invert().multiply(new T.Quaternion().setFromUnitVectors(down, fore))
+  upper.quaternion.slerp(up, weight)
+  lower.quaternion.slerp(low, weight)
+  hand.rotation.x = blend(hand.rotation.x, -0.42, weight)
+}
+export function performer(rig) {
+  const { hips, spine, arms, legs, head, pole, brows, articulate, pupils } = rig
+  let lookX = 0,
+    lookY = 0,
+    windUp = 0,
+    sneak = 0,
+    stagger = 0,
+    land = 0,
+    fall = 0
+  const offsets = [0, 0]
+  // The same emotion still reads across the cast. Vary the timing, lead
+  // hand and reach of the gesture with the speaker's normal posture.
+  const actorSeed = rig.look?.seed ?? 0
+  const leftHanded = actorSeed % 5 === 2
+  const cadence = actorSeed ? 0.84 + 0.045 * (actorSeed % 8) : 1
+  const emphasis = actorSeed ? 0.64 + 0.054 * (actorSeed % 8) : 1
+  const restBrow = actorSeed ? -0.16 + (actorSeed % 4) * 0.052 : 0
+  return function perform(t, dt, step, motion, run, jump, roll, sea) {
+    const game = motion?.game,
+      move = game?.motion,
+      s = game?.s
+    const talk = motion?.dialog
+    const damp = (a, b, k) => T.MathUtils.damp(a, b, k, dt)
+    const time = talk?.time || 0
+    const concern = talk?.emotion === 'worry',
+      joy = talk?.emotion === 'relief',
+      pride = talk?.emotion === 'pride'
+    const speaking = talk ? sat(time * 6) * sat((talk.length - time) * 4) : 0
+    const sound =
+      (0.35 + 0.65 * abs(sin(time * 12.6) * 0.7 + 0.3 * sin(time * 21))) *
+      (0.4 + 0.6 * sat(1.18 + sin(time * 4.8))) *
+      speaking
+    const expression = talk ? sat(time * 5) : 0
+    const flinch = Math.max(motion?.shock || 0, motion?.bump || 0, game?.hit || 0)
+    for (const eye of rig.eyes) eye.scale.y *= 1 - 0.88 * sat((flinch - 0.53) * 3.5)
+    const blink = sin(t * 1.12 + sin(3 * t))
+    for (const [j, b] of brows.entries()) {
+      const side = j ? 1 : -1
+      b.position.y =
+        0.038 + 0.002 * blink + 0.007 * sound + expression * (concern ? 0.007 : pride && j ? 0.012 : 0.003)
+      b.rotation.z =
+        side * (restBrow + (concern ? -0.29 : joy ? 0.025 : pride ? 0.1 : 0) * expression + 0.16 * flinch)
+      pupils[j].position.x = 0.0028 * Math.tanh(4 * sin(t * 1.8)) + (talk ? -0.003 : 0)
+    }
+    const smile = talk
+      ? (joy ? 0.94 : pride ? 0.59 : concern ? -0.26 : 0.26) * expression
+      : 0.12 - 0.56 * flinch
+    articulate(sound, smile, sound * (0.47 + 0.48 * sin(time * 8)))
+    const hit = game?.hit || 0
+    stagger = damp(stagger, hit, 25)
+    sneak = damp(sneak, game?.creep && !move && !sea && run > 0.01 && !jump ? 1 : 0, 10)
+    land = damp(land, game?.landing || 0, 29)
+    fall = damp(fall, jump && game?.vertical < 0 ? 1 : 0, 9)
+    const direction = game?.hitSide || 1
+    hips.position.y -= 0.155 * sneak + 0.077 * land + 0.084 * stagger
+    hips.rotation.y += direction * 0.26 * stagger
+    spine.rotation.x += 0.36 * sneak + 0.36 * land - 0.42 * stagger
+    spine.rotation.z -= 0.18 * direction * stagger
+    head.rotation.x += -0.32 * sneak - 0.21 * land - 0.22 * stagger
+    head.rotation.z += 0.13 * direction * stagger
+    if (talk) {
+      pole.visible = false
+      const nod = sin(time * 6.4 * cadence + (actorSeed % 4)) * (0.046 + 0.071 * speaking)
+      head.rotation.set(
+        nod + (concern ? 0.092 : joy ? -0.065 : 0),
+        -0.1 + 0.086 * sin(time * 2.7),
+        0.065 * sin(time * 2.35 * cadence + (actorSeed % 5)) + (concern ? 0.11 : 0),
+      )
+      spine.rotation.set(0.05 + sound * 0.096, 0.15 * sin(time * 2.14) * speaking, -0.03 * cos(time * 3))
+      hips.position.x = 0.019 * sin(time * 1.7)
+    }
+    // Keep the hook outside the head and knees as the arm pumps.
+    if (game && !sea && !move && !roll && pole.visible) {
+      const side = arms[1]
+      const axis = new V(0.14, 0.62 + (0.17 - 0.62) * game.sprint, -0.83).normalize()
+      for (const joint of [hips, spine, side.upper, side.lower, side.hand])
+        axis.applyQuaternion(joint.quaternion.clone().invert())
+      const carry = clamp(run * 1.45 + (game.bound ? 1 : 0), 0, 1)
+      pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), axis), carry)
+    }
+    const stroke = !motion?.held && game?.attack
+    const pointer = game?.fight && !game.fight.guarding && !game.fight.dodge && !game.fight.stun
+    const aim = pointer ? (stroke ? stroke.aim : game.windup?.aim || game.previewAim) : null
+    lookX = damp(lookX, aim?.dir || 0, 19)
+    lookY = damp(lookY, aim?.zone === 'high' ? 1 : aim?.zone === 'low' ? -1 : 0, 20)
+    const preparing = pointer && !stroke && game.windup
+    windUp = damp(windUp, preparing ? sat(game.windup.time / 0.44) : 0, 18)
+    const cut =
+      stroke && game.swing > 0 && !sea && !move
+        ? sweep(stroke.n, stroke.phase, stroke.aim)
+        : preparing
+          ? sweep(1, 0.16, aim)
+          : null
+    if (preparing) cut.weight = windUp * 0.98
+    else if (cut && stroke.aim && stroke.phase < 0.24) cut.weight = max(cut.weight, windUp)
+    head.rotation.x -= lookY * 0.17
+    head.rotation.y -= lookX * 0.18
+    for (const eye of pupils) eye.position.x -= lookX * 0.004
+    spine.rotation.y += 0.125 * lookX
+    spine.rotation.x -= lookY * 0.09
+    hips.position.y -= 0.097 * windUp
+    hips.position.z -= 0.109 * windUp
+    spine.rotation.z += windUp * 0.14 * (aim?.dir || 1)
+    if (cut) {
+      const w = cut.weight
+      const twist = Math.atan2(cut.dx, cut.dz)
+      const snap = stroke?.strong ? 0.28 : 0.14
+      hips.rotation.y = blend(hips.rotation.y, twist * 0.29, w)
+      hips.position.x += 0.096 * twist * w
+      hips.position.z += 0.114 * w
+      hips.position.y -= snap * 0.43 * w
+      spine.rotation.y = blend(spine.rotation.y, twist * 0.58 - 0.22, w)
+      spine.rotation.x += snap * w
+      spine.rotation.z += 0.16 * twist * w
+      head.rotation.y -= twist * 0.69 * w
+      head.rotation.x -= 0.12 * w
+      if (game.recoil) spine.rotation.x -= (0.11 * game.recoil) / 0.14
+    }
+    const hang = move?.kind === 'hang',
+      climbing = move?.kind === 'climb',
+      pull = move?.kind === 'pull'
+    const f = move?.f || 0
+    const swing = sin(f * PI)
+    const cycle = climbing ? f * (move.catching ? 2 : 6) * PI : hang ? (move.travel || 0) * 6.7 : t * 9
+    const slide = hang ? abs(move.slide || 0) : 0
+    const work = climbing ? 1 : slide
+    const weight = climbing ? sat(f * 6) : pull ? sat((1 - f) * 5) : hang ? 1 : 0
+    const tuck = pull ? sin(f * PI) : 0
+    const vault = move?.kind === 'vault',
+      leap = move?.kind === 'leap'
+    if (move) {
+      pole.visible = false
+      hips.position.x = work * 0.055 * sin(cycle) + (vault ? 0.21 * swing : 0)
+      hips.position.z = -0.089 * weight
+      hips.position.y = 0.9 - 0.23 * tuck - (vault ? 0.402 : leap ? 0.097 : 0) * swing
+      hips.rotation.set(0, 0.135 * work * sin(cycle), 0.071 * work * cos(cycle))
+      spine.rotation.set(
+        0.12 * weight + 0.87 * tuck + (vault ? 1.34 : 0.21) * swing,
+        0.15 * work * cos(cycle),
+        vault ? 0.71 * swing : 0,
+      )
+      head.rotation.set(
+        -0.42 * weight - 0.57 * tuck - (vault ? 0.66 : 0.14) * swing,
+        -0.52 * (move.slide || 0),
+        0.07 * sin(t * 4),
+      )
+    }
+    if (roll > 0) {
+      const k = sin((PI * roll) / 0.36)
+      head.rotation.x += k * 0.7
+      spine.rotation.z += 0.51 * k
+      hips.rotation.z += 0.21 * k
+      pole.visible = false
+    }
+    for (const [j, { thigh, shin, foot, s: side }] of legs.entries()) {
+      const r = side > 0 ? 1 : -1
+      let slope = 0
+      if (
+        s &&
+        !s.room &&
+        !sea &&
+        !s.trial &&
+        !jump &&
+        !move &&
+        !roll &&
+        s.port >= 0 &&
+        (s.port < 3 || s.y > 3)
+      ) {
+        const x = s.x - r * 0.115 * cos(s.heading),
+          z = s.z - r * 0.115 * sin(s.heading)
+        const sample = (k) => ground(s, x + sin(s.heading) * k, z - cos(s.heading) * k)
+        slope = clamp((sample(0.12) - sample(-0.12)) / 0.24, -0.54, 0.54)
+        offsets[j] = damp(offsets[j], clamp(sample(0) - s.y, -0.13, 0.15), 19)
+      } else offsets[j] = 0
+      const flex = 0.43 * sneak + 0.21 * land + 0.32 * stagger + offsets[j] * 2.4
+      thigh.rotation.x -= flex + fall * 0.36 * r
+      shin.rotation.x += flex * 1.92 + 0.21 * fall
+      foot.rotation.x -= flex * 0.92 + slope * 0.8
+      if (cut && !jump) {
+        const brace = cut.weight
+        thigh.rotation.z += 0.21 * r * brace
+        thigh.rotation.x -= brace * (r > 0 ? 0.45 : 0.05)
+        shin.rotation.x += brace * (r > 0 ? 0.55 : 0.26)
+        foot.rotation.x -= brace * 0.14
+      }
+      if (weight) {
+        const pedal = 0.48 * work * r * cos(cycle) + r * 0.22
+        thigh.rotation.x = blend(thigh.rotation.x, -1.12 + pedal - tuck * (r > 0 ? 1.02 : 0.14), weight)
+        shin.rotation.x = blend(shin.rotation.x, 1.43 - pedal + 0.35 * tuck, weight)
+        foot.rotation.x = blend(foot.rotation.x, -0.73, weight)
+        thigh.rotation.z += r * (0.14 + 0.35 * tuck) * weight
+      }
+      if (leap || vault) {
+        thigh.rotation.x += swing * (vault ? -1.86 : r > 0 ? -1.42 : 0.61)
+        shin.rotation.x += swing * (vault ? 1.65 : r > 0 ? 0.74 : 1.49)
+        foot.rotation.x += swing * 0.38
+        thigh.rotation.z += r * swing * (vault ? 0.41 : 0.12)
+      }
+    }
+    if (rig.flaps)
+      for (const { flap, side } of rig.flaps) {
+        if (!flap.parent.visible) continue
+        const stride = max(0, side * cos(step - 0.58)) * run
+        const drag = 0.065 + 0.67 * stride + 0.38 * run + 0.35 * fall + 0.51 * weight + 0.54 * swing
+        flap.rotation.x = damp(flap.rotation.x, drag + 0.05 * sin(5 * t + side), 16)
+        flap.rotation.z = damp(flap.rotation.z, side * (0.05 + 0.22 * stride + 0.2 * tuck), 11)
+      }
+    for (const arm of arms) {
+      const { upper, lower, s: side, hand } = arm
+      upper.rotation.x -= stagger * (1.14 + 0.31 * direction * side) + 0.63 * land + 0.21 * sneak
+      upper.rotation.z += side * (0.41 * stagger + 0.55 * land + 0.59 * fall)
+      lower.rotation.x -= stagger * 0.41
+      hand.rotation.y = 0
+      hand.rotation.z = 0.23 * side * stagger
+      const gripping =
+        weight > 0.45 ||
+        motion?.held ||
+        (side === 1 && pole.visible) ||
+        (side < 0 && rig.carryLamp && !move && !jump && !roll && !sea)
+      const point = pride && side > 0 ? speaking * (0.5 + 0.48 * sin(time * 3.2)) : 0
+      const open = talk
+        ? expression * (1 - point) * (0.74 + 0.22 * sin(time * 4 + side))
+        : vault || leap || jump || flinch > 0.1
+          ? 0.84
+          : 0
+      const free = gripping && side === 1 && pole.visible ? 0 : open
+      arm.pose(free, gripping && !talk ? 1 - free : 0, point, dt)
+      if (roll > 0) {
+        const k = sin((roll / 0.36) * PI)
+        upper.rotation.x -= 1.01 * k
+        lower.rotation.x -= 1.89 * k
+      }
+      if (rig.lamp && side === -1) {
+        const { anchor, frame } = rig.lamp
+        anchor.visible =
+          rig.carryLamp && !move && !roll && !jump && !motion?.held && (!sea || !!motion?.fitting)
+        if (anchor.visible) {
+          upper.rotation.set(-0.38 + 0.12 * sin(step) * run, 0, -0.37)
+          lower.rotation.set(-0.82, 0, 0.07)
+          hand.getWorldQuaternion(frame.quaternion)
+          frame.quaternion
+            .invert()
+            .multiply(
+              new T.Quaternion().setFromEuler(
+                new T.Euler(0.05 * sin(3 * t) + run * 0.34 * cos(step - 0.38), 0, 0.07 * sin(4 * t)),
+              ),
+            )
+        }
+      }
+      if (talk) {
+        const beat = 0.5 + 0.5 * sin(time * 4.7 * cadence + side + (actorSeed % 6))
+        const lead = side === (leftHanded ? -1 : 1)
+        const open = lead || joy
+        const gesture =
+          expression * (0.26 + 0.74 * speaking) * emphasis * (lead || concern || pride ? 1 : 0.66)
+        upper.rotation.set(
+          -0.05 - (open ? 0.72 : 0.42) * gesture * beat,
+          side * 0.14,
+          side * (0.18 + (joy ? 0.72 : 0.42) * gesture),
+        )
+        lower.rotation.set(
+          -0.34 - gesture * (open ? 1.16 + 0.38 * beat : 0.96),
+          0,
+          -side * (concern ? 0.67 : 0.2) * gesture,
+        )
+        hand.rotation.x = 0.16 * sin(time * 6)
+        hand.rotation.z = side * gesture * 0.24
+        hand.rotation.y = side * gesture * (0.76 + 0.41 * sin(time * 2.8 + side))
+        if (joy && !lead && actorSeed % 2 === 1) reach(arm, new V(side * 0.092, 0.248, 0.235), gesture)
+        if (concern && side < 0) reach(arm, new V(-0.063, 0.32, 0.183), gesture)
+        if (pride && side < 0) reach(arm, new V(-0.169, 0.14, 0.337), gesture)
+        if (pride && side > 0) reach(arm, new V(0.21, 0.45, 0.48), gesture)
+      }
+      if (weight) {
+        const dy = climbing
+          ? 0.29 * work * (side * cos(cycle) - 0.57)
+          : hang
+            ? -0.11 * slide * (1 + side * cos(cycle))
+            : 0
+        const y = climbing ? 1.72 + dy : hang ? 1.77 + dy : move.edge.y - s.y
+        const target = new V(side * (0.211 + (hang ? 0.105 : 0.032) * work * sin(cycle)), y, 0.323)
+        if (pull) target.z = (move.edge.x - s.x) * sin(s.heading) - (move.edge.z - s.z) * cos(s.heading)
+        target
+          .sub(hips.position)
+          .applyQuaternion(hips.quaternion.clone().invert())
+          .applyQuaternion(spine.quaternion.clone().invert())
+        reach(arm, target, weight)
+      }
+      if (vault || leap) {
+        upper.rotation.x += swing * (leap ? (side === 1 ? 1.02 : -2.36) : side > 0 ? 1.11 : -1.11)
+        upper.rotation.z += side * swing * (leap ? 0.68 : 1.16)
+        lower.rotation.x -= swing * 0.27
+        if (vault && side < 0) {
+          const { grip } = move,
+            dx = grip.x - s.x,
+            dz = grip.z - s.z
+          const target = new V(
+            -cos(s.heading) * dx - sin(s.heading) * dz,
+            grip.y - s.y + 0.056,
+            dx * sin(s.heading) - dz * cos(s.heading),
+          )
+          target
+            .sub(hips.position)
+            .applyQuaternion(hips.quaternion.clone().invert())
+            .applyQuaternion(spine.quaternion.clone().invert())
+          reach(arm, target, sat(1.5 - abs(f - move.contact) * 5.8) * swing)
+        }
+      }
+      if (cut) {
+        const w = cut.weight
+        if (side > 0) {
+          const intoBody = hips.quaternion.clone().multiply(spine.quaternion).invert()
+          const wrist = new V(cut.x, cut.y + 0.065, cut.z).sub(hips.position).applyQuaternion(intoBody)
+          reach(arm, wrist, w)
+          // Aim the pole in actor space, independently of elbow flexion.
+          const localAxis = new V(cut.dx, cut.dy, cut.dz).applyQuaternion(intoBody)
+          for (const joint of [upper, lower, hand])
+            localAxis.applyQuaternion(joint.quaternion.clone().invert())
+          pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), localAxis), w)
+          pole.translateY(0.23 * w)
+        } else {
+          upper.rotation.x = blend(upper.rotation.x, 0.56 - 0.64 * cut.dx, w)
+          upper.rotation.z -= w * 0.68
+          lower.rotation.x = blend(lower.rotation.x, -1.12, w)
+        }
+      }
+      if (sea && game && !s.room) {
+        upper.rotation.z += side * (0.29 + 0.09 * sin(t * 3))
+        upper.rotation.x -= 0.37 + 0.19 * side * sin(t * 1.4)
+        lower.rotation.x -= 0.55
+      }
+    }
+    // Add the combat stance after the gait, so a guard can follow moving feet.
+    const duel = game?.fight || game?.duel
+    if (duel) {
+      const brace = duel.block || 0,
+        wind = duel.wind || 0,
+        rest = duel.rest || 0
+      const stepAside = duel.dodge ? sin((PI * duel.dodge) / 0.355) : 0
+      const side = duel.evadeSide || 0
+      const shift = duel.lateral || 0
+      const knock = (duel.braced || 0) * 4
+      const drop = duel.down || 0
+      const loading = wind * (duel.heavy ? 1 : 0.53)
+      const stance = (1 - (cut?.weight || 0)) * (1 - stepAside)
+      const counter = stroke?.counter && cut ? cut.weight : 0
+      const weight = cut?.weight || 0
+      const low = aim?.zone === 'low' ? weight : 0
+      const high = aim?.zone === 'high' ? weight : 0
+      const charged = stroke?.aim?.charged ? weight : 0
+      const offBalance = duel.stumble || 0
+      hips.position.y -= 0.117 * low + 0.24 * offBalance
+      hips.position.z += charged * 0.07
+      spine.rotation.x += 0.24 * low - high * 0.18 * (1 - (stroke?.phase || 0) * 2) + charged * 0.115
+      spine.rotation.z += offBalance * 0.32
+      head.rotation.z -= offBalance * 0.27
+      const arc = duel.dodge ? 1 - duel.dodge / 0.355 : 0
+      const leap = 4 * arc * (1 - arc)
+      const flip = duel.flip && !!duel.dodge
+      const defeated = duel.result === 'loss' ? 1 - duel.outro / 0.82 : 0
+      hips.position.y += leap * (flip ? 0.83 : 0.49) - counter * 0.09 - defeated * 0.41
+      spine.rotation.x += 0.38 * counter + defeated * 0.69
+      hips.position.z += counter * 0.12
+      if (flip) {
+        const f = sat((arc - 0.065) / 0.87)
+        hips.rotation.x -= PI * 2 * f * f * (3 - 2 * f)
+        head.rotation.x += 0.51 * leap
+        spine.rotation.x += 0.33 * leap
+        pole.visible = false
+      }
+      hips.position.y -=
+        0.056 * stance + 0.19 * stepAside + 0.057 * brace + 0.14 * rest + 0.13 * loading + 0.071 * knock
+      hips.rotation.z += side * 0.45 * stepAside + 0.075 * shift
+      spine.rotation.z += side * 0.48 * stepAside + 0.14 * shift
+      spine.rotation.x += 0.77 * rest + 0.32 * stepAside + 0.14 * brace - 0.46 * loading - 0.28 * knock
+      spine.rotation.y += 0.25 * stance
+      head.rotation.x -= 0.17 * brace + 0.3 * rest
+      head.rotation.y -= 0.23 * stance
+      for (const { s, thigh, shin, foot } of legs) {
+        thigh.rotation.z += s * (0.136 * stance + 0.32 * stepAside) + shift * 0.26 * sin(step + s * PI * 0.5)
+        thigh.rotation.x -=
+          (s === 1 ? 0.34 : 0.02) * stance + 0.37 * stepAside + 0.23 * brace + 0.28 * loading + 0.75 * drop
+        shin.rotation.x += 0.28 * stance + 0.67 * stepAside + 0.44 * brace + 0.44 * loading + 0.93 * drop
+        foot.rotation.x -= 0.16 * stance + 0.16 * brace
+        const crouch = low * 0.22 + windUp * 0.16 + 0.52 * offBalance
+        thigh.rotation.x -= crouch
+        shin.rotation.x += 1.85 * crouch
+        foot.rotation.x -= 0.85 * crouch
+        if (arc) {
+          const trailing = side * s > 0
+          thigh.rotation.x = blend(thigh.rotation.x, flip ? -1.72 : trailing ? -1.15 : -0.29, leap)
+          shin.rotation.x = blend(shin.rotation.x, flip ? 1.82 : trailing ? 1.48 : 0.86, leap)
+          foot.rotation.x = blend(foot.rotation.x, flip ? 0.33 : -0.41, leap)
+          thigh.rotation.z += leap * (flip ? 0 : side * 0.32)
+        }
+        thigh.rotation.x -= defeated * 0.66
+        shin.rotation.x += defeated * 1.44
+      }
+      if (stance > 0.005) {
+        const body = hips.quaternion.clone().multiply(spine.quaternion)
+        for (const arm of arms) {
+          const r = arm.s
+          const target = new V(
+            r * (0.345 - 0.15 * brace) + lookX * 0.037,
+            1.02 + 0.29 * brace + (r > 0 ? 0.12 : -0.055) - 0.12 * rest + (r > 0 ? 0.179 : 0.076) * lookY,
+            0.36 + 0.065 * brace,
+          )
+          target.sub(hips.position).applyQuaternion(body.clone().invert())
+          reach(arm, target, stance)
+        }
+        const dir = new V(
+          -0.54 - 0.39 * brace + 0.43 * lookX,
+          0.82 - 0.54 * brace + 0.46 * lookY,
+          0.19 - 0.34 * brace - 0.31 * lookY,
+        ).normalize()
+        dir.applyQuaternion(body.clone().invert())
+        for (const j of [arms[1].upper, arms[1].lower, arms[1].hand])
+          dir.applyQuaternion(j.quaternion.clone().invert())
+        pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir), stance)
+      }
+      if (stepAside) {
+        for (const { upper, lower, s } of arms) {
+          upper.rotation.z += s * stepAside * (flip ? 0.17 : 0.66)
+          upper.rotation.x = blend(upper.rotation.x, flip ? -1.19 : s * side * 0.79, leap)
+          lower.rotation.x = blend(lower.rotation.x, flip ? -1.49 : -0.46, leap)
+        }
+      }
+    }
+  }
+}

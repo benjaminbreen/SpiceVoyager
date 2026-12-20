@@ -1,0 +1,188 @@
+import { asset } from './assets.js'
+import { Ambience } from './ambience.js'
+import { Foley } from './foley.js'
+import { Music } from './music.js'
+import { play, space, tone } from './instruments.js'
+
+const recordings = {
+  instruments: 'instruments.mp3',
+  step: 'step-sand.mp3',
+  goat: 'goat-bleat.mp3',
+  surf: 'shore-surf.mp3',
+}
+const cues = {
+  travel: [57, 64, 71, 76],
+  burst: [60, 64, 67, 72, 76, 79],
+  chime: [69, 76, 81],
+  miss: [55, 52],
+}
+const steps = [57, 60, 64, 67, 69, 72, 76, 79]
+
+export class Sound {
+  constructor(settings, getScene) {
+    this.cfg = settings
+    this.getScene = getScene
+    this.samples = {}
+  }
+
+  async load(name) {
+    try {
+      const response = await fetch(asset(recordings[name]))
+      if (!response.ok) throw new Error(response.statusText)
+      this.samples[name] = await this.ctx.decodeAudioData(await response.arrayBuffer())
+    } catch (error) {
+      // A missing recording shouldn't stop the other sounds or the synth tune.
+      console.warn('Audio unavailable', name, error)
+    }
+  }
+
+  init() {
+    const c = (this.ctx = new AudioContext())
+    const bus = (target) => {
+      const channel = c.createGain()
+      channel.connect(target)
+      return channel
+    }
+    const limit = c.createDynamicsCompressor()
+    limit.threshold.value = -5
+    limit.knee.value = 5
+    limit.ratio.value = 12
+    limit.attack.value = 0.003
+    limit.release.value = 0.18
+    limit.connect(c.destination)
+    this.master = bus(limit)
+    this.master.gain.value = 0
+    this.musicLevel = bus(this.master)
+    this.effectsLevel = bus(this.master)
+    this.environmentLevel = bus(this.master)
+    this.filter = c.createBiquadFilter()
+    this.filter.frequency.value = 16000
+    this.filter.Q.value = -2
+    this.filter.connect(this.effectsLevel)
+    this.effects = bus(this.filter)
+    this.room = space(this.effects, this.filter, 1.18, 0.4)
+    const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let j = 0; j < data.length; j++) data[j] = Math.random() * 2 - 1
+    this.ambience = new Ambience(c, this.environmentLevel, noise, this.samples)
+    this.foley = new Foley(c, this.effects, noise, this.samples)
+    this.music = new Music(c, this.musicLevel, this.samples)
+    this.ready = Promise.all(Object.keys(recordings).map((name) => this.load(name)))
+    this.update()
+  }
+
+  start() {
+    if (!globalThis.AudioContext || document.hidden || !this.cfg.sound) return
+    if (!this.ctx) this.init()
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
+    // Schedule ahead on the audio clock, independent of the WebGL frame rate.
+    this.timer ??= setInterval(() => this.tick(), 85)
+  }
+
+  suspend() {
+    clearInterval(this.timer)
+    this.timer = null
+    this.ctx?.suspend().catch(() => {})
+  }
+
+  update() {
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    const cfg = this.cfg
+    this.master.gain.setTargetAtTime(cfg.sound / 70, t, 0.012)
+    this.effectsLevel.gain.setTargetAtTime(cfg.effectsLevel / 65, t, 0.016)
+    this.environmentLevel.gain.setTargetAtTime(cfg.environmentLevel / 86, t, 0.016)
+    this.mix(this.getScene())
+  }
+
+  mix(scene) {
+    const t = this.ctx.currentTime
+    const quiet = scene.paused && !scene.ending && !scene.settings
+    const level = this.cfg.music ? (this.cfg.musicLevel / 75) * (scene.trial ? 0.06 : quiet ? 0.61 : 1) : 0
+    if (this.level !== level) {
+      this.level = level
+      this.musicLevel.gain.setTargetAtTime(level, t, level ? 0.09 : 0.012)
+    }
+    const cutoff = scene.dive ? 1450 : scene.inside ? 6900 : 16000
+    if (this.cutoff !== cutoff) {
+      this.cutoff = cutoff
+      this.filter.frequency.setTargetAtTime(cutoff, t, 0.12)
+      this.room.gain.setTargetAtTime(
+        scene.inside ? 0.88 : scene.dive ? 1.2 : 0.29,
+        t,
+        0.12,
+      )
+    }
+  }
+
+  fire(kind, value) {
+    if (!this.ctx || !this.cfg.sound || !this.cfg.effectsLevel) return
+    const scene = this.getScene()
+    const t = this.ctx.currentTime
+    const out = this.effects
+    if (kind === 'parry' || kind === 'clash' || kind === 'tell') {
+      const parry = kind === 'parry',
+        signal = kind === 'tell'
+      const n = signal ? (value ? 40 : 55) : parry ? 78 : 58
+      tone(out, n, t, signal ? 0.22 : 0.11, 0.145, 'triangle', 0.003)
+      tone(out, n + (parry ? 12 : 7), t + 0.034, parry ? 0.38 : 0.15, 0.088, 'sine', 0.002)
+      if (parry) tone(out, n + 19, t + 0.073, 0.42, 0.071, 'sine', 0.003)
+      return
+    }
+    if (kind === 'click') {
+      tone(out, 71, t, 0.085, 0.056, 'triangle', 0.004)
+      tone(out, 83, t + 0.006, 0.094, 0.021, 'sine', 0.003)
+      return
+    }
+    if (kind === 'silver') {
+      for (let i = 0; i < 4; i++) {
+        const note = 87 + Math.random() * 7
+        const at = t + i * 0.058 + Math.random() * 0.024
+        tone(out, note, at, 0.22, 0.043, 'sine', 0.002)
+        tone(out, note + 15.4, at, 0.13, 0.019, 'sine', 0.002)
+      }
+      return
+    }
+    if (kind === 'pluck') {
+      const pitch = steps[value % steps.length]
+      const pearl = scene.dive && scene.chain && scene.chain % 4 === 0
+      play(out, this.samples, 'harp', pitch, t, 0.86, 0.32, 0.09)
+      tone(out, pitch + 12, t, 0.52, 0.105, 'sine', 0.007)
+      tone(out, pitch + 24, t + 0.055, 0.36, 0.047)
+      if (pearl) this.fire('chime')
+      return
+    }
+    const notes = cues[kind]
+    if (notes) {
+      const travel = kind === 'travel'
+      notes.forEach((pitch, i) => {
+        const at = t + i * (travel ? 0.119 : 0.083)
+        const v = travel ? 0.064 : 0.101
+        tone(out, pitch, at, 0.82, v)
+        tone(out, pitch + 12.07, at + 0.012, 0.47, v * 0.27)
+        play(out, this.samples, 'harp', pitch, at, 1.09, v * 2.5, 0.14 * i - 0.28)
+      })
+      if (kind === 'burst') {
+        play(out, this.samples, 'frame', 0, t, 1.3, 0.27)
+        play(out, this.samples, 'viola', 64, t, 1.83, 0.17, 0.24)
+      }
+      return
+    }
+    this.foley.fire(kind, value, scene)
+  }
+
+  tick() {
+    if (!this.cfg.sound || this.ctx.state !== 'running') return
+    const scene = this.getScene()
+    this.mix(scene)
+    this.ambience.tick(scene)
+    const t = this.ctx.currentTime
+    if (scene.dive && scene.air < 6 && !scene.paused && t >= (this.beat || 0)) {
+      this.beat = t + 0.5 + Math.max(0, scene.air) * 0.069
+      tone(this.effects, 39, t, 0.25, 0.14, 'sine', 0.025)
+      tone(this.effects, 35, t + 0.14, 0.19, 0.095)
+    }
+    if (this.level && (scene.menu || this.samples.instruments || t > 1))
+      this.music.tick(scene, this.cfg.soundtrack)
+  }
+}

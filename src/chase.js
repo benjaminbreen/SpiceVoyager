@@ -1,0 +1,80 @@
+import * as T from 'three'
+import { wrap, clamp } from './world.js'
+const damp = T.MathUtils.damp
+
+// Retain the user's aim as the control basis. Ease only the view around it.
+export class Chase {
+  constructor() {
+    this.lead = new T.Vector3()
+    this.axis = new T.Vector3()
+    this.sight = { value: new T.Vector4() }
+    this.materials = new Map()
+  }
+  follow(s, g, dt, pitch, snap, aim) {
+    const climbing = g.motion?.edge,
+      air = g.jumpCount || g.reel || g.motion
+    const tilt = climbing ? (g.motion.kind === 'pull' ? 0.235 : 0.087) : pitch
+    if (snap) {
+      this.yaw = s.yaw
+      this.pitch = tilt
+      this.lead.set(0, 0, 0)
+      this.turn = 0
+    }
+    const d = wrap(s.yaw - this.yaw)
+    // Ease a large lock-on rotation. Small manual adjustments stay responsive.
+    const limit = 4.35
+    if (Math.abs(d) > 0.36 || Math.abs(this.turn) > 0.1) {
+      const rate = clamp(d * 10, -limit, limit)
+      this.turn = damp(this.turn, rate, 24, dt)
+      if (this.turn * d <= 0) this.turn = 0
+      this.yaw += clamp(this.turn * dt, -Math.abs(d), Math.abs(d))
+    } else this.yaw += clamp(d * (1 - Math.exp(-23 * dt)), -limit * dt, limit * dt)
+    this.pitch = damp(this.pitch, tilt, 14, dt)
+    const amount =
+      g.fight || g.motion || g.reel || g.street?.held || s.trial ? 0 : Math.min(0.67, g.speed * 0.095)
+    this.axis.set(Math.sin(s.heading) * amount, 0, -Math.cos(s.heading) * amount)
+    this.lead.lerp(this.axis, 1 - Math.exp(-dt * (air ? 6 : 10)))
+    aim.add(this.lead)
+    return this.yaw
+  }
+
+  // A near obstruction can occupy the space between the camera and the
+  // traveller. Open just that sightline, without popping a whole building.
+  screen(group) {
+    group.traverse((o) => {
+      if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.isInstancedMesh) return
+      const base = o.material
+      if (!this.materials.has(base)) {
+        const m = base.clone()
+        const key = base.customProgramCacheKey()
+        m.customProgramCacheKey = () => key + '-sight'
+        m.onBeforeCompile = (shader) => {
+          base.onBeforeCompile(shader)
+          shader.uniforms.sightTarget = this.sight
+          shader.fragmentShader =
+            'uniform vec4 sightTarget;\n' +
+            shader.fragmentShader.replace(
+              '#include <clipping_planes_fragment>',
+              `
+            #include <clipping_planes_fragment>
+            if(sightTarget.w>.5 && cameraPosition.y>0.){
+              vec3 target=(viewMatrix*vec4(sightTarget.xyz,1.)).xyz;
+              vec3 delta=-vViewPosition;
+              float depth=dot(delta,target)/max(.001,dot(target,target));
+              if(depth<.973){
+                vec3 gap=delta-target*depth;
+                float radius=length(gap*vec3(1.,.69,1.));
+                float aperture=smoothstep(.77,1.47,radius)*smoothstep(1.05,2.22,length(delta));
+                float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
+                if(aperture<=grain)discard;
+              }
+            }
+          `,
+            )
+        }
+        this.materials.set(base, m)
+      }
+      o.material = this.materials.get(base)
+    })
+  }
+}

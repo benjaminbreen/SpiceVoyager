@@ -1,0 +1,132 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-unsafe-swiftshader'],
+})
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+let errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text())
+})
+page.setDefaultTimeout(9000)
+let key = (k) => page.keyboard.press(k)
+let act = (a) => page.click('[data-a="' + a + '"]:visible')
+let shot = async (label) => {
+  await page.waitForTimeout(350)
+  await page.screenshot({ path: '/private/tmp/mon-' + label + '.png' })
+}
+let stage = (d) => page.evaluate((d) => Object.assign(preview.game.s, d), d)
+let state = () => page.evaluate(() => preview.game.s)
+try {
+  await page.goto('http://127.0.0.1:5178')
+  await page.waitForFunction(() => window.preview?.view.r.info.render.frame > 2)
+  await shot('hero')
+  await act('settings')
+  for (let k of ['imprint', 'indigo', 'paper', 'jade', 'lagoon']) {
+    await act('skin-' + k)
+    assert.equal(await page.getAttribute('body', 'data-theme'), k)
+  }
+  for (let v of ['Cel print', 'Old print', 'Moon indigo', 'Painted silk', 'Sunwash']) {
+    await page.selectOption('[data-field=style]', { label: v })
+    if (v === 'Moon indigo') {
+      await shot('settings')
+      await act('close')
+      await shot('moon')
+      await act('settings')
+    }
+  }
+  await act('close')
+  await act('prev')
+  await act('new')
+  assert.equal((await state()).id, 2)
+  await page.keyboard.down('w')
+  await page.waitForTimeout(380)
+  await page.keyboard.up('w')
+  assert.ok((await state()).z < 8.95)
+  await key('Space')
+  await page.waitForTimeout(160)
+  assert.ok((await state()).y > 1.22)
+  await key('m')
+  await act('track-trial')
+  await stage({ x: -16, z: 3, y: 1.22 })
+  await key('f')
+  await page.waitForTimeout(460)
+  assert.ok((await state()).trial)
+  await shot('trial')
+  await key('e')
+  await stage({ x: -5, z: 4, y: 1.22 })
+  for (let j = 0; j < (await state()).mass; j++) {
+    await page.waitForFunction(() => preview.game.swing <= 0)
+    await key('f')
+  }
+  await key('e')
+  assert.ok((await state()).weighed)
+  await stage({ x: -5, z: -2 })
+  await key('r')
+  await page.waitForFunction(() => !preview.game.reel && preview.game.s.y > 4)
+  await key('e')
+  assert.equal((await state()).bag.cinnamon, 1)
+  await stage({ x: 6, z: 4, y: 1.22 })
+  await key('e')
+  await shot('market')
+  await act('sell-cinnamon')
+  await act('buy')
+  await act('close')
+  await page.reload()
+  await act('continue')
+  assert.equal((await state()).upgrade, 1)
+  await stage({ x: 0, z: -21 })
+  await key('e')
+  assert.equal((await state()).port, -1)
+  await key('Space')
+  await page.waitForTimeout(320)
+  assert.ok((await state()).z < -24)
+  await stage({ x: -50, z: 970 })
+  await key('e')
+  await stage({ x: -46, z: 950 })
+  await key('e')
+  await act('agree')
+  for (let [i, x] of [-53, -46].entries()) {
+    await stage({ x, z: 945 })
+    for (let j = 0; j < 3 && (await state()).mirrors[i] !== 1 - i; j++) {
+      await page.waitForTimeout(490)
+      await key('f')
+    }
+  }
+  assert.deepEqual((await state()).mirrors, [1, 0])
+  await key('r')
+  await page.waitForFunction(() => !preview.game.reel && preview.game.s.y > 4)
+  await key('e')
+  await stage({ x: -46, z: 950, y: 1.22 })
+  await key('e')
+  await act('agree')
+  assert.equal((await state()).bag.bark, 1)
+  await stage({ x: -57, z: 950, y: 1.22 })
+  await key('e')
+  await act('sell-bark')
+  await act('close')
+  await stage({ x: -25, z: -117, port: 2, hunt: 3, y: 1.22 })
+  await stage({ x: -14, z: -1133 })
+  await page.waitForTimeout(990)
+  await key('e')
+  await stage({ x: -25, z: -117 })
+  await key('e')
+  await act('sell-bezoar')
+  assert.ok((await state()).done)
+  await act('close')
+  await stage({ port: -1, x: -21, z: -67, trail: 4 })
+  await key('e')
+  await stage({ port: 0, x: 6, z: 4, y: 1.22 })
+  await key('e')
+  await act('sell-ambergris')
+  assert.ok((await state()).record)
+  await shot('record')
+  console.log('UI, movement, skins, grades, voyage, sales, both endings and persistence passed')
+  assert.deepEqual(errors, [])
+} finally {
+  console.log('Page errors', errors)
+  await browser.close()
+}

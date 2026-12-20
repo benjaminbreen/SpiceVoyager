@@ -1,17 +1,41 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Spice Voyager: 1612</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet" />
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0c2930" />
+    <title>Monsoon · The Western Sea</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/calico.css" />
+    <link rel="stylesheet" href="/src/windrose.css" />
+    <link rel="icon" href="/sun.svg" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <canvas id="world" aria-label="Monsoon, third person adventure"></canvas>
+    <div id="vignette"></div>
+    <section id="hud" hidden>
+      <progress id="breath" max="24" value="24"></progress><div id="status"></div>
+      <div id="bar"></div>
+      <canvas id="compass" tabindex="0" role="button" aria-label="Open local chart" title="Local chart (M)" width="300" height="300"></canvas>
+      <div id="mark"></div><div id="rival0" hidden></div><div id="rival1" hidden></div>
+      <div id="ringMark"></div>
+      <div id="hint"></div>
+      <div id="tools"></div>
+      <div id="area"></div>
+      <div id="msg" aria-live="polite"></div>
+      <div id="prize" aria-live="polite"></div>
+    </section>
+    <section id="start"></section>
+    <section id="overlay" hidden></section>
+    <div id="touch" hidden>
+      <button id="run" aria-pressed="false" hidden>Run</button>
+      <div id="stick"><i></i></div>
+      <div id="pads"></div>
+    </div>
+    <div id="loading"><strong>MONSOON</strong><span>Setting the sails…</span></div>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

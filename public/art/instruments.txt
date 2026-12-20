@@ -1,0 +1,85 @@
+Monsoon instrument samples
+
+The game plays original arrangements with individual notes from two CC0
+public domain libraries by Versilian Studios. Recordings are trimmed,
+downmixed, tuned and levelled for the game's sampler in instruments.mp3.
+
+VS Chamber Orchestra 2 Community Edition
+Recordings by Sam Gossner and Simon Dalzell. Sample editing by Elan Hickler.
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+
+Versilian Community Sample Library
+https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Recordings in playback order (VCSL for Chordophones and Membranophones,
+VSCO for the other instruments)
+
+Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+Strings/Cello Section/susvib/susvib_E1_v1_1.wav
+Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+Strings/Cello Section/susvib/susvib_B1_v1_1.wav
+Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+Strings/Cello Section/susvib/susvib_F2_v1_1.wav
+Strings/Cello Section/susvib/susvib_A2_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_E2_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_G2_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_B2_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_D3_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_F3_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_A3_v1_1.wav
+Strings/Viola Section/susvib/ViolaEns_susvib_C4_v1_1.wav
+Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav
+Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav
+Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav
+Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav
+Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav
+Strings/Harp/KSHarp_D2_mf.wav
+Strings/Harp/KSHarp_A2_mf.wav
+Strings/Harp/KSHarp_E3_mf.wav
+Strings/Harp/KSHarp_G3_mf.wav
+Strings/Harp/KSHarp_B3_mf.wav
+Strings/Harp/KSHarp_D4_mf.wav
+Strings/Harp/KSHarp_F4_mf.wav
+Strings/Harp/KSHarp_A4_mf.wav
+Strings/Harp/KSHarp_C5_mf.wav
+Strings/Harp/KSHarp_E5_mf.wav
+Chordophones/Zithers/Dan Tranh/Normal/B1_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/D#2_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/G#2_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/b2_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/D#3_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/D#4_mf_1.wav
+Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav
+Strings/Cello Section/pizzT/pizzT_G1_v2_RR1.wav
+Strings/Cello Section/pizzT/pizzT_D2_v2_RR1.wav
+Strings/Cello Section/pizzT/pizzT_A2_v2_RR1.wav
+Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav
+Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav
+Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav
+Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav
+Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr2_Sum.wav
+Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav
+Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr1.wav
+Membranophones/Struck Membranophones/Darbuka/Darbuka_3_hit_vl1_rr1.wav
+Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr1.wav
+Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr1.wav
+VSCO 1 Percussion/varWood/Camo's Shaker/shake1.wav
+VSCO 1 Percussion/varWood/Camo's Shaker/shake3.wav
+Brass/F Horn/sus/MOHorn_sus_G1_v2_1.wav
+Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav
+Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav
+Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav
+Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G3_p.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C4_p.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_p.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A4_p.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C5_p.wav
+Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E5_p.wav
+Strings/Violin Section/Trem/VlnEns_Trem_D3_v1.wav
+Strings/Violin Section/Trem/VlnEns_Trem_A3_v1.wav
+Strings/Violin Section/Trem/VlnEns_Trem_E4_v1.wav

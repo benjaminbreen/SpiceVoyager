@@ -1,0 +1,129 @@
+import * as T from 'three'
+import { group, bake, surface, ring, cyl, box, rod, oval, cream } from './mesh'
+const { sin, cos, PI } = Math
+export function frameSubject(cam) {
+  if (document.querySelector('#overlay')?.hidden) {
+    cam.updateProjectionMatrix()
+    return
+  }
+  const narrow = innerWidth <= 720
+  if (
+    document.body.dataset.layout === 'windrose' &&
+    document.querySelector('#overlay')?.dataset.panel === 'parley'
+  ) {
+    const stacked = innerWidth <= 760 && innerHeight > innerWidth
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      0,
+      innerHeight * (stacked ? 0.22 : 0.062),
+      innerWidth,
+      innerHeight,
+    )
+    return
+  }
+  if (
+    document.body.dataset.layout === 'calico' &&
+    document.querySelector('#overlay')?.dataset.panel === 'parley'
+  ) {
+    const stack = innerWidth <= 720 && innerHeight > innerWidth
+    const offset = stack
+      ? 0
+      : Math.min(700, innerWidth * (innerHeight <= 545 || innerWidth <= 900 ? 0.54 : 0.47)) * 0.5
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      offset,
+      innerHeight * (stack ? 0.282 : -0.035),
+      innerWidth,
+      innerHeight,
+    )
+    return
+  }
+  const dx = narrow ? 0 : Math.min(300, innerWidth * 0.232)
+  cam.setViewOffset(innerWidth, innerHeight, dx, narrow ? innerHeight * 0.225 : 0, innerWidth, innerHeight)
+}
+export function closeup(cam, npc, stall = false) {
+  const p = npc.actor.position,
+    scale = npc.actor.scale.y,
+    narrow = innerWidth <= 720
+  // At the stall the spice baskets stand between the seller and the customer.
+  const distance = (stall ? 1.07 : narrow ? 2.98 : 1.96) * scale
+  cam.position.set(p.x + (stall ? 0.19 : 0.34), p.y + (stall ? 1.75 : 1.61) * scale, p.z + distance)
+  cam.lookAt(p.x, p.y + (stall ? 1.49 : 1.32) * scale, p.z)
+  cam.fov = stall ? (narrow ? 66 : 50) : 37
+  frameSubject(cam)
+  npc.actor.rotation.y = 0.32
+}
+export function tailor() {
+  const scene = new T.Scene()
+  scene.background = new T.Color('#302026')
+  const room = group(scene)
+  const timber = surface('teak', '#e7b48d', 5, 3)
+  box(room, timber, 0, -0.15, 0, 16, 0.16, 13)
+  box(room, surface('madder', '#78392f', 4, 2), 0, 1.9, -2.41, 16, 7, 0.2)
+  for (let a of [-1, 1]) {
+    for (let j = 0; j < 16; j++) {
+      const fabric = surface(
+        j % 4 === 0 ? 'ajrak' : 'linen',
+        j % 4 === 0 ? '#9a6053' : '#563944',
+        0.9,
+        2,
+        'xy',
+      )
+      cyl(room, fabric, a * (1.48 + j * 0.16), 1.86, -1.83 + 0.089 * sin(j * 4), 0.124, 0.16, 5, 12)
+    }
+    for (let j = 0; j < 3; j++)
+      rod(room, '#b57e4b', [a * (1.28 + 0.042 * j), -0.1, -1.89], [a * (1.28 + 0.042 * j), 4, -1.89], 0.011)
+    rod(room, timber, [a * 1.27, 0, -2], [a * 1.27, 4, -2], 0.07)
+  }
+  const brass = surface('brass', '#cd9655')
+  for (let j = 0; j < 3; j++) ring(room, brass, 0, 1.54, -2.21, 1.12 + j * 0.036, 0.009)
+  for (let j = 0; j < 64; j++) {
+    const a = (j * PI) / 32
+    rod(
+      room,
+      brass,
+      [sin(a) * 0.94, 1.54 + cos(a) * 0.94, -2.208],
+      [sin(a) * 1.105, 1.54 + cos(a) * 1.105, -2.208],
+      j % 4 ? 0.005 : 0.013,
+    )
+    if (j % 4 === 0) oval(room, brass, 0.89 * sin(a), 1.54 + 0.89 * cos(a), -2.205, 0.019)
+  }
+  cyl(room, timber, 0, -0.05, 0, 0.905, 0.925, 0.098, 48)
+  for (const r of [0.77, 0.818, 0.886]) {
+    const b = ring(room, brass, 0, 0.002, 0, r, 0.006)
+    b.rotation.x = PI / 2
+  }
+  bake(room)
+  const sky = new T.HemisphereLight('#ffe8d3', '#b28286', 1.18)
+  const key = new T.DirectionalLight('#ffeed1', 2.27)
+  key.position.set(-3, 4, 3)
+  key.castShadow = true
+  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2, near: 0.1, far: 14 })
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.normalBias = 0.018
+  const edge = new T.PointLight('#ffb15e', 7, 5)
+  edge.position.set(1.38, 2, -1)
+  const fill = new T.PointLight('#add6ff', 3, 6)
+  fill.position.set(1.43, 1.5, 2.2)
+  scene.add(sky, key, edge, fill)
+  return function draw(view, model, t, fit) {
+    const cam = view.cam,
+      narrow = innerWidth <= 720
+    scene.add(model.actor)
+    model.actor.visible = true
+    model.actor.position.set(0, 0.003, 0)
+    model.actor.rotation.set(0, fit.turn + 0.13 * sin(t * 0.64), 0)
+    model.animate(t, 0, 0, false, 0, 0, false, true, { fitting: true })
+    cam.fov = 34
+    const zoom = fit.detail
+    const y = zoom ? 1.33 : 0.94
+    cam.position.set(0, zoom ? 1.52 : 1.31, (zoom ? 2.19 : 3.76) * (narrow ? 1.91 : 1))
+    cam.lookAt(0, y, 0)
+    frameSubject(cam)
+    view.paint(scene,cam,.64)
+    view.scene.add(model.actor)
+    view.wasMenu = true
+  }
+}

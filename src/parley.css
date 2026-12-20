@@ -1,0 +1,285 @@
+#overlay .panel .callOn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.72em 0.85em;
+  margin: 0.2em 0 1em;
+  color: var(--light);
+  border-left: 4px solid var(--sea);
+}
+.callOn span {
+  color: var(--gold);
+  font-style: italic;
+}
+#overlay[data-panel='parley'] .counter {
+  width: min(525px, 50vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.76em;
+  padding: 1.22em 1.44em 1.05em;
+  animation: none;
+}
+#overlay .counter .head {
+  margin: 0;
+  padding-bottom: 0.55em;
+  gap: 6px;
+}
+#overlay .counter h2 {
+  font-size: 1.73em;
+}
+#overlay .counter h2 i {
+  font-size: 0.59em;
+  color: var(--gold);
+  padding-left: 0.18em;
+}
+.counter .moves,
+.counter .counterFoot,
+.counter .lineIn,
+.counter .caseStudy {
+  display: flex;
+  align-items: center;
+  gap: 0.43em;
+  flex-wrap: wrap;
+}
+.counter .moves:empty,
+.counterNotice:empty {
+  display: none;
+}
+#overlay .panel.counter button {
+  margin: 0;
+  padding: 0.56em 0.81em;
+  font-size: 0.92em;
+}
+#overlay .counter .tabs {
+  flex-wrap: nowrap;
+  gap: 1px;
+}
+#overlay .counter .tabs button {
+  flex: 1;
+  padding: 0.52em 0.3em;
+}
+.counter .caseStudy {
+  gap: 1em;
+  margin: 0.4em 0 0.56em;
+}
+.counter .caseStudy section {
+  flex: 1;
+}
+#overlay .counter .caseStudy .locket {
+  width: 5.8em;
+  height: 5.8em;
+  display: block;
+  filter: drop-shadow(1px 4px 4px #1a05055c);
+}
+#overlay .counter .caseStudy button {
+  margin-top: 0.32em;
+  font-size: 0.82em;
+}
+#overlay .counter .scroll {
+  overflow-y: auto;
+  min-height: 0;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) transparent;
+}
+#overlay .counter p,
+.paperTrail p {
+  margin: 0.48em 0;
+  line-height: 1.4;
+}
+.counter .lastWord {
+  padding: 0.56em 0;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
+  overflow-wrap: anywhere;
+}
+.counter .lastWord span,
+.counter .finding,
+.counterNotice {
+  display: block;
+  font-size: 0.9em;
+  color: var(--sea);
+  line-height: 1.45;
+}
+.counter .lastWord span {
+  color: var(--gold);
+  font-style: italic;
+}
+.counter .finding {
+  margin: 0.41em 0;
+}
+.counter .deed,
+.paperTrail {
+  margin: 0.53em 0;
+  padding: 0.8em;
+  background: color-mix(in srgb, var(--ink) 58%, transparent);
+  border-left: 2px solid var(--gold);
+}
+#overlay .counter .lineIn {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+.counter #words,
+.counter #playCode {
+  flex: 1;
+  min-width: 0;
+  background: var(--ink);
+  color: var(--light);
+  font: 16px/1.36 var(--type);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  padding: 0.58em 0.72em;
+  resize: none;
+  user-select: text;
+  touch-action: auto;
+}
+.counter #playCode {
+  width: 100%;
+  margin-bottom: 0.5em;
+}
+.counter #words::placeholder {
+  color: var(--light);
+  opacity: 0.65;
+}
+#overlay .counter .lineState {
+  font-size: 0.82em;
+  line-height: 1.36;
+  margin: 0.4em 0 0;
+}
+#overlay .counter .lineState button {
+  margin-left: 0.44em;
+  padding: 0.24em 0.37em;
+}
+.counter .counterFoot {
+  font-size: 0.88em;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  padding-top: 0.76em;
+}
+.counterFoot i {
+  margin-left: auto;
+  opacity: 0.8;
+}
+@media (max-width: 720px) and (orientation: portrait) {
+  #overlay[data-panel='parley'] {
+    padding: 0 0 1.5dvh;
+    align-items: end;
+    justify-items: center;
+  }
+  #overlay[data-panel='parley'] .counter {
+    width: 97%;
+    max-height: 69dvh;
+    font-size: 14px;
+    padding: 1em;
+    gap: 0.55em;
+  }
+  #overlay[data-panel='parley']:has(textarea:focus) .counter {
+    max-height: 90dvh;
+  }
+  .counter .counterFoot i {
+    display: none;
+  }
+  #overlay .counter .caseStudy .locket {
+    width: 4.4em;
+    height: 4.4em;
+  }
+}
+@media (max-height: 570px) {
+  #overlay[data-panel='parley'] {
+    padding: 1.4dvh 2vw;
+    align-items: center;
+    justify-items: end;
+  }
+  #overlay[data-panel='parley'] .counter {
+    width: 55vw;
+    max-height: 97dvh;
+    gap: 0.34em;
+    padding: 0.7em 1em;
+    font-size: 13px;
+  }
+  #overlay .counter .head {
+    padding: 0 0 0.16em;
+  }
+  #overlay .counter h2 {
+    font-size: 1.37em;
+  }
+  #overlay .counter .caseStudy .locket {
+    width: 4.1em;
+    height: 4.1em;
+  }
+  #overlay .counter .caseStudy {
+    margin: 0.36em 0;
+  }
+  #overlay .counter .caseStudy section {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+  }
+  #overlay .counter .caseStudy section .caption {
+    display: none;
+  }
+  #overlay .counter .counterFoot {
+    padding-top: 0.36em;
+  }
+  #overlay .counter .lineIn textarea {
+    height: 2.8em;
+  }
+  #overlay .counter .lineState {
+    margin: 0;
+  }
+  #overlay .panel.counter button {
+    padding: 0.43em 0.59em;
+  }
+}
+
+.counter .current span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.counter .current {
+  border: 0;
+  padding: 0 0.1em;
+}
+.counter .row small {
+  display: block;
+}
+#overlay .counter .focusRow {
+  margin-top: 0.32em;
+}
+#overlay .counter .focusRow:empty {
+  display: none;
+}
+#overlay .counter .focusRow button {
+  font-size: 0.83em;
+}
+#overlay .counter .callOn {
+  margin: 0.2em 0 0.32em;
+}
+#overlay .counter .scroll > .tag {
+  margin: 0.55em 0;
+}
+#overlay .counter .deed {
+  margin: 0.38em 0;
+}
+#overlay .counter .deed p {
+  margin: 0.4em 0 0.53em;
+}
+@media (max-height: 570px) {
+  .counter .current span {
+    display: none;
+  }
+  #overlay .counter .current p {
+    margin: 0.06em 0 0.3em;
+  }
+  #overlay .counter .deed {
+    margin: 0.15em 0;
+    padding: 0.45em 0.64em;
+  }
+  #overlay .counter .deed p {
+    margin: 0.28em 0;
+  }
+  #overlay .counter .scroll {
+    padding-right: 0.45em;
+  }
+}

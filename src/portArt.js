@@ -1,0 +1,1541 @@
+import { sandBank } from './tide.js'
+import { portRoof } from './roofline.js'
+import { shutters } from './joinery.js'
+import { stall, planter } from './bazaar.js'
+import { relief } from './habitat.js'
+import { marketWear, roadFinish } from './roadSurface.js'
+import { neighbour } from './neighbours.js'
+import * as T from 'three'
+import { swatch, handheld } from './mesh.js'
+import { trees } from './groves.js'
+import { rng } from './world.js'
+import { reefs } from './trade.js'
+const { cos, sin, PI, abs, min, max, hypot } = Math
+const linen = '#fff1cd',
+  teak = '#603323',
+  ink = '#311f20',
+  red = '#a43a26',
+  clay = '#bd7040'
+const tint = (c, v) => new T.Color(c).multiplyScalar(v)
+const materials = new Map()
+// Each batch owns a stretch of street. Reuse the existing seamless materials
+// across the whole port. Recesses and overhanging roofs cast real shadows.
+function paint(key) {
+  if (materials.has(key)) return materials.get(key)
+  const map = ['lattice', 'panels', 'blinds'].includes(key) ? shutters(key) : key ? swatch(key) : null
+  const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  if (key === 'rock') {
+    m.onBeforeCompile = (s) => {
+      s.vertexShader =
+        'varying vec3 rockPos;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nrockPos=position;')
+      s.fragmentShader =
+        'varying vec3 rockPos;\n' +
+        s.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        #include <map_fragment>
+        float layer=rockPos.y*1.68+.68*sin(rockPos.x*.51+rockPos.z*.18)+.44*diffuseColor.r;
+        float band=sin(layer*2.37)+.32*cos(layer*5.3);
+        float split=smoothstep(.74,1.19,band)*(1.-smoothstep(.1,.74,fwidth(layer)));
+        diffuseColor.rgb*=vec3(1.31,1.54,1.63)*(.89+.16*sin(layer*.39)-.21*split);
+      `,
+        )
+    }
+  }
+  if (key === 'thatch') {
+    // V follows the slope. Slightly irregular overlapping courses and bindings.
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+       float row=vMapUv.y+.033*sin(vMapUv.x*16.)+.022*sin(vMapUv.x*53.);
+       float band=fract(row);
+       float cut=smoothstep(.0,.15,band)*(1.-smoothstep(.86,1.,band));
+       float keep=1.-smoothstep(.08,.42,fwidth(row));
+       vec2 uv=vec2(vMapUv.x+.41*floor(row),band);
+       vec4 blades=textureGrad(map,uv,dFdx(vMapUv),dFdy(vMapUv));
+       diffuseColor.rgb*=mix(vec3(.58,.45,.34),blades.rgb*(.89+.28*cut),keep);
+      `,
+      )
+    }
+  }
+  if (key === 'plaster' || key === 'teak' || key === 'masonry' || key === 'tile') {
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 facade;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfacade=position;')
+      shader.fragmentShader =
+        'varying vec3 facade;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        #include <map_fragment>
+        vec2 xy=vec2(facade.x+facade.z,facade.y-1.34);
+        float patina=texture2D(map,vMapUv*2.68+vec2(.045,.32)).r;
+        float wet=1.-smoothstep(.06,.87+.34*sin(xy.x*2.)+.11*sin(xy.x*9.),xy.y);
+        float edge=smoothstep(2.7,3.54,mod(xy.y,3.49));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.59,.51,.49),wet);
+        diffuseColor.rgb*=.92+.27*patina-.185*edge;
+        ${
+          key === 'teak'
+            ? `float board=fract(xy.y*4.5);
+        float joint=smoothstep(.014,.049,min(board,1.-board));
+        float keep=1.-smoothstep(.05,.53,fwidth(xy.y*4.5));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33,.54,.13))),.21)*vec3(1.11,1.34,1.49);
+        diffuseColor.rgb*=1.-keep*(1.-joint)*.47;`
+            : ''
+        }
+      `,
+        )
+    }
+  }
+  m.customProgramCacheKey = () => 'port-' + key
+  materials.set(key, m)
+  return m
+}
+function mason(root) {
+  const bins = new Map()
+  let cell = ''
+  function face(c, a, b, d, e, mat = '', u = 1, v = 1) {
+    const key = cell + mat
+    if (!bins.has(key)) bins.set(key, { p: [], rgb: [], uv: [], tri: [], mat })
+    const g = bins.get(key),
+      j = g.p.length / 3
+    const col = c.isColor ? c : new T.Color(c)
+    for (const pt of [a, b, d, e ?? d]) {
+      g.p.push(...pt)
+      const f = pt[1] < 1.61 ? 0.59 : 1
+      g.rgb.push(col.r * f, col.g * f, col.b * f)
+    }
+    const offset = mat === 'plaster' || mat === 'teak' ? Math.abs(a[0] * 0.073 + a[2] * 0.037) % 1.98 : 0
+    if (mat === 'tile' || mat === 'thatch') {
+      const axis = a[0] === b[0] ? 2 : 0
+      const ratio = mat === 'thatch' ? 0.29 : 0.36
+      for (const corner of [a, b, d, e ?? d])
+        g.uv.push((corner[axis] - a[axis]) * ratio, corner === a || corner === b ? 0 : v)
+    } else g.uv.push(offset, 0, offset + u, 0, offset + u, v, offset, v)
+    g.tri.push(j, j + 1, j + 2)
+    if (e) g.tri.push(j + 2, j + 3, j)
+  }
+  function box(c, x, y, z, w, h, l, mat = '') {
+    const a = x - w / 2,
+      b = x + w / 2,
+      d = z - l / 2,
+      e = z + l / 2,
+      t = y + h
+    const p = [a, y, d],
+      q = [b, y, d],
+      r = [b, y, e],
+      s = [a, y, e],
+      P = [a, t, d],
+      Q = [b, t, d],
+      R = [b, t, e],
+      S = [a, t, e]
+    face(c, p, q, Q, P, mat, w * 0.25, h * 0.28)
+    face(c, s, r, R, S, mat, w * 0.25, h * 0.28)
+    face(c, p, s, S, P, mat, l * 0.25, h * 0.28)
+    face(c, q, r, R, Q, mat, l * 0.25, h * 0.28)
+    face(c, P, Q, R, S, mat, w * 0.25, l * 0.25)
+    if (y > 1.6) face(c, p, q, r, s, mat)
+  }
+  function drum(c, x, y, z, r, h, top = r, n = 12, mat = '') {
+    const at = (j, y, r) => [x + cos((j * 2 * PI) / n) * r, y, z + sin((j * 2 * PI) / n) * r]
+    for (let j = 0; j < n; j++) {
+      const a = at(j, y + h, top),
+        b = at(j + 1, y + h, top)
+      face(c, at(j, y, r), at(j + 1, y, r), b, a, mat, 1, h * 0.26)
+      if (top > 0) face(c, a, b, [x, y + h, z])
+    }
+  }
+  function roof(c, x, y, z, w, d, h, hip = 0, mat = 'tile') {
+    const lx = x - w / 2,
+      rx = x + w / 2,
+      f = z - d / 2,
+      b = z + d / 2,
+      l = [lx + hip, y + h, z],
+      r = [rx - hip, y + h, z]
+    const rise = mat === 'thatch' ? Math.round(Math.hypot(h, d * 0.5) * 2.7) : d * 0.22
+    for (const k of [f, b]) face(c, [lx, y, k], [rx, y, k], r, l, mat, w * 0.3, rise)
+    for (const [k, t] of [
+      [lx, l],
+      [rx, r],
+    ])
+      face(hip ? c : linen, [k, y, f], [k, y, b], t, null, hip ? mat : '', 1, rise)
+    if (w > 5) {
+      const trim = tint(c, 1.27)
+      box(trim, x, y + h - 0.06, z, Math.max(0.21, w - 2 * hip + 0.21), 0.166, 0.216)
+      if (!handheld)
+        for (const [bx, end] of [
+          [lx, l],
+          [rx, r],
+        ])
+          for (const edge of [f, b]) {
+            const t = 0.094
+            face(
+              trim,
+              [bx - t, y + 0.036, edge],
+              [bx + t, y + 0.036, edge],
+              [end[0] + t, y + h + 0.055, z],
+              [end[0] - t, y + h + 0.055, z],
+            )
+          }
+    }
+    box(tint(c, 0.68), x, y - 0.18, z, w, 0.2, d)
+  }
+  function spire(x, y, z, h, style) {
+    const c = style === 'sand' ? '#d2ac70' : linen
+    drum(c, x, y, z, h * 0.1, h * 0.7, h * 0.077, 8)
+    drum(teak, x, y + h * 0.68, z, h * 0.1, h * 0.025, h * 0.11, 8)
+    drum(c, x, y + h * 0.7, z, h * 0.065, h * 0.18, h * 0.06, 8)
+    drum(style === 'sand' ? teak : '#38827a', x, y + h * 0.88, z, h * 0.077, h * 0.14, 0, 12)
+    for (let j = 0; j < 8; j++) {
+      const a = (j * PI) / 4
+      box(ink, x + 0.059 * h * cos(a), y + h * 0.75, z + 0.059 * h * sin(a), 0.33, 0.075 * h, 0.33)
+    }
+  }
+  function arch(c, x, y, z, w, h, depth) {
+    const r = w / 2
+    for (let side of [-1, 1]) box(c, x + side * (r + 0.19), y, z, 0.38, h - r, depth)
+    for (let j = 0; j < 10; j++) {
+      const a = (PI * j) / 10,
+        b = (PI * (j + 1)) / 10,
+        at = (a, r, t) => [x + r * cos(a), y + h - w / 2 + r * sin(a), z + t * depth * 0.5]
+      face(c, at(a, r, -1), at(b, r, -1), at(b, r + 0.42, -1), at(a, r + 0.42, -1))
+      face(c, at(a, r, -1), at(b, r, -1), at(b, r, 1), at(a, r, 1))
+    }
+  }
+  function flush() {
+    for (const g of bins.values()) {
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(g.p, 3))
+      geo.setAttribute('color', new T.Float32BufferAttribute(g.rgb, 3))
+      geo.setAttribute('uv', new T.Float32BufferAttribute(g.uv, 2))
+      geo.setIndex(g.tri)
+      geo.computeVertexNormals()
+      const m = new T.Mesh(geo, paint(g.mat))
+      m.receiveShadow = true
+      m.castShadow = true
+      root.add(m)
+    }
+    bins.clear()
+  }
+  return {
+    face,
+    box,
+    drum,
+    roof,
+    spire,
+    arch,
+    flush,
+    cell(x, z) {
+      cell = Math.floor(x / 86) + '_' + Math.floor(z / 86) + '_'
+    },
+  }
+}
+function street(m, plan, b) {
+  const { i, p } = plan,
+    { box, face, roof, arch } = m,
+    { x, z, w, d, floors, shade, type, side } = b
+  const [tile, lime, paint, , leaf, stone] = p.palette
+  const shape = portRoof(i, b, plan.country)
+  const { timber, flat, cloth } = shape,
+    dutch = i >= 10,
+    carved = i === 7
+  const raised = timber ? 1.42 : 0
+  const wall = tint(
+    [lime, lime, '#ffe4af', lime, i === 5 ? '#dca581' : stone, i >= 9 ? '#efbb77' : lime][type],
+    0.73 + shade * 0.45,
+  )
+  const top = shape.base
+  const base = 1.33 + raised
+  m.cell(x, z)
+  if (timber && (!handheld || hypot(x, z) < 72)) {
+    for (const end of [-1, 1]) {
+      const v = z + end * (d * 0.5 - 0.39)
+      for (let j = 1; j < 4; j++) {
+        const u = x + (j - 2) * w * 0.227
+        box(teak, u, 1.29, v, 0.22, 1.58, 0.23)
+        for (const k of [-1, 1])
+          face('#794532', [u, 1.49, v], [u + k * 0.99, 2.74, v], [u + k * 1.18, 2.74, v], [u, 1.25, v])
+      }
+      const u = x + end * (w * 0.5 + 0.036)
+      for (let j = -1; j <= 1; j++) {
+        const a = z + j * d * 0.266
+        face(
+          '#613c2e',
+          [u, base + 1, a - 0.64],
+          [u, base + 1, a + 0.64],
+          [u, base + 2.6, a + 0.64],
+          [u, base + 2.6, a - 0.64],
+          'blinds',
+        )
+      }
+    }
+  }
+  if (timber)
+    for (let a of [-1, 1])
+      for (let b of [-1, 1]) box(teak, x + a * (w / 2 - 0.45), 1.31, z + b * (d / 2 - 0.39), 0.29, 1.65, 0.29)
+  box(wall, x, base, z, w, top - base, d, timber ? 'teak' : 'plaster')
+  box(stone, x, base, z, w + 0.16, 0.45, d + 0.16, 'masonry')
+  const color = type % 3 === 1 ? teak : paint
+  const g = z + side * (d / 2 + 0.045)
+  const simplified = handheld && (Math.hypot(x, z) > 88 || (plan.i === 7 && z > 42))
+  const close =
+    plan.country || plan.stops.some((q) => q.n < 3 && hypot(x - q.x, z - q.z) < (handheld ? 24 : 47))
+  const opening = (cx, h, t, wide, high, front = true) => {
+    const sign = front ? Math.sign(t - z) : Math.sign(cx - x)
+    const grain = high > 2 ? 'panels' : (i <= 6 || carved) && type % 3 !== 1 ? 'lattice' : 'blinds'
+    const tinting =
+      grain === 'lattice'
+        ? '#f6cd9e'
+        : type % 3 === 1
+          ? '#b2774b'
+          : type % 3 === 0
+            ? '#519587'
+            : tint(color, 2.25)
+    const at = (offset, y, out) => [
+      front ? cx + offset : cx + sign * out,
+      h + y,
+      front ? t + sign * out : t + offset,
+    ]
+    face(
+      tinting,
+      at(-wide / 2, 0, 0.02),
+      at(wide / 2, 0, 0.02),
+      at(wide / 2, high, 0.02),
+      at(-wide / 2, high, 0.02),
+      grain,
+    )
+    if (simplified && !close) return
+    const strip = (dy, depth, height, c) =>
+      box(c, cx, h + dy, t, front ? wide + 0.24 : depth, height, front ? depth : wide + 0.24)
+    strip(high, 0.34, 0.118, i === 5 ? linen : teak)
+    if (close) {
+      const frame = i === 5 || i === 6 ? linen : '#81472c'
+      strip(-0.084, 0.335, 0.115, frame)
+      for (const k of [-1, 1]) {
+        const [u, sy, v] = at(wide * 0.513 * k, 0, 0.008)
+        box(frame, u, sy, v, front ? 0.093 : 0.18, high, front ? 0.18 : 0.093)
+      }
+      if (front && i === 5 && !handheld) arch(linen, cx, h, t, wide, high + 0.3, 0.28)
+      if (high < 2 && shade > 0.48) {
+        const r = wide * 0.645
+        face(
+          type % 2 ? paint : '#b9794a',
+          at(-r, high + 0.12, 0.09),
+          at(r, high + 0.12, 0.09),
+          at(r, high - 0.04, 0.54),
+          at(-r, high - 0.04, 0.54),
+          'cane',
+        )
+      }
+    }
+  }
+  for (let j = 0; j < floors; j++) {
+    const y = base + j * 3.49
+    if (j || i === 5) box(i === 5 ? linen : color, x, y, z, w + 0.19, 0.15, d + 0.19)
+    for (const n of [-1, 0, 1]) {
+      const door = !j && !n
+      const cx = x + n * w * 0.302
+      opening(cx, y + (door ? 0 : 0.89), g, door ? 1.57 : 1.12, door ? 2.58 : 1.46)
+      if (!simplified && (i === 5 || dutch || carved)) {
+        const dY = y + (door ? 2.54 : 2.31)
+        box(i === 5 ? linen : paint, cx, dY + 0.13, g + side * 0.08, 1, 0.24, 0.14)
+      }
+    }
+    for (const sign of [-1, 1]) {
+      opening(x + sign * w * 0.5, y + 1, z, 1.29, 1.22, false)
+      if (j === 0)
+        box(color, x + sign * (w * 0.5 - 0.19), base, z - side * (d / 2 - 0.05), 0.21, top - base, 0.37)
+    }
+    opening(x, y + 0.82, z - side * (d / 2 + 0.05), 1.45, 1.6)
+  }
+  if (close) {
+    const pigment = type % 3 === 1 ? '#82402b' : paint
+    for (const k of [-1, 1]) {
+      const v = z + side * (d * 0.5 + 0.085)
+      box(pigment, x + k * (w * 0.5 - 0.14), base, v, 0.264, top - base, 0.13)
+      box(linen, x + k * (w * 0.5 - 0.14), top - 0.5, v, 0.372, 0.118, 0.2)
+    }
+    if (!timber) {
+      box(stone, x, 1.34, g + side * 0.31, 2.23, 0.147, 0.667, 'masonry')
+      if (type % 2 || shade > 0.52)
+        planter(m, x - w * 0.36, g + side * 0.49, 0.92 + 0.53 * shade, i === 5 || i === 6)
+      if (!handheld && floors > 1 && shade > 0.35) {
+        const v = g + side * 0.54
+        for (let k = 0; k < 3; k++) {
+          const u = x - w * 0.38 + k * w * 0.245
+          const h = 3.98 + 0.4 * sin(k * 1.51 + x)
+          face(
+            k === 0 ? pigment : k === 1 ? linen : red,
+            [u, h, v],
+            [u + w * 0.204, h - 0.06, v],
+            [u + w * 0.204, 5.43, v - 0.12 * side],
+            [u, 5.43, v - 0.12 * side],
+            k === 1 ? 'rosette' : 'linen',
+          )
+        }
+        box(teak, x, 5.413, v - 0.11 * side, w, 0.052, 0.073)
+      }
+    }
+    if (i === 5 || i === 6 || i === 4) {
+      box(stone, x, top - 0.31, z, w + 0.16, 0.147, d + 0.16)
+      box(lime, x, top - 0.118, z, w + 0.31, 0.122, d + 0.31)
+    }
+  }
+  if (flat) {
+    box(tint(stone, 0.85), x, top, z, w + 0.26, 0.18, d + 0.27)
+    for (let s of [-1, 1]) box(wall, x, top + 0.17, z + s * (d * 0.5 - 0.15), w, 0.55, 0.31)
+    if (i === 5 || type % 3 === 2) box(lime, x + w * 0.17, top, z, w * 0.46, 1.45, d * 0.55, 'plaster')
+    if (!simplified && i === 5) {
+      for (let u = -3; u <= 3; u++)
+        box(linen, x + u * w * 0.14, top + 0.5, z + (side * d) / 2, 0.36, 0.54, 0.42)
+      for (let t of [-1, 1]) box(linen, x + t * w * 0.48, base, z + (side * d) / 2, 0.22, top - base, 0.32)
+    }
+    if (i === 4 && !simplified) {
+      box(teak, x, base + 2.49, g + side * 0.55, w * 0.78, 0.26, 1.12)
+      box(stone, x, base, g + side * 0.31, w * 0.65, 0.42, 0.61)
+    }
+  } else {
+    if (timber) {
+      for (let k = 0; k < 6; k++)
+        box(teak, x, 1.39 + k * 0.234, g + side * (1.52 - 0.23 * k), 1.54, 0.16, 0.32)
+      if (!simplified)
+        for (let n = -4; n <= 4; n++)
+          box(color, x + n * 0.106 * w, base + 0.12, g + side * 0.16, 0.066, 2.77, 0.066)
+    }
+    if (dutch && !timber && type % 3 && floors > 1) {
+      for (let k = 0; k < 4; k++) box(wall, x, top + 0.65 * k, g, w * (1 - 0.234 * k), 0.66, 0.36)
+      box(paint, x, top + 0.34, g + side * 0.23, 0.83, 1.07, 0.21)
+    }
+    roof(
+      tint(cloth ? '#d79a4c' : tile, 0.75 + 0.41 * shade),
+      x,
+      top,
+      z,
+      w + 1,
+      d + 1,
+      shape.rise,
+      shape.hip,
+      cloth ? 'thatch' : 'tile',
+    )
+  }
+  if (flat && !shape.parapet)
+    roof(
+      plan.country ? '#ab7840' : '#ae8350',
+      x,
+      shape.eave,
+      z,
+      w + 2 * shape.pad,
+      d + 2 * shape.pad,
+      shape.rise,
+      shape.hip,
+      'thatch',
+    )
+  if (i === 6 && floors === 1 && type % 2) {
+    box(teak, x, base + 2.89, g + side * 1.27, w + 0.38, 0.19, 2.84, 'cane')
+    for (let t of [-1, 0, 1]) box(stone, x + w * t * 0.46, base, g + side * 2.44, 0.25, 2.94, 0.26)
+  }
+  if (!simplified && (carved || dutch || type % 2 === 1)) {
+    const v = base + 2.95
+    const accent = type % 3 ? color : red
+    box(teak, x, v, g + side * 0.56, w + 0.2, 0.17, 1.59)
+    for (let s of [-1, 1]) box(accent, x + s * (w / 2 - 0.26), 1.32, g + side * 1.14, 0.21, v - 1.32, 0.21)
+    if (floors > 1) {
+      box(accent, x, v + 0.89, g + side * 1.23, w, 0.105, 0.14)
+      for (let a = -2; a <= 2; a++) box(teak, x + w * 0.22 * a, v + 0.09, g + side * 1.23, 0.11, 0.8, 0.11)
+    }
+    if (carved || i === 8) {
+      for (let j = 0; j < 7; j++) {
+        const a = x + w * (j / 7 - 0.5),
+          b = a + w / 7
+        face(
+          j % 2 ? linen : accent,
+          [a, v + 0.17, g],
+          [b, v + 0.17, g],
+          [b, v - 0.28, g + side * 1.66],
+          [a, v - 0.28, g + side * 1.66],
+        )
+      }
+    }
+  }
+}
+// A curtain wall enclosing a yard. The bastions differ in profile, projection
+// and position. Keep the roof line low on the Swahili and Coromandel coasts.
+function fortCourt(m, p, f) {
+  const { x, z, w, d, type } = f,
+    { box, drum, roof, arch, face } = m
+  const [tile, lime, accent, , , stone] = p.palette
+  const voc = type === 'voc',
+    swahili = type === 'jesus',
+    island = type === 'bastion'
+  const y = 1.28,
+    h = swahili ? 9.5 : voc ? 7.4 : island ? 8.2 : 5.6
+  const wall = swahili ? '#bb704a' : voc ? '#a96a50' : island ? '#c9ac83' : '#eecfa0'
+  const parapet = swahili ? '#edbb81' : voc ? '#b47a5a' : linen
+  const north = z - d * 0.48
+  const rampart = (cx, cz, w, d) => {
+    box(wall, cx, y, cz, w, h, d, 'masonry')
+    box(parapet, cx, y + h, cz, w + 0.22, 0.44, d + 0.22)
+    box(wall, cx, y + h - 1, cz, w + 0.3, 0.27, d + 0.3)
+  }
+  box(island ? '#d5b27d' : '#ac7c54', x, 1.32, z, w, 0.16, d)
+  for (const t of [-1, 1]) {
+    rampart(x + t * w * 0.46, z, w * 0.08, d)
+    rampart(x + t * (w * 0.25 + 1.18), north, w * 0.5 - 2.36, 3)
+    for (let j = -3; j <= 3; j++) {
+      box(ink, x + t * w * 0.5, y + h - 2, z + j * d * 0.103, 0.08, 0.53, 0.72)
+      box(wall, x + t * (w * 0.234 + j * w * 0.058), y + h + 0.42, north - 1, w * 0.026, 0.84, 0.7)
+    }
+  }
+  rampart(x, z + d * 0.46, w, d * 0.08)
+  const bastion = (cx, cz, s, t, r) => {
+    const levels = swahili && t === -1 ? 1.16 : 1
+    const a = y + h * levels
+    // Bent flanks and two faces meeting in a salient.
+    const outline = [
+      [0.05, -0.81],
+      [0.77, -0.48],
+      [1, 1],
+      [-0.52, 0.76],
+      [-0.88, 0.07],
+    ]
+    const pt = ([u, v], height, scale = 1) => [cx + s * u * r * scale, height, cz + t * v * r * scale]
+    for (let j = 0; j < 5; j++) {
+      const l = outline[j],
+        b = outline[(j + 1) % 5]
+      face(wall, pt(l, y, 1.1), pt(b, y, 1.1), pt(b, a), pt(l, a), 'masonry', 1.6, 1.7)
+      face(parapet, pt(l, a), pt(b, a), pt(b, a + 0.89), pt(l, a + 0.89))
+      face(island ? lime : stone, pt(l, a), pt(b, a), [cx, a, cz], null)
+    }
+    if (island || voc || (t > 0 && !swahili)) {
+      drum(lime, cx + s * r * 0.74, a, cz + t * r * 0.74, 1.19, 2.16, 1.2, 7)
+      drum(tile, cx + s * r * 0.74, a + 2.16, cz + t * r * 0.74, 1.4, 1.56, 0.2, 7)
+    }
+    for (const n of [-1, 1])
+      box(ink, cx + s * r * 0.26 + n * 1.57, a + 0.82, cz + t * r * 0.77, 0.38, 0.36, 2.07)
+  }
+  for (const s of [-1, 1])
+    for (const t of [-1, 1]) {
+      if (island && s === -1 && t === 1) {
+        rampart(x - w * 0.43, z + d * 0.415, 8, 11)
+        continue
+      }
+      const radius = swahili ? (t < 0 ? 10.5 : 6.1) : voc ? 10 : island ? (t < 0 ? 6 : 9) : 5.5
+      bastion(x + s * (w * 0.48 - 2), z + t * (d * 0.48 - 2), s, t, radius)
+    }
+  box(wall, x, 5.7, north, 5.5, h - 3.8, 3.12)
+  arch(parapet, x, 1.34, north - 1.73, 4.7, 5.4, 0.61)
+  box(teak, x, 1.34, north, 4.72, 4.48, 0.47)
+  const store = (u, v, b, l, rise, madras = false) => {
+    const dy = 1.43 + rise
+    box(madras ? linen : lime, u, 1.43, v, b, rise, l, 'plaster')
+    roof(madras ? '#c47245' : tile, u, dy, v, b + 1.12, l + 1.25, voc ? 4.71 : 2.97, island ? 0.08 : 2.21)
+    for (let k = -2; k <= 2; k++) {
+      box(accent, u + k * b * 0.177, dy - 3.26, v - l * 0.5, 1.23, 2.45, 0.26)
+      if (madras) arch(teak, u + k * b * 0.177, 1.42, v - l * 0.5, 2.12, 4.32, 0.35)
+    }
+  }
+  if (voc) {
+    store(x, z + d * 0.29, w * 0.7, 10, 10.24)
+    for (let s of [-1, 1])
+      for (let j = -1; j <= 1; j++) store(x + s * w * 0.326, z + j * 13 - 6, w * 0.18, 12, 6.86)
+    box(lime, x, 1.5, z - 7, 8, 0.42, 8)
+    for (let s of [-1, 1]) box(teak, x + s * 3, 1.84, z - 7, 0.27, 3, 0.27)
+    roof(tile, x, 4.87, z - 7, 8, 6, 2.26, 0.12)
+  } else if (island) {
+    for (let j = -1; j <= 1; j++) store(x, z + 13 * j, 31, 9.58, 6.1)
+    for (let s of [-1, 1]) box(lime, x + s * 19, 1.42, z, 4, 0.8, 43)
+  } else if (swahili) {
+    store(x + 6, z + d * 0.27, w * 0.41, 10, 9.6)
+    store(x - 11, z - 5, 13, 18, 5.6)
+    // Rock-cut platform and the keep of the captain.
+    box(wall, x - 14, 1.33, z + d * 0.27, 10, 13, 12, 'masonry')
+    box(parapet, x - 14, 14.32, z + d * 0.27, 10.4, 0.36, 12.4)
+    for (let k = -3; k <= 3; k++) box(teak, x + k * 2.8, 1.39, z - 6, 1.82, 1.5, 2.5)
+  } else {
+    store(x - 4, z, 32, 23, 10.8, true)
+    for (let k of [-1, 1]) store(x + k * 16, z + 21, 26, 9, 5.2)
+    for (let j = 0; j < 7; j++) box(teak, x + 20 + j, 1.36, z - 7, 0.21, 8.8, 0.21)
+    for (let j = 0; j < 4; j++) box(teak, x + 23, 2.8 + j * 2, z - 7, 7, 0.2, 0.2)
+  }
+  const u = x + w * 0.13
+  drum(teak, u, 1.45, north + 1, 0.199, h + 13, 0.095, 6)
+  for (let k = 0; k < 3; k++) {
+    const c = voc ? [red, linen, '#324267'][k] : linen
+    const a = y + h + 12 - k * 0.9
+    face(
+      c,
+      [u, a, north + 1],
+      [u + 5, a - 0.2, north + 0.39],
+      [u + 5, a - 1.1, north + 0.39],
+      [u, a - 0.9, north + 1],
+    )
+  }
+}
+
+function stronghold(m, p, f) {
+  const { x, z, w, d, type } = f,
+    { box, drum, roof, arch } = m
+  const [tile, lime, accent, , , stone] = p.palette
+  const rampart = type === 'jalali' || type === 'mirani'
+  const color = rampart ? '#c49459' : '#987051'
+  const y = rampart ? 15 : 1.24,
+    h = rampart ? 6.5 : 8.1
+  if (rampart) drum('#a26c47', x, -4, z, w * 0.81, y + 4, w * 0.61, 10, 'rock')
+  box(color, x, y, z, w, h, d, 'masonry')
+  box(lime, x, y + h, z, w + 0.24, 0.54, d + 0.24)
+  for (let s of [-1, 1]) {
+    for (let j = -6; j <= 6; j++) {
+      box(color, x + (j * w) / 15, y + h + 0.46, z + (s * d) / 2, w / 37, 0.81, 0.78)
+      box(color, x + (s * w) / 2, y + h + 0.46, z + (j * d) / 15, 0.8, 0.81, d / 37)
+    }
+    for (let t of [-1, 1]) {
+      const a = x + s * (w / 2 - 4),
+        b = z + t * (d / 2 - 4),
+        H = h + (s === t ? 8.9 : 5.2)
+      if (type === 'mirani' && s === -1) {
+        box(color, a, y, b, 12, H + 2, 13, 'masonry')
+        box(linen, a, y + H + 2, b, 12.3, 0.41, 13.3)
+        continue
+      }
+      if (type === 'jalali' && s !== t) continue
+
+      drum(color, a, y, b, 7, H, 5.79, 15, 'masonry')
+      drum(lime, a, y + H - 0.8, b, 6.11, 0.44, 6.11, 15)
+      for (let k = 0; k < 14; k++)
+        box(color, a + 5.4 * sin((k * PI) / 7), y + H, b + 5.4 * cos((k * PI) / 7), 1, 1.2, 1)
+    }
+  }
+  const front = z - d / 2
+  box(ink, x, y, front - 0.04, 4, 4, 0.17)
+  arch(linen, x, y, front - 0.3, 4.2, 6, 0.58)
+  box(accent, x, y, front - 0.12, 3.3, 3.97, 0.14)
+  const rise = y + h
+  box(lime, x, rise, z, w * 0.59, 4.8, d * 0.38, 'plaster')
+  if (type === 'castle') {
+    for (let n = -4; n <= 4; n++) {
+      arch(linen, x + n * 3.65, rise, z - d * 0.195, 2.96, 4.16, 0.5)
+      box(ink, x + 4 * n, 5.61, front, 0.81, 0.57, 0.42)
+    }
+  } else for (let n = -2; n <= 2; n++) box(ink, x - 1.8 * 5, y + 2.53, z + 4 * n, 0.6, 0.72, 0.21)
+
+  for (let j = -3; j <= 3; j++) box(ink, x + j * w * 0.071, rise + 1.1, z - d * 0.19, 1.11, 2.32, 0.26)
+  drum(teak, x, rise, z, 0.17, 17, 0.09, 7)
+  m.face(
+    p.id === 11 ? red : linen,
+    [x, rise + 16, z],
+    [x + 4, rise + 15.6, z + 0.5],
+    [x + 3.9, rise + 13.62, z + 0.56],
+    [x, rise + 14, z],
+  )
+}
+function landmark(m, p, f) {
+  const { face, box, arch, drum, roof, spire } = m,
+    { x, z, w, d, type } = f
+  const [tile, lime, accent, , , stone] = p.palette
+  m.cell(x, z)
+  if (['bastion', 'jesus', 'george', 'voc'].includes(type)) return fortCourt(m, p, f)
+  if (['castle', 'jalali', 'mirani'].includes(type)) return stronghold(m, p, f)
+  const y = 1.34
+  if (type === 'mosque' || type === 'palace') {
+    const h = type === 'palace' ? 4 : 7
+    box(lime, x, y, z, w * 0.6, h, d * 0.54, 'teak')
+    for (let j = 0; j < 3; j++) {
+      const a = w * (0.8 - 0.23 * j)
+      roof('#563625', x, y + h + 6 * j, z, a, a, 6.12, a * 0.47, 'thatch')
+      for (let k of [-1, 1]) box('#dcaf5d', x, y + h + 6 * j - 0.54, z + k * a * 0.49, a, 0.38, 0.55)
+    }
+    spire(x, y + h + 17, z, 5, 'sand')
+    for (let j = -5; j <= 5; j++) box('#713b27', x + j * w * 0.071, y, z - w * 0.356, 0.48, h, 0.48)
+    return
+  }
+  if (type === 'loom') {
+    for (let j = -3; j <= 3; j++)
+      for (let n = -1; n <= 1; n++) {
+        const u = x + j * 7.7,
+          v = z + n * 12.4
+        box([linen, '#efcf98', '#fff4d9'][n + 1], u, 1.44, v, 6, 0.1, 11.7, 'linen')
+        for (let s of [-1, 1]) box(teak, u + s * 3.15, 1.36, v, 0.16, 0.46, 12.1)
+      }
+    for (let n = -2; n <= 2; n++) drum('#8e472a', x + n * 3, 1.34, z - 20, 1.28, 0.95, 1.36, 10)
+    return
+  }
+  if (type === 'caravan') {
+    for (const sign of [-1, 1]) {
+      box(stone, x + (sign * (w - 7)) / 2, y, z, 7, 7.22, d, 'masonry')
+      box(lime, x, y, z + (sign * (d - 7)) / 2, w, 7.28, 7, 'plaster')
+    }
+    for (let j = -5; j <= 5; j++) {
+      box(teak, x + j * 4.5, y, z - d / 2, 2.78, 3.66, 0.24)
+      arch(lime, x + j * 4.5, y, z - d / 2 - 0.33, 2.92, 4.89, 0.55)
+    }
+    box(stone, x, y, z - d / 2, 9, 10.1, 4)
+    arch(lime, x, y, z - d / 2 - 2.35, 5.3, 8.2, 0.73)
+    box(teak, x, y, z - d / 2 - 2, 5.1, 6.38, 0.21)
+    drum('#356062', x, 1.45, z, 6, 0.64, 5.3, 8)
+    return
+  }
+  const church = type === 'paul' || type === 'chapel',
+    hall = type === 'hall' || type === 'council'
+  const hill = type === 'paul' ? 13 : 0
+  if (hill) {
+    drum('#7b883c', x, 0, z, 32, hill + 2, 21, 19, 'grass')
+    for (let side of [-1, 1]) {
+      box(stone, x + side * 31, y, z, 3.2, 7, 54, 'masonry')
+      box(lime, x + side * 31, y + 7, z, 3.67, 0.55, 54)
+      for (let sign of [-1, 1]) drum(stone, x + side * 31, y, z + sign * 26, 6.3, 8.1, 5.5, 5, 'masonry')
+      box(stone, x, y, z + side * 26, 61, 7, 3, 'masonry')
+      box(lime, x, y + 7, z + side * 26, 61, 0.55, 3)
+    }
+  }
+  const b = y + hill,
+    H = church ? 10 : hall ? 11 : 8
+  const W = church ? w * 0.47 : w * 0.84,
+    D = d * 0.68
+  box(lime, x, b, z, W, H, D, 'plaster')
+  if (hall || church) roof(tile, x, b + H, z, W + 2, D + 2, church ? 7 : 4, hall ? 5 : 0.4)
+  else box(linen, x, b + H, z, W + 1, 0.71, D + 1)
+  const n = church ? 1 : Math.floor(W / 6)
+  for (let j = 0; j < n; j++) {
+    const u = x + (j - (n - 1) / 2) * 4.6,
+      v = z - D / 2
+    box(teak, u, b, v - 0.16, 3.35, 3.68, 0.21)
+    arch(stone, u, b, v - 0.41, 3.36, 5.38, 0.75)
+    if (hall) {
+      box(accent, u, b + 6.36, v, 1.91, 2.86, 0.37)
+      for (const side of [-1, 1]) box(teak, u + 1.31 * side, b + 6.36, v, 0.67, 2.86, 0.29)
+    }
+  }
+  if (church) {
+    box(lime, x, b + H, z - D / 2, 4.2, 4, 0.66)
+    box(teak, x, b + H + 4, z - D / 2, 0.31, 3.11, 0.32)
+    box(teak, x, b + H + 5.72, z - D / 2, 2, 0.32, 0.33)
+  } else if (type === 'minaret' || type === 'customs') spire(x - W * 0.38, b, z - D * 0.45, 26, 'sand')
+  else if (hall) {
+    box(teak, x, b + 5.16, z - D / 2, W + 0.65, 0.31, 3)
+    if (type === 'hall') {
+      roof(tile, x, b + 5.29, z - D * 0.5, W + 1, 6.57, 1.2, 0.09)
+      for (let j = 0; j < 11; j++) box(stone, x, b + j * 0.39, z - D / 2 - 8 + j * 0.71, 6.7, 0.42, 0.81)
+      for (let s of [-1, 1]) {
+        for (let j = 0; j < 4; j++)
+          box(lime, x + s * W * 0.37, b + H + 1.5 * j, z - D / 2, 8 - j * 1.9, 1.51, 0.9)
+        box(accent, x + s * W * 0.37, b + H + 1, z - D / 2 - 0.51, 1.72, 2.09, 0.24)
+      }
+    }
+    for (const s of [-1, 1]) box(linen, x + (s * W) / 2, b, z, 1.6, H, 1.6)
+  } else if (type === 'gate') for (const k of [-1, 1]) drum(stone, x + k * W * 0.47, b, z, 4, 12, 3, 9)
+}
+
+// Paths, packed earth, gardens, projecting roof shadows and the tide line
+// share the district plan. This layer costs one draw at either quality.
+function land(root, plan, R) {
+  const { width, depth, distance, trees, blocks, features, roads, p, i } = plan
+  const c = document.createElement('canvas'),
+    N = handheld ? 1024 : 2048
+  c.width = c.height = N
+  const g = c.getContext('2d'),
+    scale = N / 684
+  g.setTransform(scale, 0, 0, scale, N / 2, 180 * scale)
+  const dry = i === 5 || i === 6
+  g.fillStyle = dry ? (i === 5 ? '#c89a60' : '#b78251') : p.palette[4]
+  g.fillRect(-342, -180, 684, 684)
+  for (let z = -70; z < depth + 38; z += 2) {
+    for (let x = -width - 11; x < width + 10; x += 2) {
+      if (plan.inTown(x, z) < 0 && z > 5) continue
+      g.fillStyle = i === 9 ? '#95a74d' : i === 10 && x > 0 ? '#b5a95b' : p.palette[3]
+      g.fillRect(x, z, 2.26, 2.26)
+    }
+  }
+  for (const q of blocks) {
+    g.fillStyle = p.palette[3]
+    g.fillRect(q.x - q.w * 0.71, q.z - q.d * 0.71, q.w * 1.42, q.d * 1.42)
+  }
+  if ([9, 10, 11, 7, 8].includes(i)) {
+    const crops = ['#788842', '#9d9e45', '#8b9641', '#afaa54', '#526839']
+    for (let j = 0; j < 120; j++) {
+      const x = (R() - 0.5) * 600,
+        z = depth + R() * 110
+      g.fillStyle = crops[j % 5]
+      g.fillRect(x, z, 12 + R() * 14, 10 + R() * 10)
+    }
+  }
+  for (let k = 0; k < 15500; k++) {
+    g.fillStyle = R() < 0.48 ? '#74402416' : '#ffffd417'
+    g.beginPath()
+    g.ellipse((R() - 0.5) * 684, R() * 484 - 67, 0.74 + R() * 9, 0.34 + R() * 4, R() * 0.4, 0, PI * 2)
+    g.fill()
+  }
+  if (plan.country) {
+    // Broad washes break up the ground between the gardens and the river.
+    for (let k = 0; k < 820; k++) {
+      const x = R() * 684 - 342,
+        z = R() * 560 - 220
+      g.beginPath()
+      g.fillStyle = (dry ? ['#f2ce8a1a', '#9753351a'] : ['#edc2792a', '#14472325'])[k % 2]
+      g.ellipse(x, z, 8 + R() * 36, 4 + R() * 21, sin(z) * 0.82, 0, PI * 2)
+      g.fill()
+    }
+    for (const { x, z, w, d, k } of plan.plots) {
+      g.fillStyle =
+        i === 9 ? '#9ea664' : i === 6 ? '#c29c67' : i === 11 ? '#55713a' : k > 0.55 ? '#bdb060' : '#97a153'
+      g.fillRect(x - w / 2, z - d / 2, w, d)
+      g.fillStyle = i === 9 ? '#b3cc98' : '#75472b55'
+      for (let l = -10; l <= 10; l += 1.6) g.fillRect(x + l, z - d / 2, 0.55, d)
+    }
+  }
+  for (const road of roads) {
+    g.beginPath()
+    for (const [x, z] of road) g.lineTo(x, z)
+    for (const [w, c] of [
+      [9, '#895c363c'],
+      [6, '#bd875b64'],
+      [4, dry ? '#e8b37b' : '#deb788'],
+      [2, '#fff0c127'],
+    ]) {
+      g.strokeStyle = c
+      g.lineWidth = w
+      g.stroke()
+    }
+  }
+  for (let j = 0; j < 14000; j++) {
+    g.fillStyle = R() > 0.36 ? '#532a1941' : '#ffffd678'
+    const x = (R() - 0.5) * 300,
+      z = R() * 210 - 18
+    g.fillRect(x, z, 0.18 + R() * 0.29, 0.13)
+  }
+  for (const [x, z] of trees) {
+    g.fillStyle = '#241e2939'
+    g.beginPath()
+    g.ellipse(x - 1.5, z + 1.6, 2.4, 3.4, 0.6, 0, PI * 2)
+    g.fill()
+  }
+  for (const { x, z, w, d } of [...blocks, ...features]) {
+    g.fillStyle = '#41313144'
+    g.fillRect(x - w / 2 - 2.2, z - d / 2 + 0.5, w + 2.2, d + 2)
+    g.fillStyle = '#3b252346'
+    g.fillRect(x - w / 2 - 0.6, z - d / 2 - 0.46, w + 1.2, d + 0.91)
+  }
+  for (let j = -338; j < 339; j += 0.5) {
+    const x = j,
+      z = plan.edge(x)
+    const wash = g.createLinearGradient(x, z - 2, x, z + 8)
+    wash.addColorStop(0, '#996e4c')
+    wash.addColorStop(0.46, '#f0cb8f')
+    wash.addColorStop(1, '#f2d39700')
+    g.fillStyle = wash
+    g.fillRect(x, z - 3, 0.65, 12)
+  }
+  marketWear(g, plan)
+  const map = new T.CanvasTexture(c)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  map.flipY = false
+  const mat = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  roadFinish(mat, plan)
+  const pos = [],
+    uv = [],
+    col = [],
+    idx = [],
+    // Keep full sampling along the waterline and over rolling terrain.
+    // The town interiors have level streets and need far fewer rows.
+    nx = handheld ? 162 : 279,
+    nz = handheld ? (plan.country ? 132 : 102) : 211
+  for (let j = 0; j <= nz; j++)
+    for (let k = 0; k <= nx; k++) {
+      // Keep rows parallel to the strand. A regular grid cuts the top
+      // of a diagonal beach into a staircase, especially on mobile.
+      const x = (k / nx - 0.5) * 684
+      const edge = plan.country ? -12 : max(-202, min(145, plan.edge(x)))
+      const first = Math.round(nz * 0.186),
+        last = first + 24
+      const z =
+        j < first
+          ? -287 + ((edge + 278) * j) / first
+          : j <= last
+            ? edge - 9 + (j - first) * 0.6
+            : edge + 5.4 + ((380.6 - edge) * (j - last)) / (nz - last)
+      const h = plan.country ? distance(x, z) : sandBank(distance(x, z), x, z)
+      const hills = max(0, abs(x) - width - 4, z - depth - 4, plan.country ? -z - 4 : 0)
+      const hilly = i === 6 ? 1.8 : [8, 7, 11, 5, 3].includes(i) ? 0.055 : 0.63
+      const y =
+        1.34 +
+        relief(plan, x, z) +
+        (-1.03 + 0.32 * h) * (1 - T.MathUtils.smoothstep(h, -1.05, 1.1)) +
+        min(24, hills * 0.25) *
+          (0.51 + 0.23 * sin(z * 0.12) + 0.18 * sin(x * 0.08) + 0.08 * sin(x * 0.33 + z * 0.18)) *
+          hilly *
+          min(1, max(0, h * 0.06))
+      pos.push(x, y, z)
+      uv.push((x + 342) / 684, (z + 180) / 684)
+      const d = 0.76 + T.MathUtils.smoothstep(h, -0.9, 2.35) * (0.21 + 0.046 * sin(0.6 * x + 0.27 * z))
+      col.push(d, d, d)
+      const a = j * (nx + 1) + k
+      if (j && k && h > -8) idx.push(a - nx - 2, a - nx - 1, a, a - nx - 2, a, a - 1)
+    }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  geo.setIndex(idx)
+  geo.computeVertexNormals()
+  const mesh = new T.Mesh(geo, mat)
+  mesh.receiveShadow = true
+  root.add(mesh)
+}
+// Carry the coastal plains into haze behind the playable district. Leave
+// open water behind the narrow island towns and preserve river mouths.
+function inlandHorizon(m, plan) {
+  const { i, p } = plan
+  const cliff = i === 6,
+    arid = i === 5 || cliff,
+    island = i === 3 || i === 4
+  const depth = island ? 466 : cliff ? 256 : 298
+  const soil = arid ? '#ab7354' : p.palette[4]
+  const height = arid ? 47 : [7, 8, 11].includes(i) ? 14 : island ? 24 : 71
+  const at = (j, k) => {
+    const x = j * 18
+    const coast = depth + 9 * cos(x * 0.075) + 8 * cos(x * 0.021 + i)
+    const z = coast + (k === 0 ? -18 : k * 28)
+    const h =
+      0.43 +
+      0.22 * cos(x * 0.021 + z * 0.017 + i) +
+      0.18 * cos(x * 0.031 - z * 0.033) +
+      0.1 * cos(x * 0.097 + k * 0.3)
+    return [x, k === 0 ? -3 : k === 1 ? 1.16 : 2 + min(1, k * 0.18) * height * h, z]
+  }
+  m.cell(0, 650)
+  for (let k = 0; k < 17; k++)
+    for (let j = -46; j < 46; j++) {
+      const c = tint(soil, 0.75 + 0.18 * sin(0.21 * j + k * 0.24) + 0.07 * cos(1.9 * j + 1.56 * k))
+      m.face(c, at(j, k), at(j + 1, k), at(j + 1, k + 1), at(j, k + 1), arid ? 'rock' : 'grass', 0.93, 1.1)
+    }
+  if (!island && !arid) {
+    const R = rng(90 + i)
+    for (let k = 0; k < 88; k++) {
+      const x = (R() - 0.5) * 640,
+        z = 337 + R() * 81
+      if (Math.abs(x) < 24) continue
+      const y = 3 + R() * 6
+      m.drum(tint(soil, 0.43 + 0.43 * R()), x, 0.43, z, 5 + R() * 4, y, 2 + R() * 3, 6)
+    }
+  }
+}
+function bridge(m, b) {
+  const { box } = m,
+    { x, z, w, d } = b
+  box('#916143', x, 1.09, z, w, 0.29, d, 'teak')
+  const along = d > w
+  const length = along ? d : w,
+    width = along ? w : d
+  const point = (u, v, h) => (along ? [x + u, h, z + v] : [x + v, h, z + u])
+  const count = Math.ceil(length / 0.33)
+  for (let j = 0; j < count; j++) {
+    const a = length * (j / count - 0.5) + 0.012,
+      b = length * ((j + 1) / count - 0.5) - 0.012
+    const edge = width * 0.5 - 0.012 + 0.028 * cos(j * 1.452)
+    const h = 1.392 + 0.004 * cos(j * 3.13)
+    m.face(
+      tint('#ffe7b8', 1.82 + 0.25 * sin(j * 11.4)),
+      point(-edge, a, h),
+      point(edge, a, h),
+      point(edge, b, h),
+      point(-edge, b, h),
+      'teak',
+      1.3,
+      0.123,
+    )
+    if (!handheld)
+      for (const k of [-1, 1]) {
+        const u = k * edge * 0.84
+        m.face(
+          ink,
+          point(u - 0.025, a + 0.1, h + 0.004),
+          point(u + 0.025, a + 0.1, h + 0.004),
+          point(u + 0.025, a + 0.15, h + 0.004),
+          point(u - 0.025, a + 0.15, h + 0.004),
+        )
+      }
+  }
+  for (const sign of [-1, 1]) {
+    const a = along ? x + sign * w * 0.47 : x,
+      c = along ? z : z + sign * d * 0.47
+    const n = Math.ceil(length / 4.9)
+    for (let j = 0; j <= n; j++) {
+      const v = (j / n - 0.5) * length * 0.966,
+        u = sign * width * 0.47
+      const [px, , pz] = point(u, v, 0)
+      box(teak, px, -0.68, pz, 0.26, 3.12, 0.26)
+      box('#c58c54', px, 2.33, pz, 0.299, 0.115, 0.299)
+      if (!handheld || j % 2 === 0) box('#d3a268', px, 2.07, pz, 0.292, 0.096, 0.292)
+      if (j === n) continue
+      const v1 = v + (length * 0.966) / n,
+        mid = (v + v1) * 0.5
+      for (const [a, b] of [
+        [v, mid],
+        [mid, v1],
+      ]) {
+        const y = a === v ? 1.96 : 1.73,
+          h = b === v1 ? 1.96 : 1.73
+        m.face('#c79963', point(u, a, y), point(u, b, h), point(u, b, h + 0.052), point(u, a, y + 0.052))
+      }
+    }
+    box('#985439', a, 2.17, c, along ? 0.16 : w, 0.15, along ? d : 0.16)
+  }
+}
+// Shared vertices on the ridge slices keep the gullies continuous.
+function ridge(m, x, z, height, seed, color, rock) {
+  const n = handheld ? 12 : 18,
+    r = rock ? 49 : 67
+  const levels = handheld ? 5 : 8
+  const slice = (k) => {
+    const v = k / levels
+    return Array.from({ length: n }, (_, j) => {
+      const t = (2 * PI * j) / n + seed
+      const noise = 0.14 * cos(t * 5 - v * 2) + 0.12 * sin(t * 3 + seed) + 0.09 * cos(t * 7 + seed * 0.35)
+      const rim = (1 - v ** 1.32) ** 0.72 * r * (1 + noise)
+      return [
+        x + rim * cos(t) + 14 * v * sin(seed),
+        -7 + height * v * (1 + noise * (rock ? 0.84 : 0.59) * (1 - v)),
+        z + rim * sin(t) + 9 * v * cos(seed),
+      ]
+    })
+  }
+  let prev = slice(0)
+  for (let k = 1; k <= levels; k++) {
+    const next = slice(k)
+    for (let j = 0; j < n; j++) {
+      const a = (j + 1) % n,
+        light = 0.78 + (0.31 * k) / levels + 0.11 * cos(j * 7 + seed)
+      m.face(tint(color, light), prev[j], prev[a], next[a], next[j], rock ? 'rock' : 'grass', 1.9, 1.3)
+    }
+    prev = next
+  }
+}
+export function portArt(plan) {
+  const { i, p, features, blocks } = plan
+  const root = new T.Group(),
+    R = rng(9973 + i),
+    m = mason(root)
+  land(root, plan, R)
+  inlandHorizon(m, plan)
+  for (const b of blocks) street(m, plan, b)
+  for (const q of plan.places) frontage(m, plan, q)
+  if (plan.country) landscape(m, plan, R)
+  m.flush()
+  if (!plan.country) {
+    for (const f of features) landmark(m, p, f)
+    for (const b of plan.bridges) bridge(m, b)
+    if (i === 8) {
+      // Madras had an open surf landing. A sewn plank lighter is drawn
+      // up on the strand beside the path to the cloth merchants.
+      for (const side of [-1, 1]) {
+        const x = side * 6.8
+        for (let n = 0; n < 12; n++) {
+          const z = -18 + n * 0.74,
+            r = 1.48 * sin(((n + 0.5) * PI) / 12),
+            height = 2.15 + 0.33 * cos(((n + 0.5) * PI) / 6)
+          for (const j of [-1, 1]) {
+            for (let k = 0; k < 3; k++)
+              m.box(
+                k === 2 ? teak : clay,
+                x + j * r * (0.78 + k * 0.11),
+                height - 0.78 + 0.26 * k,
+                z,
+                0.24,
+                0.245,
+                0.79,
+                'teak',
+              )
+            m.box(linen, x + j * r * 1.01, height - 0.59, z, 0.28, 0.61, 0.034)
+          }
+          if (n % 3 === 2) m.box(teak, x, 1.92, z, 2 * r, 0.11, 0.31)
+        }
+      }
+    } else if ([3, 4, 7].includes(i)) {
+      m.box(p.palette[5], 0, -1, -12, 5.8, 2.38, 24, 'masonry')
+      for (let j = 0; j < 4; j++)
+        m.box(p.palette[5], 0, -1, -24.33 - j * 0.74, 5.8, 2.1 - j * 0.35, 0.8, 'masonry')
+      for (const sign of [-1, 1])
+        for (let j = 0; j < 5; j++) {
+          m.box(p.palette[5], sign * 2.44, 1.35, -3 - j * 4.74, 0.55, 0.73, 0.6)
+          m.box(linen, sign * 2.44, 2.08, -3 - j * 4.74, 0.66, 0.18, 0.71)
+        }
+    } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 })
+    for (const [n, q] of plan.stops.slice(0, 3).entries()) {
+      m.cell(q.x, q.z)
+      stall(m, p, q, n)
+    }
+    foreshore(m, plan)
+    highWater(m, plan)
+    // Each port has its own working foreshore.
+    for (const { j, x, z, rack } of plan.strandGoods) {
+      const c = j % 2 ? p.palette[2] : clay
+      if (rack) {
+        for (let side of [-1, 1]) m.box(teak, x + side * 3, 1.32, z, 0.15, 3, 0.15)
+        for (let k = 0; k < 3; k++)
+          m.box(k === 1 ? linen : c, x + (k - 1) * 1.9, 2.27, z, 1.81, 1.83, 0.08, 'linen')
+      }
+    }
+    for (const b of reefs[i])
+      for (let j = 0; j < 4; j++) {
+        const x = b.x + 2 * sin(j * 5),
+          z = b.z + 2 * cos(j * 5)
+        m.drum('#584d42', x, -2, z, b.r * 0.72, 3 + sin(j * 5), 1.25, 5, 'rock')
+      }
+    for (let j = 0; j < 44; j++) {
+      const side = j % 2 ? 1 : -1,
+        hill = i === 6
+      const x = side * (plan.width + (hill ? 79 : 98) + R() * 92),
+        z = R() * (plan.depth + 165) - (hill ? 92 : 12)
+      if (i === 3 || i === 8 || i === 5 || i === 7 || i === 11) continue
+      const h = (hill ? 68 : i === 10 || i === 9 ? 46 : 21) * (0.26 + 0.76 * R())
+      if (i !== 4) ridge(m, x, z, h, j, hill ? '#a26b4d' : p.palette[4], hill)
+    }
+    m.flush()
+  }
+  // Low trees on the opposite bank break the level skyline across
+  // Mombasa's inlet and the river at Surat. Keep the channel clear.
+  const vegetation = plan.trees.filter(
+    ([x, z], k) => !handheld || k % 2 || (abs(x) < plan.width + 4 && z < plan.depth + 4),
+  )
+  if (!plan.country && (i === 4 || i === 7)) {
+    const groves = rng(377 + i)
+    for (let k = 0; k < 325; k++) {
+      const x = groves() * 346 - 174,
+        z = -121 - groves() * 46
+      if (plan.distance(x, z) < 6 || Math.abs(x) > plan.width || (handheld && k % 2)) continue
+      const shade = 0.5 + 0.3 * sin(0.15 * x) + 0.15 * cos(0.07 * z)
+      if (groves() < shade) vegetation.push([x, z, groves() * 0.76 + 0.23])
+    }
+  }
+  for (const palm of [true, false]) {
+    const visible = vegetation.filter(([x, z, k]) => k < (i === 5 ? 0.36 : i === 6 ? 0.87 : 0.52) === palm)
+    trees(
+      root,
+      visible.map(([x, z, k]) => ({
+        x,
+        z,
+        y: 1.32 + relief(plan, x, z),
+        u: x,
+        v: z,
+        type: palm ? (i === 8 ? 'palmyra' : i === 5 || i === 6 ? 'date' : 'coconut') : 'mango',
+        rot: 21 * k,
+        scale: 0.73 + 0.82 * R(),
+      })),
+      palm,
+      i === 5 || i === 6 ? 2 : 0,
+      true,
+    )
+  }
+  return root
+}
+export function disposePort(root) {
+  root.traverse((m) => {
+    if (!m.isMesh) return
+    m.geometry.dispose()
+    if (m.isInstancedMesh) m.dispose()
+    if (!materials.has(m.material.userData.portKey) && ![...materials.values()].includes(m.material)) {
+      m.material.map?.dispose()
+      m.material.dispose()
+    }
+  })
+  root.removeFromParent()
+}
+
+// Objects sit to the sides of the working path, leaving the route from
+// the landing to the first broker free. Dimensions are in game metres.
+function foreshore(m, plan) {
+  const { p, i } = plan,
+    { box, face, roof, drum, arch } = m
+  const [tile, wall, color, , , stone] = p.palette
+  const cane = '#ce9b60',
+    rope = '#c88f50'
+  const sack = (x, z, y, c) => {
+    drum(c, x, y, z, 0.39, 0.68, 0.51, 9, 'linen')
+    drum(c, x, y + 0.68, z, 0.51, 0.26, 0.21, 9, 'linen')
+    drum(teak, x, y + 0.91, z, 0.2, 0.055, 0.19, 8)
+  }
+  const bale = (x, z, y, c) => {
+    box(c, x, y, z, 1.44, 0.63, 1.14, 'linen')
+    for (let k of [-1, 1]) box(teak, x + k * 0.43, y, z, 0.035, 0.644, 1.166)
+  }
+  const pot = (x, z, h, c) => {
+    drum(c, x, 1.34, z, 0.26 * h, h * 0.56, 0.48 * h, 10)
+    drum(c, x, 1.34 + h * 0.56, z, 0.48 * h, h * 0.32, 0.24 * h, 10)
+    drum(c, x, 1.34 + h * 0.88, z, 0.24 * h, h * 0.12, 0.27 * h, 10)
+    drum(linen, x, 1.34 + h * 0.94, z, 0.273 * h, 0.04, 0.275 * h, 10)
+    drum(ink, x, 1.34 + h, z, 0.19 * h, 0.018, 0.18 * h, 10)
+  }
+  const pile = (x, z, c, canvas = false) => {
+    for (let k = 0; k < 5; k++) {
+      const y = 1.35 + (k === 4 ? (canvas ? 0.63 : 0.88) : 0)
+      const a = k === 4 ? x : x + ((k % 2) - 0.5) * 1.55,
+        b = k === 4 ? z : z + (Math.floor(k / 2) - 0.5) * 1.19
+      if (canvas) bale(a, b, y, k % 2 ? linen : c)
+      else sack(a, b, y, k % 2 ? c : cane)
+    }
+  }
+  const cloth = (x, z, dye) => {
+    for (let sign of [-1, 1]) box(teak, x + 2.6 * sign, 1.33, z, 0.12, 4.65, 0.12)
+    box(rope, x, 5.76, z, 5.72, 0.074, 0.074)
+    for (let j = -1; j <= 1; j++) {
+      const a = x + j * 1.63,
+        y = 2.64 + 0.36 * cos(j * 5.6)
+      const c = j ? dye : linen
+      face(
+        c,
+        [a - 0.77, y, z - 0.28],
+        [a + 0.77, y, z - 0.25],
+        [a + 0.75, 5.8, z],
+        [a - 0.76, 5.8, z],
+        j ? 'ajrak' : 'madder',
+      )
+    }
+  }
+  const shed = (x, z, w, c) => {
+    for (let k of [-1, 1])
+      for (let b of [-1, 1]) box(teak, x + k * (w / 2 - 0.54), 1.34, z + b * 1.85, 0.24, 3.66, 0.24)
+    roof(c, x, 5, z, w + 1.4, 5.52, 2.04, 1.9, i === 4 || i === 9 ? 'thatch' : 'tile')
+    box(cane, x, 1.34, z, w, 0.32, 4.2, 'teak')
+  }
+  const screen = (x, z, n) => {
+    box(teak, x, 1.36, z, 0.22, 5, 0.22)
+    box(teak, x + 4 * n, 1.36, z, 0.22, 5, 0.22)
+    for (let j = 0; j < 20; j++) box(rope, x + j * 0.21 * n, 2 + 0.04 * sin(j), z, 0.021, 3.6, 0.022)
+    for (let j = 0; j < 12; j++) box(rope, x + 2 * n, 2 + j * 0.31, z, 4, 0.025, 0.022)
+  }
+  // Dockside patterns, drying yards, timber scales and customs arcades.
+  if (i === 3) {
+    for (let k = 0; k < 4; k++) arch(linen, -6 - k * 3.85, 1.36, -2, 3.38, 4.3, 0.9)
+    box(wall, -11.8, 5.67, -2, 15.8, 0.86, 1.41)
+    roof(tile, -11.8, 6.58, -2, 16.4, 3.64, 1.24, 1.1)
+    pile(5, -3, color, true)
+    cloth(11, -3, '#a74236')
+  } else if (i === 4) {
+    shed(-10, -3, 10, '#ebbc79')
+    for (let k = 0; k < 15; k++)
+      box(
+        k % 2 ? teak : cane,
+        -10,
+        1.7 + 0.27 * Math.floor(k / 4),
+        -4 + 0.36 * (k % 4),
+        7,
+        0.26,
+        0.29,
+        'teak',
+      )
+    screen(6, -2, 1)
+    pot(5, -3, 1.37, clay)
+    pot(5.96, -3.55, 0.85, color)
+  } else if (i === 5) {
+    pile(-6, -3, cane)
+    pile(-9, -4, linen)
+    pile(7, -5, linen)
+    for (let k of [-1, 1]) {
+      box(teak, 6 * k, 1.31, -2, 0.27, 4.71, 0.27)
+      for (let j = 0; j < 3; j++) pot(k * (4.8 + 1.21 * j), -0.4, 1.22 + 0.4 * cos(j), j === 2 ? color : clay)
+    }
+    for (let k = -3; k < 3; k++)
+      face(
+        k % 2 ? '#bb5838' : linen,
+        [2 * k, 6, -2],
+        [2 * k + 2, 6, -2],
+        [2 * k + 2, 7.72, 5],
+        [2 * k, 7.72, 5],
+        'linen',
+      )
+  } else if (i === 6) {
+    for (let k of [-1, 1]) {
+      box(stone, k * 5, 1.33, -3.6, 2, 6.6, 2.32, 'masonry')
+      box(linen, k * 5, 7.78, -3.6, 2.3, 0.29, 2.5)
+      for (const n of [-1, 1]) box(stone, k * 5 + n * 0.66, 8, -3.6, 0.62, 0.84, 2.2)
+      pot(k * 4.23, -5.35, 1.58, clay)
+      pot(k * 5.26, -5.55, 1.08, teak)
+    }
+    arch('#d8aa73', 0, 1.33, -3.65, 8.1, 7, 1.83)
+    pile(-8, -2, color)
+  } else if (i === 7) {
+    cloth(-8, -3, '#354f72')
+    pile(6, -4, red, true)
+    pile(-10, -5, red, true)
+    for (let k of [-1, 1]) {
+      box(teak, k * 4.45, 1.31, -2, 0.24, 5.32, 0.24)
+      box(teak, k * 4.45, 1.31, 5, 0.24, 5.32, 0.24)
+      face(
+        k > 0 ? color : red,
+        [k * 4.7, 6.65, -2],
+        [k * 4.7, 6.65, 5],
+        [0, 5.58, 5],
+        [0, 5.58, -2],
+        'ajrak',
+        2,
+        1,
+      )
+    }
+  } else if (i === 8) {
+    cloth(7, -4, '#ce3731')
+    cloth(-8, -4, '#35556e')
+    for (let j = 0; j < 2; j++) pile(-5 - j * 4, -7, red, true)
+    for (let j = 0; j < 3; j++) pot(5 + j * 1.14, -6.47, 1.12, clay)
+  } else if (i === 9) {
+    shed(11, -4, 9, '#c28640')
+    pile(6, -4, '#b0824e')
+    for (let k = 0; k < 3; k++) pot(-6 + k * 0.92, -4.1 + sin(k), 1.14 + 0.31 * cos(k), k ? teak : color)
+    screen(-7, -1, -1)
+  } else if (i === 10) {
+    shed(-10, -4, 7, red)
+    for (let k = 0; k < 5; k++) {
+      box('#555055', -11.42 + 0.66 * k, 1.73, -5, 0.52, 0.46, 0.84)
+      box('#aea298', -11.42 + 0.66 * k, 2.19, -5, 0.54, 0.09, 0.9)
+    }
+    pile(6, -4, '#b88c48', true)
+    cloth(11, -2, red)
+  } else {
+    for (let sign of [-1, 1]) {
+      pile(8 * sign, -4, linen)
+      for (let j = 0; j < 3; j++) {
+        drum(teak, sign * (4.15 + j * 0.81), 1.32, -4 + 0.49 * cos(j * 7), 0.42, 1.34, 0.4, 10, 'teak')
+        for (let y of [1.46, 2.39])
+          drum('#3b3025', sign * (4.15 + j * 0.81), y, -4 + 0.49 * cos(j * 7), 0.44, 0.09, 0.43, 10)
+      }
+    }
+    box(teak, -9, 1.3, -5, 0.36, 8, 0.36)
+    box(teak, -6.5, 8.67, -5, 6.6, 0.27, 0.32)
+    for (let u of [-4, -3.77]) box(rope, u, 5.13, -5, 0.048, 3.5, 0.048)
+    box(cane, -3.89, 4.34, -5, 1.41, 1.25, 1.41, 'teak')
+  }
+  // A short, readable counter at the agents' station.
+  const q = plan.stops[3]
+  box(teak, q.x, 1.37, q.z + 1.53, 2.5, 1, 0.83, 'teak')
+  box(linen, q.x, 2.38, q.z + 1.53, 1, 0.03, 0.54)
+  for (let sign of [-1, 1]) box(teak, q.x + sign * 1.26, 1.34, q.z + 1.61, 0.13, 3, 0.16)
+  roof(p.palette[0], q.x, 4.27, q.z + 1.6, 3.7, 2.58, 1, 0.52)
+}
+
+// Lacquered door leaves, hanging fringes and work set outside the door.
+function frontage(m, plan, q) {
+  if (q.kind === 'walker') return
+  const { i, p } = plan,
+    { box, face, drum } = m,
+    [tile, , trim] = p.palette
+  m.cell(q.x, q.z)
+  if (q.kind === 'pass') {
+    for (const sign of [-1, 1]) {
+      const x = q.x + sign * 2.25,
+        z = q.z
+      box(teak, x, 1.33, z, 0.14, 4.16, 0.14)
+      drum('#dda250', x, 5.49, z, 0.18, 0.25, 0.04, 7)
+      for (let k = 0; k < 4; k++)
+        box(k === 1 ? linen : trim, x + sign * 0.46, 4.8 - 0.42 * k, z, 0.91, 0.43, 0.044)
+      for (let k = 0; k < 3; k++)
+        drum('#e7b86a', x + sign * 0.26, 1.32 + 0.27 * k, z, 0.48, 0.26, 0.5, 10, 'cane')
+    }
+    box(teak, q.x, 5.19, q.z, 5.12, 0.16, 0.16)
+    for (let k = -4; k <= 4; k++)
+      box(
+        k % 2 === 0 ? linen : '#b94228',
+        q.x + k * 0.48,
+        4.84 - 0.17 * cos(k),
+        q.z,
+        0.46,
+        0.38 + 0.17 * cos(k),
+        0.086,
+      )
+    return
+  }
+  const b = q.house,
+    a = neighbour(i, q.id),
+    x = b.x,
+    s = b.side,
+    z = b.z + s * (b.d / 2 + 0.21)
+  const y = 1.34 + (i === 9 || (i === 10 && x > 10 && b.type === 3) ? 1.42 : 0)
+  const c = ['#a03d24', trim, '#37546c', '#964528', '#265247'][a.id - 2]
+  for (let side of [-1, 1]) {
+    box(c, x + 0.91 * side, y, z, 0.18, 2.71, 0.22)
+    for (let j = 0; j < 6; j++)
+      box(linen, x + 0.91 * side, y + 0.17 + 0.39 * j, z + s * 0.12, 0.17, 0.061, 0.032)
+    for (let j = 0; j < 3; j++)
+      box(teak, x + (0.12 + j * 0.26) * side, y, z + s * 0.14, 0.25, 2.44, 0.052, 'teak')
+    drum('#ddb56d', x + side * 0.21, y + 1.08, z + s * 0.21, 0.063, 0.13)
+  }
+  box(c, x, y + 2.5, z, 2.22, 0.28, 0.38)
+  for (let n = -5; n <= 5; n++) {
+    const u = x + n * 0.37,
+      v = z + s * 2.02,
+      h = y + 2.84
+    face(
+      n % 3 ? c : linen,
+      [u - 0.185, h + 0.25, z],
+      [u + 0.185, h + 0.25, z],
+      [u + 0.185, h - 0.16, v],
+      [u - 0.185, h - 0.16, v],
+      'linen',
+    )
+    box(n % 3 ? c : linen, u, h - 0.33, v, 0.37, 0.18, 0.05)
+  }
+  for (let k = 0; k < 3; k++) {
+    const u = x + 1.74 + k * 0.53,
+      v = z + s * 0.62
+    if (['cloth', 'loom', 'books'].includes(a.kind)) {
+      for (let l = 0; l < 4; l++)
+        box([trim, linen, tile][(k + l) % 3], u, 1.38 + l * 0.18, v, 0.49, 0.17, 0.89, 'linen')
+    } else if (a.kind === 'rope') {
+      for (let l = 0; l < 6; l++) drum('#b57739', u, 1.35 + 0.115 * l, v, 0.27, 0.09, 0.28, 10, 'cane')
+    } else {
+      drum('#cf9854', u, 1.34, v, 0.23, 0.59, 0.32, 9, 'cane')
+      drum(['#cc753b', '#874529', '#e8c584'][k], u, 1.93, v, 0.31, 0.14, 0.086, 9)
+    }
+  }
+}
+function landscape(m, plan, R) {
+  const { i, plots, stones } = plan,
+    { box, drum, face } = m
+  for (const q of stones) {
+    const { x, z, h, w, d } = q
+    m.cell(x, z)
+    let prev
+    for (let k = 0; k <= 4; k++) {
+      const loop = Array.from({ length: 9 }, (_, n) => {
+        const a = (n * PI * 2) / 9 + x,
+          r = (0.48 - 0.078 * k) * (1 + 0.24 * sin(n * 2 + z + k * 0.62))
+        return [
+          x + w * (r * cos(a) + k * 0.028),
+          0.35 + (h + 1) * k * 0.25 * (1 + 0.087 * cos(3 * n + x)),
+          z + d * (r * sin(a) + k * 0.019),
+        ]
+      })
+      if (prev)
+        for (let n = 0; n < 9; n++) {
+          const r = (n + 1) % 9,
+            c = tint(i === 6 ? '#94523f' : '#bf805e', 0.84 + R() * 0.29)
+          face(c, prev[n], prev[r], loop[r], loop[n], 'rock')
+          if (k === 4) face(c, loop[n], loop[r], loop[0])
+        }
+      prev = loop
+    }
+  }
+  if (i === 5 || i === 6) {
+    for (let j = -6; j <= 6; j++) ridge(m, 45 * j, 316, 65 + R() * 62, 3 * j, plan.p.palette[5], true)
+    if (i === 6)
+      for (const side of [-1, 1])
+        for (let j = -2; j <= 9; j++)
+          ridge(
+            m,
+            side * (plan.width + 86 + 14 * sin(j)),
+            j * 29,
+            26 + R() * 57,
+            j * 2.7,
+            plan.p.palette[5],
+            true,
+          )
+  }
+  for (const { x, z, k, w, d } of plots) {
+    m.cell(x, z)
+    if (i === 9 || i === 6) {
+      for (const side of [-1, 1]) {
+        box('#8f753e', x + side * w * 0.5, 1.27, z, 0.54, 0.29, d + 0.4)
+        box('#9d813b', x, 1.27, z + side * d * 0.5, w, 0.29, 0.58)
+      }
+      box(i === 6 ? '#638d8b' : '#88a99a', x, 1.342, z, i === 6 ? 0.93 : w - 0.35, 0.018, d - 0.35)
+      if (i === 6) for (let j of [-1, 1]) box('#bd8a57', x + j * 0.66, 1.3, z, 0.29, 0.22, 18)
+    }
+    if ((i === 7 || i === 8) && k > 0.48) {
+      for (let j of [-5, 1, 7]) {
+        for (const u of [-8, 8]) box(teak, x + u, 1.34, z + j, 0.11, 2.32, 0.11)
+        box(teak, x, 3.52, z + j, 16.15, 0.08, 0.08)
+        for (let l = -3; l <= 3; l++)
+          box(i === 8 && l % 3 === 0 ? '#9c3626' : linen, x + 2.1 * l, 1.99, z + j, 1.95, 1.52, 0.06, 'linen')
+      }
+    } else if (i === 11 || i === 9 || i === 4 || i === 7 || i === 8) {
+      for (let u = 1 - w / 2; u < w / 2; u += handheld ? 2.3 : 1.5)
+        for (let l = 1 - d / 2; l < d / 2; l += 2) {
+          const h = (i === 11 ? 2.42 : i === 4 ? 1.38 : 0.59) * (0.41 + k * 0.66 + R() * 0.5)
+          const a = x + u + R() * 0.41,
+            b = z + l + R() * 0.78
+          const color = i === 9 ? (k < 0.5 ? '#9baa42' : '#cabe51') : i === 4 ? '#c0a14f' : '#678534'
+          for (let j of [-1, 1]) {
+            face(
+              color,
+              [a - 0.21, 1.35, b],
+              [a + 0.21, 1.35, b],
+              [a + j * 0.88, h + 1.32, b + j * 0.4],
+              [a + j * 0.23, h + 1.15, b],
+            )
+            face(
+              tint(color, 0.77),
+              [a, 1.35, b - 0.21],
+              [a, 1.35, b + 0.18],
+              [a - j * 0.37, h + 1.44, b + j * 0.86],
+              [a, h + 1.38, b + j * 0.34],
+            )
+          }
+        }
+    } else if (k > 0.68) {
+      for (const u of [-4, 0, 4]) {
+        box(teak, x + u, 1.36, z, 0.17, 2.01, 0.17)
+        for (let l = 0; l < 5; l++) drum('#bd8d51', x + u, 1.34 + 0.16 * l, z, 0.62, 0.13, 0.6, 10, 'cane')
+      }
+    }
+  }
+  for (const q of plan.places.filter((q) => q.house)) {
+    const x = q.x - 5,
+      z = q.z - 3
+    m.cell(x, z)
+    if (i === 11 && q.id === 5) {
+      for (const u of [-1, 1]) {
+        drum('#685343', x + u * 0.66, 1.34, z, 0.64, 2.31, 0.64, 12, 'rock')
+        drum(teak, x + u * 0.66, 3.64, z, 0.25, 0.92)
+      }
+      box(teak, x, 4.16, z, 4, 0.26, 0.83)
+    } else if (i === 5 || i === 3 || i === 6) {
+      drum('#cc955c', x, 1.34, z, 1.4, 1.17, 1.25, 14, 'masonry')
+      drum('#384c47', x, 2.52, z, 1, 0.035)
+      box(teak, x, 4.1, z, 3.1, 0.14, 0.19)
+      for (const sign of [-1, 1]) box(teak, x + sign * 1.39, 1.31, z, 0.16, 2.85, 0.16)
+      box('#d59644', x, 2.64, z, 0.03, 1.53, 0.04)
+    } else {
+      for (let j = 0; j < 7; j++)
+        drum('#c49053', x + (j % 3), 1.34 + Math.floor(j / 3) * 0.64, z, 0.46, 0.62, 0.49, 9, 'cane')
+    }
+  }
+}
+
+// Scatter along the line where waves leave shell chips, pebbles and torn
+// fronds. All pieces share the foreshore's geometry and draw call.
+function highWater(m, plan) {
+  const R = rng(9028 + plan.i)
+  const scatter = (x, y, z, a, w, h, l, c) => {
+    const point = (u, v, r = 0) => [
+      x + cos(a) * u * w - sin(a) * v * l,
+      y + r,
+      z + sin(a) * u * w + cos(a) * v * l,
+    ]
+    const ridge = point(0.13, 0.14, h)
+    const rim = [point(-1, -0.39), point(0.44, -1), point(1, 0.22), point(-0.36, 1)]
+    for (let j = 0; j < 4; j++) m.face(tint(c, 1.08 - 0.116 * j), rim[j], rim[(j + 1) % 4], ridge)
+  }
+  for (let k = 0; k < (handheld ? 91 : 159); k++) {
+    const u = R() * 202 - 101
+    if (abs(u) < 5) continue
+    const gap = 1.73 + R() ** 2 * 1.27 + 0.25 * sin(0.8 * u)
+    const c = ['#fff1ce', '#c69a72', '#a7805b', '#935e43', '#fce0ba', '#76564a'][k % 6]
+    for (let j = 0; j < 6; j++) {
+      const x = u + (R() - 0.5) * 2,
+        z = plan.edge(x) + gap + 0.47 * R()
+      if (plan.distance(x, z) < 1.54) continue
+      const w = 0.018 + R() ** 4 * 0.098
+      scatter(x, 1.344, z, PI * R(), w, w * (0.15 + 0.31 * R()), w * (0.41 + 0.31 * R()), c)
+    }
+    if (k % 6 !== 0 || plan.i === 5 || plan.i === 6) continue
+    const dir = 0.36 * sin(u) + 0.18 * R()
+    for (let l = 0; l < 11; l++) {
+      const x = u + l * 0.055,
+        z = plan.edge(u) + gap + 0.41 + dir * l * 0.055
+      if (plan.distance(x, z) < 1.56) continue
+      const w = 0.089 + 0.057 * sin(l * 0.31)
+      scatter(x, 1.348, z, dir + (l % 2 ? 0.7 : -0.7), w, 0.023, 0.032, l % 3 ? '#917443' : '#685531')
+    }
+  }
+}

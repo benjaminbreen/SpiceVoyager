@@ -1,0 +1,304 @@
+import { feet, surfStrength, barZ } from './landfall.js'
+import { PaintedMaterial } from './finish.js'
+import { reefs } from './trade.js'
+import { sandBank, tideShader, swellField } from './tide.js'
+export { waveHeight } from './tide.js'
+import { KeelTrack } from './wake.js'
+import { ripples, grid, surf } from './surf.js'
+import { coastMask, seaBounds } from './coasts.js'
+import * as T from 'three'
+import { asset } from './assets.js'
+import { skyFragment } from './sky.js'
+// Stamp the same hazard radii the pilot uses. Foam can then wrap the
+// outcrops without a mesh or a fragment loop for every rock.
+function reefMask(groups = reefs.slice(0, 3)) {
+  const size = 512
+  const pixels = new Uint8Array(2 * size * size)
+  for (const group of groups)
+    for (const q of group) {
+      const x = q.x + 256,
+        y = q.z - (q.z > 500 ? 945 : 0) + 256
+      const R = q.r + 7
+      for (let v = Math.floor(y - R); v < y + R; v++)
+        for (let u = Math.floor(x - R); u < x + R; u++) {
+          if (u < 0 || v < 0 || u >= size || v >= size) continue
+          const angle = Math.atan2(v - y, u - x) + q.x
+          const d =
+            Math.hypot(x - u, y - v) -
+            q.r * (0.95 + 0.088 * Math.cos(angle * 4) + 0.074 * Math.sin(angle * 7))
+          const k = 2 * (v * size + u) + (q.z > 500 ? 1 : 0)
+          pixels[k] = Math.max(pixels[k], Math.min(255, 137 - 20 * d))
+        }
+    }
+  const map = new T.DataTexture(pixels, size, size, T.RGFormat)
+  map.minFilter = map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+// The reflected camera is below the beach. Make the water plane its near
+// plane, so submerged triangles cannot reflect the underside of an island.
+export function clipMirror(camera) {
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -0.022).applyMatrix4(camera.matrixWorldInverse)
+  const c = new T.Vector4(...plane.normal.toArray(), plane.constant)
+  const far = new T.Vector4(Math.sign(c.x), Math.sign(c.y), 1, 1).applyMatrix4(camera.projectionMatrixInverse)
+  c.multiplyScalar(2 / c.dot(far))
+  const m = camera.projectionMatrix.elements
+  m[2] = c.x
+  m[6] = c.y
+  m[10] = c.z + 1
+  m[14] = c.w
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+}
+
+export function ocean(scene) {
+  const chop = { value: ripples() }
+  const mandovi = { value: 0 }
+  let ashore = false
+  const atlas = new T.TextureLoader().load(asset('monsoon-clouds.webp'))
+  atlas.wrapS = T.RepeatWrapping
+  const clouds = { value: atlas },
+    sunDir = { value: new T.Vector3() }
+  const dusk = { value: 0 },
+    darkness = { value: 0 },
+    grade = { value: 0 },
+    storm = { value: 0 },
+    time = { value: 0 },
+    sky = new T.Mesh(
+      new T.SphereGeometry(405, 40, 24),
+      new PaintedMaterial({
+        uniforms: { mandovi, grade, time, storm, chop, dusk, darkness, clouds, sunDir },
+        side: T.BackSide,
+        depthWrite: false,
+        vertexShader:
+          'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: skyFragment,
+      }),
+    )
+  sky.renderOrder = 7
+  scene.add(sky)
+  // The central grid follows the eye. Its edges spread out towards the horizon.
+  const water = grid(150),
+    compact = grid(84),
+    inland = grid(56)
+  const reflected = new T.WebGLRenderTarget(640, 360)
+  const clear = new T.Color()
+  const mirror = new T.PerspectiveCamera(),
+    projection = new T.Matrix4()
+  const mask = coastMask()
+  const shores = new T.DataTexture(mask.data, mask.w, mask.h, T.RedFormat)
+  shores.minFilter = shores.magFilter = T.LinearFilter
+  shores.needsUpdate = true
+  const path = new KeelTrack()
+  const uniforms = {
+    mandovi,
+    rocks: { value: reefMask() },
+    track: { value: path.line },
+    splashes: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, -5, 0)) },
+    cetacean: { value: new T.Vector4(0, 0, 0, 0) },
+    swimmer: { value: new T.Vector4() },
+    clouds,
+    sunDir,
+    dusk,
+    darkness,
+    chop,
+    shores: { value: shores },
+    boxSea: { value: new T.Vector4(seaBounds[0] - 0.5, seaBounds[2] - 0.5, mask.w, mask.h) },
+    storm,
+    grade,
+    time,
+
+    tenders: { value: Array.from({ length: 5 }, () => new T.Vector4(0, 0, 0, 0)) },
+    sizeHull: { value: new T.Vector2(1, 1) },
+    sediment: { value: 0 },
+    portBank: { value: 0 },
+    sandbar: { value: new T.Vector4() },
+    hull: { value: new T.Vector4() },
+    velocity: { value: 0 },
+    anchor: { value: new T.Vector2() },
+    mirrorView: { value: projection },
+    reflected: { value: reflected.texture },
+    reflectOn: { value: 0 },
+  }
+  const sea = new T.Mesh(
+    water,
+    new PaintedMaterial({
+      uniforms,
+      transparent: true,
+      vertexShader: `
+   uniform vec4 boxSea; uniform float time,storm; uniform vec2 anchor;
+   uniform sampler2D shores;
+   ${tideShader}
+   float offshore(vec2 uv){return (191.-texture2D(shores,uv).r*255.)/7.;}
+   varying vec3 wp;varying vec3 gradient;
+   ${swellField}
+   void main(){
+    wp=(modelMatrix*vec4(position,1.)).xyz;
+    float radius=length(wp.xz-cameraPosition.xz);
+    wp.xz+=anchor*(1.-smoothstep(22.,106.,radius));
+    vec2 uvSea=(wp.xz-boxSea.xy)/boxSea.zw;
+    float d=offshore(uvSea);
+    vec3 field=waveField(wp.xz,time,radius)*amplitude(wp.z,d,storm);
+    wp.y=field.y;
+    vec2 slope=field.xz;
+    if(d<10.){
+      float f=smoothstep(2.,10.,d);
+      float a=crestPhase(wp.xz,time,d),w=sin(a);
+      wp.y=wp.y*(.18+.82*f)+(1.-f)*washLevel(wp.xz,time,w);
+      vec2 shoreDir=vec2(offshore(uvSea+vec2(.6/boxSea.z,0.)),offshore(uvSea+vec2(0.,.6/boxSea.w)))-d;
+      slope=slope*(.18+.82*f)+(1.-f)*shoreDir*(.38*cos(a)*(1.+.86*w));
+    }
+    gradient=vec3(-slope.x,1.,-slope.y);
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+   }`,
+      fragmentShader: surf,
+    }),
+  )
+  const full = sea.material
+  const lite = new PaintedMaterial({
+    uniforms,
+    defines: { COAST_LITE: 1 },
+    transparent: true,
+    vertexShader: full.vertexShader,
+    fragmentShader: surf,
+  })
+  sea.name = 'Sea'
+  sea.frustumCulled = false
+  sea.renderOrder = -2
+  scene.add(sea)
+  const reflect = (renderer, camera, settings, b, speed) => {
+    const h = b.rotation.y
+    uniforms.sizeHull.value.set((b.userData.beam ?? 2.1) / 2.1, (b.userData.length ?? 7) / 7)
+    uniforms.hull.value.set(b.position.x, b.position.z, Math.sin(h), Math.cos(h))
+    uniforms.velocity.value = Math.abs(speed)
+    path.update(b.position.x, b.position.z, Math.sin(h), Math.cos(h), time.value, speed > 0.4)
+    sea.position.set(camera.position.x, 0, camera.position.z)
+    // Concentrate the fine part of the grid beneath the hull, even during
+    // an orbit. Let it drift back under the eye as the camera pulls away.
+    const delta = uniforms.anchor.value.set(
+      b.position.x - camera.position.x,
+      b.position.z - camera.position.z,
+    )
+    delta.multiplyScalar(
+      (ashore || !speed ? 0 : 1 - T.MathUtils.smoothstep(delta.length(), 18, 38)) *
+        T.MathUtils.smoothstep(speed, 0, 2),
+    )
+    sky.position.copy(camera.position)
+    sky.scale.setScalar(camera.far > 600 ? 2.85 : 1)
+    sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 65))
+    uniforms.reflectOn.value = settings.quality === 'Light' || camera.position.y > 67 ? 0 : 1
+    sea.geometry = uniforms.reflectOn.value
+      ? water
+      : ashore && settings.quality === 'Light'
+        ? inland
+        : compact
+    sea.material = uniforms.reflectOn.value ? full : lite
+    if (!uniforms.reflectOn.value) return
+    mirror.copy(camera, false)
+    mirror.position.y *= -1
+    const d = camera.getWorldDirection(new T.Vector3())
+    d.y *= -1
+    mirror.up.set(0, 1, 0)
+    mirror.lookAt(mirror.position.clone().add(d))
+    mirror.updateMatrixWorld()
+    clipMirror(mirror)
+    projection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+    // The water shader samples the painted sky along the reflected ray.
+    // Only draw land and vessels here. Alpha identifies open sky.
+    const background = scene.background,
+      alpha = renderer.getClearAlpha()
+    renderer.getClearColor(clear)
+    renderer.setClearColor(0, 0)
+    scene.background = null
+    sea.visible = sky.visible = false
+    let prev = renderer.getRenderTarget(),
+      auto = renderer.shadowMap.autoUpdate
+    renderer.shadowMap.autoUpdate = false
+    try {
+      renderer.setRenderTarget(reflected)
+      renderer.render(scene, mirror)
+    } finally {
+      renderer.setRenderTarget(prev)
+      renderer.shadowMap.autoUpdate = auto
+      scene.background = background
+      renderer.setClearColor(clear, alpha)
+      sea.visible = sky.visible = true
+    }
+  }
+
+  const update = (t, camera, settings, intensity, orange = 0, night = 0) => {
+    dusk.value = orange
+    darkness.value = night
+    storm.value = intensity
+    grade.value = settings.style === 'Moon indigo' ? 1 : settings.style === 'Painted silk' ? 2 : 0
+    const moon = grade.value === 1 ? 1 : darkness.value
+    if (mandovi.value) sunDir.value.set(-14, 29 - 23 * orange + 3 * moon, 31).normalize()
+    else sunDir.value.set(0.6, 0.345 - 0.252 * orange + 0.18 * moon, -0.8).normalize()
+    time.value = t
+  }
+  update.contacts = (g, s) => {
+    const a = s.ship?.trade?.approach
+    uniforms.sandbar.value.set(
+      a?.cut ?? 0,
+      a?.cut != null ? feet[a.tide] : 0,
+      barZ,
+      s.ship?.trade?.surf ? surfStrength(s.time) : 0,
+    )
+    mandovi.value = s.z > 500 ? 1 : 0
+    ashore = s.port >= 0 && s.y > 1 && !g.wading
+    const active = s.port >= 0 && !s.room && !s.below
+    uniforms.swimmer.value.set(s.x, s.z, active ? g.wading || 0 : 0, g.speed)
+    const list = g.splashes
+    for (let i = 0; i < 6; i++) {
+      const a = active && list?.[list.length - 1 - i],
+        v = uniforms.splashes.value[i]
+      if (a && a.port === s.port && s.time - a.t < 1.55) v.set(a.x, a.z, a.t, a.power)
+      else v.w = 0
+    }
+  }
+  update.whale = (fish) => {
+    const { x, z } = fish.position
+    uniforms.cetacean.value.set(x, z, fish.rotation.y, fish.visible ? 1 : 0)
+  }
+  const mainWater = scene,
+    mainRocks = uniforms.rocks.value
+  let last
+  update.bindPort = (target = mainWater, plan) => {
+    if (last === plan) return
+    scene = target
+    scene.add(sky, sea)
+    if (last) {
+      uniforms.shores.value.dispose()
+      uniforms.rocks.value.dispose()
+    }
+    last = plan
+    uniforms.portBank.value = plan ? 1 : 0
+    uniforms.sediment.value = { 7: 0.93, 9: 0.41, 10: 0.49, 11: 0.7 }[plan?.i] ?? 0
+    if (!plan) {
+      uniforms.shores.value = shores
+      uniforms.rocks.value = mainRocks
+      uniforms.boxSea.value.set(seaBounds[0] - 0.5, seaBounds[2] - 0.5, mask.w, mask.h)
+      return
+    }
+    const n = 768,
+      data = new Uint8Array(n * n)
+    for (let j = 0; j < n; j++)
+      for (let k = 0; k < n; k++) {
+        const d = Math.min(
+          sandBank(plan.distance(k - 384, j - 350), k - 384, j - 350),
+          k - 43,
+          n - k - 43,
+          j - 42,
+          n - j - 41,
+        )
+        data[k + n * j] = Math.max(0, Math.min(255, Math.round(191 + d * 7)))
+      }
+    const chart = (uniforms.shores.value = new T.DataTexture(data, n, n, T.RedFormat))
+    chart.minFilter = chart.magFilter = T.LinearFilter
+    chart.needsUpdate = true
+    uniforms.rocks.value = reefMask([reefs[plan.i]])
+    uniforms.boxSea.value.set(-384.5, -350.5, n, n)
+  }
+  update.tenders = uniforms.tenders.value
+  update.reflect = reflect
+  return update
+}

@@ -1,0 +1,141 @@
+import { districts } from './neighbours.js'
+import { overseas } from './gazetteer.js'
+// Stable addresses connect people to the occupants of playable rooms.
+// Their immediate needs, correspondents and stock belong to the save.
+import { households } from './households.js'
+const trades = [
+  [
+    ['diver', 'pearl', 'weight'],
+    ['pilot', 'ambergris', 'case'],
+    ['net mender', 'pearl', 'case'],
+    ['shell worker', 'pearl', 'weight'],
+    ['bookkeeper', 'cinnamon', 'paper'],
+    ['boat owner', 'ambergris', 'weight'],
+  ],
+  [
+    ['goldsmith', 'pearl', 'case'],
+    ['Jesuit apothecary', 'bark', 'core'],
+    ['printer', 'cinnamon', 'paper'],
+    ['warehouse keeper', 'ambergris', 'weight'],
+    ['letter writer', 'bark', 'paper'],
+  ],
+  [
+    ['dyer', 'cinnamon', 'core'],
+    ['block cutter', 'pearl', 'case'],
+    ['boat broker', 'bezoar', 'paper'],
+  ],
+]
+export const actors = {}
+function register(key, name, place, [craft, goods, eye]) {
+  actors[key] = { key, name, place, craft, goods, eye, port: Number(key.split('-')[0]) }
+}
+households.forEach((row, i) =>
+  row.forEach(([place, name], j) => register(i + '-' + j, name, place, trades[i][j])),
+)
+register('1-b', 'Bento', 'College garden', ['Jesuit with family in Bahia', 'bark', 'paper'])
+register('0-m', 'Ana', 'Mannar landing', ['broker for a boat syndicate', 'pearl', 'weight'])
+register('1-m', 'Rosa', 'Rua Direita', ['independent apothecary', 'ambergris', 'core'])
+register('2-m', 'Farid', 'Lahari Bandar', ['inland factor', 'bezoar', 'weight'])
+for (const p of overseas)
+  p.contacts.forEach(([name, craft, place, goods, eye], n) =>
+    register(p.id + '-' + (n ? n - 1 : 'm'), name, place, [craft, goods, eye]),
+  )
+for (const d of districts)
+  for (const person of d.people) {
+    actors[person.key] = person
+  }
+export const commodities = {
+  pearl: 'Gulf pearl',
+  cinnamon: 'Cinnamon',
+  bark: 'Jesuit’s bark',
+  bezoar: 'Bezoar',
+  ambergris: 'Ambergris',
+}
+export const stoneIds = ['A', 'B', 'C', 'D', 'E']
+export const tokens = [...Object.keys(commodities), ...stoneIds]
+export const titleOf = (key) => commodities[key] ?? 'Stone ' + key
+export const dayOf = (s) => 1 + Math.floor(s.ship.day)
+export const contactAt = (s, panel) =>
+  panel === 'factor'
+    ? s.port + '-' + s.contact
+    : panel === 'market'
+      ? s.port + '-m'
+      : panel === 'talk'
+        ? '1-b'
+        : s.port + '-' + s.room?.id
+// One response can propose any combination of stock, silver and time, and
+// independently originate a piece of news for a named correspondent.
+const choice = (xs) => ({ type: 'string', enum: xs })
+const object = (properties) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+const optional = (properties) => ({ anyOf: [object(properties), { type: 'null' }] })
+const string = { type: 'string' },
+  integer = { type: 'integer' }
+export const replySchema = object({
+  speech: string,
+  memory: string,
+  trust: { type: 'integer', enum: [-1, 0, 1] },
+  feeling: choice(['pride', 'relief', 'worry']),
+  appraisal: choice(['none', 'case', 'weight', 'paper', 'core', 'surface']),
+  freight: optional({
+    action: choice(['reserve', 'witness', 'sample', 'passage']),
+    lot: integer,
+    silver: integer,
+  }),
+  offer: optional({
+    give: choice(['none', ...tokens]),
+    giveCount: integer,
+    take: choice(['none', ...tokens]),
+    takeCount: integer,
+    pay: integer,
+    days: integer,
+  }),
+  dispatch: optional({
+    recipient: choice(Object.keys(actors)),
+    subject: choice(tokens),
+    opinion: { type: 'integer', enum: [-1, 0, 1] },
+    claim: string,
+  }),
+})
+function fits(schema, v) {
+  if (schema.anyOf) return schema.anyOf.some((x) => fits(x, v))
+  if (schema.enum) return schema.enum.includes(v)
+  if (schema.type === 'null') return v === null
+  if (schema.type === 'object')
+    return (
+      !!v &&
+      typeof v === 'object' &&
+      !Array.isArray(v) &&
+      Object.keys(v).length === schema.required.length &&
+      schema.required.every((k) => Object.hasOwn(v, k) && fits(schema.properties[k], v[k]))
+    )
+  return schema.type === 'integer' ? Number.isSafeInteger(v) : typeof v === 'string' && !!v.trim()
+}
+export function validReply(v) {
+  if (
+    !fits(replySchema, { freight: null, ...v }) ||
+    !!(v.freight && (v.offer || v.freight.lot < 0 || v.freight.silver < 0 || v.freight.silver > 200)) ||
+    v.speech.length > 560 ||
+    v.memory.length > 250 ||
+    v.dispatch?.claim.length > 200
+  )
+    return false
+  const o = v.offer
+  if (!o) return true
+  return (
+    o.days >= 0 &&
+    o.days <= 36 &&
+    Math.abs(o.pay) <= 500 &&
+    o.give !== o.take &&
+    ['give', 'take'].every((side) => {
+      const n = o[side + 'Count']
+      return o[side] === 'none' ? n === 0 : n >= 1 && n <= (stoneIds.includes(o[side]) ? 1 : 3)
+    }) &&
+    (o.give !== 'none' || o.pay > 0) &&
+    (o.take !== 'none' || o.pay < 0)
+  )
+}

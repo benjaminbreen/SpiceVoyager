@@ -1,0 +1,411 @@
+import { lifeArt } from './roadsteadArt.js'
+import { crowdPose } from './watch.js'
+import { impactArt } from './impactArt.js'
+import { workingPort } from './workingPort.js'
+import { surfaceAt } from './parkour.js'
+import { shoreBoats } from './boatArt.js'
+import { carriers } from './carriers.js'
+import { neighbour } from './neighbours.js'
+import { citizen, passer, retire } from './citizen.js'
+import { streetCast } from './appearance.js'
+import { walkPosition } from './country.js'
+import * as T from 'three'
+import { portPlan } from './portPlan.js'
+import { portArt, disposePort } from './portArt.js'
+import { localId } from './gazetteer.js'
+import { floatHull } from './vessels.js'
+import { squall } from './world.js'
+import { contact } from './cargo.js'
+import { closeup } from './studio.js'
+import { rainFilm } from './roadSurface.js'
+import { breeze } from './ground.js'
+import { makeRain } from './weather.js'
+import { seaSpray } from './spray.js'
+import { handheld } from './mesh.js'
+import { approachMark } from './trade.js'
+const { cos, sin, PI, hypot } = Math
+const V = T.Vector3
+function harbour() {
+  const scene = new T.Scene()
+  scene.fog = new T.FogExp2('#f7dcc3', 0.006)
+  scene.background = new T.Color('#b8e1da')
+  const sun = new T.DirectionalLight(0xffe3bc, 3.12)
+  sun.shadow.mapSize.set(1536, 1536)
+  Object.assign(sun.shadow.camera, { left: -32, right: 32, bottom: -32, top: 32, near: 0.3, far: 134 })
+  sun.castShadow = true
+  sun.shadow.normalBias = 0.034
+  sun.shadow.bias = -0.00036
+  const sky = new T.HemisphereLight(0xfff9ed, 0xad8680, 1.84)
+  const rim = new T.DirectionalLight(0xd4ebff, 0.64)
+  rim.position.set(-4, 2, -8)
+  scene.add(sun, sun.target, sky, rim)
+  const shadows = Array.from({ length: 6 }, () => contact(scene, 0.73))
+  const marks = []
+  for (let k = 0; k < 3; k++)
+    for (let j of [-1, 1]) {
+      const o = new T.Group()
+      const pole = new T.Mesh(
+        new T.CylinderGeometry(0.065, 0.19, 4, 6),
+        new T.MeshLambertMaterial({ color: '#773b24' }),
+      )
+      pole.position.y = 1.58
+      o.add(pole)
+      const cloth = new T.Mesh(
+        new T.ConeGeometry(0.37, 1, 6),
+        new T.MeshLambertMaterial({ color: j === 1 ? '#ca4b28' : '#fff1bd' }),
+      )
+      cloth.position.y = 3.85
+      o.add(cloth)
+      scene.add(o)
+      marks.push({ o, k, j })
+    }
+  return {
+    scene,
+    effects: impactArt(scene),
+    sun,
+    sky,
+    rim,
+    traffic: [],
+    marks,
+    shadows,
+    traders: [],
+    rain: makeRain(scene),
+    spray: seaSpray(scene),
+  }
+}
+function enter(view, i, country, seed) {
+  const a = (view.remote ??= harbour())
+  if (a.i !== i || a.country !== country || a.seed !== seed) {
+    a.country = country
+    if (a.root) disposePort(a.root)
+    a.plan = portPlan(i, country)
+    a.seed = seed
+    a.traders.forEach(retire)
+    a.traffic.forEach((w) => w.dispose())
+    a.carriers?.dispose()
+    a.keepers = country ? [] : ['m', 0, 1].map((n) => citizen(a.scene, i + '-' + n))
+    a.locals = a.plan.places
+      .filter((q) => q.kind === 'walker')
+      .map((q) => ({ q, npc: citizen(a.scene, neighbour(i, q.id)) }))
+    a.traders = [...a.keepers, ...a.locals.map((v) => v.npc)]
+    a.traffic = streetCast(a.plan, seed).map((p) => passer(a.scene, p))
+    a.carriers = country ? carriers(a.scene, i, seed) : null
+    a.root = portArt(a.plan)
+    a.scene.add(a.root)
+    a.i = i
+  }
+  if (!a.active || a.last !== a.plan) {
+    view.sky.bindPort(a.scene, a.plan)
+    view.wasMenu = true
+    a.last = a.plan
+  }
+  a.active = true
+  return a
+}
+export function leavePort(view) {
+  const a = view.remote
+  a.active = false
+  view.sky.bindPort()
+  view.scene.add(view.ship, ...view.people.map((p) => p.actor))
+  view.wasMenu = true
+}
+export function drawPort(view, game, s, settings, t, dt) {
+  const i = localId(s),
+    a = enter(view, i, !!s.country, s.seed),
+    { scene, sun, sky, rim, plan } = a
+  const sea = s.port === -1,
+    light = settings.quality === 'Light',
+    cam = view.cam
+  const hero = view.people[s.id],
+    ship = view.ship
+  if (ship.parent !== scene) scene.add(ship)
+  if (hero.actor.parent !== scene) scene.add(hero.actor)
+  for (const h of view.people) h.actor.visible = h === hero && !game.dialog
+  const speed = s.renderSpeed ?? game.speed
+  const time = s.time + (game.watch ?? 0) * 6
+  const cycle = sea ? Math.cos(s.ship.day * PI * 2) : 1,
+    night = settings.style === 'Moon indigo' ? 1 : T.MathUtils.smoothstep(-cycle, 0.41, 0.79)
+  const storm = squall(s),
+    gold = T.MathUtils.smoothstep(-cycle, -0.12, 0.45)
+  const dry = i === 5 || i === 6
+  const wide = (view.overview = T.MathUtils.damp(
+    view.overview,
+    game.dialog || game.yard ? 0 : view.reach,
+    6.8,
+    dt,
+  ))
+  const pos = new V(s.x, s.y, s.z)
+  scene.fog.color.set(night > 0.65 ? '#293652' : dry ? '#f6d7af' : '#b7dcda')
+  scene.fog.density = (dry ? 0.0051 : 0.0041 + storm * 0.0012) / (1 + wide * 1.84)
+  sun.position.copy(pos).add(new V(36, 39, -23))
+  sun.target.position.copy(pos)
+  sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.81)
+  sun.color.set(night > 0.6 ? 0x9aafff : gold > 0.35 ? 0xffb45e : 0xffe4ba)
+  sky.color.set(night > 0.6 ? '#848ed7' : '#e4f2fa')
+  sky.intensity = 1.46 + storm * 0.17 - night * 0.81
+  rim.intensity = 0.73 - night * 0.52
+  rainFilm.value = storm
+  breeze.value = t
+  view.sky.contacts(game, s)
+  view.sky(time, cam, settings, storm, gold, night)
+  ship.visible = !s.country && (!s.life?.wreck || s.life.wreck.dive)
+  const sailing = sea && !s.skiff
+  ship.position.set(sailing ? s.x : 6.8, 0, sailing ? s.z : i === 8 ? -36 : -27.2)
+  floatHull(
+    ship,
+    time,
+    sailing ? PI - s.heading : PI,
+    sailing ? (s.renderHeel ?? game.heel ?? 0) : 0,
+    storm,
+    plan.distance,
+  )
+  view.rigging(s, time, sailing ? speed : 0)
+  for (const { o, k, j } of a.marks) {
+    const q = s.ship.trade.approach
+    o.visible = !!q && !q.merchant && q.index <= k
+    if (o.visible) {
+      const mark = approachMark({ ...q, index: k })
+      o.position.set(mark.x + 6 * j, 0, mark.z)
+    }
+  }
+  hero.actor.position.copy(pos)
+  hero.actor.rotation.set(0, PI - s.heading, 0)
+  if (sea) {
+    hero.actor.position.set(0, 0.646, -1.52).applyQuaternion(ship.quaternion).add(ship.position)
+    hero.actor.quaternion.copy(ship.quaternion)
+  }
+  if (!hero.distant(wide > 0.39, t, game.stride, 0))
+    hero.animate(
+      t,
+      s.renderStride ?? game.stride,
+      sea || game.swimming ? 0 : Math.min(1, speed / 6.3),
+      game.jumpCount > 0,
+      game.swing,
+      game.roll,
+      false,
+      sea || game.swimming,
+      {
+        game,
+        held: s.holding,
+        clock: s.time,
+        lifted: game.liftAt ?? s.time - 1,
+        launch: Math.max(0, 0.28 - s.time + (game.castAt ?? -1)),
+      },
+    )
+  if (!sea) hero.afloat(game, s.time, dt)
+  const launch = shoreBoats(view, scene, hero, s, time, storm, light, plan.distance)
+  workingPort(view, scene, s, time, storm, wide, light, !!game.dialog, plan.distance, game)
+  lifeArt(view, scene, game, s, time, wide, light, storm, false, plan.distance)
+  const roof = s.y > 3 && surfaceAt(i, s.x, s.z, s.country)
+  a.shadows[3].position.set(s.x, (roof?.y ?? 1.36) + 0.047, s.z)
+  a.shadows[3].visible =
+    !sea && !game.swimming && !game.dialog && !game.motion && Math.abs(s.y - a.shadows[3].position.y) < 1.8
+  let speaker
+  for (const actor of a.traders) actor.actor.visible = false
+  for (const j of [0, 1, 2, 4, 5]) a.shadows[j].visible = false
+  plan.stops.slice(0, 3).forEach((q, j) => {
+    const npc = a.keepers[j]
+    const actor = npc.actor
+    const d = hypot(s.x - q.x, s.z - q.z)
+    const active = game.dialog && d < 5.1
+    if (active) speaker = npc
+    actor.position.set(q.x + 0.91, 1.395, q.z + 4.28)
+    actor.rotation.y = d < 4.2 ? Math.atan2(s.x - q.x - 0.91, s.z - q.z - 4.28) : PI
+    actor.visible = d < 84
+    const fleeing = crowdPose(game, 'factor-' + j, actor)
+    a.shadows[j].position.set(actor.position.x, 1.394, actor.position.z)
+    a.shadows[j].visible = actor.visible
+    if (actor.visible && !npc.distant(!active && (d > (light ? 9 : 20) || wide > 0.31), t, j, 0))
+      npc.animate(t + j * 0.68, fleeing ? t * 14 : 0, fleeing ? 0.82 : 0, false, 0, 0, false, false, {
+        shock: fleeing?.shock,
+        flee: fleeing?.left,
+        dialog: active ? game.dialog : null,
+        greet: d < 4 && !active,
+      })
+  })
+  for (const [idx, { q, npc }] of a.locals.entries()) {
+    const { x, z, speed, yaw } = walkPosition(q, s.time)
+    const d = hypot(x - s.x, z - s.z)
+    const active = game.dialog && s.contact === q.id && d < 3.2
+    if (active) speaker = npc
+    const actor = npc.actor
+    actor.position.set(x, 1.37, z)
+    if (s.y < 3 && d < 1.22 && !active) {
+      const slide = (1.22 - d) / (d || 1)
+      const px = x + (x - s.x) * slide,
+        pz = z + (z - s.z || 0.0001) * slide
+      if (plan.free(px, pz)) actor.position.set(px, 1.37, pz)
+    }
+    actor.rotation.y = d < 3 ? Math.atan2(s.x - x, s.z - z) : yaw * T.MathUtils.smoothstep(speed, 0, 0.135)
+    const phase = ((yaw > 0 ? x - q.x + 2.23 : 6.69 - (x - q.x)) * Math.PI * 16) / 8.92
+    actor.visible = !sea && d < 74
+    a.shadows[4 + idx].visible = actor.visible && d < 19
+    const fleeing = crowdPose(game, 'neighbour-' + q.id, actor)
+    a.shadows[4 + idx].position.set(actor.position.x, 1.387, actor.position.z)
+    if (actor.visible && !npc.distant(!active && (wide > 0.31 || d > (light ? 9 : 20)), t, phase, speed))
+      npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, false, {
+        shock: fleeing?.shock,
+        flee: fleeing?.left,
+        dialog: active ? game.dialog : null,
+        greet: d < 3,
+      })
+  }
+  a.carriers?.(plan, s.time, s, light, wide, game.dialog)
+  a.traffic.forEach((person, j) => {
+    const actor = person.root
+    const [ax, az, bx, bz, shopping] = plan.walks[j]
+    const len = hypot(bx - ax, bz - az)
+    const phase = (t * 2.95) / len + (shopping ? (shopping === 1 ? 2.15 : -0.51) + 0.22 * (j % 3) : j * 3.43)
+    const f = 0.5 + 0.5 * sin(phase),
+      stride = f * len
+    let x = ax + f * (bx - ax),
+      z = az + f * (bz - az)
+    const yaw = Math.atan2(bx - ax, bz - az)
+    const dx = s.x - x,
+      dz = s.z - z
+    const side = dx * cos(yaw) - dz * sin(yaw)
+    const along = dx * sin(yaw) + dz * cos(yaw)
+    const dodge =
+      s.y > 3
+        ? 0
+        : Math.max(0, 1.09 - Math.abs(side)) * Math.max(0, Math.min(1, (2.45 - Math.abs(along)) * 0.83))
+    if (dodge) {
+      const turn = side > 0 ? -1 : 1
+      const tx = x + dodge * turn * cos(yaw),
+        tz = z - dodge * turn * sin(yaw)
+      if (plan.free(tx, tz)) {
+        x = tx
+        z = tz
+      }
+    }
+    // A walker can borrow the shoulder of the road to pass another.
+    for (let k = 0; k < j; k++) {
+      const other = a.traffic[k].root
+      if (!other.visible) continue
+      const ox = x - other.position.x,
+        oz = z - other.position.z
+      const d = hypot(ox, oz)
+      if (d > 1.26) continue
+      const sign = Math.sign(ox * cos(yaw) - oz * sin(yaw)) || 1
+      const away = (1.26 - d) * 0.73 * sign
+      const tx = x + away * cos(yaw),
+        tz = z - away * sin(yaw)
+      if (plan.free(tx, tz) && hypot(tx - s.x, tz - s.z) > 0.75) {
+        x = tx
+        z = tz
+      }
+    }
+    const dist = hypot(s.x - x, s.z - z)
+    actor.visible = !game.dialog && dist < (light ? 35 : 84) && wide < 0.54
+    if (!actor.visible) return
+    actor.position.set(x, 1.355, z)
+    const velocity = cos(phase)
+    actor.rotation.y = yaw + (shopping === 1 ? -1 : 1) * PI * T.MathUtils.smoothstep(-velocity, -0.14, 0.14)
+    const fleeing = crowdPose(game, 'lane-' + j, actor)
+    const glance = Math.atan2(s.x - x, s.z - z) - actor.rotation.y
+    const near = wide < 0.28 && dist < (light ? 9 : 17) + (actor.userData.detailed ? 1.2 : 0)
+    person.move(
+      t + j * 1.37,
+      fleeing
+        ? t * 15
+        : ((velocity < 0 ? len * 2 - stride : stride) * Math.PI * Math.round(len * 1.81)) / len + j,
+      fleeing ? 0.92 : 0.69 * Math.abs(velocity),
+      near,
+      Math.sin(glance) * 0.55 * Math.max(0, 1 - dist * 0.23),
+    )
+  })
+  a.spray(s, time, sea ? speed : 0, pos, false, light, night, view.r.domElement.height, storm, plan.distance)
+  a.rain(t, s, storm)
+  cam.far = 1350
+  cam.near = 0.062 + wide * 0.54
+  const snap = view.wasMenu || a.port !== s.port || !!game.yard
+  a.port = s.port
+  const atWall = !!game.motion?.edge
+  const tilt = atWall ? (game.motion.kind === 'pull' ? 0.27 : 0.1) : view.pitch
+  a.tilt = snap ? tilt : T.MathUtils.damp(a.tilt ?? tilt, tilt, 14, dt)
+  const yaw = game.yard ? -0.84 : s.yaw
+  const pitch = game.yard ? 0.28 : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
+  const distance =
+    (game.yard
+      ? 12
+      : launch
+        ? launch.userData.sail
+          ? 7.62
+          : 6.24
+        : sea
+          ? cam.aspect < 0.74
+            ? 17
+            : 14.8
+          : game.motion?.edge
+            ? 5.2
+            : 6.25) * view.zoom
+  const look = game.yard ? ship.position.clone() : pos.clone()
+  if (game.swimming) look.y = 0.43
+  else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea || game.yard ? 2.51 : 1.27
+  // Keep the landing and the next few strides in view.
+  const lead =
+    sea || game.yard || atWall ? 0 : game.motion?.kind === 'leap' ? 0.83 : Math.min(0.67, game.speed * 0.077)
+  a.lead = snap ? lead : T.MathUtils.damp(a.lead ?? 0, lead, 10, dt)
+  look.x += sin(s.heading) * a.lead
+  look.z -= cos(s.heading) * a.lead
+  const carrying = s.holding || game.castAt > s.time - 0.34
+  a.shoulder = T.MathUtils.damp(a.shoulder || 0, carrying ? 0.85 : 0, 12, dt)
+  look.x += cos(yaw) * a.shoulder
+  look.z += sin(yaw) * a.shoulder
+  const eye = look.clone()
+  let dist = distance
+  if (!sea && !game.yard && wide < 0.02)
+    for (let d = 1.65; d < distance; d += 0.38) {
+      const x = look.x - sin(yaw) * d * cos(pitch),
+        z = look.z + cos(yaw) * d * cos(pitch)
+      if (!plan.free(x, z) && plan.distance(x, z) > 1.15) {
+        const surface = surfaceAt(i, x, z, s.country)
+        if (surface && look.y + d * sin(pitch) > surface.y + 0.24) continue
+        dist = Math.max(1.5, d - 0.39)
+        break
+      }
+    }
+  eye.addScaledVector(new V(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), dist)
+  const overview = new V(s.x - Math.sin(yaw + 0.47) * 166, 190, s.z + Math.cos(yaw + 0.47) * 166)
+  eye.lerp(overview, wide)
+  look.lerp(new V(0, 2, plan.depth * 0.36), wide)
+  const k = snap ? 1 : 1 - Math.exp(-dt * (sea ? 10 : 19))
+  view.focus.lerp(look, k)
+  view.eye.lerp(eye, k)
+  cam.position.copy(view.eye)
+  cam.lookAt(view.focus)
+  const lens = sea
+    ? 59 + Math.min(5, speed * 0.26)
+    : 54 + game.sprint * 4.1 + Math.min(1, game.dash * 2) * 3.5
+  cam.fov += (lens - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * 9))
+  if (speaker) {
+    closeup(cam, speaker, true)
+    const p = speaker.actor.position
+    cam.position.x = 2 * p.x - cam.position.x
+    cam.position.z = 2 * p.z - cam.position.z
+    cam.lookAt(p.x, p.y + 1.41 * speaker.actor.scale.y, p.z)
+    speaker.actor.rotation.y = PI + 0.17
+  }
+  if (game.yard) {
+    const d = ship.position,
+      landscape = cam.aspect > 1.28
+    const range = landscape ? Math.max(15, 24.6 / cam.aspect) : Math.max(27, 15.65 / cam.aspect)
+    ship.rotation.y += game.yard.turn + 1.11
+    cam.position.set(d.x - 0.84 * range, 6.4, d.z - 0.54 * range)
+    cam.lookAt(d.x, 3.6, d.z)
+    cam.fov = 40
+    cam.setViewOffset(
+      innerWidth,
+      innerHeight,
+      landscape ? innerWidth * 0.234 : 0,
+      landscape ? 0 : innerHeight * 0.248,
+      innerWidth,
+      innerHeight,
+    )
+  }
+  cam.updateProjectionMatrix()
+  view.wasMenu = !!game.dialog || !!game.yard
+  if (!s.country) view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
+  a.effects(game, s, cam)
+  view.paint(scene, cam, speaker ? 0.66 : 1)
+}
