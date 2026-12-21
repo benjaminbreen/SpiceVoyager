@@ -4,12 +4,15 @@ import { falls, ports, site } from '../src/coasts.js'
 import { roofs, tile } from '../src/parkour.js'
 import { soundScene } from '../src/soundscape.js'
 import { newRun, steps, waves } from '../src/world.js'
+import { underSquall } from './squall-helper.js'
 
 const run = () => ({ s: newRun(0, 1), speed: 0 })
 
-test('A squall follows game time, and finishing a voyage only scores the ending screen', () => {
+test('A squall is heard where it stands, and finishing a voyage only scores the ending screen', () => {
   const g = run()
   g.s.time = 24
+  assert.equal(soundScene(g).storm, 0)
+  underSquall(g.s)
   assert.equal(soundScene(g, true).storm, 0)
   assert.equal(soundScene(g).storm, 1)
   assert.equal(soundScene(g, false, 'pause').paused, true)

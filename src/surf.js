@@ -82,6 +82,23 @@ uniform vec2 sizeHull;
 uniform float sediment,portBank;
 uniform vec4 sandbar;
 uniform vec4 hull,boxSea,swimmer,splashes[6],cetacean;
+uniform vec4 squallCells[3];
+uniform vec2 squallDirs[3];
+// x: shade under the cloud. y: wind on the water along the gust front.
+vec2 squallShade(vec2 q){
+  vec2 s=vec2(0.);
+  for(int i=0;i<3;i++){
+    vec4 c=squallCells[i];
+    if(c.w<=0.)continue;
+    vec2 d=q-c.xy;
+    float r=length(d)/c.z;
+    float ahead=dot(d/max(length(d),.001),squallDirs[i]);
+    float under=1.-smoothstep(.8,1.55,r);
+    float band=smoothstep(.3,.95,r)*(1.-smoothstep(1.2,2.,r))*(.3+.7*smoothstep(-.35,.55,ahead));
+    s=max(s,c.w*vec2(under,band));
+  }
+  return s;
+}
 varying vec3 wp,gradient;
 float sq(float a){return a*a;}
 void main(){
@@ -254,7 +271,10 @@ void main(){
  water*=clamp(1.+lightFace*.71+.19*ridgeHeight,.54,1.27);
  water+=vec3(.019,.237,.193)*(.41*lip+peak)*(.35+.65*deep)*(1.-river*.63);
  water+=vec3(.009,.037,.05)*(blades.b-.5);
- water*=mix(vec3(1.),vec3(.48,.69,.79),storm);
+ vec2 gale=squallShade(wp.xz);
+ water*=mix(vec3(1.),vec3(.48,.69,.79),max(storm,.9*gale.x));
+ // Wind on the water: a darker, close ripple ahead of the rain.
+ water*=1.-gale.y*(.16+.1*sin(dot(wp.xz,vec2(1.7,2.3))+time*3.));
  water=mix(water,water*vec3(.73,.5,.69)+vec3(.048,.018,.049),gold*.94);
  water=mix(water,water*vec3(.135,.236,.34)+vec3(.008,.014,.047),night);
  vec3 sky=skyline(gold,night,storm);
@@ -334,17 +354,17 @@ void main(){
  col*=1.-.21*smoothstep(.0,.1,swimmer.z)*(1.-smoothstep(.1,.91,reach));
  // The wind peels foam off the steep upper part of a wave. Use a
  // softer footprint in the distance so narrow white crests don't flicker.
- float pressure=ridgeHeight+.47*dot(waveSlope,vec2(.72,.69))+.11*storm;
+ float pressure=ridgeHeight+.47*dot(waveSlope,vec2(.72,.69))+.11*storm+.03*gale.x;
  float scallop=broken*.29+(facets.b-.5)*.21;
  float aa=min(.19,fwidth(pressure)*.65);
  float lifting=smoothstep(.36-aa,.57+aa,pressure+scallop);
  float curling=smoothstep(.034,.156,length(waveSlope)+.17*scallop);
  float fringeFoam=smoothstep(.25,.62,.31*flow.b+.45*lace.b+.37*fizz.b+.46*scallop);
  float whitecaps=lifting*curling*(.18+.74*fringeFoam)*(1.-high)*smoothstep(2.,10.,depth);
- white+=whitecaps*(.72+.25*storm);
+ white+=whitecaps*(.72+.25*storm+.45*gale.y);
  col+=vec3(.045,.152,.135)*lifting*(1.-.77*night)*(1.-.46*river);
  float spark=smoothstep(.64,.91,blades.r*.41+facets.g*.33+lace.g*.31);
- col+=sunCol*spark*(.12+.27*lip)*(.44+.56*fres)*(1.-storm)*(1.-.82*night)*(1.-high);
+ col+=sunCol*spark*(.12+.27*lip)*(.44+.56*fres)*(1.-max(storm,gale.x))*(1.-.82*night)*(1.-high);
  vec3 frothColor=mix(mix(vec3(.98,.998,.946),vec3(1.,.784,.684),gold),vec3(.46,.662,.795),night);
  vec3 scatter=mix(vec3(.021,.228,.205),vec3(.021,.354,.478),night);
  col+=scatter*(foam*.38+trail*.21*flow.b)*(1.-white*.48)*(1.-.65*river);

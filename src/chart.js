@@ -6,6 +6,7 @@ import { doors, ports, whale, has, dist, TAU, bearing, target } from './world'
 import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts'
 import { lookout } from './field'
 import { mapSheet } from './mapSheet.js'
+import { squalls } from './squalls.js'
 const relief = mapSheet((c, i, west, north, width, depth) => {
   const im = c.createImageData(width, depth)
   const { x, z } = ports[i]
@@ -266,6 +267,42 @@ function drawSurface(canvas, s, large, localScale) {
   c.translate(-0.5, -0.5)
   relief(c, region, s, large ? 0 : r / scale + 2, [west, north, 1024, 768])
   c.restore()
+  // Squalls: the rain as a hatched disc and the gust front as an arc ahead of
+  // it. One beyond the edge of the round chart shows as a mark on the rim.
+  if (s.port < 0 || large)
+    for (const q of squalls(s)) {
+      if (q.id === 'landfall' || q.e < 0.2) continue
+      const [x, y] = map(q),
+        rad = Math.max(4, q.r * scale),
+        off = !large && q.d * scale > r - 16
+      const along =
+        (large ? Math.atan2(q.ux * dir, -q.uz * dir) : Math.atan2(q.ux, -q.uz) - s.yaw) - Math.PI / 2
+      c.save()
+      c.globalAlpha = 0.25 + 0.6 * q.e
+      if (off) disc(x, y, 6, '#39424f', '#e9edf2')
+      else {
+        disc(x, y, rad, '#39424fb8')
+        c.save()
+        c.clip()
+        c.strokeStyle = '#e9edf270'
+        c.lineWidth = 1.5
+        c.beginPath()
+        for (let k = -rad * 2; k < rad * 2; k += 7) {
+          c.moveTo(x + k, y - rad)
+          c.lineTo(x + k - rad * 0.7, y + rad)
+        }
+        c.stroke()
+        c.restore()
+        c.strokeStyle = '#fff3cf'
+        c.lineWidth = 2.5
+        c.setLineDash([5, 4])
+        c.beginPath()
+        c.arc(x, y, rad * 1.45, along - 1, along + 1)
+        c.stroke()
+        c.setLineDash([])
+      }
+      c.restore()
+    }
   c.textAlign = 'center'
   c.font = 'italic 19px Caslon'
   if (large || s.port < 0) {

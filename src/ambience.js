@@ -81,6 +81,25 @@ export class Ambience {
   }
 
   // A swept band of noise for wind and spray, or a pitched partial for tiny resonances.
+  // Thunder for a lightning stroke the game has drawn. near runs from 0, far
+  // off, to 1, overhead. Distance takes the crack away and leaves the roll.
+  thunder(near = 1, pan = 0) {
+    const t = this.ctx.currentTime,
+      far = 1 - near,
+      level = 0.22 + 0.78 * near * near
+    if (near > 0.55) this.voice(t, pan, 0.34 * near, 0.026, 1.6, 506, 130, 0.82)
+    this.voice(t, pan, 1.16 * level, 0.12 + 0.6 * far, 3.2 + 1.6 * far, 159 - 55 * far, 50, 0.78)
+    this.voice(
+      t + between(0.28, 0.82),
+      -pan,
+      1.09 * level,
+      0.42 + 0.5 * far,
+      4.6 + far,
+      104 - 20 * far,
+      45,
+      0.74,
+    )
+  }
   voice(t, pan, volume, attack, duration, start, end, q = 0) {
     const c = this.ctx
     const p = c.createStereoPanner()
@@ -231,15 +250,6 @@ export class Ambience {
     if (sea && t >= this.nextCreak) {
       this.creak(t, between(0.76, 1.1))
       this.nextCreak = t + between(3.6, 9.4)
-    }
-    if (storm < 0.57) this.nextThunder = null
-    else if (this.nextThunder == null) this.nextThunder = t + between(1.1, 4.1)
-    else if (t >= this.nextThunder && !inside && !dive) {
-      const pan = between(-0.53, 0.53)
-      this.voice(t, pan, between(0.18, 0.32), 0.026, 1.6, 506, 130, 0.82)
-      this.voice(t, pan, 1.16, 0.12, 3.2, 159, 50, 0.78)
-      this.voice(t + between(0.28, 0.82), -pan, 1.09, 0.42, 4.6, 104, 45, 0.74)
-      this.nextThunder = Infinity
     }
     if (!inside && !sea && !dive && storm < 0.23 && t >= this.nextBird) {
       this.bird(t, scene.port)

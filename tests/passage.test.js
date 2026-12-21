@@ -4,6 +4,7 @@ import { Game } from '../src/game.js'
 import { newRun, bearing, target, dist, ports, wrap, clamp, walkable, floor } from '../src/world.js'
 import { startCharter, refit, capacity, takeTender } from '../src/passage.js'
 import { site, lanes } from '../src/coasts.js'
+import { underSquall } from './squall-helper.js'
 for (const i of [0, 1, 2]) {
   test('Keeper and pier at ' + ports[i].name, () => {
     const game = new Game(newRun(i, 7)),
@@ -87,6 +88,7 @@ test('Reef in a squall to catch rain and fish while preserving the hull', () => 
   refit(s, 'net')
   startCharter(g, false)
   s.time = 35
+  underSquall(s, true)
   s.ship.water = s.ship.food = 32
   g.press('f')
   for (let i = 0; i < 120; i++) g.tick(1 / 60, { x: 0, z: 1 })

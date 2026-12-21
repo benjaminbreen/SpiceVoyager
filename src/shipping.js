@@ -1,3 +1,13 @@
+import {
+  survivor,
+  bindMaster,
+  bindTarget,
+  captainsAt,
+  recordHit,
+  takeNotice,
+  hands,
+  remember,
+} from './company.js'
 import { rivalName } from './landfall.js'
 import { fullHold } from './hold.js'
 import { moored } from './smallboats.js'
@@ -8,6 +18,7 @@ import { actors } from './factors.js'
 import { portPlan } from './portPlan.js'
 import { rng, bearing, dist, clamp, wrap, fleetBerths } from './world.js'
 import { vitality, wreck } from './survival.js'
+import { orderOn } from './orders.js'
 
 // These are fictional owners' pennants. A crew may be working far from its home roadstead.
 export const houses = [
@@ -163,6 +174,7 @@ export function seaTraffic(s) {
   if (w.ships.length) return w.ships
   const rand = rng((s.seed >>> 0) + s.ship.trade.legs * 1349 + i * 7131)
   const initial = Math.floor(rand() * 5)
+  const masters = captainsAt(s, i).filter((c) => c.id !== 29)
   for (let k = 0; k < 3; k++) {
     const home = k === 0 ? i : (i + 1 + Math.floor(rand() * 11)) % 12
     const [kind, shape, hp, arm, skill] = classes[(initial + k * 2) % 5]
@@ -185,9 +197,16 @@ export function seaTraffic(s) {
     })
     const ship = w.ships.at(-1),
       t = s.ship.trade
-    if (k === 2 && s.openVoyage && !t.lostSail && (i === 8 || (i === 9 && t.approach?.rival))) {
+    if (
+      k === 2 &&
+      s.openVoyage &&
+      !t.lostSail &&
+      !s.company?.captains[29].retired &&
+      (i === 8 || (i === 9 && t.approach?.rival))
+    ) {
       Object.assign(ship, {
         id: 'kite',
+        master: 29,
         home: 8,
         cargo: 8,
         to: 9,
@@ -207,7 +226,10 @@ export function seaTraffic(s) {
         x: i === 8 ? 16 : t.approach.cut + Math.sign(t.approach.cut) * 7,
         z: i === 8 ? -43 : -186,
       })
-    } else advanceLane(ship, 0, false)
+    } else {
+      if (k !== 1) bindMaster(s, ship, masters.shift())
+      advanceLane(ship, 0, false)
+    }
   }
   // Reuse the old visual anchorages as live encounters. Avoid tenders, the
   // landing lanes and patches too shallow for the new hulls.
@@ -258,11 +280,14 @@ export function seaTraffic(s) {
       anchored: true,
     })
   }
+  bindTarget(s, w.ships)
   return w.ships
 }
 export function attitude(s, b) {
-  if (b.angry || b.defend > s.time) return 'Hostile'
-  const trust = standing(s, b.home) + b.mood
+  if (b.withdrawn) return 'Withdrawing'
+  const bond = s.company?.captains[b.master]?.relation ?? 0
+  if (bond <= -3 || b.angry || b.defend > s.time) return 'Hostile'
+  const trust = standing(s, b.home) + b.mood + bond
   return trust <= -3 ? 'Hostile' : trust < 0 ? 'Wary' : trust > 0 ? 'Friendly' : 'Neutral'
 }
 export function nearestShip(s, limit = 45) {
@@ -277,7 +302,10 @@ export function nearestShip(s, limit = 45) {
   return best
 }
 export function seaPrice(s, b) {
-  return Math.max(3, b.value + 3 - 2 * standing(s, b.home) - b.mood)
+  return Math.max(
+    3,
+    b.value + 3 - 2 * standing(s, b.home) - b.mood - (s.company?.captains[b.master]?.relation ?? 0),
+  )
 }
 export function shipBid(s, b) {
   const lot = s.quay?.lot
@@ -289,6 +317,13 @@ export function shipBid(s, b) {
   )
 }
 export function dealAtSea(g, op) {
+  const b = nearestShip(g.s, 16)
+  if (b?.withdrawn) return false
+  const result = exchangeAtSea(g, op)
+  if (result && b) takeNotice(g.s, b, op)
+  return result
+}
+function exchangeAtSea(g, op) {
   const s = g.s,
     l = vitality(s),
     b = nearestShip(s, 16)
@@ -371,6 +406,7 @@ export function damageShip(g, b, n, blame = true) {
   const s = g.s,
     w = register(s)
   if (!b.hp) return
+  if (blame) b.attacked = true
   if (blame && !b.angry) {
     credit(s, b.home, -3)
     b.angry = true
@@ -386,11 +422,22 @@ export function damageShip(g, b, n, blame = true) {
     s.ship.trade.sailHp = b.hp
     if (!b.hp) s.ship.trade.lostSail = true
   }
+  recordHit(g, b, blame)
   b.flash = 0.3
   if (!b.hp) {
     b.alert = 0
     b.lost = s.time
-    w.salvage.push({ x: b.x, z: b.z, cargo: b.cargo, value: b.value, home: b.home, crew: b.crew, at: s.time })
+    w.salvage.push({
+      blame: b.attacked,
+      master: b.master,
+      x: b.x,
+      z: b.z,
+      cargo: b.cargo,
+      value: b.value,
+      home: b.home,
+      crew: b.crew,
+      at: s.time,
+    })
     spray(s, b.x, b.z, true)
     g.emit('splash', { kind: 'plunge', side: 0, power: 2.1 })
     g.notice(b.name + ' sank · survivors in the water')
@@ -457,7 +504,16 @@ export function fireGun(g) {
   const b = aimShip(s)
   if (!b) return g.notice('Face a ship within ' + arms[arm].range + ' paces')
   l.ammo--
-  w.cool = arms[arm].cool * (s.skiff?.skill === 'escort' ? 0.75 : 1)
+  w.cool =
+    arms[arm].cool *
+    (s.skiff?.skill === 'escort'
+      ? 0.75
+      : s.skiff
+        ? 1
+        : (s.ship.trade.furniture === 'gun' ? 0.78 : 1) *
+          0.75 ** hands(s, 'gunner') *
+          0.88 ** hands(s, 'parrot')) *
+    (orderOn(g, 'gunner') ? 0.6 : 1)
   shoot(g, s, b, arm, 'you')
   g.heel += 0.115 * sin(bearing(s, b) - s.heading)
 }
@@ -506,10 +562,18 @@ export function recoverCrew(g, choice, landed) {
   )
     return false
   const b = w.salvage[k]
+  const c = s.company?.captains[b.master]
+  if (c && ['aid', 'take'].includes(choice))
+    remember(s, c, choice === 'aid' ? 3 : -2, choice === 'aid' ? 'You saved my crew' : 'You took the cargo')
   if (choice === 'aid') {
     credit(s, b.home, 2)
     s.coins += 4
-    g.notice('Crew rescued · +2 standing · 4 silver')
+    survivor(s, b)
+    g.notice(
+      s.company?.rescued
+        ? 'Crew rescued · Meet ' + s.company.rescued.name + ' in port'
+        : 'Crew rescued · +2 standing · 4 silver',
+    )
   } else {
     if (!choice || choice !== 'take') return false
     s.coins += b.value
@@ -567,6 +631,10 @@ export function trafficTick(g, dt) {
     const d = dist(b, s),
       weapon = arms[b.arm]
     const hostile = sea && attitude(s, b) === 'Hostile'
+    if (hostile && d < 80 && !b.warned && hands(s, 'parrot')) {
+      b.warned = true
+      g.notice(s.company.crew.find((p) => p.role === 'parrot').name + ' cries out · ' + b.name + ' closing')
+    }
     const close = hostile && d < weapon.range * 0.98
     if (b.id === 'kite' && w.i === 9) {
       const a = s.ship.trade.approach ?? s.ship.trade.arrival

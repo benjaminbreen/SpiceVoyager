@@ -1,5 +1,6 @@
 import { button } from './journal.js'
 import { dist } from './world.js'
+import { effort } from './survival.js'
 import { regionOf } from './coasts.js'
 import { entries } from './gazetteer.js'
 import { consignments } from './consignments.js'
@@ -73,7 +74,10 @@ export function dangerPage(s, k) {
     return [
       b.name,
       entries[b.home].name + ' → ' + entries[b.to].name + ' · ' + money(s.coins),
-      '<h3>' +
+      (!b.withdrawn && b.master != null && s.company
+        ? button('co:hail:' + b.master, 'Speak with ' + s.company.captains[b.master].name, true)
+        : '') +
+        '<h3>' +
         flag(b.home) +
         '</h3><p>' +
         state +
@@ -92,24 +96,26 @@ export function dangerPage(s, k) {
         ' × ' +
         b.hold +
         '</p>' +
-        (state === 'Hostile'
-          ? buy('sea-peace', 'Buy safe conduct', 22)
-          : b.id === 'kite'
-            ? notice('Aminah has orders for two bales at the Aceh scales.') +
-              (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
-                ? button('sea-share', 'Share 12 water for a boat at the bar', true)
-                : '')
-            : (b.hold
-                ? '<div class="flex">' +
-                  buy('sea-stores', 'Replenish stores & shot', price) +
-                  (!s.skiff && !s.quay?.lot ? buy('sea-freight', 'Buy one lot', cost) : '') +
-                  '</div>' +
-                  notice('Water +26 · food +22 · shot +3 · hull +' + (b.skill === 'carpenter' ? 22 : 8))
-                : notice('Hold empty')) +
-              (bid
-                ? button('sea-sell', 'Sell ' + consignments[s.quay.lot.id].name + ' · ' + money(bid))
-                : '') +
-              (!b.helped && s.ship.water >= 26 ? button('sea-aid', 'Give 12 water · +2 standing') : '')) +
+        (b.withdrawn
+          ? notice('She has yielded. No trade until the next landfall.')
+          : state === 'Hostile'
+            ? buy('sea-peace', 'Buy safe conduct', 22)
+            : b.id === 'kite'
+              ? notice('Aminah has orders for two bales at the Aceh scales.') +
+                (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
+                  ? button('sea-share', 'Share 12 water for a boat at the bar', true)
+                  : '')
+              : (b.hold
+                  ? '<div class="flex">' +
+                    buy('sea-stores', 'Replenish stores & shot', price) +
+                    (!s.skiff && !s.quay?.lot ? buy('sea-freight', 'Buy one lot', cost) : '') +
+                    '</div>' +
+                    notice('Water +26 · food +22 · shot +3 · hull +' + (b.skill === 'carpenter' ? 22 : 8))
+                  : notice('Hold empty')) +
+                (bid
+                  ? button('sea-sell', 'Sell ' + consignments[s.quay.lot.id].name + ' · ' + money(bid))
+                  : '') +
+                (!b.helped && s.ship.water >= 26 ? button('sea-aid', 'Give 12 water · +2 standing') : '')) +
         button('close', 'Cast off'),
     ]
   }
@@ -157,8 +163,11 @@ export function dangerHUD(g, handheld) {
   if (g.fight || g.dive || g.kites || s.room || s.trial || s.below || !l) return ''
   let out = ''
   if (l.health < 100 || s.alarm) out += bar('Health', l.health)
-  if (g.swimming)
-    out += bar('Strength', l.breath, l.wreck ? Math.ceil(dist(s, l.wreck.shore)) + ' to shore' : '')
+  if (g.swimming) {
+    // After a capsize, say how long the swimmer can keep this up.
+    const left = l.wreck?.capsized ? '· ' + Math.ceil(l.breath / effort(g)) + ' s left · ' : ''
+    out += bar('Strength', l.breath, l.wreck ? left + Math.ceil(dist(s, l.wreck.shore)) + ' to shore' : '')
+  }
   if (s.alarm) {
     const w = s.alarm
     out +=

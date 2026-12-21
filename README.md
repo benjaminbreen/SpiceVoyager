@@ -2,6 +2,18 @@
 
 A single-player 3D action and trading game set in the Indian Ocean in 1679. Choose **Twelve ports** on the title screen to start a campaign anywhere from Mozambique Island to Batavia. Pick a traveler, take freight, examine a specimen, visit traders and sail between ports. The campaign carries your ship, cargo, silver, contacts and findings across passages.
 
+## Captains and crew
+
+In **Twelve ports**, press **N** or tap **Offers** by the compass. You can also hail a captain within 16 paces at sea. The Fleet page shows dated sightings. Captains choose cargo and routes, compete at the scales and remember a broken promise, water shared or a shot across the bow. The ships, commissions and people are fictional. The simulation runs on game days, including time spent on passage.
+
+Sign up to three offers. Open **Signed** to chart a destination, send a report or deliver a lot before selling at market. Orders require dry, fully paid goods free of other promises. Each report records a local bid and expires after 48 days. A captain only buys the same report once. To intervene in a fight, sail towards the marked ship and fire with **C**. Driving off a rival or patrol has consequences for your standing.
+
+Start alone. Open **Crew** to visit the deck, move between stern and mast with **W/S** or tap the deck controls. Two berths are available. Gain a resident’s trust through trade or share supper for eight food, then ask them to join. Captains can introduce a specialist for a report or goods. Look for Kaveri after carrying her testimony from Madras to Aceh, or offer a berth to a sailor rescued from a ship you did not attack. Visit a crewmate in port to part ways.
+
+Each human specialist earns two to four silver per crossing. Take them to their chosen port to lower their wage by one. A macaque or parakeet takes one berth without drawing wages. Share four food at the rail and invite it aboard. The macaque retrieves food on arrival. The parakeet warns of hostile ships and shortens reload times.
+
+Talking to a captain or human crewmate uses the optional parley service. A captain may raise an unsigned freight offer by up to three silver once per leg. Acceptance, prices, deadlines, crew membership and payments are enforced locally. All offers, rescues and recruitment work offline. Run `npm run test:company` for the simulation tests and desktop and touch playthroughs with simulated dialogue responses.
+
 [Port guide and historical references](PORTS.md) · [Open the chart on the local server](http://127.0.0.1:5178/?atlas)
 
 Use `?port=muscat` or `?port=batavia&lookout` for a temporary visit that leaves your campaign save alone. Run `npm run test:ports` for the twelve-port simulation and the desktop and mobile browser playthroughs. The terminal reports rendered geometry and the browser captures views in `playtests/harbours` and `playtests/harbours-phone`.
@@ -51,13 +63,15 @@ Run `npm ci` and `npm run dev` for development. Use `npm run build` to produce `
 
 ## Interfaces
 
-**Windrose** opens on the first run of this version. Use **Settings → Interface** to change between Windrose, Calico and Classic. Classic retains its last theme. Choose light or dark in Windrose or use the half-sun on the title screen, compass or trading screen. The choice persists in this browser. The colors affect the interface independently of the 3D rendering style.
+**Windrose** opens on the first run of this version. Use **Settings → Interface** to change between Windrose, Helm, Calico and Classic. Classic retains its last theme. Choose light or dark in Windrose or use the half-sun on the title screen, compass or trading screen. The choice persists in this browser. The colors affect the interface independently of the 3D rendering style.
 
 - Open the compass with **Tab**, **Esc** or the compass in the upper right. Select a sector or use arrow keys and Enter. On desktop you can also hold Tab, point in a direction, and release. Click the center or press Escape to resume.
 - The red bearing slides with the camera. Turn until it lines up with the center tick. An arrow at either edge points toward an off-screen bearing. Select the scale or minimap to open the local chart. The small harbour drawing beside the day opens the lookout. Hide the minimap with **Local map** in Settings.
 - In a private conversation, open Settings from the conversation itself to keep your draft. In Calico or Windrose press 1 through 4 outside a text field to change between conversation, examination, trade and the record. Counter focuses the reply box. Enter sends a line and Shift + Enter inserts a line break.
 
-`npm run test:hud` checks the map at all twelve ports, counts redraws and tests touch controls and saved preferences. `npm run test:windrose` draws and checks desktop, compact, portrait and landscape scenes in both modes. It uses an isolated browser and makes no paid requests.
+**Helm** keeps the Windrose menus and replaces the instruments at sea. Water, food and hull sit at the upper left as dials or as bars: choose under **Settings → Gauges**. Speed and sail trim sit beside them, the crest meter is at the bottom centre with its key, and a vane at the lower right names the wind and what it does to your speed. Notices queue under the bearing rail. With **Feedback** set to Lively, a crest catch stamps a seal, silver flies to the counter, and a prize is stamped and filed in the menu. Calm keeps the notices only. **Typeface** offers Rutter (EB Garamond titles, narrow Archivo), Signal (Bricolage Grotesque) and Almanac (the Windrose faces). The settings page shows a live preview. The code is in `src/helm.js` and `src/helm.css`.
+
+`npm run test:helm` checks the Helm settings, instruments and feedback at four screen sizes. `npm run test:squalls` sails into a squall in Helm, Windrose and Classic and on a phone: it checks the gust front, the rain, thunder, crew orders and the shake setting. `npm run test:hud` checks the map at all twelve ports, counts redraws and tests touch controls and saved preferences. `npm run test:windrose` draws and checks desktop, compact, portrait and landscape scenes in both modes. It uses an isolated browser and makes no paid requests.
 
 The freight market shows the margin on the next lot, including a consignment fee if applicable. Freight values fall as you load more of the same goods. Passage costs and events affect what you finally earn.
 
@@ -84,10 +98,11 @@ Sending a line makes one model request. Walking, inspecting, trading at posted p
 | Move or steer | WASD | Left stick |
 | Look | Drag or arrows | Right stick |
 | Face the objective, align at sea | Q | LB |
-| Jump or catch a gust | Space | A |
+| Jump or catch a gust. Hold at sea to ease the sheet | Space | A |
 | Sprint on foot | Hold Shift | Hold the left stick button |
 | Roll or creep | X or hold C | B or hold LT |
 | Swing staff or change sail trim | F | X |
+| Give the first or second order to the crew, under sail | 1 or 2 | D-pad left or right |
 | Sailing orders and shipwright | V or the ship button | — |
 | Catch a cargo hoist | R | Y |
 | Interact, trade, land or board | E | RB |
@@ -243,6 +258,20 @@ Ambergris can drift for long periods. The [Natural History Museum](https://www.n
 
 The buildings, boats and districts are interpretations. The stake nets draw on a [Sri Lankan coastal assessment](https://fisheries.gov.lk/web/images/NewsAlert/Final-SEA-Report-_SEA-for-Coastal-Aquaculture-NP_compressed-compressed.pdf#page=153). For the college façade see the [monuments of Old Goa](https://www.nma.gov.in/showfile.php?lang=2&level=2&lid=2012&ls_id=1624&nma_type=0#page=31). The dry scrub and thorn trees reflect a [Kirthar habitat study](https://pakbs.org/pjbot/papers/1767766703.pdf#page=7). Modern ecological reports give context for a landscape. They cannot establish what an individual port looked like in 1679.
 
+### Squalls and the ship's company
+
+At sea a squall is a place. Watch for the dark cloud and its rain, the mark on the round chart and the lookout's call. The gust front ahead of the rain gives a fast run if you take it from astern and lays the ship over if it catches her on the beam under full sail. Reef under the cloud to fill the water jars. Behind the squall the air is light for a while. Crew aboard on a Merchant voyage each take one order for a short spell: keys 1 and 2, the buttons at the lower right, or the D-pad. **Settings → Shake on impact** sets the camera shake and the brief pause on a heavy blow to Full, Gentle or Off. It starts Off when the system asks for reduced motion.
+
+A gust on the beam heels the ship, and a heel gauge appears with the first weight of wind. There are three answers. Hold Space, the Gust button or the A button on a gamepad to let the sheet fly: the sail shakes, the wind spills and she slows to half speed. Bear away so the wind comes from astern. Or reef before the cloud arrives, since a reefed ship is not laid over. Pressing on makes the heel half as bad again, and a topman tending the sheet takes about a fifth off it. If the gauge fills she capsizes and is lost with her cargo. You go into the water with a spar and swim for the nearest land. Strength starts lower if you are hurt or the ship was short of food or water, and the game ends if it runs out before you reach the shore. If you land, the wreck is towed to the landing with 20 hull and little food or water left. With the sun behind you a rainbow stands in the rain.
+
+Squalls are rain cells that drift across the sea. Each has a gust front ahead of the rain, wind that blows out of the cloud the way it is travelling, and light airs behind it. They travel about 30 degrees to the right of the surface wind north of the equator and to the left south of it. This follows modern accounts of tropical squalls for sailors: [Practical Sailor](https://www.practical-sailor.com/blog/squall-tactics-for-sailors), [Yachting World](https://www.yachtingworld.com/cruising/squalls-and-gusts-how-to-predict-and-cope-with-them-131625) and [Sail Magazine](https://www.sailmagazine.com/cruising/squall-strategies). William Dampier's _Discourse of Trade-Winds_ (1699) describes wind coming "fresh out of the Clouds" ([scan](https://archive.org/details/cihm_34673)). Thunder is delayed by the distance to the stroke at 343 metres a second, taking one world unit as 2.5 metres. The cells are far smaller and shorter-lived than real ones, and the ship makes way to windward more easily than a real lateen-rigged trader would.
+
+Each order to the crew is a duty recorded for that post. The A'in-i Akbari (c. 1595), book 2, a'in 26, lists twelve classes in a ship's company. The wording used here is the translation quoted in Radhakumud Mookerji, [_Indian Shipping_](https://archive.org/details/indianshippinghi00mookrich) (1912), pp. 207–208: the mu'allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith's [_A Sea Grammar_](https://archive.org/details/bim_early-english-books-1475-1640_a-sea-grammar-_smith-john-governor-of_1627) (1627), chapter 8, gives the English counterparts. The crew speak in plain English with "larboard" for the left side. Durations, rest times and the size of each effect are invented for play.
+
+Capsizing follows Smith's chapters 9 and 11. Chapter 9 gives the order: "when we say, let fly the sheats, then they let go amaine, which commonly is in some gust". Chapter 11 defines the danger: "To overset or overthrow a ship, is by bearing too much saile you bring her Keele upwards". Chapter 9 also has "Beare up is to bring the ship to goe large or before the wind". These are read from the archive.org text of the 1627 edition, which is machine-read and garbled in places, with the long s and u/v modernised. Check them against the page images before quoting them elsewhere. How fast the ship goes over, the spar and how long a swimmer lasts are invented for play.
+
+The rainbow is placed by its geometry. The primary bow is about 42 degrees from the point opposite the sun with red on the outside. A fainter second bow is at about 51 degrees with the colours reversed. Both show only by day and only along lines of sight that pass through rain below the cloud base. Where the sun is high, as on the Goa coast, the bow is at or below the horizon.
+
 ### Plants and wildlife
 
 The [Mannar vegetation survey](https://www.asesg.org/PDFfiles/Gajah/24-19-Wijeyamohan.pdf#page=3) informed the palmyra and coconut stands. The [Mannar development plan](https://www.uda.gov.lk/attachments/dev-plans-2021-2030/Mannar%20Development%20Plan%20-%20English.pdf#page=59) describes the Vankalai wetlands and visiting greater flamingos. The story about mariners releasing pigs, the shepherds and the thefts are fictional.
@@ -272,7 +301,7 @@ Tap the title or press a key to hear the music. Open **Settings** to change the 
 
 The new compositions use individual notes and percussion hits from [VS Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL). Both are CC0. The trimmed and tuned samples share one local file, `public/art/instruments.mp3`. The recording credits and source paths are in `public/art/instruments.txt`. The music is an original score for the fictional voyage.
 
-Settings change the interface and the world separately. The five skins are Lacquer & gold, Silk & coral, Vellum & ink, Jade & pearl, and Woodcut. Only Woodcut uses Jacquard 24 for the wordmark and place titles. Choose Cel print for stepped lighting and dark edges or Light graphics to skip reflections and shadow maps. Archivo, Averia Serif Libre, Bodoni Moda, IBM Plex Mono, Jacquard 24 and Teko came from Fontsource. Licenses accompany the fonts in `public/art`.
+Settings change the interface and the world separately. The five skins are Lacquer & gold, Silk & coral, Vellum & ink, Jade & pearl, and Woodcut. Only Woodcut uses Jacquard 24 for the wordmark and place titles. Choose Cel print for stepped lighting and dark edges or Light graphics to skip reflections and shadow maps. Archivo, Averia Serif Libre, Bodoni Moda, IBM Plex Mono, Jacquard 24 and Teko came from Fontsource. EB Garamond and Bricolage Grotesque serve the Helm interface. Licenses accompany the fonts in `public/art`.
 
 
 Sand is generated from seeded grain and shell fragments in `sand.js`. The terrain shader adds dampness, ripples and footprints. The old sand image remains in the source art folder and is excluded from the offline build. Imagegen supplied material sheets and a transparent foliage image for other surfaces, including teak, plaster, tile, masonry, grass, clay, rock, cane, linen, madder, ajrak and leaves. The textile patterns are interpretations for this fictional setting. Surface texture coordinates are baked into batched geometry. A shared set of material maps supplies colour and relief. The game makes no calls to an image service.

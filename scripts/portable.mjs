@@ -42,6 +42,23 @@ const html = readFileSync('index.html', 'utf8')
     '<link rel="stylesheet" href="/src/windrose.css" />',
     () => '<style>' + readFileSync('src/windrose.css', 'utf8') + '</style>',
   )
+  .replace(
+    '<link rel="stylesheet" href="/src/helm.css" />',
+    () =>
+      '<style>' +
+      readFileSync('src/helm.css', 'utf8').replaceAll(/\/art\/([\w-]+\.woff2)/g, (_, file) =>
+        data('public/art/' + file, 'font/woff2'),
+      ) +
+      '</style>',
+  )
+  .replace(
+    '<link rel="stylesheet" href="/src/orders.css" />',
+    () => '<style>' + readFileSync('src/orders.css', 'utf8') + '</style>',
+  )
+  .replace(
+    '<link rel="stylesheet" href="/src/company.css" />',
+    () => '<style>' + readFileSync('src/company.css', 'utf8') + '</style>',
+  )
   .replace('/sun.svg', data('public/sun.svg', 'image/svg+xml'))
   .replace(
     /<script type="module" src="\/src\/main.js"><\/script>/,

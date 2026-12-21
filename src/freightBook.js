@@ -42,13 +42,15 @@ const ort = record(
   'García da Orta, ninth colloquy, 1563',
   'Two dark resins can look alike. Smell mattered to some buyers. A rubbed fragment cannot establish where the resin grew.',
 )
-function resin(l, canBuy, i) {
+function resin(l, canBuy, i, cabinet) {
   const r = l.resin
   let text = r.marked ? 'The seller’s mark is intact.' : 'No mark on the wrapper.'
   if (r.crack) text += r.fragrant ? ' Pale flecks in a dark break.' : 'Bark chips in the fracture.'
   if (r.rub)
     text += r.fragrant
-      ? ' A sweet scent clings to your thumb. Rosa in Goa offers ' + (r.witness ? 24 : 12) + ' extra.'
+      ? ' A sweet scent clings to your thumb. Rosa in Goa offers ' +
+        ((r.witness ? 24 : 12) + (cabinet ? 9 : 0)) +
+        ' extra.'
       : 'The faint scent fades. Try the Melaka buyers.'
   if (r.witness) text += ' Muthu saw the sample opened.'
   return (
@@ -169,7 +171,7 @@ export function manifestPage(s, canBuy) {
       l.key,
     )
     if (l.wet && canBuy && s.coins >= 4) body += action('wrap', l.id, 'Change wrapper · 4')
-    if (l.resin) body += resin(l, canBuy, i)
+    if (l.resin) body += resin(l, canBuy, i, s.ship.trade.furniture === 'cabinet')
   }
   if (t.letter)
     body += note(

@@ -233,6 +233,17 @@ export class Foley {
       sail.rustle(0, 265, 1.54, 0.43, 1740, 0.19)
       sail.rustle(0.11, 550, 0.5, 0.24, 118, 0.012)
       sail.rustle(0.17, 727, 0.27, 0.21, 144, 0.023)
+    } else if (kind === 'frontHit' || kind === 'laidOver') {
+      // The gust front arrives: wind in the rigging, then the sail filling
+      // hard. Laid over, the hull groans and water runs along the lee rail.
+      const hard = kind === 'laidOver'
+      const air = new Gesture(this, 0.18, 1, 0.6)
+      air.rustle(0, 320, 1.9, hard ? 0.5 : 0.36, 2100, 0.34)
+      air.rustle(0.22, 620, 0.42, 0.26, 130, 0.012)
+      if (hard) {
+        air.tone(0.3, 92, 0.7, 0.16, 54, 0.05)
+        air.rustle(0.42, 900, 1.1, 0.42, 180, 0.12, 0.6)
+      }
     } else if (kind === 'paper') {
       const page = new Gesture(this, 0.34, 1, 0.23)
       page.rustle(0, 1530, 0.19, 0.136, 3400, 0.04)

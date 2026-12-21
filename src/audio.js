@@ -107,11 +107,7 @@ export class Sound {
     if (this.cutoff !== cutoff) {
       this.cutoff = cutoff
       this.filter.frequency.setTargetAtTime(cutoff, t, 0.12)
-      this.room.gain.setTargetAtTime(
-        scene.inside ? 0.88 : scene.dive ? 1.2 : 0.29,
-        t,
-        0.12,
-      )
+      this.room.gain.setTargetAtTime(scene.inside ? 0.88 : scene.dive ? 1.2 : 0.29, t, 0.12)
     }
   }
 
@@ -169,6 +165,12 @@ export class Sound {
       return
     }
     this.foley.fire(kind, value, scene)
+  }
+
+  // Called when the sound of a lightning stroke reaches the traveller.
+  thunder(near, pan) {
+    if (!this.ctx || !this.cfg.sound || !this.cfg.environmentLevel || this.ctx.state !== 'running') return
+    this.ambience.thunder(near, pan)
   }
 
   tick() {

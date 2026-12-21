@@ -347,6 +347,12 @@ export function routePage(g, k) {
       (q.following ? 'Fair wind' : 'Headwind') +
       (q.known ? ' · Charted' : '') +
       '</div>' +
+      (q.wages
+        ? row(
+            s.coins < q.wages ? 'Short of crew wages' : 'Crew wages at departure',
+            '−' + q.wages + ' silver',
+          )
+        : '') +
       carriageNote(s, to) +
       row('Water · ' + Math.floor(h.water) + ' aboard', '−' + q.water) +
       row('Food · ' + Math.floor(h.food) + ' aboard', '−' + q.food) +

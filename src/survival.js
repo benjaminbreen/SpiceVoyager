@@ -13,7 +13,8 @@ export function die(g, cause) {
   l.health = 0
   l.over = { port: regionOf(s), cause, fee: Math.ceil(s.coins * 0.22) }
   l.losses++
-  g.attack = g.fight = g.motion = g.reel = g.windup = null
+  g.attack = g.fight = g.motion = g.reel = g.windup = g.over = null
+  g.lean = g.load = 0
   g.speed = g.swing = g.roll = g.vx = g.vz = 0
   g.emit('miss')
   g.emit('save')
@@ -90,9 +91,26 @@ export function breath(g, dt) {
     return
   }
   const prev = l.breath
-  l.breath = Math.max(0, l.breath - dt * (1.45 + g.speed * 0.49 + (g.kick > 0 ? 3 : 0)))
+  l.breath = Math.max(0, l.breath - dt * effort(g))
   if (prev > 28 && l.breath <= 28) g.notice('Exhausted · turn for shore')
-  if (l.breath <= 0) die(g, 'Exhausted in open water')
+  if (l.breath <= 0)
+    die(
+      g,
+      l.wreck?.capsized ? 'Capsized in a squall. Strength gave out before land.' : 'Exhausted in open water',
+    )
+}
+// Strength spent each second in the water. A spar from the wreck takes
+// part of a swimmer's weight.
+export function effort(g) {
+  return (1.45 + g.speed * 0.49 + (g.kick > 0 ? 3 : 0)) * (g.s.life.wreck?.spar ? 0.6 : 1)
+}
+// What a sailor has left on going into the sea: less when hurt, and less
+// when the ship was already short of food or water.
+export function swimStrength(s) {
+  const l = vitality(s),
+    h = s.ship
+  const fed = Math.min(h.food, h.water) < 15 ? 0.8 : 1
+  return Math.round(clamp(100 * (0.45 + 0.55 * (l.health / 100)) * fed, 20, 100))
 }
 // Survey once on going overboard. Recovery needs a piece of actual walkable
 // shore, including when the closest bank is precipitous or inside a warehouse.
@@ -133,14 +151,20 @@ export function plunge(g) {
   immersion(g, 1 / 60, -4)
   g.emit('save')
 }
-export function wreck(g, cause, port = regionOf(g.s)) {
+export function wreck(g, cause, port = regionOf(g.s), more) {
   const s = g.s,
     l = vitality(s),
     h = s.ship
   if (l.wreck || l.over) return
   const shore = shorePoint(port, s)
   const skiff = s.skiff
-  l.wreck = { x: s.x, z: s.z, heading: s.heading, at: s.time, shore, small: !!skiff, cause }
+  const strength = swimStrength(s)
+  l.wreck = { x: s.x, z: s.z, heading: s.heading, at: s.time, shore, small: !!skiff, cause, ...more }
+  if (more?.capsized) {
+    l.wreck.spar = true
+    l.wreck.far = Math.round(dist(s, shore))
+    l.breath = strength
+  }
   if (skiff) {
     ;(s.sunk ??= {})[skiff.id] = true
     s.skiff = null
@@ -179,10 +203,17 @@ export function wreck(g, cause, port = regionOf(g.s)) {
     yaw: bearing(s, shore),
   })
   g.speed = g.boost = g.rudder = g.heel = g.cool = g.vx = g.vz = g.vertical = g.jumpCount = 0
+  g.lean = g.load = 0
+  g.eased = false
+  g.over = null
   resetWater(g)
   immersion(g, 1 / 60, -4)
   g.emit('swimMode')
-  g.notice(cause + ' · swim for land')
+  g.notice(
+    more?.capsized
+      ? cause + ' · the ship is lost · take a spar and swim for land'
+      : cause + ' · swim for land',
+  )
   g.emit('save')
 }
 export function swimWreck(g, dt, input) {
@@ -192,7 +223,7 @@ export function swimWreck(g, dt, input) {
   s.time += dt
   const mag = Math.min(1, Math.hypot(input.x, input.z))
   if (mag) s.heading += wrap(s.yaw + Math.atan2(input.x, input.z) - s.heading) * (1 - Math.exp(-dt * 14))
-  g.speed = swimSpeed(g, mag, input) * clamp(0.55 + l.breath / 40, 0.55, 1)
+  g.speed = swimSpeed(g, mag, input) * clamp(0.55 + l.breath / 40, 0.55, 1) * (w.spar ? 0.9 : 1)
   g.vx = Math.sin(s.heading) * g.speed
   g.vz = -Math.cos(s.heading) * g.speed
   const x = s.x + dt * g.vx,
@@ -200,11 +231,23 @@ export function swimWreck(g, dt, input) {
   const at = dry(s.port, x, z) ? { x, z } : dist(s, w.shore) < 2 ? w.shore : null
   if (at) {
     Object.assign(s, at, { goal: w.goal ?? 'returnPier', y: floor(s.port, at.x, at.z) })
-    if (!w.small) s.ship.hull = 36
+    if (!w.small) s.ship.hull = w.capsized ? 20 : 36
+    if (w.capsized) {
+      const h = s.ship
+      h.water = Math.min(h.water, 30)
+      h.food = Math.min(h.food, 30)
+      h.mode = 0
+    }
     l.wreck = null
     resetWater(g)
     g.emit('swimMode')
-    g.notice(w.small ? 'Back on shore' : 'Ashore · ship salvaged at the landing · 36 hull')
+    g.notice(
+      w.small
+        ? 'Back on shore'
+        : w.capsized
+          ? 'Ashore · cargo and stores lost · the wreck is towed to the landing · 20 hull'
+          : 'Ashore · ship salvaged at the landing · 36 hull',
+    )
     g.emit('save')
     return
   }

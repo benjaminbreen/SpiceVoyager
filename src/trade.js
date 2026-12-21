@@ -1,3 +1,4 @@
+import { company, arrival, ashore, hands, wages } from './company.js'
 import { deliver, accounts, loadFreight, priceAt, settle, stamp, reserve, inspect } from './commerce.js'
 import { fullHold, capacityOf, prepareHold } from './hold.js'
 import { arriveAtBar, portWatch, finishLanding, sailingTerms, onDecision, loadNightBoat } from './landfall.js'
@@ -264,6 +265,7 @@ export function ensureTrade(s) {
     s.atlas = 3
   }
   prepareHold(s)
+  company(s)
   if (s.openVoyage) for (const lot of h.trade.lots) if (!lot.id) stamp(s, lot)
   return h.trade
 }
@@ -445,18 +447,24 @@ export function schedule(s, to, fast) {
     : 0
   const stores = Math.ceil(days / (calls + 1))
   const special = carried(s)
-  const food = max(0, stores * 2 + (special?.food ?? 0)),
+  const food = max(0, Math.ceil(stores * 2 * (1 - 0.25 * hands(s, 'cook'))) + (special?.food ?? 0)),
     water = max(0, stores * 3 + (special?.water ?? 0))
   const v = invoice(s, to)
   const terms = s.openVoyage ? sailingTerms(s, i, to, fast, days) : null
-  const fee = terms ? terms.fee : !fast && v.count ? min(12, max(0, v.cash)) : 0
+  const fee = terms
+    ? max(0, terms.fee - 5 * hands(s, 'purser'))
+    : !fast && v.count
+      ? min(12, max(0, v.cash))
+      : 0
   const bonus = !terms && fast && v.count ? 10 + 6 * v.count : 0
   const risk = (s.seed + Math.floor(t.legs / 2) + to) % 3
   const riskName = ['Sail astern', 'Fever aboard', 'Squall line'][risk]
   const pass = !!t.guide[i]
+  const pay = wages(s)
   const ok =
-    terms?.sponsored ||
-    (h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12)
+    s.coins >= pay &&
+    (terms?.sponsored ||
+      (h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12))
   return {
     to,
     from: i,
@@ -476,7 +484,8 @@ export function schedule(s, to, fast) {
     riskName,
     pass,
     following,
-    profit: v.profit - fee + bonus,
+    wages: pay,
+    profit: v.profit - fee + bonus - pay,
     count: v.count,
   }
 }
@@ -498,6 +507,7 @@ export function castOff(g, to, fast) {
     return false
   const q = schedule(s, to, fast)
   if (!q.ok) return false
+  if (q.wages) s.coins -= q.wages
   if (s.openVoyage && t.lock?.fee) {
     // A captain who carries a parcel onward still owes for the first passage.
     const paid = Math.min(s.coins, t.lock.fee)
@@ -588,7 +598,11 @@ export function advancePassage(g) {
     index: 0,
     days: q.days,
   }
-  if (q.merchant) arriveAtBar(s, q)
+  if (q.merchant) {
+    arrival(s, q)
+    arriveAtBar(s, q)
+    t.approach.expense = (t.approach.expense || 0) + (q.wages || 0)
+  }
   const key = q.from + '-' + q.to
   if (!t.charts.includes(key)) t.charts.push(key)
   t.crossing = null
@@ -619,7 +633,11 @@ export function landed(g) {
     t = s.ship.trade,
     a = t.approach
   if (!a) return
-  if (a.merchant) return finishLanding(g, a)
+  if (a.merchant) {
+    finishLanding(g, a)
+    ashore(s)
+    return
+  }
   const extra = a.marks * 3
   const won = a.marks >= 2 && a.elapsed <= 22
   if (a.racing && !won) {

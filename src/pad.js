@@ -9,7 +9,7 @@ export class Pad {
     this.z = 0
     this.turn = 0
     this.tilt = 0
-    this.guard = this.slow = this.sprint = false
+    this.guard = this.slow = this.sprint = this.ease = false
   }
   sample(mode, press, click, device) {
     const p = device ?? Array.from(navigator.getGamepads?.() || []).find((p) => p?.mapping === 'standard')
@@ -29,12 +29,16 @@ export class Pad {
       this.slow = down[6]
       this.guard = !!down[3]
       this.sprint = !!down[10]
+      this.ease = !!down[0]
       for (let [i, key] of [' ', 'shift', 'f', 'r', 'q', 'e', null, 'e', 'm', 'escape'].entries()) {
         if (key && edge(i)) {
           press(key)
           break
         }
       }
+      // D-pad left and right give the first and second order to the crew.
+      if (edge(14)) press('1')
+      else if (edge(15)) press('2')
     } else if (mode === 'caveTrial') {
       if (edge(1) || edge(9)) press('escape')
       else if (edge(0)) press(' ')

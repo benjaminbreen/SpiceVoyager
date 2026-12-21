@@ -1,3 +1,5 @@
+import { sailorCall } from './companyBook.js'
+import { share, recruit } from './company.js'
 import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { windActive, exchangeStage } from './windrose.js'
@@ -457,11 +459,16 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         target?.focus({ preventScroll: true })
       }
     }
+    if (mode === 'talk' && s.openVoyage) {
+      const text = root.querySelector('.stage .scroll,.counter .scroll')
+      text?.insertAdjacentHTML('beforeend', sailorCall(s, id))
+    }
     if (refocus && !busy && matchMedia('(pointer:fine)').matches)
       root.querySelector('#words')?.focus({ preventScroll: true })
   }
   function record() {
     return (
+      sailorCall(s, id) +
       '<div class="tag">Your dealings with ' +
       a.name +
       '</div>' +
@@ -576,6 +583,18 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (busy) return
     if (op === 'settings') return settings({ mode, focus, draft, message })
     message = ''
+    if (op === 'meal' || op === 'sign') {
+      const result = op === 'meal' ? share(s, id) : recruit(s, id)
+      message = result
+        ? op === 'meal'
+          ? 'You ate together. Ask about a berth.'
+          : a.name + ' signed on.'
+        : 'No room or provisions for another hand.'
+      save()
+      play('paper')
+      draw()
+      return
+    }
     if (op.startsWith('agree-freight-')) {
       message = agree(s, id, op.slice(14)) ? 'Entered in your manifest.' : 'The terms have changed.'
       g.nextPort = s.destination

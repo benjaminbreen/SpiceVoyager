@@ -24,10 +24,13 @@ const tab = (key, j, mode) =>
 const money = (n) => `<span class="money">${cut('silver')} ${n} <span>silver</span></span>`
 const block = (id, title, mark, caption, primary = false) =>
   `<button data-a="${id}" class="settingChoice${primary ? ' chosen' : ''}" aria-pressed="${primary}">${mark}<span><strong>${title}</strong><small>${caption}</small></span>${primary ? cut('check') : ''}</button>`
+const helmMark =
+  '<svg class="cut" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="8" opacity=".35"/><path d="M13 5a8 8 0 1 1-8 8M27 9h9M27 15h6"/><path d="M5 31h30" opacity=".35"/><path d="M5 31h19" stroke-width="4.4"/></svg>'
 export function switcher(layout) {
   return type(
     'chooseLayout',
     block('layout-windrose', 'Windrose', star, 'Compass menu', layout === 'windrose') +
+      block('layout-helm', 'Helm', helmMark, 'Live instruments', layout === 'helm') +
       block('layout-calico', 'Calico', rosette, 'Printed folios', layout === 'calico') +
       block('layout-classic', 'Classic', cut('compass'), 'Original layouts', layout === 'classic'),
   )

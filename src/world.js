@@ -5,6 +5,7 @@ import { mouth, caveNames } from './caves.js'
 import { outpost, route, trunk } from './field.js'
 import { inns, lodge, provisionsAt, chores, ports, landHeight, solid, inland, bank } from './coasts.js'
 import { households } from './households.js'
+import { weather } from './squalls.js'
 export const TAU = Math.PI * 2,
   clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const pt = (x, z) => ({ x, z }),
@@ -268,6 +269,10 @@ export function whale(s) {
 }
 export function target(s) {
   if (s.life?.wreck) return { ...s.life.wreck.shore, goal: 'survive', label: 'Swim to shore' }
+  if (s.port < 0 && s.company?.jobs.length) {
+    const b = s.waters?.ships.find((b) => b.job && b.hp && s.company.jobs.some((j) => j.id === b.job))
+    if (b) return { x: b.x, z: b.z, label: 'Drive off ' + b.name, goal: 'guard' }
+  }
   const watch = quayMark(s)
   if (watch) return watch
   if (s.skiff) return { ...s.skiff.home, goal: 'mooring', label: 'Return to the landing' }
@@ -439,18 +444,25 @@ export function stepAt(x, z, y) {
   return steps.find((q) => Math.hypot(q.x - x, q.z - z) < 1.54 && q.y <= y + 0.075)
 }
 
-// A squall crosses the sailing lanes during one interval in each weather cycle.
+// Squalls are rain cells that cross the sea on their own track. This is the
+// rain over the traveller, from 0 to 1. See squalls.js.
 export function squall(s) {
-  const a = s.ship?.trade?.approach
-  if (a?.racing && a.risk === 2 && s.port === -1) return clamp((16 - a.elapsed) / 7, 0, 1)
-  const cycle = 48 + (s.seed % 17)
-  const t = (s.time + ((s.seed * 13) % 27)) % cycle
-  const strength = clamp(Math.min((t - 29) / 5, (46 - t) / 6), 0, 1)
-  return strength
+  return weather(s).rain
 }
+// The way the wind blows at the traveller, as a heading.
 export function windAngle(s) {
-  return s.wind + 0.55 * Math.sin(s.time * 0.084 + s.seed) + squall(s) * 1.31
+  return weather(s).angle
 }
+// Wind strength beside the prevailing breeze. It rises on a gust front and
+// falls in the lee of a squall.
+export const windForce = (s) => weather(s).force
+export const gustFront = (s) => weather(s).front
+export const windLull = (s) => weather(s).lull
 export function tailwind(s) {
   return Math.cos(windAngle(s) - s.heading) > 0.64
+}
+// Running before a squall: the wind astern, and either the front or the rain.
+export function surfing(s) {
+  const air = weather(s)
+  return (air.front > 0.4 || air.rain > 0.4) && tailwind(s)
 }

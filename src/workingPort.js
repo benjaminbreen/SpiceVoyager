@@ -382,6 +382,7 @@ function make(scene, s, i, coast) {
   }
   return {
     root,
+    hands,
     roll,
     tick,
     load,
@@ -430,4 +431,9 @@ export function workingPort(view, scene, s, t, storm, wide, light, hidden = fals
   }
   work.root.visible = true
   work.tick(s, t, storm, wide, light, game)
+  for (let j = 0; j < 3; j++) work.hands[j].root.visible = true
+  for (const p of s.company?.crew ?? []) {
+    const hand = work.hands.find((n) => n.look.key === p.key)
+    if (hand) hand.root.visible = false
+  }
 }

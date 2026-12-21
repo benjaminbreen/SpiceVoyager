@@ -64,7 +64,8 @@ import { bank, pushToSea, landHeight } from './coasts.js'
 import { fieldAction, progress, gather, grapple, landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
-import { nearestDoor, squall, windAngle, tailwind } from './world.js'
+import { nearestDoor, surfing } from './world.js'
+import { orderOn, giveOrder } from './orders.js'
 import {
   steps,
   stepAt,
@@ -686,12 +687,18 @@ export class Game {
     if (this.street?.held && ['f', 'r', 'shift'].includes(key)) return this.street.lift(this)
     if (sea) {
       if (key === 'r' && s.openVoyage) return castLead(this)
+      if (key === '1' || key === '2') return giveOrder(this, key)
       if (key === 'f') return changeTrim(this)
+      // With a gust in the sail Space is for the sheet, not for a burst of speed.
+      if (key === ' ' && (this.load > 0.3 || this.lean > 0.1 || this.over)) return
       if ((key === ' ' || key === 'shift') && this.cool <= 0) {
         this.boost = s.id === 1 ? 2.5 : 1.25
         this.emit('gust')
-        const surf = squall(s) > 0.4 && tailwind(s)
-        this.cool = (surf ? 1.62 : 3.4) * (s.kit.coat === 'pilot' ? 0.65 : 1)
+        const surf = surfing(s)
+        this.cool =
+          (surf ? 1.62 : 3.4) *
+          (s.kit.coat === 'pilot' ? 0.65 : 1) *
+          (orderOn(this, 'cook') || orderOn(this, 'purser') ? 1.35 : 1)
         if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.854) {
           const h = s.ship
           h.chain = Math.min(5, h.chain + 1)
@@ -703,6 +710,7 @@ export class Game {
             h.run.bonus += extra
             h.run.surf = (h.run.surf || 0) + extra
           }
+          this.emit('crest', h.chain)
           this.notice('Caught the crest ×' + h.chain + ' · faster recharge')
         } else s.ship.chain = 0
         if (surf) {
@@ -1003,7 +1011,7 @@ export class Game {
     if (s.port < 0) {
       const beforeX = s.x,
         beforeZ = s.z
-      if (!sailing(this, dt, x, z)) return
+      if (!sailing(this, dt, x, z, !!input?.ease)) return
       const port = regionOf(s)
       if (hitsLighter(port, s.x, s.z, beforeX, beforeZ)) {
         // A glancing contact slides the larger vessel along the gunwale.

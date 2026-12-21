@@ -4,6 +4,7 @@ import { Game } from '../src/game.js'
 import { doors, walkable, newRun, dist, spawns, windAngle, squall, target } from '../src/world.js'
 import { complete, hint, puzzle, playMove, startDive, stepDive, leave, indoorPress } from '../src/work.js'
 import { freeSpace, indoors } from '../src/households.js'
+import { underSquall } from './squall-helper.js'
 
 test('All 14 thresholds connect to walkable streets, interior stations and saves', () => {
   const game = new Game(newRun(0, 128)),
@@ -113,6 +114,7 @@ test('A squall rewards running downwind once per delivery', () => {
   const g = new Game(newRun(1, 27)),
     s = g.s
   Object.assign(s, { time: 35, port: -1, order: { pay: 50 } })
+  underSquall(s)
   assert.equal(squall(s), 1)
   s.heading = windAngle(s)
   g.press(' ')

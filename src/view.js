@@ -20,6 +20,7 @@ import { kiteArt } from './kiteArt'
 import { Chase } from './chase'
 import { seaSpray } from './spray'
 import { hamlets } from './hamlets'
+import { aboardView } from './crewArt.js'
 import { rigging } from './shipyard'
 import { skyline } from './distant'
 import { handheld } from './mesh'
@@ -31,6 +32,8 @@ import { lanes, inland, cave, landHeight } from './coasts'
 import { breeze, walker } from './ground'
 import { syncCargo, contact } from './cargo'
 import { makeRain } from './weather'
+import { squallArt } from './squallArt.js'
+import { impact, sway } from './impact.js'
 import { squall } from './world'
 import { drawCave } from './caveView'
 import { drawInside } from './rooms'
@@ -274,6 +277,7 @@ export class View {
     this.coastArt = coastArt(scene)
     this.sprayContacts = footSpray(scene)
     this.rain = makeRain(scene)
+    this.squallArt = squallArt()
     Object.assign(this, makeLand(scene), wildlife(scene))
     this.landmarks = places(scene)
     this.country = landscape(scene)
@@ -294,6 +298,7 @@ export class View {
     this.monk.actor.visible = false
     this.ship = boat(scene)
     this.rigging = rigging(scene, this.ship)
+    this.crewView = aboardView(this.ship)
     this.fleet = shipping(scene)
     this.chase = new Chase()
     for (const port of this.bases) this.chase.screen(port)
@@ -521,6 +526,17 @@ export class View {
     const street = !sea && dist(s, p) < 41 ? game.street : null
     const [u, vv] = !sea ? inland(s.port, s.x, s.z) : [0, 0]
     const inside = s.port > 0 && Math.abs(u - cave[s.port][0]) < 11 && Math.abs(vv - cave[s.port][1]) < 3
+    this.sky.squalls(s, menu)
+    // Lightning under a nearby cloud lights the whole scene for an instant.
+    this.fill.intensity +=
+      2.6 *
+      this.squallArt(this.scene, s, waterClock, cam, {
+        dusk,
+        darkness,
+        off: menu,
+        sun: this.sky.sun,
+        day: this.sky.day,
+      })
     this.rain(t, s, inside ? 0 : storm)
     if (inside) {
       this.torch.intensity = 5.1
@@ -622,6 +638,7 @@ export class View {
         const npc = actors[i],
           v = a.body.position,
           y = floor(s.port, v.x, v.z)
+        if (i < 3 && s.company?.crew.some((p) => p.key === s.port + '-street-' + i)) return
         npc.actor.visible = true
         npc.actor.position.set(v.x, y + 0.034, v.z)
         npc.actor.rotation.y = a.yaw
@@ -692,24 +709,30 @@ export class View {
     sh.visible = !sea && !game.swimming
     sh.material.opacity = 0.68 / (1 + Math.max(0, s.y - sh.position.y) * 1.2)
     if (!sea) sh.position.set(s.x, (s.trial ? (stepAt(s.x, s.z, s.y)?.y ?? 0.92) : ground(s)) + 0.052, s.z)
+    // A capsized ship lies on her side where she went over and settles.
+    const lost = s.life?.wreck?.capsized ? s.life.wreck : null
     let b = this.ship,
-      d = sea && !s.skiff ? s : (s.moor ?? ports[region].dock)
-    b.visible = !s.life?.wreck || s.life.wreck.dive
-    const berthed = (!sea || s.skiff) && !s.moor && !game.yard
+      d = lost ?? (sea && !s.skiff ? s : (s.moor ?? ports[region].dock))
+    b.visible = !s.life?.wreck || s.life.wreck.dive || !!lost
+    const berthed = !lost && (!sea || s.skiff) && !s.moor && !game.yard
     b.position.set(d.x + (berthed ? 3.86 : 0), 0, d.z)
     floatHull(
       b,
       waterClock,
-      sea && !s.skiff
-        ? Math.PI - s.heading
-        : berthed
-          ? ports[region].sign < 0
-            ? Math.PI
-            : 0
-          : Math.PI * 0.42,
-      sea && !s.skiff ? (s.renderHeel ?? game.heel ?? 0) : 0,
+      lost
+        ? Math.PI - lost.heading
+        : sea && !s.skiff
+          ? Math.PI - s.heading
+          : berthed
+            ? ports[region].sign < 0
+              ? Math.PI
+              : 0
+            : Math.PI * 0.42,
+      lost ? lost.capsized * 1.66 : sea && !s.skiff ? (s.renderHeel ?? game.heel ?? 0) : 0,
       storm,
     )
+    if (lost) b.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
+    if (sea && !s.skiff) b.userData.gust.value += game.luff || 0
     this.rigging(s, waterClock, s.skiff ? 0 : speed)
     this.coastArt(s, waterClock, light, storm)
     this.fleet(s, waterClock, storm, menu || watching)
@@ -1047,6 +1070,7 @@ export class View {
         cam.position.addScaledVector(v, 0.088 * Math.sin(Math.PI * t) * (1 - t))
       }
       cam.lookAt(this.focus)
+      sway(cam, t)
       this.wasMenu = false
       this.lastPort = s.port
     }
@@ -1055,7 +1079,7 @@ export class View {
       menu
         ? 41
         : sea
-          ? 59 + 5 * T.MathUtils.smoothstep(speed, 10, 22)
+          ? 59 + 5 * T.MathUtils.smoothstep(speed, 10, 22) + 4.5 * impact.punch
           : game.reel
             ? 63
             : game.roll
@@ -1155,6 +1179,7 @@ export class View {
     }
     if (game.kites) this.kiteArt ??= kiteArt(this.scene)
     this.kiteArt?.(game.kites, s, cam, t)
+    this.crewView(game, s, cam, hero, t, dt)
     const simplify = sea && settings.quality === 'Balanced' && cam.position.y <= 67
     if (simplify) {
       this.country.mirror(true)

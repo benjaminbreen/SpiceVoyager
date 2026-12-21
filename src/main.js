@@ -1,3 +1,6 @@
+import { book, bookAction, captainTalk, marketCall } from './companyBook.js'
+import { appearance, passerby } from './appearance.js'
+import { pedestrian, advanceFleet } from './company.js'
 import { marketAction } from './trade.js'
 import { changeFit } from './hold.js'
 import { defaultBuyer } from './commerce.js'
@@ -21,6 +24,12 @@ import {
   mountBridge,
   tones,
 } from './windrose.js'
+import { helmActive, dressHelm, helmSet, helmOptions, mountHelm } from './helm.js'
+import { impact, jolt, settle, shakeLevels, stall } from './impact.js'
+import { giveOrder } from './orders.js'
+import { mountOrders } from './ordersUI.js'
+import { mountHeel } from './heelUI.js'
+import { lightning, reading } from './squalls.js'
 import { cover, switcher, pageHead, pausePage, quayTitle } from './calico.js'
 import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
 import { exchange } from './exchange.js'
@@ -78,7 +87,7 @@ import { trailhead, stage } from './field'
 import { pageFor, commission, button } from './journal'
 import { crafts, resident } from './households'
 import { playMove, puzzle, complete, leave, startDive, closestShell } from './work'
-import { squall, windAngle, tailwind, doors } from './world'
+import { windAngle, doors } from './world'
 let trialUI, task
 import { asset } from './assets'
 import { Pad } from './pad'
@@ -170,6 +179,12 @@ const config = {
   environmentLevel: 72,
   mouseAim: 'Hybrid',
   sense: 100,
+  // Helm interface options.
+  gauge: 'dials',
+  face: 'rutter',
+  feedback: 'lively',
+  // Camera shake and hit-stop: Full, Gentle or Off.
+  shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Off' : 'Full',
   ...preferences,
   // Previous versions stored false even when the player never opened Settings.
   mapRevision: 1,
@@ -177,6 +192,8 @@ const config = {
   // Install the new presentation once. Keep the old theme on hand for Classic.
   layout: preferences.tone && preferences.layout ? preferences.layout : 'windrose',
 }
+// Set once the HUD is mounted. flash() can run before that.
+let helm = null
 const timeText = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 const seed = () => Math.floor(Math.random() * 99999) + 1
 let excursion = false,
@@ -221,10 +238,14 @@ function applyTone() {
 }
 function apply() {
   stillPanel = null
-  document.body.dataset.layout = config.layout
+  // Helm is Windrose with its own instruments, so it keeps the Windrose rules.
+  const layout = config.layout === 'helm' ? 'windrose' : config.layout
+  document.body.dataset.layout = layout
+  dressHelm(config)
   applyTone()
-  document.body.dataset.theme = config.layout === 'classic' ? config.theme : config.layout
+  document.body.dataset.theme = config.layout === 'classic' ? config.theme : layout
   document.documentElement.style.setProperty('--scale', config.scale / 100)
+  impact.level = shakeLevels[config.shake] ?? 1
   $('world').style.filter = {
     Sunwash: 'none',
     'Cel print': 'contrast(1.035) saturate(1.05)',
@@ -326,6 +347,7 @@ function start(useSave, scenario) {
   else if (game.s.ship.receipt) open('receipt')
 }
 function flash(m) {
+  if (helm?.notice(m)) return
   clearTimeout(msgTimer)
   $('msg').textContent = m
   $('msg').style.opacity = 1
@@ -354,6 +376,7 @@ function locationTitle(chamber) {
       `${p?.name || (game.s.ship.trade.approach ? 'Landfall · ' + coastal.name : coastal.sub)}<span class="small">${p?.sub || (game.s.ship.trade.approach ? coastal.sub : 'Local waters')}</span>`
   $('area').style.opacity = 1
   areaTimer = setTimeout(() => ($('area').style.opacity = 0), 2100)
+  helm?.arrive($('area'), game.s, !!(game.s.below || game.s.room || game.dive))
 }
 let stopTalking = null
 let returnToCounter = null
@@ -384,7 +407,57 @@ function speak(source, resume) {
     go: (k) => (k === 'close' ? close() : open(k)),
   })
 }
+// Thunder follows its flash by the time sound takes to cover the distance.
+let stroke = null
+const rolls = []
+function thunder(s) {
+  const heard = playing && !menu && !s.room && !s.below && !game.dive && !game.fight
+  const next = heard ? lightning(s) : null
+  if (next && next.id !== stroke) {
+    stroke = next.id
+    if (s.time - next.at < 0.5) rolls.push({ at: next.at + next.delay, d: next.d, x: next.x, z: next.z })
+  }
+  while (rolls.length && rolls[0].at <= s.time) {
+    const roll = rolls.shift()
+    if (!heard || s.time - roll.at > 1) continue
+    const near = clamp(1 - roll.d / 520, 0.08, 1)
+    sound.thunder(near, clamp(Math.sin(bearing(s, roll) - s.yaw) * 0.6, -0.6, 0.6))
+    if (near > 0.72) jolt(0.34 * near, { rumble: 0.5 * near })
+  }
+}
+// A blow the player should feel as well as hear.
+function felt(k, v) {
+  const s = game.s
+  if (game.fight) return
+  if (k === 'thud') {
+    const force = typeof v === 'number' ? v : (v?.force ?? 2)
+    if (s.port < 0 && !s.skiff) jolt(0.28 + 0.16 * force, { hold: force >= 2 ? 0.035 + 0.012 * force : 0 })
+    else jolt(0.09 * force, { rumble: 0.1 * force })
+  } else if (k === 'land' && game.landing > 0.45)
+    jolt(0.55 * game.landing, { hold: game.landing > 0.8 ? 0.03 : 0 })
+  else if (k === 'crest') jolt(0.14 + 0.04 * Math.min(v || 1, 4), { punch: 0.7, rumble: 0.25 })
+  else if (k === 'frontHit') jolt(0.3, { punch: 0.5, rumble: 0.3 })
+  else if (k === 'laidOver') jolt(0.9, { hold: 0.07, rumble: 1 })
+  else if (k === 'capsize') jolt(1.2, { hold: 0.12, punch: 1, rumble: 1 })
+  if (k === 'frontHit' || k === 'laidOver') sound.fire(k)
+  if (k === 'capsize') {
+    sound.fire('laidOver')
+    sound.fire('thud', 3)
+  }
+}
 function event(k, v) {
+  helm?.event(k, v)
+  felt(k, v)
+  if (k === 'call') {
+    sound.fire('click')
+    if (helm?.say(v.who, v.text)) return
+    return flash(v.who ? v.who + ' · ' + v.text : v.text)
+  }
+  if (k === 'order') {
+    orderStrip.given(v)
+    return sound.fire(v === 'topman' ? 'cloth' : v === 'purser' || v === 'cook' ? 'paper' : 'click')
+  }
+  if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
   if (k === 'host' && game.s.errand?.to === game.s.port + '-' + game.s.room?.id) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
@@ -513,6 +586,7 @@ function event(k, v) {
       ],
       { duration: 2300 },
     )
+    helm?.prize(el)
   }
   sound.fire(k, k === 'land' ? game.landing : v)
 }
@@ -539,6 +613,8 @@ function close() {
   trialUI = null
   if (panel === 'rendezvous' && game.s.ship.run?.choice === true) return
   game.yard = null
+  game.onDeck = null
+  game.book = null
   game.dialog = null
   game.fitting = null
   if (
@@ -598,6 +674,10 @@ function open(k) {
     if (k === 'pause') k = 'cavePause'
     if (k === 'caveChart') sound.fire('paper')
   }
+  if (k !== 'company') {
+    game.book = null
+    game.onDeck = null
+  }
   if (k !== 'yard') game.yard = null
   if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
     return flash('Finish this activity or step outdoors first')
@@ -620,6 +700,20 @@ function open(k) {
     body = ''
   const cash = `${icon('coin')} ${s.coins} silver`
   let buttons = (list) => list.map(([a, b]) => `<button data-a="${a}">${b}</button>`).join('')
+  if (k === 'company') {
+    const root = $('overlay')
+    root.dataset.panel = k
+    root.classList.remove('underway')
+    root.hidden = false
+    root.innerHTML = book(game)
+    const form = root.querySelector('#captainTalk')
+    if (form)
+      form.onsubmit = (e) => {
+        e.preventDefault()
+        captainTalk(game, form, saveGame, () => open('company'))
+      }
+    return
+  }
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
   } else if (['quay', 'quayWork', 'quayTrade'].includes(k)) {
@@ -718,6 +812,7 @@ function open(k) {
     if (k === 'orders' && !s.ship.run)
       body =
         '<div class="flex">' +
+        (s.company ? button('co:offers', 'Captains & crew · N') : '') +
         button('passages', 'Ocean chart', true) +
         button('map', 'Local waters') +
         landingLink(s) +
@@ -760,7 +855,7 @@ function open(k) {
       `<select aria-label="${key}" data-field="${key}">${arr.map((v) => `<option ${config[key] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
     const slider = (key, l, min, max) =>
       `<label class="row">${l}<input data-field="${key}" type="range" min="${min}" max="${max}" value="${config[key]}"></label>`
-    body = `<div class="tag">Interface</div>${switcher(config.layout)}${windActive() ? tones(config) : ''}
+    body = `<div class="tag">Interface</div>${switcher(config.layout)}${windActive() ? tones(config) : ''}${helmActive() ? helmOptions(config) : ''}
     <div class="classicOptions"><div class="tag">Classic themes</div><div class="grid">${Object.entries({
       lagoon: 'Lacquer & gold',
       indigo: 'Silk & coral',
@@ -779,6 +874,7 @@ function open(k) {
  <label class="row">Graphics ${opts('quality', ['Light', 'Balanced', 'Fine'])}</label>
  ${slider('sense', 'Camera speed', 45, 180)}
  ${handheld ? '' : '<label class="row">Mouse attacks ' + opts('mouseAim', ['Hybrid', 'Assisted']) + '</label>'}
+ <label class="row">Shake on impact ${opts('shake', ['Full', 'Gentle', 'Off'])}</label>
  </section><section><div class="tag">Sound</div><div class="soundMix">
  ${slider('sound', 'Master volume', 0, 100)}
  ${slider('effectsLevel', 'Effects', 0, 100)}
@@ -912,7 +1008,7 @@ function open(k) {
   } else if (k === 'help') {
     name = 'How to play'
     sub = 'Field guide'
-    body = `<p>Use the ship button or V to take a charter, fit out your boat or provision. F changes trim. Reef when the rain comes, press on for speed, and watch your stores. Hunger and thirst can kill you. If your ship sinks, face land with Q and swim before your strength runs out. The keepers beyond each lookout offer a free berth and repairs.</p><p>At sea the wind arrow shows where the wind is going. When rain sets in, face downwind and press Space to surf the squall. The first successful gust adds 20 silver to a delivery.</p><p>Press E at any house door. Work with your host on the left or examine a keepsake on the right. R returns to the street. J opens your house book.</p>${s.botica ? '<p>Talk at a shop or market. In Record, choose someone to visit. Shipboard time and days spent waiting in Trade count against your pledges. Examine a case with someone to show them what you find.</p>' : '<p>Follow the gold diamond. Use F to slide the weight until the scales are level, press E to lock them, swing up to the chest and sell the cinnamon at the striped canopy. On the swing, jump in the green band for a bonus pearl. You can change course on the chart.</p>'}
+    body = `<p>Use the ship button or V to take a charter, fit out your boat or provision. F changes trim. Reef when the rain comes, press on for speed, and watch your stores. If a squall’s gust lays her over, hold Space to let the sheet fly, or bear away. Left alone she will capsize. Hunger and thirst can kill you. If your ship sinks, face land with Q and swim before your strength runs out. The keepers beyond each lookout offer a free berth and repairs.</p><p>At sea the wind arrow shows where the wind is going. When rain sets in, face downwind and press Space to surf the squall. The first successful gust adds 20 silver to a delivery.</p><p>Press E at any house door. Work with your host on the left or examine a keepsake on the right. R returns to the street. J opens your house book.</p>${s.botica ? '<p>Talk at a shop or market. In Record, choose someone to visit. Shipboard time and days spent waiting in Trade count against your pledges. Examine a case with someone to show them what you find.</p>' : '<p>Follow the gold diamond. Use F to slide the weight until the scales are level, press E to lock them, swing up to the chest and sell the cinnamon at the striped canopy. On the swing, jump in the green band for a bonus pearl. You can change course on the chart.</p>'}
  ${[
    ['G', 'Outfit · try on or equip gear'],
    ['Space', 'Face a wall or rock to climb or vault'],
@@ -925,7 +1021,7 @@ function open(k) {
    ['W A S D', 'Move · steer at sea'],
    ['Drag / ← →', 'Turn the camera'],
    ['Q', 'Face objective · align sail'],
-   ['Space', 'Jump · catch a gust at sea'],
+   ['Space', 'Jump · at sea tap for a gust, hold to ease the sheet'],
    ['Shift / C', 'Hold to run / creep'],
    ['F / R', 'Swing staff / catch the hoist'],
    ['E', 'Talk, gather, sail or land'],
@@ -933,7 +1029,7 @@ function open(k) {
  ]
    .map(([a, b]) => `<div class="row caption"><kbd>${a}</kbd>${b}</div>`)
    .join('')}
- <p class="caption">Standard controller · A jump, B roll, X staff, Y line, RB interact, LB aim, LT creep, hold the left stick button to sprint, View chart, Menu pause. Use the directional pad in menus.</p><p class="caption">V opens sailing orders. Push casks or strike them with F. Use E to lift and throw loose objects. At sea, face a ship and press E to hail or C to fire.</p><p class="caption">On Bandit road use Q to lock, E to switch and F to strike. Hold R to guard, or time a tap on the amber cue to parry. Dodge red attacks with Space or X and press F for a counter.</p><p class="caption">Walk into the sea to swim. Hold Shift for a faster stroke, use Space to kick and Q to face shore. Press E alongside your boat to climb aboard.</p><p class="caption">Hold Shift to sprint and jump at speed for a long leap. Press X to roll. Chain three staff swings or swing at a sprint for a stronger impact. E lifts loose fruit and clay jars. Turn to aim and use E again to throw. Break three objects within four seconds of each other for 15 silver once per port.</p><p class="caption">Use E near the woven ball to lift it. Face the pots with Q, then throw with E. A clean sweep earns a pearl in each port. Roll into open space. At sea hold W and steer with A or D. Follow the whale closely until it dives. On touch screens, drag to look, use the stick to move and stop near the goat.</p>
+ <p class="caption">Standard controller · A jump, B roll, X staff, Y line, RB interact, LB aim, LT creep, hold the left stick button to sprint, View chart, Menu pause. Use the directional pad in menus.</p><p class="caption">N opens captain offers and your crew in Twelve ports. V opens sailing orders. Push casks or strike them with F. Use E to lift and throw loose objects. At sea, face a ship and press E to hail or C to fire.</p><p class="caption">On Bandit road use Q to lock, E to switch and F to strike. Hold R to guard, or time a tap on the amber cue to parry. Dodge red attacks with Space or X and press F for a counter.</p><p class="caption">Walk into the sea to swim. Hold Shift for a faster stroke, use Space to kick and Q to face shore. Press E alongside your boat to climb aboard.</p><p class="caption">Hold Shift to sprint and jump at speed for a long leap. Press X to roll. Chain three staff swings or swing at a sprint for a stronger impact. E lifts loose fruit and clay jars. Turn to aim and use E again to throw. Break three objects within four seconds of each other for 15 silver once per port.</p><p class="caption">Use E near the woven ball to lift it. Face the pots with Q, then throw with E. A clean sweep earns a pearl in each port. Roll into open space. At sea hold W and steer with A or D. Follow the whale closely until it dives. On touch screens, drag to look, use the stick to move and stop near the goat.</p>
  <div class="flex">${buttons([
    ['sources', 'Historical notes'],
    ['close', 'Ready'],
@@ -941,7 +1037,7 @@ function open(k) {
   } else if (k === 'sources') {
     name = 'History & invention'
     sub = 'Indian Ocean · 1679'
-    body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p>${buttons([['close', 'Return']])}`
+    body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p><p>Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p><p>Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p><p>A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p>${buttons([['close', 'Return']])}`
   } else if (k === 'market' || k === 'bag') {
     let market = k === 'market'
     name = market ? p.name + ' market' : 'Your cabinet'
@@ -951,6 +1047,7 @@ function open(k) {
     const printed = config.layout !== 'classic'
     const freight = (s.openVoyage ? '' : landingLink(s)) + freightPage(s, market, printed)
     body =
+      (s.company ? marketCall(s) : '') +
       (market ? parleyLink(s, k) : privateLedger(s)) +
       (s.openVoyage ? landingLink(s) : '') +
       (printed ? '' : freight) +
@@ -1116,6 +1213,46 @@ function click(a) {
     }
     if (a !== 'title') return
   }
+  if (a.startsWith('co:')) {
+    if (menu || !game.s.company) return
+    if (a.startsWith('co:course:')) {
+      game.nextPort = game.s.destination = Number(a.split(':')[2])
+      game.s.goal = 'outward'
+      saveGame()
+      return open('passages')
+    }
+    const walkers = game.book
+      ? []
+      : view.remote?.i === game.s.port
+        ? view.remote.traffic.filter((p) => p.root.visible).map((p) => pedestrian(game.s, p.look))
+        : game.s.port >= 0 && game.s.port < 3
+          ? [4, 5, 6].map((model, j) => {
+              const port = game.s.port,
+                craft = ['boatman', 'fish seller', 'merchant'][j]
+              return {
+                ...pedestrian(game.s, appearance({ port, model, key: port + '-street-' + j, craft })),
+                craft,
+              }
+            })
+          : []
+    if (!game.book && game.s.port >= 0) {
+      if (view.working?.root.visible)
+        for (const npc of view.working.hands) {
+          if (npc.look.port === game.s.port) walkers.push(pedestrian(game.s, npc.look))
+        }
+      const i = game.s.port
+      if (i >= 3)
+        for (let slot = 0; slot < ([5, 6].includes(i) ? 1 : 3); slot++)
+          walkers.push(pedestrian(game.s, passerby(i, slot, true, game.s.seed, true)))
+    }
+    const result = bookAction(game, a.slice(3), walkers)
+    if (!result) return flash('Return to the ship or step outside first')
+    if (result === 'save') {
+      saveGame()
+      sound.fire('paper')
+    }
+    return open('company')
+  }
   if (a === 'treat' && panel === 'harbour' && game.s.port >= 0 && !game.s.alarm) {
     game.s.ship.day++
     game.s.life.health = 100
@@ -1128,6 +1265,24 @@ function click(a) {
     else flash(dealAtSea(game, op) || 'The other crew declines')
     saveGame()
     return close()
+  }
+  if (a.startsWith('order:')) {
+    document.activeElement?.blur()
+    if (playing && !panel) giveOrder(game, a.slice(6))
+    return
+  }
+  if (a === 'hx:trim' || a === 'hx:gust') {
+    // A focused button would also answer the next Space or Enter.
+    document.activeElement?.blur()
+    if (playing && !panel) press(a === 'hx:trim' ? 'f' : ' ')
+    return
+  }
+  if (a.startsWith('helm-')) {
+    if (helmSet(config, a)) {
+      store('settings', config)
+      sound.fire('paper')
+    }
+    return
   }
   if (a === 'flip-tone' || a === 'tone-dark' || a === 'tone-light') {
     config.tone = a === 'flip-tone' ? (config.tone === 'dark' ? 'light' : 'dark') : a.slice(5)
@@ -1671,7 +1826,8 @@ function click(a) {
     a.startsWith('skin-') ||
     a === 'layout-calico' ||
     a === 'layout-classic' ||
-    a === 'layout-windrose'
+    a === 'layout-windrose' ||
+    a === 'layout-helm'
   ) {
     if (a.startsWith('skin-')) config.theme = a.slice(5)
     config.layout = a.startsWith('skin-') ? 'classic' : a.slice(7)
@@ -1889,6 +2045,8 @@ function press(k) {
     if (k === 'escape') click('close')
     return
   }
+  if (!menu && game.s.company && k === 'n' && (!panel || panel === 'company'))
+    return panel ? close() : click('co:offers')
   if (!menu && !panel && k === 'v') return open('orders')
   if (
     panel === 'work' &&
@@ -2192,6 +2350,16 @@ $('run').onclick = () => {
   $('run').setAttribute('aria-pressed', String(touchRun))
 }
 let guardPointer = null
+// A finger held on the Space pad or on the gust gauge holds the sheet eased.
+let easePointer = null
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('#pads [data-k=" "], .hxSwell, .heelMeter')) easePointer = e.pointerId
+})
+for (const kind of ['pointerup', 'pointercancel'])
+  document.addEventListener(kind, (e) => {
+    if (e.pointerId === easePointer) easePointer = null
+  })
+window.addEventListener('blur', () => (easePointer = null))
 function touch(keepStick = false) {
   guardPointer = null
   $('run').hidden = !!(
@@ -2431,6 +2599,8 @@ function tick(dt) {
     z: clamp(z, -1, 1),
     sprint: !!(key('shift') || pad.sprint || touchRun),
     slow: pilotSlow || key('c') || pad.slow || stalk,
+    // Held at sea, Space lets the sheet fly to spill a gust.
+    ease: !!(key(' ') || pad.ease || easePointer !== null),
   })
 }
 function set(id, markup) {
@@ -2453,6 +2623,9 @@ surveyInfo.id = 'surveyInfo'
 surveyInfo.hidden = true
 $('hud').appendChild(surveyInfo)
 const bridge = mountBridge($('hud'))
+helm = mountHelm($('hud'))
+const orderStrip = mountOrders($('hud'))
+const heelGauge = mountHeel($('hud'), () => (handheld ? padLabels.get(' ') || 'Gust' : 'Space'))
 const surveyBar = document.querySelector('#bar [data-a="survey"]')
 const names = Array.from({ length: Math.max(9, oldGoaSites.length) }, (_, j) => {
   const p = oldGoaSites[j]
@@ -2525,8 +2698,40 @@ function surveyHUD(s) {
 const hazards = document.createElement('div')
 hazards.id = 'hazards'
 $('hud').appendChild(hazards)
+const papers = document.createElement('button')
+papers.id = 'papersCall'
+papers.dataset.a = 'co:offers'
+papers.title = 'Captains and crew (N)'
+$('hud').appendChild(papers)
+let posted = ''
 function hud(pose = game.s) {
+  const f = game.s.company
+  const show =
+    !!f &&
+    !game.fight &&
+    !game.dive &&
+    !game.kites &&
+    !pose.room &&
+    !pose.below &&
+    !pose.skiff &&
+    !pose.life.wreck &&
+    !pose.trial &&
+    view.overview < 0.32
+  if (papers.hidden === show) papers.hidden = !show
+  if (show) {
+    const text = f.jobs.length
+      ? 'Signed · ' + f.jobs.length
+      : pose.port < 0
+        ? 'Crew · ' + f.crew.length
+        : 'Offers'
+    if (posted !== text) {
+      posted = text
+      papers.textContent = text
+      papers.dataset.a = f.jobs.length ? 'co:signed' : pose.port < 0 ? 'co:crew' : 'co:offers'
+    }
+  }
   set('hazards', dangerHUD(game, handheld))
+  helm.frame(game)
   if (windActive() && (game.s.room || game.dive || game.s.below || game.fight || game.kites))
     bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
@@ -2707,6 +2912,9 @@ function hud(pose = game.s) {
   let marker = $('mark'),
     off = wrap(bearing(pose, g) - pose.yaw)
   if (windActive()) bridge(pose, desc, d, off, false)
+  helm.sail(game, pose, sea && !boat)
+  orderStrip.frame(game, sea && !boat)
+  heelGauge.frame(game, sea && !boat)
   let v = view.project(
     g.x,
     sea ? 4.17 : s.trial ? g.y + 1.28 : floor(s.port, g.x, g.z) + (g.hint === 'F' ? 3.28 : 2.67),
@@ -2899,7 +3107,7 @@ function hud(pose = game.s) {
     prompt = '<span><kbd>E</kbd> ' + a[0] + '</span>'
   set('hint', prompt)
   let tool = sea
-    ? `<span><kbd>A D</kbd> Steer</span><span><kbd>F</kbd> Trim</span><span><kbd>W</kbd> Sail</span><span><kbd>Space</kbd> ${game.cool ? 'Gust in ' + game.cool.toFixed(1) : 'Gust'}</span>`
+    ? `<span><kbd>A D</kbd> Steer</span><span><kbd>F</kbd> Trim</span><span><kbd>W</kbd> Sail</span><span><kbd>Space</kbd> ${game.lean > 0.04 || game.load > 0.3 ? 'Hold · ease sheet' : game.cool ? 'Gust in ' + game.cool.toFixed(1) : 'Gust'}</span>`
     : `<span>${icon('staff')}<kbd>F</kbd> Staff</span><span class="${game.canHook ? 'ready' : ''}">${icon('line')}<kbd>R</kbd> Line</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Run</span><span><kbd>X</kbd> Roll</span>`
   if (s.port >= 3)
     tool =
@@ -2909,12 +3117,12 @@ function hud(pose = game.s) {
     tool =
       '<span><kbd>W S</kbd> Row</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Stroke</span><span><kbd>F</kbd> Pivot</span><span><kbd>R</kbd> Tow</span>'
   else if (sea) {
-    const ride = tailwind(s) && squall(s) > 0.4
+    const air = reading(s)
     tool =
       '<span class="wind ' +
-      (ride ? 'ready' : '') +
+      (air.state === 'ride' ? 'ready' : '') +
       '"><b id="windNeedle">↑</b>' +
-      (ride ? 'Surf now' : squall(s) > 0.4 ? 'Squall' : 'Wind') +
+      (air.state === 'fair' ? 'Wind' : air.title) +
       '</span>' +
       tool
   }
@@ -2999,7 +3207,10 @@ function frame(now) {
   last = now
   pad.sample(panel === 'caveTrial' ? panel : panel ? 'panel' : menu ? 'title' : 'play', press, click)
   if (playing && !view.site) {
-    acc += dt
+    if (game.s.company && game.s.company.day < Math.floor(game.s.ship.day) + 1 && !game.s.ship.trade.crossing)
+      advanceFleet(game.s)
+    // A heavy blow holds the simulation for a few hundredths of a second.
+    acc += dt - stall(dt)
     while (acc + 1e-10 >= step && playing) {
       display.sample(game)
       tick(step)
@@ -3011,6 +3222,8 @@ function frame(now) {
     }
   }
   if (game.dialog) game.dialog.time += dt
+  settle(wall)
+  thunder(game.s)
   adapt(wall)
   if (!playing) {
     display.owner = null
@@ -3021,7 +3234,13 @@ function frame(now) {
   mouse.draw(game)
   // Retain a static background while reading. The controller, CSS transitions
   // and sound keep running. Animated scenes still render normally.
-  const frozen = panel && panel !== 'crossing' && !game.dialog && !game.fitting && !game.yard
+  if (game.onDeck) {
+    const d = game.onDeck,
+      held = key('w') + key('arrowup') - key('s') - key('arrowdown')
+    if (held || (d.goal != null && Math.abs(d.goal - d.z) < 0.05)) d.goal = null
+    d.step = held ? Math.sign(held) : d.goal != null ? Math.sign(d.goal - d.z) : 0
+  }
+  const frozen = !game.onDeck && panel && panel !== 'crossing' && !game.dialog && !game.fitting && !game.yard
   if (!frozen || stillPanel !== panel) view.render(game, frozen ? 0 : dt, menu, config, pose)
   stillPanel = frozen ? panel : null
   identify(now)

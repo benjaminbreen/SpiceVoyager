@@ -2,7 +2,10 @@ import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
 import { at } from './trade.js'
 import { allPorts as ports } from './coasts.js'
-import { squall, windAngle, bearing, clamp, dist, wrap } from './world.js'
+import { hands } from './company.js'
+import { squall, windAngle, windForce, gustFront, surfing, bearing, clamp, dist, wrap } from './world.js'
+import { weather } from './squalls.js'
+import { orderOn, orders, say } from './orders.js'
 
 // Pilot runs have a departure course and a landfall course. The lighter
 // transfers the ship between the two coast charts.
@@ -162,14 +165,148 @@ export function changeTrim(g) {
     ['Full sail · cruising', 'Reefed · catch rain in a squall', 'Press on · more speed, more thirst'][h.mode],
   )
 }
-export function sailing(g, dt, x, z) {
+// The weight of a squall's wind in the sail, as a share of what she can
+// stand. A gust on the beam heels a ship. Before the wind or head to it there
+// is little to lay her over. A reefed sail is safe, a pressed one is not, and
+// a sheet let fly spills the wind. Gusts come in puffs.
+export function heelLoad(g, a, rain, front, reef, press) {
+  const s = g.s,
+    t = s.ship.trade
+  if (reef) return 0
+  const puff = 0.86 + 0.28 * (0.5 + 0.5 * Math.sin(s.time * 1.9 + 2.2 * Math.sin(s.time * 0.57)))
+  const beam = clamp((Math.abs(Math.sin(a)) - 0.42) / 0.48, 0, 1)
+  return (
+    Math.max(front, 0.5 * rain) *
+    puff *
+    beam *
+    (press ? 1.5 : 1) *
+    (g.eased ? 0.15 : 1) *
+    (s.openVoyage && t?.rig === 'spread' ? 1.12 : s.openVoyage && t?.rig === 'handy' ? 0.9 : 1) *
+    (orderOn(g, 'topman') ? 0.78 : 1)
+  )
+}
+// Past this share of the load she keeps going over.
+export const STIFF = 0.42
+function heeling(g, dt, a, rain, front, reef, press, ease) {
+  // A tap of Space is still the old gust. Held, it lets the sheet fly.
+  g.easeHeld = ease ? (g.easeHeld || 0) + dt : 0
+  g.eased = g.easeHeld > 0.16
+  // A sail with its sheet flying shakes.
+  g.luff = ((g.luff || 0) + dt * (g.eased ? 5.5 : 0)) % 1000
+  const load = (g.load = heelLoad(g, a, rain, front, reef, press))
+  g.lean = clamp((g.lean || 0) + dt * (load > STIFF ? (load - STIFF) * 0.5 : g.eased ? -1.4 : -0.55), 0, 1)
+  g.leanSide = g.lean > 0.02 ? Math.sign(Math.sin(a)) || 1 : 0
+  if (g.lean >= 1) {
+    g.over = { t: 0, side: g.leanSide || 1 }
+    g.emit('capsize')
+    g.notice('She is going over')
+  }
+}
+// Overset: her keel comes up and the ship is lost. The crew take to the water.
+function goingOver(g, dt) {
+  const s = g.s,
+    o = g.over
+  o.t += dt
+  g.speed *= Math.exp(-dt * 3.2)
+  g.boost = g.rudder = 0
+  s.x += Math.sin(s.heading) * g.speed * dt
+  s.z -= Math.cos(s.heading) * g.speed * dt
+  const f = Math.min(1, o.t / 1.5)
+  g.heel = o.side * (0.86 + 0.8 * f * f * (3 - 2 * f))
+  if (o.t < 1.5) return
+  g.over = null
+  g.lean = g.load = 0
+  g.eased = false
+  wreck(g, 'Capsized in the squall', undefined, { capsized: o.side })
+}
+// What the squall does to the ship as it arrives and while it lasts.
+function squallWatch(g, dt, a, rain, front, reef, press) {
+  const s = g.s,
+    h = s.ship,
+    air = weather(s),
+    id = air.cell?.id
+  const w = (g.squall ??= { id: null, ride: 0, mark: 0, wet: false, lull: false, full: false })
+  if (id !== w.id)
+    Object.assign(w, {
+      id,
+      ride: 0,
+      mark: 0,
+      wet: false,
+      lull: false,
+      hit: false,
+      down: false,
+      cry: false,
+      full: false,
+    })
+  if (!id) return
+  // The first puff is a warning. A second or so later the weight of the gust
+  // arrives. If it takes a ship on the beam under sail it lays her over, and
+  // she goes on over unless the sheet is let fly, the helm put up or sail
+  // taken in.
+  if (!w.hit && front > 0.3 && rain < 0.5) {
+    w.hit = true
+    g.emit('frontHit', 0.5)
+  }
+  if (!w.down && g.lean > 0.42) {
+    w.down = true
+    g.speed *= press ? 0.7 : 0.82
+    g.knock = 1
+    g.emit('laidOver', press ? 1 : 0.7)
+    say(g, 'pilot', 'Laid over by the gust · ease the sheet or bear away')
+  }
+  if (!w.cry && g.lean > 0.74) {
+    w.cry = true
+    g.emit('laidOver', 1)
+    say(g, 'topman', 'She is going over · let fly the sheet')
+  }
+  if (w.cry && g.lean < 0.3) w.cry = false
+  g.knock = Math.max(0, (g.knock || 0) - dt * 1.4)
+  if (surfing(s) && g.speed > 6) {
+    w.ride += dt
+    const whole = Math.floor(w.ride)
+    if (whole >= 3 && whole > w.mark && whole % 3 === 0) {
+      w.mark = whole
+      if (h.run && (h.run.front || 0) < 12) {
+        h.run.front = (h.run.front || 0) + 3
+        h.run.bonus += 3
+      }
+      g.notice('Running before the squall · ' + whole + ' s')
+    }
+  }
+  if (rain > 0.3 && !w.wet) {
+    w.wet = true
+    g.emit('rainOn')
+    if (!reef)
+      say(
+        g,
+        press ? 'carpenter' : 'purser',
+        press ? 'In the rain · she is straining under this sail' : 'In the rain · reef to fill the jars',
+      )
+  }
+  if (reef && rain > 0.24 && !w.full && h.water >= capacity(h) - 0.01) {
+    w.full = true
+    say(g, 'purser', 'Jars full')
+  }
+  if (air.lull > 0.5 && !w.lull && rain < 0.1) {
+    w.lull = true
+    say(g, 'pilot', 'In its lee · light airs until the wind fills in')
+  }
+}
+export function sailing(g, dt, x, z, ease = false) {
+  if (g.over) {
+    goingOver(g, dt)
+    return false
+  }
   const s = g.s,
     h = s.ship,
     r = h.run,
-    weather = squall(s)
+    rain = squall(s),
+    front = gustFront(s),
+    force = windForce(s)
   const reef = h.mode === 1,
     press = h.mode === 2
   const usage = r ? 1 : 0.105
+  orders(g, dt)
   h.day += dt / (r ? 60 : 165)
   if (h.chain && s.time - h.lastRide > 7) h.chain = 0
   if (r) r.time += dt
@@ -180,43 +317,81 @@ export function sailing(g, dt, x, z) {
   const turn =
     (((wide ? 0.83 : 1) * (handy ? 1.05 : 1) * (t?.hullType === 'trader' ? 0.82 : 1)) / (1 + 0.044 * load)) *
     (h.gear.helm ? 2.39 : 1.96) *
+    (1 + 0.18 * hands(s, 'pilot')) *
+    (orderOn(g, 'pilot') ? 1.25 : 1) *
     (reef ? 1.22 : press ? 0.81 : 1)
   g.rudder = ((g.rudder || 0) - x * turn) * Math.exp(-dt * (h.gear.helm ? 19 : 12)) + x * turn
   s.heading += g.rudder * dt
   const a = wrap(windAngle(s) - s.heading)
-  const wind = 0.98 + Math.cos(a) * (0.265 + 0.18 * weather) + 0.14 * Math.sin(a) ** 2
+  // With the prevailing breeze alone the force is 1 and this is the old rule.
+  // A gust front adds drive with the wind abaft the beam and takes it away
+  // from a ship heading into it. The lee of a squall has little to give.
+  const wind =
+    0.72 +
+    0.26 * Math.min(force, 1) +
+    Math.cos(a) * (0.265 * force ** 0.8 + 0.18 * rain) +
+    0.14 * Math.sin(a) ** 2 * Math.min(force, 1.5)
   const shortHanded =
     h.trade?.approach?.racing && h.trade.approach.risk === 1 && h.trade.approach.elapsed < 22
   const pace =
     (((shortHanded ? 0.84 : 1) *
       (10 + s.upgrade * 1.5) *
+      (1 + 0.09 * hands(s, 'topman')) *
+      (orderOn(g, 'topman') ? 1.1 : 1) *
+      (orderOn(g, 'gunner') ? 0.94 : 1) *
       (handy ? 0.91 : 1) *
-      (t?.deck === 'tow' ? 0.92 : 1)) /
+      (t?.deck === 'tow' ? 0.92 : 1) *
+      (t?.furniture === 'gun' ? 0.94 : 1)) /
       (1 + 0.045 * load)) *
     wind *
     (reef ? 0.62 : press ? 1.31 : 1) *
+    // A ship laid over loses way, and so does one with her sheet flying.
+    (1 - 0.4 * (g.lean || 0)) *
+    (g.eased ? 0.5 : 1) *
     (h.hull < 30 ? 0.72 : 1)
-  const v = (z < 0 ? z * 4 : z * pace * (s.waters?.snared > 0 ? 0.46 : 1)) + (g.boost ? (reef ? 4 : 9) : 0)
+  const v =
+    (z < 0 ? z * 4 : z * pace * (s.waters?.snared > 0 ? 0.46 : 1)) +
+    (g.boost && !g.eased ? (reef ? 4 : 9) : 0)
   g.speed += (v - g.speed) * (1 - Math.exp((-dt * (z > 0 ? 2.6 : handy ? 7.2 : 4.25)) / (1 + 0.14 * load)))
   const drift =
-    (wide ? 2.1 : 1) * clamp(g.speed / 10, 0, 1) * Math.sin(a) * (0.38 + weather * 0.87) * (reef ? 0.3 : 1)
+    (wide ? 2.1 : 1) *
+    clamp(g.speed / 10, 0, 1) *
+    Math.sin(a) *
+    (0.38 * Math.min(force, 1.6) + rain * 0.87 + front * 0.4) *
+    (reef ? 0.3 : g.eased ? 0.45 : 1) *
+    (orderOn(g, 'pilot') ? 0.5 : 1)
+  heeling(g, dt, a, rain, front, reef, press, ease)
+  if (g.over) return false
+  squallWatch(g, dt, a, rain, front, reef, press)
   s.x += (Math.sin(s.heading) * g.speed + Math.cos(s.heading) * drift) * dt
   s.z += (-Math.cos(s.heading) * g.speed + Math.sin(s.heading) * drift) * dt
-  g.heel = clamp(drift * 0.13 - g.rudder * 0.048, -0.24, 0.24)
-  h.food = clamp(h.food + dt * (reef && h.gear.net && g.speed > 2 ? 2.7 : -1.14 * usage), 0, 100)
+  g.heel = clamp(drift * 0.13 - g.rudder * 0.048, -0.24, 0.24) + (g.leanSide || 0) * g.lean * 0.62
+  h.food = clamp(
+    h.food + dt * (reef && h.gear.net && g.speed > 2 ? 2.7 : -1.14 * usage * (orderOn(g, 'cook') ? 0.5 : 1)),
+    0,
+    100,
+  )
   h.water = clamp(
-    h.water + dt * (reef && weather > 0.24 ? 6.6 * weather : (press ? -3.15 : reef ? -1.14 : -1.68) * usage),
+    h.water +
+      dt *
+        (reef && rain > 0.24
+          ? 6.6 * rain
+          : (press ? -3.15 : reef ? -1.14 : -1.68) * usage * (orderOn(g, 'purser') ? 0.5 : 1)),
     0,
     capacity(h),
   )
+  // The carpenter's party can stop leaks while the ship is not being driven.
+  if (orderOn(g, 'carpenter') && !press && h.hull < 80) h.hull = Math.min(80, h.hull + dt * (reef ? 1.3 : 1))
   h.hull = Math.max(
     0,
     h.hull -
       dt *
         (t?.hullType === 'coaster' ? 1.45 : 1) *
         (r ? 1 : 0.19) *
-        weather *
-        (reef ? 0 : press ? 6.7 : 1.7) *
+        // Rain squalls strain any ship carrying sail. A pressed ship is also
+        // strained by the dry front ahead of the rain.
+        (reef ? 0 : press ? 6.7 * Math.max(rain, 0.4 * front) : 1.7 * rain) *
+        (g.eased ? 0.35 : 1) *
         (h.gear.ribs ? 0.5 : 1),
   )
   for (const key of ['water', 'food', 'hull']) {
@@ -265,7 +440,11 @@ export function sailing(g, dt, x, z) {
       return false
     }
     if (h[key] < 18 && !h.warning) {
-      g.notice('Low ' + key + ' · reef sail or find land')
+      say(
+        g,
+        { food: 'cook', water: 'purser', hull: 'carpenter' }[key],
+        'Low ' + key + ' · reef sail or find land',
+      )
       h.warning = 6
     }
   }

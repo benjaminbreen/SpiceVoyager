@@ -250,6 +250,7 @@ function make(view, scene, s) {
   const objects = propArt(root),
     details = detailArt(root, w.i)
   const vessels = seaTraffic(s).map((b) => makeShip(root, b))
+  const revision = w.appearance
   const guardGroup = group(root)
   let guard
   const survivors = new Map()
@@ -400,6 +401,7 @@ function make(view, scene, s) {
   }
   return {
     w,
+    revision,
     root,
     identify: details.identify,
     update,
@@ -429,7 +431,7 @@ export function lifeArt(view, scene, g, s, t, wide, light, storm, hidden = false
   }
   // Use the saved state for ownership and the interpolated pose only for drawing.
   const w = register(g.s)
-  if (!art || art.w !== w || art.root.parent !== scene) {
+  if (!art || art.w !== w || art.revision !== w.appearance || art.root.parent !== scene) {
     art?.dispose()
     view.dynamics = art = make(view, scene, g.s)
   }

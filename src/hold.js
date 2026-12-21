@@ -1,6 +1,9 @@
 // The cargo, the load marks on the hull and the handling model use these same spaces.
 export const capacityOf = (t) =>
-  (t.lifetime ? 4 : 3) + (t.hullType === 'trader' ? 1 : 0) - (t.deck === 'jars' ? 1 : 0)
+  (t.lifetime ? 4 : 3) +
+  (t.hullType === 'trader' ? 1 : 0) -
+  (t.deck === 'jars' ? 1 : 0) -
+  Number(t.furniture === 'cabinet')
 export const occupied = (s) =>
   s.ship.trade.lots.length + Number(!!s.quay?.lot) + Number(!!s.ship.trade.passenger)
 export const fullHold = (s) => occupied(s) >= capacityOf(s.ship.trade)
@@ -23,8 +26,13 @@ export const outfits = {
     chest: ['Raised chest', 42, 'Keep the first private bale dry'],
     tow: ['Tow a boat', 58, 'Lighter one lot free. Lose 8% speed'],
   },
+  furniture: {
+    open: ['Free rail', 0, 'Room to work the sheets'],
+    gun: ['Second swivel', 56, 'Reload 22% faster. 6% less speed under sail'],
+    cabinet: ['Specimen cabinet', 41, 'Fragrant tested benzoin earns 9 extra in Goa. Uses one freight space'],
+  },
   hullType: {
-    standard: ['Trading boat', 0, 'Standard draught'],
+    standard: ['Small trading boat', 0, 'Standard draught'],
     coaster: ['Shoal coaster', 276, 'Draw a foot less. Take more storm damage'],
     trader: ['Deep trader', 335, 'One extra lot. Draw a foot more and turn slower'],
   },

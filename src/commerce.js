@@ -57,18 +57,18 @@ export function loadFreight(s, to) {
   return true
 }
 const marketKey = (k, i) => i + '-' + k
-export function supply(s, k, i) {
+export function supply(s, k, i, at = s.ship.day) {
   const sales = s.ship.trade.sales?.[marketKey(k, i)] || []
-  return sales.filter((d) => d > s.ship.day).length
+  return sales.filter((d) => d > at).length
 }
-export function deliver(s, k, i, n = 1) {
+export function deliver(s, k, i, n = 1, date = s.ship.day) {
   const t = s.ship.trade,
     id = marketKey(k, i),
     sales = (t.sales ??= {})
-  const queue = (sales[id] = (sales[id] || []).filter((d) => d > s.ship.day))
+  const queue = (sales[id] = (sales[id] || []).filter((d) => d > date))
   // The house resells one lot at a time.
   const interval = 14 + ((k * 7 + i * 5) % 17)
-  for (let j = 0; j < n; j++) queue.push((queue.at(-1) ?? s.ship.day) + interval)
+  for (let j = 0; j < n; j++) queue.push((queue.at(-1) ?? date) + interval)
 }
 export function priceAt(s, k, to, cost, number = 0) {
   if (homeOf(k) === to) return 0
@@ -86,7 +86,7 @@ export function priceAt(s, k, to, cost, number = 0) {
   const value = k === 19 && to === 9 ? 1.32 + roll * 0.027 : local ? 1.6 + roll * 0.036 : 1.03 + roll * 0.053
   const depth = local ? 2 : 1
   const discount = n >= depth ? (n === 1 ? 0.79 : 0.62) : n === 1 ? 0.81 : 1
-  const skill = (s.id === 2 ? 1.055 : 1) * (s.kit.coat === 'broker' ? 1.06 : 1)
+  const skill = (s.id === 2 ? 1.055 : 1) * (s.kit?.coat === 'broker' ? 1.06 : 1)
   return Math.round(cost * value * discount * skill)
 }
 export function advanceStores(s) {
@@ -149,7 +149,10 @@ export function quoteRow(s, l, to, n, old) {
   if (old?.offers?.[l.key] != null)
     return Math.round(old.offers[l.key] * [1, 0.77, 0.57, 0.45][Math.min(3, n)])
   const resin = l.resin
-  const aroma = to === 1 && resin?.rub && resin.fragrant ? (resin.witness ? 24 : 12) : 0
+  const aroma =
+    to === 1 && resin?.rub && resin.fragrant
+      ? (resin.witness ? 24 : 12) + (s.ship.trade.furniture === 'cabinet' ? 9 : 0)
+      : 0
   return Math.max(
     1,
     priceAt(s, l.key, to, l.baseCost ?? l.cost, n) + aroma + (l.sample && to === 9 ? 6 : 0) - (l.wet ? 9 : 0),

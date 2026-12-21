@@ -1,0 +1,333 @@
+/* Orders to the crew: keys 1 and 2 under sail. Shared by every interface. */
+.orderStrip {
+  position: absolute;
+  right: 1.77em;
+  bottom: 4.4em;
+  display: grid;
+  gap: 0.4em;
+  justify-items: end;
+  pointer-events: auto;
+}
+.orderStrip button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 12.2em;
+  padding: 0.42em 0.9em 0.5em 0.5em;
+  border: 1px solid color-mix(in srgb, var(--gold) 65%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
+  color: var(--light);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 2px 11px #00152726;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    opacity 0.25s;
+}
+.orderStrip kbd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 3px;
+  background: var(--action);
+  color: var(--ink);
+  font:
+    700 0.8em/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+.orderStrip span {
+  display: grid;
+  gap: 0.22em;
+  min-width: 0;
+}
+.orderStrip strong {
+  font: 600 1em/1 var(--type);
+  white-space: nowrap;
+}
+.orderStrip small {
+  font-size: 0.7em;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  opacity: 0.78;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* The bar drains while the order runs and fills again while the hand rests. */
+.orderStrip i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--action);
+  transform-origin: left;
+  transform: scaleX(var(--share, 1));
+  opacity: 0;
+}
+.orderStrip [data-s='on'] {
+  background: color-mix(in srgb, var(--action) 92%, transparent);
+  color: var(--ink);
+}
+.orderStrip [data-s='on'] kbd {
+  background: var(--ink);
+  color: var(--action);
+}
+.orderStrip [data-s='on'] i {
+  background: var(--ink);
+  opacity: 0.85;
+}
+.orderStrip [data-s='rest'] {
+  opacity: 0.74;
+  cursor: default;
+}
+.orderStrip [data-s='rest'] kbd {
+  background: color-mix(in srgb, var(--light) 30%, transparent);
+  color: var(--light);
+}
+.orderStrip [data-s='rest'] i {
+  opacity: 0.7;
+}
+.orderStrip button:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .orderStrip [data-s='ready']:hover {
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+  }
+}
+
+/* Windrose and Helm share paper, ink and type. */
+body[data-layout='windrose'] .orderStrip {
+  right: var(--edge);
+  bottom: calc(var(--bottom) + 4.2em);
+  gap: 0.35em;
+}
+body[data-hud='helm'] .orderStrip {
+  bottom: calc(var(--bottom) + 5.1em);
+}
+body[data-layout='windrose'] .orderStrip button {
+  border: 0;
+  border-radius: 0;
+  background: var(--ws);
+  color: var(--deep);
+  box-shadow: none;
+  padding: 0.5em 1em 0.56em 0.55em;
+}
+body[data-layout='windrose'] .orderStrip kbd {
+  background: var(--deep);
+  color: var(--ws);
+  border-radius: 2px;
+  font-family: var(--ui);
+}
+body[data-layout='windrose'] .orderStrip strong {
+  font: 560 1em/1 var(--type);
+}
+body[data-layout='windrose'] .orderStrip small {
+  font: 650 0.62em/1 var(--ui);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--fade);
+  opacity: 1;
+}
+body[data-layout='windrose'] .orderStrip i {
+  background: var(--good, var(--deep));
+  opacity: 0;
+}
+body[data-layout='windrose'] .orderStrip [data-s='on'] {
+  background: var(--good, var(--deep));
+  color: var(--ws);
+}
+body[data-layout='windrose'][data-tone='light'] .orderStrip [data-s='on'] {
+  color: #fff;
+}
+body[data-layout='windrose'] .orderStrip [data-s='on'] small {
+  color: inherit;
+  opacity: 0.9;
+}
+body[data-layout='windrose'] .orderStrip [data-s='on'] kbd {
+  background: var(--ws);
+  color: var(--good, var(--deep));
+}
+body[data-layout='windrose'] .orderStrip [data-s='on'] i {
+  background: currentColor;
+  opacity: 0.85;
+}
+body[data-layout='windrose'] .orderStrip [data-s='rest'] kbd {
+  background: var(--rule);
+  color: var(--deep);
+}
+body[data-layout='windrose'] .orderStrip [data-s='rest'] i {
+  opacity: 0.8;
+}
+@media (hover: hover) {
+  body[data-layout='windrose'] .orderStrip [data-s='ready']:hover {
+    background: color-mix(in srgb, var(--ws) 86%, var(--deep));
+  }
+}
+
+/* On a phone the pads hold the lower right, so the strip sits above them. */
+@media (pointer: coarse) {
+  body .orderStrip,
+  body[data-layout='windrose'] .orderStrip,
+  body[data-hud='helm'] .orderStrip {
+    right: max(env(safe-area-inset-right), 1em);
+    bottom: calc(max(1.2em, env(safe-area-inset-bottom)) + 12.9em);
+  }
+  body .orderStrip button {
+    min-width: 0;
+    min-height: 44px;
+    padding-left: 0.8em;
+    font-size: 0.86em;
+  }
+  .orderStrip kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orderStrip button {
+    transition: none;
+  }
+}
+
+/* Heel gauge: shown while a gust is laying the ship over or the sheet is eased. */
+.heelMeter {
+  position: absolute;
+  left: 50%;
+  bottom: 9.6em;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.5em 0.9em;
+  border: 1px solid color-mix(in srgb, var(--gold) 65%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
+  color: var(--light);
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 2px 11px #00152726;
+}
+.heelMeter[hidden] {
+  display: none;
+}
+.heelMeter span {
+  font:
+    700 0.68em/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.heelMeter i {
+  position: relative;
+  width: 9em;
+  height: 0.56em;
+  border-radius: 1em;
+  background: color-mix(in srgb, var(--light) 18%, transparent);
+  overflow: hidden;
+}
+/* The mark past which she keeps going over. */
+.heelMeter i::after {
+  content: '';
+  position: absolute;
+  left: 60%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--light) 55%, transparent);
+}
+.heelMeter b {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transform: scaleX(var(--lean, 0));
+  background: #e9b44c;
+}
+.heelMeter em {
+  font: 600 0.82em/1 var(--type);
+  font-style: normal;
+}
+.heelMeter kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.55em;
+  padding: 0 0.4em;
+  margin: 0 0.1em;
+  border-radius: 3px;
+  background: var(--action);
+  color: var(--ink);
+  font:
+    700 0.8em/1 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  vertical-align: 0.08em;
+}
+.heelMeter[data-s='danger'],
+.heelMeter[data-s='over'] {
+  border-color: #ef6744;
+  animation: heelAlarm 0.42s ease-in-out infinite alternate;
+}
+.heelMeter[data-s='danger'] b,
+.heelMeter[data-s='over'] b {
+  background: #ef6744;
+}
+.heelMeter[data-s='eased'] b {
+  background: #7ce1d0;
+}
+@keyframes heelAlarm {
+  to {
+    box-shadow:
+      0 0 0 3px #ef674455,
+      0 2px 11px #00152726;
+  }
+}
+body[data-layout='windrose'] .heelMeter {
+  bottom: calc(var(--bottom) + 9.4em);
+  border: var(--edge, 1px solid var(--rule));
+  border-radius: 2px;
+  background: var(--ws);
+  color: var(--deep);
+  box-shadow: none;
+}
+body[data-layout='windrose'] .heelMeter i {
+  background: color-mix(in srgb, var(--deep) 16%, transparent);
+}
+body[data-layout='windrose'] .heelMeter i::after {
+  background: color-mix(in srgb, var(--deep) 55%, transparent);
+}
+body[data-layout='windrose'] .heelMeter kbd {
+  background: var(--deep);
+  color: var(--ws);
+}
+body[data-layout='windrose'] .heelMeter[data-s='danger'],
+body[data-layout='windrose'] .heelMeter[data-s='over'] {
+  border-color: var(--wax, #ef6744);
+}
+@media (pointer: coarse) {
+  .heelMeter,
+  body[data-layout='windrose'] .heelMeter {
+    bottom: auto;
+    top: 44%;
+  }
+  .heelMeter i {
+    width: 6em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .heelMeter {
+    animation: none !important;
+  }
+}

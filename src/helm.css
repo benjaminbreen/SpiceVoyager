@@ -1,0 +1,1776 @@
+/* Helm is the fourth interface. It keeps every Windrose rule, because the body
+   still carries data-layout='windrose', and replaces the sea instruments and
+   the feedback layer. Options: data-gauge (dials | bars), data-face
+   (almanac | rutter | signal), data-fx (lively | calm). */
+@font-face {
+  font-family: HelmSerif;
+  src: url(/art/eb-garamond-600.woff2) format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+/* One width of a variable font, pinned, so the font shorthand cannot reset it. */
+@font-face {
+  font-family: HelmSans;
+  src: url(/art/archivo-latin-standard-normal.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 80%;
+  font-display: swap;
+}
+@font-face {
+  font-family: HelmGrot;
+  src: url(/art/bricolage-grotesque-latin-wdth-normal.woff2) format('woff2');
+  font-weight: 200 800;
+  font-stretch: 80%;
+  font-display: swap;
+}
+@font-face {
+  font-family: HelmGrotText;
+  src: url(/art/bricolage-grotesque-latin-wdth-normal.woff2) format('woff2');
+  font-weight: 200 800;
+  font-stretch: 88%;
+  font-display: swap;
+}
+
+.helmHUD,
+.hxOptions {
+  display: none;
+}
+.chooseLayout {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .chooseLayout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+body[data-hud='helm'] {
+  --good: #7fe3b6;
+  --warn: #f3c56e;
+  --pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --caps: 0.164em;
+  --title-wt: 500;
+  --title-track: -0.055em;
+  --num: 1;
+  --call: italic 500 1em var(--cursive);
+  --call-track: 0;
+  --call-case: none;
+  --water1: #19b9e6;
+  --water2: #86ecff;
+  --food1: #f39a1f;
+  --food2: #ffd65c;
+  --hull1: #1fc67b;
+  --hull2: #9df6ba;
+}
+body[data-hud='helm'][data-tone='light'] {
+  --good: #17784f;
+  --warn: #96650c;
+  --water1: #0a86b8;
+  --water2: #2fbfe8;
+  --food1: #d06f04;
+  --food2: #f3ae22;
+  --hull1: #0c8f58;
+  --hull2: #3fcb85;
+}
+body[data-hud='helm'][data-face='rutter'] {
+  --title: HelmSerif, Georgia, serif;
+  --ui: HelmSans, Archivo, sans-serif;
+  --caps: 0.1em;
+  --title-wt: 600;
+  --title-track: -0.022em;
+  --num: 1.06;
+}
+body[data-hud='helm'][data-face='signal'] {
+  --title: HelmGrot, Archivo, sans-serif;
+  --ui: HelmGrotText, Archivo, sans-serif;
+  --caps: 0.075em;
+  --title-wt: 700;
+  --title-track: -0.028em;
+  --num: 0.9;
+  --call: 800 0.78em var(--title);
+  --call-track: -0.02em;
+  --call-case: uppercase;
+}
+/* Long reading text keeps Newsreader. Only the instruments switch. */
+body[data-hud='helm'][data-face='signal'] :is(#hud, .hxDemo) {
+  --type: HelmGrotText, Archivo, sans-serif;
+}
+body[data-hud='helm']:is([data-face='rutter'], [data-face='signal']) {
+  & :is(h1, h2, h3),
+  & .landName strong {
+    letter-spacing: var(--title-track);
+  }
+  & .landName strong,
+  & :is(h1, h2, h3) {
+    font-weight: var(--title-wt);
+  }
+  & .openRose {
+    letter-spacing: 0.16em;
+  }
+}
+
+/* ── Stores gauges. Shared by the HUD and the settings preview. ─────────── */
+body[data-hud='helm'] {
+  & .hxShelf {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25em;
+    text-shadow: 0 0 8px var(--ws);
+    isolation: isolate;
+  }
+  & .hxStores {
+    display: flex;
+    gap: 0.75em;
+  }
+  & button.hxGauge {
+    --c1: var(--deep);
+    --c2: var(--deep);
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.2em;
+    width: 3em;
+    padding: 0;
+    font: inherit;
+    font-size: 1em;
+    color: var(--deep);
+    text-shadow: inherit;
+    transition: color 0.3s;
+  }
+  & .hxGauge[data-k='water'] {
+    --c1: var(--water1);
+    --c2: var(--water2);
+  }
+  & .hxGauge[data-k='food'] {
+    --c1: var(--food1);
+    --c2: var(--food2);
+  }
+  & .hxGauge[data-k='hull'] {
+    --c1: var(--hull1);
+    --c2: var(--hull2);
+  }
+  & .hxGauge:active {
+    transform: none;
+  }
+  & svg.hxRing {
+    width: 3em;
+    height: 3em;
+    display: block;
+    overflow: visible;
+  }
+  & .hxRing circle {
+    fill: none;
+    stroke-width: 4;
+    transform: rotate(-90deg);
+    transform-origin: 24px 24px;
+  }
+  & .hxRing .hxBack {
+    fill: color-mix(in srgb, var(--ws) 72%, transparent);
+    stroke: none;
+  }
+  & .hxRing .hxTrack {
+    stroke: var(--rule);
+  }
+  & .hxRing .hxLevel {
+    stroke: currentColor;
+    transition: stroke-dasharray 0.7s var(--twist);
+  }
+  & .hxRing .hxGhost {
+    stroke: var(--wax);
+    opacity: 0;
+  }
+  & .hxRing .hxTicks {
+    stroke: var(--ws);
+    stroke-width: 5;
+    stroke-dasharray: 1.4 8.6;
+    stroke-dashoffset: 0.7;
+  }
+  & svg.hxGlyph {
+    position: absolute;
+    top: 0.8125em;
+    left: 0.8125em;
+    width: 1.375em;
+    height: 1.375em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .hxBar,
+  & .hxDelta {
+    display: none;
+  }
+  & .hxGauge b {
+    display: flex;
+    align-items: baseline;
+    font: 640 0.8em/1 var(--ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  & .hxGauge b small {
+    display: none;
+    font: inherit;
+    font-size: 0.82em;
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    margin-right: 0.35em;
+  }
+  & .hxGauge b span {
+    display: inline-block;
+  }
+  & .hxGauge[data-level='low'] {
+    color: var(--warn);
+  }
+  & .hxGauge[data-level='crit'] {
+    color: var(--wax);
+  }
+  & .hxGauge[data-level='crit'] b small {
+    display: inline;
+  }
+  & .hxGauge[data-level='crit'] svg.hxRing {
+    animation: hxAlarm 1s ease-in-out infinite;
+  }
+  & .hxGauge[data-flow='up'] b span {
+    color: var(--good);
+  }
+  & .hxGauge[data-flow='up'] b::after,
+  & .hxGauge[data-flow='down'] b::after {
+    content: '';
+    width: 0;
+    height: 0;
+    margin-left: 0.3em;
+    border-inline: 0.3em solid transparent;
+    border-bottom: 0.42em solid var(--good);
+    animation: hxBob 0.7s ease-in-out infinite alternate;
+  }
+  & .hxGauge[data-flow='down'] b::after {
+    border-bottom: 0;
+    border-top: 0.42em solid var(--wax);
+  }
+  & .hxGauge.hit {
+    animation: hxKnock 0.42s var(--twist);
+  }
+  & .hxGauge.gain svg.hxRing {
+    animation: hxSwellUp 0.6s var(--pop);
+  }
+  & .hxGauge.gain b span,
+  & .hxGauge.hit b span {
+    animation: hxKick 0.5s var(--pop);
+  }
+  & .hxGauge::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 0.5em);
+    left: 0;
+    white-space: nowrap;
+    background: var(--ws);
+    color: var(--deep);
+    padding: 0.45em 0.7em;
+    font: 520 0.74em/1.2 var(--ui);
+    text-shadow: none;
+    opacity: 0;
+    translate: 0 -4px;
+    pointer-events: none;
+    transition:
+      opacity 0.18s,
+      translate 0.18s;
+    z-index: 3;
+  }
+  & .hxGauge:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    translate: 0;
+  }
+  & .hxRule {
+    width: 1px;
+    align-self: stretch;
+    min-height: 3em;
+    background: var(--rule);
+  }
+}
+
+/* Bars: one row per store. The fill carries the colour, the motion and the state. */
+body[data-hud='helm'][data-gauge='bars'] {
+  & .hxStores {
+    display: grid;
+    gap: 0.5em;
+    padding-top: 0.12em;
+  }
+  & button.hxGauge {
+    grid-template-columns: 1.3em 9.6em 1.9em;
+    align-items: center;
+    justify-items: start;
+    justify-content: start;
+    gap: 0.62em;
+    width: auto;
+  }
+  & svg.hxRing {
+    display: none;
+  }
+  & svg.hxGlyph {
+    position: static;
+    width: 1.3em;
+    height: 1.3em;
+    stroke-width: 1.85;
+    color: var(--c2);
+    filter: drop-shadow(0 0 2px var(--ws));
+  }
+  &[data-tone='light'] svg.hxGlyph {
+    color: var(--c1);
+  }
+  & .hxBar {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 1em;
+    transform: skewX(-18deg);
+    background: color-mix(in srgb, var(--ws) 80%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--deep) 26%, transparent),
+      0 1px 5px color-mix(in srgb, var(--ws) 60%, transparent);
+  }
+  & .hxBar > i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: block;
+  }
+  & .hxBar .hxGhost {
+    width: calc(var(--g, 0) * 1%);
+    background: var(--wax);
+  }
+  & .hxGauge.trail .hxBar .hxGhost {
+    transition: width 0.5s ease-in 0.42s;
+  }
+  & .hxBar .hxFill {
+    width: calc(var(--v, 0) * 1%);
+    min-width: 2px;
+    overflow: hidden;
+    background: linear-gradient(90deg, var(--c1), var(--c2));
+    box-shadow:
+      0 0 0.7em color-mix(in srgb, var(--c1) 62%, transparent),
+      inset 0 0.12em 0 #ffffff59,
+      inset 0 -0.16em 0 #0000002b;
+    transition: width 0.7s var(--twist);
+  }
+  /* Slow chevrons give the fill a current. They run faster while a store is moving. */
+  & .hxBar .hxFill > i {
+    position: absolute;
+    inset: 0 -3.2em 0 -3.2em;
+    background: repeating-linear-gradient(
+      115deg,
+      transparent 0 0.62em,
+      #ffffff40 0.62em 0.95em,
+      transparent 0.95em 1.6em
+    );
+    animation: hxFlow 2.6s linear infinite;
+  }
+  & .hxGauge[data-flow='up'] .hxFill > i {
+    animation-duration: 0.55s;
+  }
+  & .hxGauge[data-flow='down'] .hxFill > i {
+    animation-duration: 0.7s;
+    animation-direction: reverse;
+  }
+  & .hxBar .hxFill::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, #fff 55%, transparent);
+    translate: -110% 0;
+  }
+  & .hxGauge.gain .hxFill::before {
+    animation: hxSweep 0.75s var(--twist);
+  }
+  & .hxBar .hxFill::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 0.17em;
+    background: #fff;
+    opacity: 0.92;
+  }
+  & .hxBar .hxTicks {
+    inset: 0;
+    background: repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(25% - 1.5px),
+      color-mix(in srgb, var(--ws) 82%, transparent) calc(25% - 1.5px) 25%
+    );
+  }
+  /* Labels inside the bar, set upright again. They never move the layout. */
+  & .hxBar .hxDelta,
+  & .hxBar::after {
+    position: absolute;
+    inset: 0.14em 0.5em 0.14em auto;
+    display: grid;
+    align-items: center;
+    padding-inline: 0.42em;
+    transform: skewX(18deg);
+    font: 750 0.62em/1 var(--ui);
+    font-style: normal;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-shadow: none;
+    opacity: 0;
+  }
+  & .hxBar::after {
+    content: 'Low';
+    color: var(--wax);
+    padding-inline: 0;
+  }
+  & .hxGauge[data-level='crit'] .hxBar::after {
+    opacity: 1;
+  }
+  & .hxBar .hxDelta {
+    background: var(--wax);
+    color: var(--ws);
+    font-variant-numeric: tabular-nums;
+  }
+  & .hxBar .hxDelta.up {
+    background: var(--good);
+  }
+  & .hxGauge.delta .hxDelta {
+    animation: hxDelta 1.5s var(--twist) both;
+  }
+  & .hxGauge.delta .hxBar::after {
+    opacity: 0;
+  }
+  & .hxGauge b {
+    font-size: 0.9em;
+    color: var(--deep);
+  }
+  & .hxGauge b small {
+    display: none !important;
+  }
+  & .hxGauge[data-level='low'] b {
+    color: var(--warn);
+  }
+  & .hxGauge[data-level='crit'] {
+    --c1: var(--wax);
+    --c2: color-mix(in srgb, var(--wax) 55%, #fff);
+  }
+  & .hxGauge[data-level='crit'] b {
+    color: var(--wax);
+  }
+  & .hxGauge[data-level='crit'] .hxBar {
+    background: color-mix(in srgb, var(--wax) 26%, var(--ws));
+    animation: hxBarAlarm 0.9s ease-in-out infinite;
+  }
+  & .hxGauge.gain .hxBar {
+    animation: hxBarPop 0.5s var(--pop);
+  }
+  & .hxGauge::after {
+    left: 1.9em;
+  }
+  & .hxRule {
+    min-height: 4.2em;
+  }
+  & .hxWay {
+    padding-top: 0.35em;
+  }
+}
+
+/* ── Sea instruments in the HUD ─────────────────────────────────────────── */
+body[data-hud='helm'] {
+  & .helmHUD {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  & .helmHUD [hidden] {
+    display: none !important;
+  }
+  & .helmHUD kbd {
+    display: inline-block;
+    font: 675 0.7em/1 var(--ui);
+    padding: 0.42em 0.6em;
+    background: var(--deep);
+    color: var(--ws);
+    text-shadow: none;
+  }
+  & .hxSea .hxShelf {
+    position: absolute;
+    left: var(--edge);
+    top: calc(var(--top) - 0.375em);
+  }
+  & .hxSea .hxShelf::before {
+    content: '';
+    position: absolute;
+    inset: -1.4em -2.6em -1.5em -3.2em;
+    background: radial-gradient(
+      ellipse at 42% 45%,
+      color-mix(in srgb, var(--ws) 58%, transparent),
+      transparent 70%
+    );
+    z-index: -1;
+  }
+  & .hxSea.in .hxShelf > * {
+    animation: hxRollIn 0.42s var(--twist) backwards;
+  }
+  & .hxSea.in .hxShelf > :nth-child(2) {
+    animation-delay: 0.07s;
+  }
+  & .hxSea.in .hxShelf > :nth-child(3) {
+    animation-delay: 0.13s;
+  }
+  & .hxWay {
+    display: grid;
+    gap: 0.44em;
+    justify-items: start;
+    padding-top: 1px;
+  }
+  & .hxKnots {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+    height: 1.94em;
+  }
+  & .hxKnots strong {
+    display: inline-block;
+    font: var(--title-wt) calc(2.5em * var(--num)) / 0.8 var(--title);
+    letter-spacing: var(--title-track);
+    font-variant-numeric: lining-nums tabular-nums;
+    transform-origin: 0 100%;
+  }
+  & .hxKnots strong.kick {
+    animation: hxKick 0.5s var(--pop);
+  }
+  & .hxKnots small {
+    font: 650 0.68em var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+  }
+  & .hxLift {
+    font: 650 0.72em var(--ui);
+    color: var(--good);
+    margin-left: 0.2em;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  & .hxLift.on {
+    opacity: 1;
+  }
+  & button.hxTrim {
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    padding: 0;
+    font: 620 0.74em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    text-shadow: inherit;
+    color: var(--deep);
+  }
+  & .hxTrim:hover span {
+    color: var(--wax);
+  }
+  & .hxTrim kbd {
+    font-size: 0.95em;
+    letter-spacing: 0;
+  }
+  & .hxTrim span {
+    display: inline-block;
+    min-width: 5.2em;
+    text-align: left;
+  }
+  & .hxTrim span.roll {
+    animation: hxRollIn 0.3s var(--twist);
+  }
+  & .hxReefs {
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    height: 11px;
+  }
+  & .hxReefs i {
+    width: 4px;
+    background: var(--rule);
+    transition:
+      background-color 0.25s,
+      height 0.25s var(--twist);
+  }
+  & .hxReefs i:nth-child(1) {
+    height: 5px;
+  }
+  & .hxReefs i:nth-child(2) {
+    height: 8px;
+  }
+  & .hxReefs i:nth-child(3) {
+    height: 11px;
+  }
+  & .hxReefs i.on {
+    background: currentColor;
+  }
+  & .hxRun {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    font: 640 0.78em/1 var(--ui);
+    font-variant-numeric: tabular-nums;
+  }
+  & .hxRun b {
+    font: var(--title-wt) 1.5em/1 var(--title);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  & .hxRun small {
+    font: inherit;
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+  }
+  & .hxRun span {
+    color: var(--copper);
+  }
+  & .hxRun.late b {
+    color: var(--wax);
+    animation: hxThrob 0.4s ease-in-out infinite alternate;
+  }
+
+  /* Crest meter: where the eyes are, with its key on it. */
+  & button.hxSwell {
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--bottom) + 2px);
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    padding: 0.44em 0.82em 0.44em 0.56em;
+    font: inherit;
+    font-size: 1em;
+    color: var(--deep);
+    background: color-mix(in srgb, var(--ws) 88%, transparent);
+    transition: background-color 0.2s;
+  }
+  & .hxSwell:hover {
+    background: color-mix(in srgb, var(--ws) 96%, transparent);
+    color: var(--deep);
+  }
+  & .hxSwell:active {
+    transform: none;
+  }
+  & .hxSwell kbd {
+    position: relative;
+    overflow: hidden;
+    padding: 0.5em 0.7em;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  & .hxSwell kbd::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ws);
+    opacity: 0.72;
+    transform-origin: 100% 50%;
+    transform: scaleX(var(--cool, 0));
+  }
+  & .hxSwell svg {
+    width: 10.75em;
+    height: 1.33em;
+    display: block;
+    overflow: visible;
+  }
+  & .hxSwell .sea {
+    fill: none;
+    stroke: var(--rule);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  & .hxSwell .zone {
+    fill: none;
+    stroke: var(--good);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 14.6 100;
+    stroke-dashoffset: -85.4;
+    transition: stroke-width 0.15s;
+  }
+  & .hxSwell .pin {
+    fill: var(--deep);
+    stroke: var(--ws);
+    stroke-width: 1.5;
+  }
+  & .hxSwell .wake {
+    fill: none;
+    stroke: var(--deep);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity: 0.5;
+  }
+  & .hxSwell strong {
+    font: 660 0.8em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    min-width: 3.6em;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  & .hxChain {
+    font: var(--title-wt) 1.25em/1 var(--title);
+    color: var(--good);
+    min-width: 1.4em;
+    font-variant-numeric: lining-nums;
+    opacity: 0;
+    transform-origin: 50% 60%;
+  }
+  & .hxChain.on {
+    opacity: 1;
+  }
+  & .hxChain.tick {
+    animation: hxKick 0.45s var(--pop);
+  }
+  & .hxChain.drop {
+    animation: hxDropOut 0.5s ease-in forwards;
+  }
+  & .hxSwell[data-s='now'] {
+    background: color-mix(in srgb, var(--ws) 96%, transparent);
+  }
+  & .hxSwell[data-s='now'] .zone {
+    stroke-width: 8;
+    filter: drop-shadow(0 0 6px var(--good));
+  }
+  & .hxSwell[data-s='now'] strong {
+    color: var(--good);
+    animation: hxKick 0.3s var(--pop);
+  }
+  & .hxSwell[data-s='now'] kbd {
+    background: var(--good);
+    animation: hxThrob 0.34s ease-in-out infinite alternate;
+  }
+  & .hxSwell:is([data-s='cool'], [data-s='reef']) :is(.sea, .zone, .pin, .wake) {
+    opacity: 0.38;
+  }
+  & .hxSwell[data-s='slow'] .zone {
+    stroke: var(--fade);
+    opacity: 0.6;
+  }
+  & .hxSwell:is([data-s='cool'], [data-s='reef']) strong {
+    color: var(--fade);
+  }
+  & .hxSwell.nope {
+    animation: hxKnock 0.3s;
+  }
+
+  /* Wind vane: which way it blows across the deck and what that is worth. */
+  & .hxVane {
+    position: absolute;
+    right: var(--edge);
+    bottom: var(--bottom);
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    background: var(--ws);
+    color: var(--deep);
+    padding: 0.5em 1em 0.5em 0.6em;
+    transition:
+      background-color 0.3s,
+      color 0.3s;
+  }
+  & .hxDial {
+    position: relative;
+    width: 2.125em;
+    height: 2.125em;
+    border-radius: 50%;
+    border: 1px solid var(--rule);
+    display: grid;
+    place-items: center;
+  }
+  & .hxDial::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(var(--rule) 0 2deg, transparent 2deg 45deg);
+    mask: radial-gradient(circle, transparent 58%, #000 60%);
+  }
+  & .hxDial svg {
+    width: 1.25em;
+    height: 1.25em;
+  }
+  & .hxVane > div {
+    display: grid;
+    gap: 0.2em;
+  }
+  & .hxVane strong {
+    font: 560 1em/1 var(--type);
+    white-space: nowrap;
+  }
+  & .hxVane small {
+    font: 650 0.62em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+    white-space: nowrap;
+  }
+  /* The nearest squall: a line of text and a mark on the dial where it bears. */
+  & .hxVane em {
+    font: 650 0.62em/1 var(--ui);
+    font-style: normal;
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding-top: 0.42em;
+    margin-top: 0.1em;
+    border-top: 1px solid var(--rule);
+  }
+  & .hxVane em.warn {
+    color: var(--wax);
+  }
+  & .hxCloud {
+    position: absolute;
+    left: 0.6em;
+    top: 50%;
+    width: 2.125em;
+    height: 2.125em;
+    margin-top: -1.0625em;
+    pointer-events: none;
+  }
+  & .hxCloud::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -0.22em;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: -0.25em;
+    border-radius: 50%;
+    background: var(--deep);
+    box-shadow: 0 0 0 2px var(--ws);
+  }
+  & .hxVane.lee {
+    color: var(--fade);
+  }
+  & .hxVane.squall {
+    background: var(--wax);
+    color: var(--ws);
+  }
+  & .hxVane.squall em,
+  & .hxVane.ride em {
+    border-color: color-mix(in srgb, currentColor 45%, transparent);
+    color: inherit;
+  }
+  & .hxVane.ride small {
+    color: inherit;
+    opacity: 0.84;
+  }
+  & .hxVane.ride .hxDial {
+    border-color: currentColor;
+  }
+  & .hxRibbon b {
+    font: 700 0.66em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    margin-right: 0.8em;
+    opacity: 0.72;
+  }
+  & .hxVane.squall small {
+    color: inherit;
+    opacity: 0.84;
+  }
+  & .hxVane.squall .hxDial {
+    border-color: currentColor;
+  }
+  & .hxVane.squall .hxDial span {
+    display: grid;
+    animation: hxGusting 0.5s ease-in-out infinite alternate;
+  }
+  & .hxVane.ride {
+    background: var(--good);
+    color: var(--ws);
+  }
+  &[data-tone='light'] .hxVane.ride {
+    color: #fff;
+  }
+
+  /* ── Feedback ─────────────────────────────────────────────────────────── */
+  & .hxSplats,
+  & .hxNotices,
+  & .hxHurt {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  & .hxHurt {
+    background: radial-gradient(
+      ellipse at center,
+      transparent 52%,
+      color-mix(in srgb, var(--wax) 70%, transparent)
+    );
+    opacity: 0;
+  }
+  & .hxSplat {
+    position: absolute;
+    left: 50%;
+    top: 31%;
+    width: 0;
+    height: 0;
+    font-size: 16px;
+  }
+  & .hxSplat .seal {
+    position: absolute;
+    left: calc(var(--d) / -2);
+    top: calc(var(--d) / -2);
+    width: var(--d);
+    height: var(--d);
+    background: var(--wax);
+    animation:
+      hxSealIn 0.46s var(--pop) both,
+      hxSealOut 0.3s ease-in var(--life) forwards;
+  }
+  & .hxSplat .seal::after {
+    content: '';
+    position: absolute;
+    inset: 11%;
+    border-radius: 50%;
+    border: 1.5px solid var(--ws);
+    opacity: 0.55;
+  }
+  & .hxSplat .word {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    transform-origin: 0 0;
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    color: var(--ws);
+    white-space: nowrap;
+    text-shadow: none;
+    animation:
+      hxWordIn 0.4s var(--pop) 0.07s both,
+      hxWordOut 0.26s ease-in var(--life) forwards;
+  }
+  & .hxSplat strong {
+    font: var(--call);
+    font-size: calc(var(--d) * var(--fit, 0.2));
+    line-height: 0.9;
+    letter-spacing: var(--call-track);
+    text-transform: var(--call-case);
+    font-variant-numeric: lining-nums;
+  }
+  &[data-face='signal'] .hxSplat strong {
+    font-size: calc(var(--d) * var(--fit, 0.2) * 0.78);
+  }
+  & .hxSplat strong em {
+    font: var(--title-wt) 1.12em/0.9 var(--title);
+    font-style: normal;
+    margin-left: 0.08em;
+    display: inline-block;
+  }
+  & .hxSplat small {
+    font: 700 9.5px/1 var(--ui);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.86;
+  }
+  & .hxSplat .ray {
+    position: absolute;
+    left: -1.5px;
+    top: 0;
+    width: 3px;
+    height: calc(var(--d) * 0.13);
+    background: var(--deep);
+    rotate: var(--a);
+    transform-origin: 50% 0;
+    animation: hxRayOut 0.6s var(--twist) 0.08s both;
+  }
+  & .hxSplat.quiet .seal {
+    background: var(--ws);
+  }
+  & .hxSplat.quiet .seal::after {
+    border-color: var(--rule);
+  }
+  & .hxSplat.quiet .word {
+    color: var(--deep);
+  }
+  & .hxChip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.42em 0.7em;
+    background: var(--ws);
+    color: var(--copper);
+    font: 680 0.86em/1 var(--ui);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-shadow: none;
+    will-change: transform;
+  }
+  & .hxChip svg {
+    width: 1.7em;
+    height: 1.4em;
+  }
+  & .hxChip.big {
+    font-size: 1.1em;
+  }
+  & .hxChip.loss {
+    background: var(--wax);
+    color: var(--ws);
+    padding: 0.3em 0.5em;
+    font-size: 0.76em;
+  }
+  & .hxChip.up {
+    background: var(--good);
+    color: var(--ws);
+    padding: 0.3em 0.5em;
+    font-size: 0.76em;
+  }
+  & .landName .coinMark.bump {
+    animation: hxCoinBump 0.6s var(--pop);
+  }
+  & .landName .coinMark.dip {
+    animation: hxKnock 0.4s var(--twist);
+  }
+  & .landName small.roll {
+    animation: hxRollIn 0.4s var(--twist);
+  }
+  & .landName strong.ink {
+    animation: hxInkIn 0.9s var(--twist) backwards;
+  }
+  /* Notices queue under the bearing rail. Each shows how long it has left. */
+  & .hxNotices {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.4em;
+    padding-top: calc(var(--top) + 5.4em);
+  }
+  & .hxRibbon {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.7em;
+    max-width: min(72vw, 40em);
+    background: color-mix(in srgb, var(--ws) 94%, transparent);
+    color: var(--deep);
+    padding: 0.62em 1.05em 0.66em 0.9em;
+    font: 550 0.88em/1.2 var(--ui);
+    text-shadow: none;
+    overflow: hidden;
+    animation: hxRibbonIn 0.34s var(--twist) both;
+  }
+  & .hxRibbon::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    background: var(--wax);
+    rotate: 45deg;
+    flex: none;
+  }
+  & .hxRibbon::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--wax);
+    transform-origin: 0 50%;
+    animation: hxDrain var(--life) linear forwards;
+  }
+  & .hxRibbon.out {
+    animation: hxRibbonOut 0.26s ease-in forwards;
+  }
+  & .hxRibbon.warn::before {
+    border-radius: 50%;
+    animation: hxThrob 0.5s infinite alternate;
+  }
+  /* Landfall: the place announces itself, then settles into its corner. */
+  & .hxLand {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 27%;
+    display: grid;
+    justify-items: center;
+    gap: 0.5em;
+    padding-inline: 5vw;
+    text-align: center;
+    color: var(--deep);
+    text-shadow:
+      0 0 14px var(--ws),
+      0 0 40px var(--ws);
+    animation: hxFadeOut 0.5s ease-in 2.2s forwards;
+  }
+  & .hxLand::before {
+    content: '';
+    position: absolute;
+    inset: -4.4em 18%;
+    background: radial-gradient(
+      ellipse at center,
+      color-mix(in srgb, var(--ws) 74%, transparent),
+      transparent 68%
+    );
+    z-index: -1;
+    animation: hxFadeIn 0.5s both;
+  }
+  & .hxLand small {
+    font: 675 0.66em/1.4 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--wax);
+    animation: hxRollIn 0.5s var(--twist) 0.1s both;
+  }
+  & .hxLand strong {
+    font: var(--title-wt) clamp(2.2em, 5.6vw, 4.75em) / 1 var(--title);
+    letter-spacing: var(--title-track);
+    text-wrap: balance;
+    animation: hxTitleIn 0.8s var(--twist) both;
+  }
+  &[data-face='signal'] .hxLand strong {
+    font-size: clamp(2em, 5vw, 4.2em);
+  }
+  & .hxLand .rules {
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+    width: min(32.5em, 70vw);
+  }
+  & .hxLand .rules i {
+    flex: 1;
+    height: 1px;
+    background: var(--deep);
+    animation: hxRuleIn 0.8s var(--twist) 0.15s both;
+  }
+  & .hxLand .rules i:first-child {
+    transform-origin: 100% 50%;
+  }
+  & .hxLand .rules i:last-child {
+    transform-origin: 0 50%;
+  }
+  & .hxLand .rules svg {
+    width: 7.5em;
+    height: auto;
+    animation: hxFadeIn 0.6s 0.25s both;
+  }
+  /* Prize card: the game fills #prize, Helm stamps it and files it in the menu. */
+  & #hud #prize {
+    top: auto;
+    bottom: 19%;
+    background: var(--ws);
+    color: var(--deep);
+    border: 0;
+    box-shadow: 0 6px 26px #0004;
+    padding: 0.8em 1.5em 0.8em 0.8em;
+    border-radius: 0;
+    overflow: visible;
+  }
+  & #hud #prize .tag {
+    font: 675 0.66em/1.4 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--wax);
+  }
+  & #hud #prize strong {
+    display: block;
+    font: var(--title-wt) 1.7em/1.05 var(--title);
+    letter-spacing: var(--title-track);
+  }
+  & #prize .hxStamp {
+    position: absolute;
+    right: -1.05em;
+    top: -1.05em;
+    width: 2.75em;
+    height: 2.75em;
+    background: var(--wax);
+    color: var(--ws);
+    display: grid;
+    place-items: center;
+    animation: hxStamp 0.34s cubic-bezier(0.5, 0, 0.7, 0.4) 0.34s both;
+  }
+  & #prize .hxStamp svg {
+    width: 1.1em;
+    height: 1.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .openRose.bump svg {
+    animation: hxRoseBump 0.7s var(--twist);
+  }
+  /* The ribbons replace the single message box wherever the rail is showing. */
+  & #hud .windHUD:not(.plain) ~ #msg {
+    display: none;
+  }
+}
+
+/* ── At sea: clear the stock cluster and give the picture its sky back ──── */
+body[data-hud='helm'].underSail {
+  & #hud #status .bridge,
+  & #hud #tools {
+    display: none;
+  }
+  & .windHUD:not(.plain) {
+    background:
+      linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--ws) 88%, transparent),
+        color-mix(in srgb, var(--ws) 46%, transparent) 8%,
+        transparent 15%
+      ),
+      radial-gradient(ellipse 34% 19% at 0 100%, var(--ws) 23%, transparent);
+  }
+  & #hud .landName {
+    text-shadow:
+      0 0 2px var(--ws),
+      0 0 12px var(--ws),
+      0 0 26px var(--ws);
+  }
+  &.localMap #hud .windHUD:not(.plain) .landName {
+    align-content: start;
+  }
+  &:not(.localMap) #hud .landName {
+    max-width: calc(50vw - var(--edge) - 12.5em);
+  }
+}
+@media not ((max-width: 760px) and (orientation: portrait)) {
+  body[data-hud='helm'].underSail #hud #hint {
+    bottom: max(9.8%, calc(var(--bottom) + 3.9em));
+  }
+}
+
+/* ── Compact and touch screens ──────────────────────────────────────────── */
+@media (max-width: 1100px), (max-height: 680px) {
+  body[data-hud='helm'] {
+    & .hxSwell svg {
+      width: 8.6em;
+    }
+    & .hxSplat {
+      font-size: 13px;
+      scale: 0.82;
+    }
+  }
+}
+@media (pointer: coarse) {
+  body[data-hud='helm'] {
+    & .helmHUD kbd {
+      display: none;
+    }
+    & button.hxSwell {
+      padding-left: 0.82em;
+      min-height: 2.6em;
+    }
+    & .hxGauge::after {
+      display: none;
+    }
+    /* The wind sits under the shelf, clear of the stick and the pads. */
+    & .hxVane {
+      right: auto;
+      bottom: auto;
+      left: var(--edge);
+      top: calc(var(--top) + 4.7em);
+      padding: 0.3em 0.8em 0.3em 0.4em;
+      font-size: 0.9em;
+    }
+    &[data-gauge='bars'] .hxVane {
+      top: calc(var(--top) + 4.9em);
+    }
+    &.underSail #hud .landName {
+      top: calc(var(--top) + 8em);
+    }
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body[data-hud='helm'] {
+    & .hxSea {
+      font-size: 0.86em;
+    }
+    & .hxSea .hxShelf {
+      gap: 0.9em;
+    }
+    /* Second row of the shelf: crest meter, then the wind. */
+    & button.hxSwell {
+      left: var(--edge);
+      translate: 0;
+      bottom: auto;
+      top: calc(var(--top) + 5.2em);
+      min-height: 2.5em;
+      gap: 0.5em;
+      padding: 0.3em 0.6em;
+    }
+    & .hxSwell svg {
+      width: 6.4em;
+    }
+    & .hxSwell strong {
+      min-width: 3em;
+    }
+    & .hxChain {
+      min-width: 1.1em;
+    }
+    & .hxVane {
+      left: calc(var(--edge) + 14.6em);
+      top: calc(var(--top) + 5.2em);
+      min-height: 2.5em;
+    }
+    &[data-gauge='bars'] .hxVane {
+      top: calc(var(--top) + 5.2em);
+    }
+    & .hxVane small,
+    & .hxVane em {
+      display: none;
+    }
+    /* The crew button moves down beside the bearing rail, clear of the wind. */
+    &.underSail #hud #papersCall {
+      top: calc(var(--top) + 9.6em);
+    }
+    &[data-gauge='bars'] button.hxGauge {
+      grid-template-columns: 1.3em 7.4em 1.9em;
+    }
+    &.underSail #hud .windHUD .bearingRail {
+      top: calc(var(--top) + 7.9em);
+    }
+    &.underSail .hxNotices {
+      padding-top: calc(var(--top) + 12.9em);
+    }
+    & .hxNotices {
+      padding-top: calc(var(--top) + 9.8em);
+    }
+    & .hxSplat {
+      top: 38%;
+      scale: 0.78;
+    }
+    & #hud #prize {
+      bottom: 34%;
+    }
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  body[data-hud='helm'] {
+    & .hxSea {
+      font-size: 0.82em;
+    }
+    & .hxNotices {
+      padding-top: calc(var(--top) + 4.6em);
+    }
+    & .hxSplat {
+      top: 40%;
+      scale: 0.7;
+    }
+    & .hxLand {
+      top: 22%;
+    }
+  }
+}
+
+/* ── Settings ───────────────────────────────────────────────────────────── */
+body[data-hud='helm'] {
+  & .hxOptions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.7em 1.8em;
+    margin: 1.1em 0 1.2em;
+    padding-top: 1.1em;
+    border-top: 1px solid var(--rule);
+  }
+  & .hxRow {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 1em;
+  }
+  & .hxRow.wide {
+    grid-column: 1 / -1;
+  }
+  & .hxDemo {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  & .hxRow > span {
+    flex: none;
+    width: 5.6em;
+    font: 675 0.68em/1.3 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+  }
+  & .hxSeg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45em;
+  }
+  & #overlay .panel .hxSeg button {
+    min-width: 4.6em;
+    min-height: 2.5em;
+    padding: 0.5em 0.72em;
+    border: 1px solid var(--rule);
+    font: 600 0.88em/1.15 var(--ui);
+    color: var(--deep);
+  }
+  & #overlay .panel .hxSeg button[aria-pressed='true'] {
+    border-color: var(--wax);
+    box-shadow: inset 0 0 0 1px var(--wax);
+    color: var(--wax);
+  }
+  & #overlay .panel .hxSeg button[data-a='helm-face-almanac'] {
+    font:
+      500 1.06em/1 Bodoni,
+      Georgia,
+      serif;
+    letter-spacing: -0.05em;
+    min-width: 0;
+    padding-inline: 0.6em;
+  }
+  & #overlay .panel .hxSeg button[data-a='helm-face-rutter'] {
+    font:
+      600 1.06em/1 HelmSerif,
+      Georgia,
+      serif;
+    letter-spacing: -0.02em;
+    min-width: 0;
+    padding-inline: 0.6em;
+  }
+  & #overlay .panel .hxSeg button[data-a='helm-face-signal'] {
+    font:
+      700 0.98em/1 HelmGrot,
+      sans-serif;
+    letter-spacing: -0.028em;
+    min-width: 0;
+    padding-inline: 0.6em;
+  }
+  & .hxDemo {
+    display: grid;
+    justify-items: start;
+    gap: 0.5em;
+    padding: 1em 1.2em;
+    font-size: 0.82em;
+    background: linear-gradient(160deg, #2f6f78, #173f4c 62%, #0f2b38);
+    --ws: #0e2326;
+    --deep: #f5eed6;
+    --rule: #bdd1c448;
+    --fade: #b1c7bb;
+    --wax: #ff8463;
+    --good: #7fe3b6;
+    --warn: #f3c56e;
+    --water1: #19b9e6;
+    --water2: #86ecff;
+    --food1: #f39a1f;
+    --food2: #ffd65c;
+    --hull1: #1fc67b;
+    --hull2: #9df6ba;
+    color: var(--deep);
+    font-family: var(--type);
+    line-height: 1.38;
+  }
+  & .hxDemo > small {
+    font: 675 0.62em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+  }
+  & .hxDemo .hxGauge::after {
+    display: none;
+  }
+  &[data-gauge='bars'] .hxDemo button.hxGauge {
+    grid-template-columns: 1.3em 7.2em 1.9em;
+  }
+  & .hxDemo .hxKnots strong {
+    font: var(--title-wt) calc(2.5em * var(--num)) / 0.8 var(--title);
+    letter-spacing: var(--title-track);
+  }
+  & .hxDemo .hxKnots {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3em;
+    height: 1.94em;
+  }
+  & .hxDemo .hxKnots small {
+    font: 650 0.68em var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+    color: var(--fade);
+  }
+  & .hxDemo .hxWay > span {
+    font: 620 0.74em/1 var(--ui);
+    letter-spacing: var(--caps);
+    text-transform: uppercase;
+  }
+}
+@media (max-width: 920px) {
+  body[data-hud='helm'] .hxOptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-hud='helm'] .hxRow {
+    flex-wrap: wrap;
+    gap: 0.4em 1em;
+  }
+  body[data-hud='helm'] .hxDemo {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+@keyframes hxAlarm {
+  50% {
+    scale: 1.09;
+    filter: drop-shadow(0 0 6px var(--wax));
+  }
+}
+@keyframes hxBarAlarm {
+  50% {
+    box-shadow:
+      0 0 0 1px var(--wax),
+      0 0 0.9em var(--wax);
+  }
+}
+@keyframes hxBarPop {
+  35% {
+    scale: 1.04 1.5;
+  }
+}
+@keyframes hxDelta {
+  0% {
+    opacity: 0;
+    scale: 0.5;
+  }
+  12% {
+    opacity: 1;
+    scale: 1.2;
+  }
+  20%,
+  78% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+@keyframes hxKnock {
+  20% {
+    translate: -5px 0;
+  }
+  45% {
+    translate: 4px 0;
+  }
+  70% {
+    translate: -2px 0;
+  }
+}
+@keyframes hxSwellUp {
+  40% {
+    scale: 1.16;
+  }
+}
+@keyframes hxKick {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.32;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes hxThrob {
+  to {
+    scale: 1.08;
+  }
+}
+@keyframes hxBob {
+  to {
+    translate: 0 -0.16em;
+  }
+}
+@keyframes hxFlow {
+  to {
+    translate: 1.766em 0;
+  }
+}
+@keyframes hxSweep {
+  from {
+    translate: -110% 0;
+    opacity: 0.95;
+  }
+  to {
+    translate: 110% 0;
+    opacity: 0.2;
+  }
+}
+@keyframes hxCoinBump {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.32;
+    color: var(--copper);
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes hxRollIn {
+  from {
+    opacity: 0;
+    translate: 0 0.7em;
+  }
+}
+@keyframes hxDropOut {
+  to {
+    opacity: 0;
+    translate: 0 14px;
+    rotate: 14deg;
+  }
+}
+@keyframes hxGusting {
+  from {
+    translate: -1px 0;
+  }
+  to {
+    translate: 1.5px 0;
+  }
+}
+@keyframes hxSealIn {
+  from {
+    scale: 0.2;
+    rotate: -70deg;
+    opacity: 0;
+  }
+}
+@keyframes hxSealOut {
+  to {
+    scale: 0.78;
+    opacity: 0;
+    translate: 0 -22px;
+  }
+}
+@keyframes hxWordIn {
+  from {
+    scale: 0.5;
+    opacity: 0;
+  }
+}
+@keyframes hxWordOut {
+  to {
+    opacity: 0;
+    translate: 0 -22px;
+  }
+}
+@keyframes hxRayOut {
+  from {
+    opacity: 1;
+    transform: translateY(calc(var(--d) * 0.4)) scaleY(0.2);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--d) * 0.8)) scaleY(1);
+  }
+}
+@keyframes hxRibbonIn {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0 0);
+  }
+}
+@keyframes hxRibbonOut {
+  to {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+@keyframes hxDrain {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes hxStamp {
+  from {
+    scale: 2.6;
+    opacity: 0;
+    rotate: -24deg;
+  }
+}
+@keyframes hxRoseBump {
+  30% {
+    scale: 1.22;
+    rotate: 60deg;
+  }
+  100% {
+    rotate: 90deg;
+  }
+}
+@keyframes hxFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hxFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hxTitleIn {
+  from {
+    opacity: 0;
+    letter-spacing: 0.16em;
+    filter: blur(6px);
+  }
+}
+@keyframes hxRuleIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hxInkIn {
+  from {
+    clip-path: inset(-1em 100% -1em -1em);
+    opacity: 0.3;
+  }
+  to {
+    clip-path: inset(-1em -2em -1em -1em);
+  }
+}
+
+/* Calm feedback keeps the information and drops the theatre. */
+body[data-hud='helm'][data-fx='calm'] {
+  & .hxFill > i,
+  & .hxSwell[data-s='now'] kbd,
+  & .hxVane.squall .hxDial span,
+  & .hxGauge[data-level='crit'] svg.hxRing,
+  & .hxGauge[data-level='crit'] .hxBar,
+  & .hxGauge b::after {
+    animation: none;
+  }
+  & .hxLand strong {
+    animation: hxFadeIn 0.5s both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-hud='helm'] :is(.helmHUD, .hxDemo, #prize) :is(*, *::before, *::after) {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
+  }
+  body[data-hud='helm'] .hxRibbon::after {
+    animation-duration: var(--life) !important;
+  }
+  body[data-hud='helm'] .hxLand {
+    animation: hxFadeOut 0.3s 2.4s forwards !important;
+  }
+  body[data-hud='helm'] .hxSplat :is(.seal, .word) {
+    animation:
+      hxFadeIn 0.2s both,
+      hxFadeOut 0.2s var(--life) forwards !important;
+  }
+}

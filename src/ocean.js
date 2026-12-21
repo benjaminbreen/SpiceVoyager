@@ -9,6 +9,7 @@ import { coastMask, seaBounds } from './coasts.js'
 import * as T from 'three'
 import { asset } from './assets.js'
 import { skyFragment } from './sky.js'
+import { seaCells } from './squallArt.js'
 // Stamp the same hazard radii the pilot uses. Foam can then wrap the
 // outcrops without a mesh or a fragment loop for every rock.
 function reefMask(groups = reefs.slice(0, 3)) {
@@ -118,6 +119,8 @@ export function ocean(scene) {
     mirrorView: { value: projection },
     reflected: { value: reflected.texture },
     reflectOn: { value: 0 },
+    squallCells: { value: Array.from({ length: 3 }, () => new T.Vector4(0, 0, 1, 0)) },
+    squallDirs: { value: Array.from({ length: 3 }, () => new T.Vector2(0, 1)) },
   }
   const sea = new T.Mesh(
     water,
@@ -234,7 +237,10 @@ export function ocean(scene) {
     if (mandovi.value) sunDir.value.set(-14, 29 - 23 * orange + 3 * moon, 31).normalize()
     else sunDir.value.set(0.6, 0.345 - 0.252 * orange + 0.18 * moon, -0.8).normalize()
     time.value = t
+    update.day = 1 - moon
   }
+  update.sun = sunDir.value
+  update.day = 1
   update.contacts = (g, s) => {
     const a = s.ship?.trade?.approach
     uniforms.sandbar.value.set(
@@ -299,6 +305,8 @@ export function ocean(scene) {
     uniforms.boxSea.value.set(-384.5, -350.5, n, n)
   }
   update.tenders = uniforms.tenders.value
+  // Dark, ruffled water under and ahead of each squall in sight.
+  update.squalls = (s, off) => seaCells(s, uniforms.squallCells.value, uniforms.squallDirs.value, off)
   update.reflect = reflect
   return update
 }

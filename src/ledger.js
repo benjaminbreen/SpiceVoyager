@@ -1,6 +1,6 @@
 import { draft, occupied, capacityOf, outfits, currentFit, canFit, fitCost } from './hold.js'
 import { allPorts as ports } from './coasts.js'
-import { squall } from './world'
+import { reading } from './squalls.js'
 import { inns, chores } from './coasts'
 import { swell, order, capacity, trims, dyes, fittings, cargoes } from './passage'
 export const hosts = ['Selvi · fish curer', 'Antão · sluice keeper', 'Hamid · caravan broker']
@@ -53,7 +53,7 @@ export function instruments(s, g) {
   const h = s.ship,
     r = h.run
   const mark = r ? ' · ' + Math.max(0, Math.ceil(r.limit - r.time)) + 's · +' + r.bonus : ''
-  const wind = squall(s)
+  const air = reading(s)
   const ride =
     g.cool > 0 ? 'Gust ' + Math.ceil(g.cool) + 's' : g.speed > 4 && swell(s) > 0.854 ? 'Gust now' : 'Crest'
   const meter = h.mode === 1 ? '' : '<div class="crest">' + ride + '<i><b id="crestPin"></b></i></div>'
@@ -64,16 +64,20 @@ export function instruments(s, g) {
     ' · ' +
     trims[h.mode] +
     ' · ' +
-    (wind > 0.24 ? (h.mode === 1 ? 'Collecting rain' : 'Squall') : Math.round(Math.abs(g.speed)) + ' kn') +
+    (air.state === 'fair'
+      ? Math.round(Math.abs(g.speed)) + ' kn'
+      : (air.state === 'squall' || air.state === 'rain') && h.mode === 1
+        ? 'Collecting rain'
+        : air.title) +
     mark +
     '</div>' +
     meter
   )
 }
 const guide =
-  '<p class="caption">Steer with A and D, hold W to sail. On touch, push the stick up and steer. Q or Look lines you up. Press Space or Gust as the crest marker reaches green for a faster recharge and up to 25 silver. Trim cycles full sail, reefed and pressing on.</p>'
+  '<p class="caption">Steer with A and D, hold W to sail. On touch, push the stick up and steer. Q or Look lines you up. Press Space or Gust as the crest marker reaches green for a faster recharge and up to 25 silver. Trim cycles full sail, reefed and pressing on. Hold Space or Gust to ease the sheet when a gust lays her over.</p>'
 const trade =
-  '<p class="caption">Press for speed at the cost of water and storm damage. Reef in rain to fill the jars and protect the hull. Empty jars, no food or a broken hull mean death.</p>'
+  '<p class="caption">Press for speed at the cost of water and storm damage. Squalls are rain clouds that cross the sea: run before the gust at their leading edge, reef in the rain to fill the jars and protect the hull, and expect light airs behind them. With crew aboard, keys 1 and 2 give them an order. Empty jars, no food or a broken hull mean death.</p>'
 export function ledger(k, s, outing) {
   const h = s.ship,
     i = s.port,
@@ -145,7 +149,7 @@ export function ledger(k, s, outing) {
         s.coins +
         ' silver</div>'
       for (const [k, list] of Object.entries(outfits)) {
-        body += '<h3>' + { rig: 'Sail', deck: 'Deck', hullType: 'Hull' }[k] + '</h3>'
+        body += '<h3>' + { rig: 'Sail', deck: 'Deck', furniture: 'Rail', hullType: 'Hull' }[k] + '</h3>'
         for (const [id, [label, , effect]] of Object.entries(list)) {
           const cost = fitCost(t, k, id),
             fitted = currentFit(t, k) === id

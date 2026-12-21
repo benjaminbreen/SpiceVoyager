@@ -26,13 +26,24 @@ export function sailingTerms(s, i, to, fast, days) {
     sponsored: job,
     tide: to === 9 ? (rotation + (fast ? 1 : 0)) % 3 : null,
     cut: to === 9 ? (rotation % 2 ? 1 : -1) * (13 + (rotation % 6)) : null,
-    rival: to === 9 && i === 8 && !t.lostSail ? (t.legs && rotation % 3 === 0 ? 19 : 20) : null,
+    rival:
+      to === 9 && i === 8 && !t.lostSail && !s.company?.captains[29].retired
+        ? t.legs && rotation % 3 === 0
+          ? 19
+          : 20
+        : null,
   }
 }
 export function loadNightBoat(s, choice) {
   const h = s.ship,
     t = h.trade
-  if (s.port !== 8 || t.letter || t.night || ![1, 2].includes(choice) || (choice === 2 && fullHold(s)))
+  if (
+    s.port !== 8 ||
+    t.letter ||
+    t.night ||
+    ![1, 2].includes(choice) ||
+    (choice === 2 && (fullHold(s) || s.company?.crew.some((p) => p.key === '8-5')))
+  )
     return false
   t.letter = { to: 9, from: 8, witness: choice === 2 }
   if (choice === 2) {
@@ -152,7 +163,7 @@ export function crossBar(g, op) {
     a.transfer = { x: s.x, z: s.z, at: s.time }
     a.off.push(...o.lots.map((l) => l.id))
     s.coins -= o.cost
-    a.expense = o.cost
+    a.expense = (a.expense || 0) + o.cost
     if (o.need > Number(t.deck === 'tow')) t.favour = false
     s.ship.day += 1 / 24
     a.elapsed += 12

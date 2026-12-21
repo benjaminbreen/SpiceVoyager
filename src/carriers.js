@@ -76,7 +76,7 @@ export function carriers(scene, port, seed) {
       const visible = d > (beast ? 1.09 : 0.53) && d < (light ? 36 : 74)
       const char = beast ? mule : walker
       mule.root.visible = visible && beast
-      walker.root.visible = visible && !beast
+      walker.root.visible = visible && !beast && !s.company?.crew.some((p) => p.key === walker.look.key)
       shade.visible = visible && beast
       if (!visible) continue
       char.root.position.set(a, 1.36, b)

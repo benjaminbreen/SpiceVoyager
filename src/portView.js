@@ -20,6 +20,7 @@ import { closeup } from './studio.js'
 import { rainFilm } from './roadSurface.js'
 import { breeze } from './ground.js'
 import { makeRain } from './weather.js'
+import { sway } from './impact.js'
 import { seaSpray } from './spray.js'
 import { handheld } from './mesh.js'
 import { approachMark } from './trade.js'
@@ -148,17 +149,34 @@ export function drawPort(view, game, s, settings, t, dt) {
   breeze.value = t
   view.sky.contacts(game, s)
   view.sky(time, cam, settings, storm, gold, night)
-  ship.visible = !s.country && (!s.life?.wreck || s.life.wreck.dive)
+  view.sky.squalls(s)
+  sky.intensity +=
+    2.2 *
+    view.squallArt(scene, s, time, cam, {
+      dusk: gold,
+      darkness: night,
+      sun: view.sky.sun,
+      day: view.sky.day,
+    })
+  // A capsized ship lies on her side where she went over and settles.
+  const lost = s.life?.wreck?.capsized ? s.life.wreck : null
+  ship.visible = !s.country && (!s.life?.wreck || s.life.wreck.dive || !!lost)
   const sailing = sea && !s.skiff
-  ship.position.set(sailing ? s.x : 6.8, 0, sailing ? s.z : i === 8 ? -36 : -27.2)
+  ship.position.set(
+    lost ? lost.x : sailing ? s.x : 6.8,
+    0,
+    lost ? lost.z : sailing ? s.z : i === 8 ? -36 : -27.2,
+  )
   floatHull(
     ship,
     time,
-    sailing ? PI - s.heading : PI,
-    sailing ? (s.renderHeel ?? game.heel ?? 0) : 0,
+    lost ? PI - lost.heading : sailing ? PI - s.heading : PI,
+    lost ? lost.capsized * 1.66 : sailing ? (s.renderHeel ?? game.heel ?? 0) : 0,
     storm,
     plan.distance,
   )
+  if (lost) ship.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
+  if (sailing) ship.userData.gust.value += game.luff || 0
   view.rigging(s, time, sailing ? speed : 0)
   for (const { o, k, j } of a.marks) {
     const q = s.ship.trade.approach
@@ -296,7 +314,11 @@ export function drawPort(view, game, s, settings, t, dt) {
       }
     }
     const dist = hypot(s.x - x, s.z - z)
-    actor.visible = !game.dialog && dist < (light ? 35 : 84) && wide < 0.54
+    actor.visible =
+      !s.company?.crew.some((p) => p.key === person.look.key) &&
+      !game.dialog &&
+      dist < (light ? 35 : 84) &&
+      wide < 0.54
     if (!actor.visible) return
     actor.position.set(x, 1.355, z)
     const velocity = cos(phase)
@@ -374,6 +396,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   view.eye.lerp(eye, k)
   cam.position.copy(view.eye)
   cam.lookAt(view.focus)
+  sway(cam, t)
   const lens = sea
     ? 59 + Math.min(5, speed * 0.26)
     : 54 + game.sprint * 4.1 + Math.min(1, game.dash * 2) * 3.5
@@ -403,6 +426,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       innerHeight,
     )
   }
+  view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard
   if (!s.country) view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
