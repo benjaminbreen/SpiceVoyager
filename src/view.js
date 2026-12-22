@@ -402,7 +402,7 @@ export class View {
     toon.value = settings.style === 'Cel print' ? 0.89 : 0
     if (cam.view?.enabled) cam.clearViewOffset()
     const hero = this.people[s.id]
-    if (game.fitting || s.below || s.room || game.dive) hero.distant(false, t, 0, 0)
+    if (game.fitting || s.below || s.room) hero.distant(false, t, 0, 0)
     hero.wear(game.fitting?.outfit ?? s.kit)
     if (game.fitting) {
       this.tailor ??= tailor()
@@ -416,7 +416,7 @@ export class View {
       this.caveScene.dispose()
       this.caveScene = null
     }
-    if (s.room || game.dive) return drawInside(this, game, t, dt)
+    if (s.room) return drawInside(this, game, t, dt)
     const storm = underway(s) ? (game.gale ?? 0) : menu ? 0 : squall(s)
     const radius = sea ? 29 : menu ? 9 : 17
     if (this.sun.shadow.camera.right !== radius) {

@@ -28,8 +28,7 @@ import { recover } from './survival.js'
 import { prospect, midair } from './drop.js'
 import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
 import { houseDeal } from './house.js'
-import { doWork } from './piecework.js'
-import { receipt as workReceipt } from './workbench.js'
+import { buyFromMaker } from './makers.js'
 import { province } from './neighbours.js'
 import { harbourBook, beginnings } from './portBook.js'
 import {
@@ -101,9 +100,9 @@ import { equip, learn, goods as wardrobe } from './kit.js'
 import { besideBoat, hulls } from './smallboats.js'
 import { vaultAt, approach, link, underfoot, roofStart } from './parkour'
 import { inland } from './coasts'
-import { pageFor, commission, button } from './journal'
+import { pageFor, button } from './journal.js'
 import { crafts, resident } from './households'
-import { playMove, puzzle, complete, leave, startDive, closestShell } from './work'
+import { leave } from './work.js'
 import { windAngle } from './world'
 let trialUI, task
 import { asset } from './assets'
@@ -394,10 +393,8 @@ function locationTitle(chamber) {
       ' · Commission ' +
       (game.progress.level + 1) +
       '</span>'
-  } else if (game.s.room || game.dive) {
-    $('area').innerHTML = game.dive
-      ? 'Oyster bank<span class="small">Gulf of Mannar</span>'
-      : resident(game.s)[0] + '<span class="small">' + p.name + '</span>'
+  } else if (game.s.room) {
+    $('area').innerHTML = resident(game.s)[0] + '<span class="small">' + p.name + '</span>'
   } else if (game.s.country) {
     $('area').innerHTML = province(game.s.port).name + '<span class="small">' + p.name + '</span>'
   } else
@@ -405,7 +402,7 @@ function locationTitle(chamber) {
       `${p?.name || (game.s.ship.trade.approach ? 'Landfall · ' + coastal.name : coastal.sub)}<span class="small">${p?.sub || (game.s.ship.trade.approach ? coastal.sub : 'Local waters')}</span>`
   $('area').style.opacity = 1
   areaTimer = setTimeout(() => ($('area').style.opacity = 0), 2100)
-  helm?.arrive($('area'), game.s, !!(game.s.below || game.s.room || game.dive))
+  helm?.arrive($('area'), game.s, !!(game.s.below || game.s.room))
 }
 let stopTalking = null
 let returnToCounter = null
@@ -440,7 +437,7 @@ function speak(source, resume) {
 let stroke = null
 const rolls = []
 function thunder(s) {
-  const heard = playing && !menu && !s.room && !s.below && !game.dive && !game.fight
+  const heard = playing && !menu && !s.room && !s.below && !game.fight
   const next = heard ? lightning(s) : null
   if (next && next.id !== stroke) {
     stroke = next.id
@@ -488,7 +485,6 @@ function event(k, v) {
   }
   if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
-  if (k === 'host' && game.s.errand?.to === game.s.port + '-' + game.s.room?.id) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
   if (k === 'sight') {
     // Close the card facing the landmark.
@@ -559,9 +555,8 @@ function event(k, v) {
     return open(k)
   if (['court', 'loss', 'rendezvous', 'receipt'].includes(k)) return open(k)
   if (k === 'save') return saveGame()
-  if (['host', 'folio', 'wages', 'delivered'].includes(k)) {
+  if (['host', 'folio'].includes(k)) {
     $('area').style.opacity = 0
-    if (k === 'wages' || k === 'delivered') sound.fire('silver')
     return open(k)
   }
   if (k === 'record' && excursion) return
@@ -934,8 +929,8 @@ function open(k) {
         button(station(s) ? 'market' : 'track-market', station(s) ? 'Trade' : 'Find the market') +
         '</div>' +
         body
-  } else if (['host', 'folio', 'wages', 'delivered', 'work', 'journal'].includes(k)) {
-    ;[name, sub, body] = localId(s) >= 3 ? harbourBook(s, k) : pageFor(k, game, task)
+  } else if (['host', 'folio', 'journal'].includes(k)) {
+    ;[name, sub, body] = localId(s) >= 3 ? harbourBook(s, k) : pageFor(k, game)
   } else if (k === 'kit') {
     game.fitting ??= { selected: s.kit.coat, turn: -0.27, detail: false }
     name = 'Outfit'
@@ -952,7 +947,7 @@ function open(k) {
         'I kept this coil for the next cargo of cotton. Take it, and tell the boatman who sent you.”',
       ][s.port] +
       '</p><p class="caption">Coir line equipped · four more paces of reach</p>' +
-      button('host', 'Back to work', true)
+      button('host', 'Back', true)
   } else if (k === 'record') {
     name = 'Master of the crossing'
     sub = 'Four rarities · voyage complete'
@@ -1010,7 +1005,7 @@ function open(k) {
   } else if (k === 'pause') {
     name = excursion ? 'Outing paused' : 'Voyage paused'
     sub = h.name + ' · ' + (p?.name || 'At sea')
-    if (config.layout === 'calico' && !game.dive) {
+    if (config.layout === 'calico') {
       body = pausePage(
         [
           ['close', 'Resume'],
@@ -1025,21 +1020,20 @@ function open(k) {
         pauseLine(s),
       )
     } else
-      body = game.dive
-        ? `<p>The dive is paused. Returning to the title or reloading resets the dive.</p>${button('close', 'Resume', true)}${button('title', 'Title')}`
-        : '<p>' +
-          pauseLine(s) +
-          '</p>' +
-          `<div class="grid">${buttons([
-            ['close', 'Resume'],
-            ['map', 'Sea chart'],
-            ['journal', 'House book'],
-            ['bag', 'Cargo'],
-            ['kit', 'Outfit · G'],
-            ['help', 'Controls'],
-            ['settings', 'Settings'],
-            ['title', excursion ? 'End outing' : 'Save & title'],
-          ])}</div>`
+      body =
+        '<p>' +
+        pauseLine(s) +
+        '</p>' +
+        `<div class="grid">${buttons([
+          ['close', 'Resume'],
+          ['map', 'Sea chart'],
+          ['journal', 'House book'],
+          ['bag', 'Cargo'],
+          ['kit', 'Outfit · G'],
+          ['help', 'Controls'],
+          ['settings', 'Settings'],
+          ['title', excursion ? 'End outing' : 'Save & title'],
+        ])}</div>`
   } else if (k === 'help') {
     name = 'How to play'
     sub = 'Field guide'
@@ -1117,7 +1111,7 @@ function open(k) {
   } else if (k === 'map') {
     name = ports[regionOf(s)].name + ' · Local waters'
     sub = 'Voyage ' + s.seed + ' · star marks high demand'
-    body = `<canvas id="map" width="600" height="424"></canvas>${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')}${stopsPage(s)}${commission(s)}<div class="tag">Choose a destination</div>
+    body = `<canvas id="map" width="600" height="424"></canvas>${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')}${stopsPage(s)}<div class="tag">Choose a destination</div>
  <div class="grid">${[
    ['auto', s.botica ? 'Local trade' : 'Next discovery'],
    ['cinnamon', 'Mannar · cinnamon'],
@@ -1151,10 +1145,10 @@ function open(k) {
     )}</div>`
   }
   if (k === 'host' || k === 'talk') body = parleyLink(s, k) + body
-  if (k === 'journal') body = (localId(s) < 3 ? workReceipt(s) : '') + privateLedger(s) + body
+  if (k === 'journal') body = privateLedger(s) + body
   if (k === 'host' && s.port < 3 && !s.owned?.includes('coil'))
     body += button('line', 'Ask about a longer line')
-  if (['talk', 'host', 'line', 'wages', 'delivered'].includes(k)) {
+  if (['talk', 'host', 'line'].includes(k)) {
     const emotion =
       k === 'line'
         ? 'pride'
@@ -1177,7 +1171,7 @@ function open(k) {
     config.layout === 'calico'
       ? pageHead(k, name, sub, btn('close', 'Close'))
       : `<div class="head"><div><div class="tag">${sub}</div><h2>${name}</h2></div>${btn('close', 'Close')}</div>`
-  const useWheel = windActive() && k === 'pause' && !game.dive
+  const useWheel = windActive() && k === 'pause'
   const root = $('overlay')
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
   root.innerHTML =
@@ -1377,9 +1371,9 @@ function click(a) {
     if (!game.finish()) open('market')
     return
   }
-  if (a.startsWith('bench-') && s.room && s.port >= 3 && ['host', 'folio'].includes(panel)) {
-    if (doWork(s, a.slice(6))) {
-      sound.fire(a.startsWith('bench-cell') ? 'paper' : 'chime')
+  if (a === 'maker-buy' && s.room && s.port >= 3 && ['host', 'folio'].includes(panel)) {
+    if (buyFromMaker(s)) {
+      sound.fire('silver')
       saveGame()
     }
     return open(panel)
@@ -1504,16 +1498,6 @@ function click(a) {
       t.stop = j + 1
       a = 'track-anchorage'
     }
-  }
-  if (
-    a === 'dive-camp' &&
-    panel === 'station' &&
-    outpostHere(s)?.key === '0-0' &&
-    t.calls['0-0'] !== t.legs
-  ) {
-    close()
-    startDive(game, true)
-    return
   }
   if (a === 'begin-call' && panel === 'station') {
     const q = outpostHere(s)
@@ -1759,38 +1743,9 @@ function click(a) {
     if (excursion) return click('title')
     return
   }
-  if (a === 'close' && panel === 'delivered') a = 'settle'
   if (a === 'settle') {
     close()
     game.finish()
-    return
-  }
-  if (a === 'begin-work') {
-    if (s.port === 0) {
-      close()
-      startDive(game)
-      touch()
-    } else {
-      task = puzzle(s)
-      open('work')
-    }
-    return
-  }
-  if (panel === 'work' && a !== 'close') {
-    if (a === 'restart') task = puzzle(s)
-    if (a === 'tip') task.tip = true
-    if (a.startsWith('pick-')) task.selected = Number(a.slice(5))
-    if (a.startsWith('turn-') || a.startsWith('tile-')) {
-      task.tip = false
-      if (a.startsWith('tile-')) task.selected = Number(a.slice(5))
-      sound.fire(task.rings ? 'ring' : 'stamp', task.selected)
-      if (playMove(task, task.selected, a === 'turn-left' ? -1 : 1)) {
-        complete(game, task.moves <= (s.port === 1 ? 8 : 7))
-        return
-      }
-      sound.fire('pluck', (task.selected % 4) + 1)
-    }
-    open('work')
     return
   }
   if (a === 'prev' || a === 'next') {
@@ -1877,10 +1832,6 @@ $('bar').innerHTML =
   btn('pause', 'Pause (Esc)')
 function aim() {
   let s = game.s
-  if (game.dive) {
-    game.dive.yaw = bearing(game.dive, closestShell(game.dive))
-    return
-  }
   if (s.room) {
     s.room.yaw = 0
     return
@@ -1934,16 +1885,7 @@ function aim() {
   view.pitch = s.skiff ? 0.36 : s.port < 0 ? 0.217 : 0.32
 }
 function outdoors() {
-  return (
-    playing &&
-    !panel &&
-    !game.s.room &&
-    !game.dive &&
-    !game.s.below &&
-    !game.fight &&
-    !game.kites &&
-    !game.s.trial
-  )
+  return playing && !panel && !game.s.room && !game.s.below && !game.fight && !game.kites && !game.s.trial
 }
 function zoomBy(delta) {
   if (!outdoors()) return
@@ -2041,33 +1983,12 @@ function press(k) {
   if (!menu && game.s.company && k === 'n' && (!panel || panel === 'company'))
     return panel ? close() : click('co:offers')
   if (!menu && !panel && k === 'v') return open('orders')
-  if (
-    panel === 'work' &&
-    ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'e', 'enter'].includes(k)
-  ) {
-    const n = task.selected
-    if (task.rings) {
-      if (k === 'arrowup' || k === 'arrowdown') click('pick-' + ((n + (k === 'arrowup' ? 2 : 1)) % 3))
-      else click(k === 'arrowleft' ? 'turn-left' : 'turn-right')
-    } else if (k.startsWith('arrow')) {
-      task.selected = (16 + n + { arrowup: -4, arrowdown: 4, arrowleft: -1, arrowright: 1 }[k]) % 16
-      open('work')
-    } else click('tile-' + n)
-    return
-  }
-  if (!menu && !game.dive && k === 'g' && (!panel || panel === 'kit')) return panel ? close() : open('kit')
+  if (!menu && k === 'g' && (!panel || panel === 'kit')) return panel ? close() : open('kit')
   if (panel === 'kit' && k.startsWith('arrow')) return click(k === 'arrowleft' ? 'left' : 'right')
   if (panel === 'line' && k === 'e') return open('host')
-  if (panel === 'delivered' && k === 'escape') return click('settle')
-  if (panel === 'host' && (k === 'e' || k === 'enter')) return click('begin-work')
-  if (!menu && k === 'j' && !game.dive) {
+  if (!menu && k === 'j') {
     if (panel === 'journal') close()
     else open('journal')
-    return
-  }
-  if (game.dive && !panel && k !== 'escape') {
-    if (k === 'q') aim()
-    else game.press(k)
     return
   }
   if (k === 'escape') {
@@ -2120,8 +2041,7 @@ document.addEventListener('keydown', (e) => {
     !e.shiftKey &&
     !game.s.below &&
     !game.kites &&
-    !game.fight &&
-    !game.dive
+    !game.fight
   ) {
     e.preventDefault()
     if (!e.repeat) {
@@ -2307,7 +2227,7 @@ $('world').onpointermove = (e) => {
   mouse.move(game, e)
   if (playing && drag === null) point(e)
   if (playing && drag === e.pointerId) {
-    let player = game.s.below || game.dive || game.s.room || game.s
+    let player = game.s.below || game.s.room || game.s
     if (game.s.below) game.guided = false
     const dx = e.clientX - dragX,
       dy = e.clientY - dragY
@@ -2321,7 +2241,7 @@ $('world').onpointermove = (e) => {
     }
     if (game.fight?.lock) return
     player.yaw += (dx * (e.pointerType === 'touch' ? 0.009 : 0.005) * config.sense) / 100
-    if (game.s.room && !game.dive) {
+    if (game.s.room) {
       player.yaw = clamp(player.yaw, -0.38, 0.38)
       return
     }
@@ -2393,49 +2313,43 @@ function touch(keepStick = false) {
               ['m', 'Chart'],
               ['e', 'Act'],
             ]
-          : game.dive
+          : game.s.room
             ? [
-                ['q', 'Look'],
-                [' ', 'Dash'],
-                ['r', 'Surface'],
+                ['r', 'Leave'],
+                ['e', 'Act'],
               ]
-            : game.s.room
+            : game.s.skiff
               ? [
-                  ['r', 'Leave'],
-                  ['e', 'Act'],
+                  ['q', 'Home'],
+                  [' ', 'Stroke'],
+                  ['f', 'Pivot'],
+                  ['c', 'Fire'],
+                  ['e', 'Land'],
+                  ['r', 'Tow'],
                 ]
-              : game.s.skiff
+              : game.s.port < 0
                 ? [
-                    ['q', 'Home'],
-                    [' ', 'Stroke'],
-                    ['f', 'Pivot'],
+                    ['q', 'Look'],
+                    [' ', 'Gust'],
+                    ['f', 'Trim'],
+                    ...(game.s.ship.trade.approach?.cut != null ? [['r', 'Lead']] : []),
                     ['c', 'Fire'],
-                    ['e', 'Land'],
-                    ['r', 'Tow'],
+                    ['e', 'Act'],
                   ]
-                : game.s.port < 0
+                : game.swimming
                   ? [
+                      ['q', 'Shore'],
+                      [' ', 'Kick'],
+                      ['e', 'Board'],
+                    ]
+                  : [
                       ['q', 'Look'],
-                      [' ', 'Gust'],
-                      ['f', 'Trim'],
-                      ...(game.s.ship.trade.approach?.cut != null ? [['r', 'Lead']] : []),
-                      ['c', 'Fire'],
+                      ['shift', 'Roll'],
+                      [' ', 'Jump'],
+                      ['r', game.s.port >= 3 ? 'Pier' : 'Line'],
+                      ['f', 'Staff'],
                       ['e', 'Act'],
                     ]
-                  : game.swimming
-                    ? [
-                        ['q', 'Shore'],
-                        [' ', 'Kick'],
-                        ['e', 'Board'],
-                      ]
-                    : [
-                        ['q', 'Look'],
-                        ['shift', 'Roll'],
-                        [' ', 'Jump'],
-                        ['r', game.s.port >= 3 ? 'Pier' : 'Line'],
-                        ['f', 'Staff'],
-                        ['e', 'Act'],
-                      ]
   )
     .map(([a, b]) => {
       padLabels.set(a, b)
@@ -2557,10 +2471,10 @@ function tick(dt) {
     view.pitch = clamp(view.pitch + (key('arrowdown') - key('arrowup') + pad.tilt) * dt, -0.055, 1)
     return game.tick(dt, { x, z })
   }
-  if (s.room || game.dive) {
-    let a = game.dive || s.room
+  if (s.room) {
+    let a = s.room
     a.yaw += (rot * dt * 2.38 * config.sense) / 100
-    if (!game.dive) a.yaw = clamp(a.yaw, -0.38, 0.38)
+    a.yaw = clamp(a.yaw, -0.38, 0.38)
     game.tick(dt, { x, z })
     return
   }
@@ -2723,7 +2637,6 @@ function hud(pose = game.s) {
   const show =
     !!f &&
     !game.fight &&
-    !game.dive &&
     !game.kites &&
     !pose.room &&
     !pose.below &&
@@ -2746,7 +2659,7 @@ function hud(pose = game.s) {
   }
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
-  if (windActive() && (game.s.room || game.dive || game.s.below || game.fight || game.kites))
+  if (windActive() && (game.s.room || game.s.below || game.fight || game.kites))
     bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
   $('hud').classList.toggle('fighting', !!game.fight)
@@ -2816,68 +2729,32 @@ function hud(pose = game.s) {
     a = game.action,
     p = ports[s.port],
     d = dist(s, g)
-  document.body.classList.toggle('indoors', !!s.room || !!game.dive)
-  document.body.classList.toggle('submerged', !!game.dive)
-  if (s.room || game.dive) {
+  document.body.classList.toggle('indoors', !!s.room)
+  if (s.room) {
     document.body.classList.remove('underSail')
-    const dive = game.dive
     $('ringMark').hidden = true
     $('mark').hidden = true
-    if (dive) {
-      let next = closestShell(dive)
-      let side = next ? wrap(bearing(dive, next) - dive.yaw) : 0
-      set(
-        'status',
-        '<div class="strip">Basket · ' +
-          dive.count +
-          (dive.camp ? (dive.count >= 5 ? ' · Ready' : '/5') : '/21') +
-          (dive.combo > dive.elapsed ? ' · ×' + dive.chain : '') +
-          '</div><div id="objective" class="strip">Air · ' +
-          Math.ceil(dive.air) +
-          ' s</div>',
-      )
-      $('breath').max = s.kit.item === 'gourd' ? 34 : 24
-      $('breath').value = dive.air
-      $('breath').style.accentColor = dive.air < 6 ? '#ef6744' : '#7ce1d0'
-      set(
-        'hint',
-        '<span>' +
-          (Math.abs(side) > 0.8
-            ? (side > 0 ? 'Turn right' : 'Turn left') +
-              (handheld ? ' · Look to face oyster' : ' · Q to face oyster')
-            : 'Swim over the shells') +
-          ' · ' +
-          (dive.air < 6 ? 'Surface now!' : handheld ? 'Tap Surface' : 'R to surface') +
-          '</span>',
-      )
-      set('tools', 'Space · ' + (dive.cool > 0 ? 'Dash in ' + dive.cool.toFixed(1) : 'Dash') + ' · Q to aim')
-    } else {
-      set(
-        'status',
-        '<div class="strip">' +
-          p.name +
-          ' · ' +
-          resident(s)[1] +
-          '</div><div id="objective" class="strip">' +
-          (crafts[s.port] ?? resident(s)[0]) +
-          '</div>',
-      )
-      set(
-        'hint',
-        a
-          ? '<span><kbd>E</kbd>' + a[0] + '</span>'
-          : '<span>Host on the left · Open book on the right</span>',
-      )
-      set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>J</kbd> House book</span>')
-    }
+    set(
+      'status',
+      '<div class="strip">' +
+        p.name +
+        ' · ' +
+        resident(s)[1] +
+        '</div><div id="objective" class="strip">' +
+        (crafts[s.port] ?? resident(s)[0]) +
+        '</div>',
+    )
+    set(
+      'hint',
+      a ? '<span><kbd>E</kbd>' + a[0] + '</span>' : '<span>Host on the left · Open book on the right</span>',
+    )
+    set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>J</kbd> House book</span>')
     return
   }
   let desc =
     game.beachPractice && !sea ? 'Shell beach · ' + ((s.shells?.length || 0) % 5) + '/5 for a pearl' : g.label
   if (s.port >= 0 && s.goal?.startsWith('hike') && inland(s.port, s.x, s.z)[0] > 21)
     desc += ' · ' + (s.shells?.length || 0) + ' shells'
-  if (s.goal === 'dispatch' && s.order && s.order.due > s.time)
-    desc += ' · ' + Math.ceil(s.order.due - s.time) + ' s'
   if (g.hint === 'F' && s.port === 1)
     desc += ' · ' + ['N', 'E', 'S', 'W'][s.mirrors[s.mirrors[0] === 1 ? 1 : 0]]
   if (s.port >= 0 && dist(g, p.tower) < 0.5 && d > 3 && d < game.range) desc = 'Cast a line to the hoist'
@@ -3082,7 +2959,7 @@ function hud(pose = game.s) {
             : '<span><kbd>W</kbd> Walk into the surf to swim</span>'
           : ''
   }
-  if (handheld && !game.fight && !sea && !s.room && !s.below && !game.swimming && !game.kites && !game.dive) {
+  if (handheld && !game.fight && !sea && !s.room && !s.below && !game.swimming && !game.kites) {
     const key = $('pads').querySelector('[data-k="r"]')
     const word = s.alarm ? 'Parry' : s.port >= 3 ? 'Pier' : 'Line'
     if (key && key.textContent !== word) key.textContent = word

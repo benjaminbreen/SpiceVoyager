@@ -144,18 +144,7 @@ export function watchTick(g, dt) {
     s.alarm = null
     if (!s.life.wreck) g.notice('You lost the watch · the port remembers')
   }
-  if (
-    s.port < 0 ||
-    s.room ||
-    s.below ||
-    g.dive ||
-    g.kites ||
-    g.fight ||
-    s.trial ||
-    s.life.wreck ||
-    s.life.over
-  )
-    return
+  if (s.port < 0 || s.room || s.below || g.kites || g.fight || s.trial || s.life.wreck || s.life.over) return
   if (g.attack) {
     if (s.port >= 3) {
       const plan = portPlan(s.port, s.country)

@@ -441,7 +441,6 @@ export function bookAction(g, action, walkers) {
     s.below ||
     s.skiff ||
     g.fight ||
-    g.dive ||
     g.kites ||
     s.life.wreck ||
     s.life.over ||

@@ -162,9 +162,6 @@ export class Game {
     save.catches ??= []
     save.visits ??= []
     save.notes ??= []
-    save.work ??= [0, 0, 0]
-    save.deliveries ??= 0
-    save.bestDive ??= 0
     this.emit = emit
     this.speed = save.skiff?.speed ?? 0
     this.rudder = this.heel = 0
@@ -313,7 +310,6 @@ export class Game {
     }
     if (this.swimming) return nearBoat(s) < 1.75 ? ['Climb aboard', 'sail'] : null
     if (s.below) return caveAction(this)
-    if (this.dive) return null
     if (s.room) return roomAction(s)
     if (this.reel || s.trial) return null
     if (this.street?.held) return this.street.prompt(this)
@@ -701,7 +697,7 @@ export class Game {
     let s = this.s,
       sea = s.port < 0
     if (s.below) return cavePress(this, key)
-    if (s.room || this.dive) return indoorPress(this, key)
+    if (s.room) return indoorPress(this, key)
     if (this.motion) return controlMove(this, key)
     if (sea && key === 'c') return fireGun(this)
     if (sea && key === 'e' && ['hailShip', 'flotsam'].includes(this.action?.[1])) return this.act()
@@ -762,11 +758,6 @@ export class Game {
         if (surf) {
           this.boost += 0.7
           this.notice('Running with the squall · extra gust')
-          if (s.order && !s.order.surf) {
-            s.order.surf = true
-            s.order.pay += 20
-            this.notice('Squall bonus · freight worth 20 more')
-          }
         }
       }
       return
@@ -924,7 +915,7 @@ export class Game {
   }
   get street() {
     const s = this.s
-    if (s.port < 0 || s.port >= 3 || s.below || this.dive) return null
+    if (s.port < 0 || s.port >= 3 || s.below) return null
     if (this.local?.port !== s.port || this.local.room !== s.room) this.local = new Street(s)
     return this.local
   }
@@ -952,16 +943,7 @@ export class Game {
     // The day goes on ashore, and quickly while you sit and watch it.
     if (s.openVoyage && s.port >= 0 && !s.trial) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
-    if (
-      s.life.over ||
-      s.room ||
-      s.below ||
-      s.trial ||
-      this.fight ||
-      this.dive ||
-      this.kites ||
-      s.ship.trade.crossing
-    )
+    if (s.life.over || s.room || s.below || s.trial || this.fight || this.kites || s.ship.trade.crossing)
       return
     if (!s.country) trafficTick(this, dt)
     if (!s.life.wreck && !s.life.over) cargoTick(this, dt)
@@ -969,7 +951,6 @@ export class Game {
   stepGame(dt, input) {
     if (this.s.ship.trade.crossing) return
     if (this.s.skiff) return driveTender(this, dt, input)
-    if (this.dive?.camp) return stepInside(this, dt, input)
     if (
       (this.swimming || this.wading) &&
       (this.s.port < 0 ||
@@ -1039,7 +1020,7 @@ export class Game {
     s.time += dt
     slowSky(s, dt)
     if (s.openVoyage && s.ship.trade.arrival?.rival) quayWatch(this, dt)
-    if (s.room || this.dive) return stepInside(this, dt, input)
+    if (s.room) return stepInside(this, dt, input)
     this.releaseWall = Math.max(0, (this.releaseWall || 0) - dt)
     this.kickoff = Math.max(0, this.kickoff - dt)
     this.rollBuffer = Math.max(0, this.rollBuffer - dt)

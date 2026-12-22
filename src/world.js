@@ -215,10 +215,6 @@ export function newRun(id, seed) {
     room: null,
     notes: [],
     visits: [],
-    order: null,
-    work: [0, 0, 0],
-    deliveries: 0,
-    bestDive: 0,
     gusts: [],
     catches: [],
     mass: 2 + (seed % 5),
@@ -354,12 +350,7 @@ function quest(s) {
       }
     return { ...ports[i].dock, label: 'Land at ' + ports[i].name, goal, hint: 'E' }
   }
-  const wanted =
-    goal === 'dispatch'
-      ? s.order?.to
-      : goal?.startsWith('door-')
-        ? goal.slice(5).split('-').map(Number)
-        : null
+  const wanted = goal?.startsWith('door-') ? goal.slice(5).split('-').map(Number) : null
   if (wanted) {
     const [port, i] = wanted,
       door = doors[port][i]

@@ -210,7 +210,7 @@ export function page(k, name, sub, body, g, menu, close) {
   const s = g.s
   const full = transit.includes(k)
   const canBrowse =
-    !menu && !s.below && !g.dive && !g.fight && !g.kites && ['map', 'journal', 'bag', 'orders'].includes(k)
+    !menu && !s.below && !g.fight && !g.kites && ['map', 'journal', 'bag', 'orders'].includes(k)
   const browse = canBrowse
     ? `<nav class="pageLinks">${['map', 'journal', 'bag', 'orders']
         .filter((key) => !disabledAt(key, s, g))

@@ -226,7 +226,6 @@ export function descend(g, deeper = false) {
     s.room ||
     s.trial ||
     g.swimming ||
-    g.dive ||
     g.fight ||
     g.kites ||
     g.motion ||

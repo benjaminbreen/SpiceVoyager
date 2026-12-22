@@ -7,7 +7,7 @@ import { portPlan } from '../src/portPlan.js'
 import { streetRoute } from '../src/portWalk.js'
 import { exchange, brief, mentioned, localLead } from '../src/exchange.js'
 import { walkTo } from './tradePilot.js'
-import { batch, doWork } from '../src/piecework.js'
+import { makerLot, buyFromMaker } from '../src/makers.js'
 import { navigation, station } from '../src/trade.js'
 
 function start(port) {
@@ -23,18 +23,6 @@ function start(port) {
   })
   exchange(g.s)
   return g
-}
-function solve(s) {
-  for (let j = 0; j < 16; j++) {
-    const b = batch(s)
-    if (b.ready) return
-    const at =
-      b.mode === 'scale'
-        ? b.cells.findIndex((v, k) => k % 2 === b.day % 2 && !v)
-        : b.cells.findIndex((v, k) => v !== b.pattern[k])
-    assert.ok(doWork(s, 'cell-' + at))
-  }
-  assert.fail('unsolved ' + s.port + ' ' + s.room.id)
 }
 function walk(g, goal) {
   const s = g.s
@@ -90,7 +78,7 @@ for (const { port, name, people } of districts) {
     g.press('e')
     assert.equal(s.foreignSea, port)
   })
-  test(name + ' · working, discounted freight, record and delivery survive a save', () => {
+  test(name + ' · each workshop sells one lot a day below the market price, and a save keeps it', () => {
     for (const a of people) {
       const g = start(port),
         s = g.s
@@ -106,32 +94,18 @@ for (const { port, name, people } of districts) {
       if (a.mobile) continue
       g.press('e')
       assert.equal(s.room?.id, a.id)
-      assert.equal(doWork(s, 'buy'), false)
-      solve(s)
-      const { wage, pay, cost, to } = batch(s)
-      assert.ok(doWork(s, 'send'))
-      assert.ok(!doWork(s, 'send'))
-      assert.ok(doWork(s, 'buy'))
-      assert.ok(!doWork(s, 'buy'))
-      assert.equal(s.ship.trade.lots[0].cost, cost)
-      const again = new Game(JSON.parse(JSON.stringify(s)))
-      const r = again.s
+      const { cost, price, key } = makerLot(s)
+      assert.ok(cost < price)
+      const coins = s.coins
+      assert.ok(buyFromMaker(s))
+      assert.ok(!buyFromMaker(s))
+      assert.equal(s.coins, coins - cost)
+      assert.deepEqual(s.ship.trade.lots[0], { key, cost, owed: 0, from: port })
+      const r = new Game(JSON.parse(JSON.stringify(s))).s
       assert.equal(r.room.id, a.id)
-      assert.equal(batch(r).done, true)
-      again.press('r')
-      r.country = to.country
-      const other = portPlan(port, r.country).places.find((q) => q.id === to.id)
-      Object.assign(r, { x: other.x, z: other.z })
-      again.press('e')
-      Object.assign(r.room, { x: -2.4, z: -0.6 })
-      assert.ok(again.action[0].includes('receipt'))
-      assert.ok(!doWork(r, 'cancel'))
-      assert.ok(doWork(r, 'hand'))
-      assert.ok(!doWork(r, 'hand'))
-      assert.equal(r.coins, 104 + wage - cost + pay)
-      assert.ok(brief(r, a.key, null).surroundings.workTogether.delivery)
+      assert.equal(makerLot(r).bought, true)
       r.ship.day++
-      assert.ok(!batch(r).done)
+      assert.equal(makerLot(r).bought, false)
     }
   })
 }

@@ -729,8 +729,7 @@ export function brief(s, id, focus) {
       consignments[a.port].name +
       '. ' +
       (carried(s) ? 'On the player’s deck: ' + carried(s).name + '. ' : '') +
-      (s.quay?.job && a.port === s.port ? 'Helping the clerk with ' + s.quay.job.track + ' work. ' : '') +
-      'The clerk handles these goods and wages separately.',
+      'The port’s merchant sells it, plain or sealed for a correspondent.',
     surroundings:
       a.port >= 3
         ? {
@@ -738,8 +737,6 @@ export function brief(s, id, focus) {
             circumstances: a.line,
             workshop: a.detail,
             inspected: a.object && s.notes.includes(id) ? a.object : undefined,
-            workTogether: s.jobsHere?.[id],
-            consignment: [s.errand?.from, s.errand?.to].includes(id) ? s.errand : undefined,
             publicNews: localLead(s, a.port).text,
           }
         : undefined,
@@ -775,8 +772,6 @@ export function brief(s, id, focus) {
       cargo: s.ship.trade.lots.map((l) => goodsForSale[l.key][0]),
       arrivals: s.ship.trade.legs,
       sales: Object.keys(s.sold),
-      fisheryBest: s.bestDive || 0,
-      previousWork: s.work[a.port] ?? 0,
       shipLosses: s.ship.losses,
     },
   }

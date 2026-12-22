@@ -5,7 +5,7 @@ import { roofs, link, surfaceAt } from '../src/parkour.js'
 import { scatter } from '../src/field.js'
 import { newRun, bearing, doors, dist, floor, price } from '../src/world.js'
 import { equip, learn, unlocked } from '../src/kit.js'
-import { welcome, startDive } from '../src/work.js'
+import { welcome } from '../src/work.js'
 
 function step(g, n, x = 0, z = 0) {
   for (let i = 0; i < n; i++) g.tick(1 / 60, { x, z })
@@ -89,7 +89,7 @@ test('A run into the Mannar boulder recoils once, then a vault clears it', () =>
   assert.ok(g.s.z < b.z - b.w)
   assert.equal(g.motion, null)
 })
-test('Money, wear, household reward, trade and dive time carry through a save', () => {
+test('Money, wear, a host’s gift and trade carry through a save', () => {
   const g = new Game(newRun(1, 11)),
     s = g.s
   const before = price(s, 'bark'),
@@ -109,8 +109,6 @@ test('Money, wear, household reward, trade and dive time carry through a save', 
   assert.ok(equip(s, 'gourd'))
   assert.equal(g.range, reach)
   const loaded = new Game(structuredClone(s))
-  startDive(loaded)
-  assert.equal(loaded.dive.air, 34)
   assert.equal(loaded.s.coins, 0)
   assert.ok(unlocked(loaded.s, 'coil'))
 })

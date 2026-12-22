@@ -226,17 +226,7 @@ export function loose(s) {
 }
 export function cargoAction(g) {
   const s = g.s
-  if (
-    s.port < 0 ||
-    s.room ||
-    s.below ||
-    s.trial ||
-    g.local?.held ||
-    g.dive ||
-    g.reel ||
-    g.swimming ||
-    g.jumpCount
-  )
+  if (s.port < 0 || s.room || s.below || s.trial || g.local?.held || g.reel || g.swimming || g.jumpCount)
     return
   let d = Infinity,
     found
