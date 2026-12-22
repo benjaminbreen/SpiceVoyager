@@ -1,7 +1,7 @@
 import { portChart } from './portBook.js'
 import { lots, precincts, cloisters, customs } from './velha.js'
 import { regionOf } from './coasts.js'
-import { outposts, reefs, gate, traffic, approachMark } from './trade.js'
+import { outposts, reefs, gate, traffic } from './trade.js'
 import { doors, ports, dist, TAU, bearing, target } from './world.js'
 import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts.js'
 import { lookout } from './field.js'
@@ -330,10 +330,6 @@ function drawSurface(canvas, s, large, localScale) {
     c.fillText('Mandovi', w / 2 + 106, h / 2 - 39)
     c.font = '14px Caslon'
     c.fillText('N ↑', w - 28, 30)
-  }
-  if (s.ship.trade.approach && !s.ship.trade.approach.merchant) {
-    for (let j = s.ship.trade.approach.index; j < 3; j++)
-      disc(...map(approachMark({ ...s.ship.trade.approach, index: j })), 4, '#fed8aa', '#74382c')
   }
   for (let [i, p] of ports.entries()) {
     if (i !== region) continue

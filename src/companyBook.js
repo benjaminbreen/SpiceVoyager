@@ -509,7 +509,6 @@ export function bookAction(g, action, walkers) {
 }
 
 export function sailorCall(s, id) {
-  if (!s.openVoyage) return ''
   const a = localPerson(s, id)
   if (!a) return ''
   const f = s.company

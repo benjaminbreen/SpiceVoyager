@@ -67,7 +67,6 @@ import {
   passageChoice,
   station,
   offshore,
-  farPort,
 } from './trade.js'
 import { regionOf, landHeight, allPorts as ports } from './coasts.js'
 import { entries, localId } from './gazetteer.js'
@@ -244,9 +243,11 @@ function apply() {
   sound.update()
   store('settings', config)
 }
-// Saves from the earlier story game are left alone and not offered.
+// Saves from the earlier story game are left alone and not offered. A saved
+// voyage from before 22 December 2026 is marked by its old flag.
 function voyageSave(v) {
-  return v?.openVoyage ? v : null
+  if (v?.openVoyage) Object.assign(v, { version: 2, openVoyage: undefined })
+  return v?.version === 2 ? v : null
 }
 function pauseLine(s) {
   const n = openDeals(s).length
@@ -294,8 +295,6 @@ function startInPort(s, i) {
     heading: yaw,
     goal: 'market',
     coins: 96,
-    network: true,
-    openVoyage: true,
     novice: true,
   })
 }
@@ -307,9 +306,8 @@ function start(useSave, scenario) {
   clearTimeout(msgTimer)
   $('msg').style.opacity = 0
   game = new Game(scenario ?? (useSave ? structuredClone(save) : newRun(id, seed())), event)
-  game.s.network = true
   game.nextPort = game.s.destination
-  if (game.s.bourse || game.s.openVoyage) exchange(game.s)
+  exchange(game.s)
   menu = false
   playing = true
   keys.clear()
@@ -549,7 +547,6 @@ function close() {
 }
 // The market keeps the merchant in view wherever the page leaves room for it.
 const counterOpen = (s) =>
-  s.openVoyage &&
   config.layout !== 'classic' &&
   config.layout !== 'calico' &&
   s.port >= 0 &&
@@ -910,7 +907,7 @@ function open(k) {
   $('overlay').querySelector('.panel').scrollTop = scrolling
   if (windActive() && previousPanel === k && oldPanel?.querySelector('.leafBody')) {
     const body = root.querySelector('.leafBody')
-    if (body) body.scrollTop = k === 'market' && s.openVoyage && s.ship.trade.cleared ? 0 : oldScroll
+    if (body) body.scrollTop = k === 'market' && s.ship.trade.cleared ? 0 : oldScroll
   }
   if (k === 'kit')
     for (const el of $('overlay').querySelectorAll('.chip')) {
@@ -1247,11 +1244,7 @@ function click(a) {
   }
   if (a === 'ocean-go') {
     const to =
-      game.nextPort === regionOf(s) || !ports[game.nextPort]
-        ? s.openVoyage
-          ? defaultBuyer(s, regionOf(s))
-          : farPort(regionOf(s))
-        : game.nextPort
+      game.nextPort === regionOf(s) || !ports[game.nextPort] ? defaultBuyer(s, regionOf(s)) : game.nextPort
     if (castOff(game, to, !!game.express)) return open('crossing')
     return open('passages')
   }
@@ -2060,7 +2053,7 @@ function surveyHUD(s) {
       el.dataset.a = 'track-' + (s.port < 0 ? 'market' : q.goal)
       el.textContent = q.label
       el.title = 'Mark ' + q.label
-    } else if (regionOf(s) !== 1 && s.openVoyage) {
+    } else if (regionOf(s) !== 1) {
       const q = sightsIn(regionOf(s))[j]
       if (!q) continue
       projection = view.project(q.X, landHeight(regionOf(s), q.X, q.Z) + q.top, q.Z)
@@ -2214,16 +2207,7 @@ function hud(pose = game.s) {
   )
   marker.hidden = d < 2.86 || ((sea || ahead) && $('area').style.opacity === '1')
   let prompt = a ? `<span><kbd>E</kbd> ${a[0]}</span>` : ''
-  if (sea && !a && s.openVoyage && pilotCall(s)) prompt = '<span>' + pilotCall(s, handheld) + '</span>'
-  else if (sea && s.ship.trade.approach && !a) {
-    const r = s.ship.trade.approach
-    prompt =
-      '<span>Landfall · ' +
-      r.marks +
-      '/3 marks' +
-      (r.racing ? ' · ' + Math.max(0, 22 - r.elapsed).toFixed(1) + 's · need 2' : ' · 3 silver each') +
-      '</span>'
-  }
+  if (sea && !a && pilotCall(s)) prompt = '<span>' + pilotCall(s, handheld) + '</span>'
   if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach) {
     prompt = handheld
       ? '<span>Stick up · Look to line up · Gust for speed</span>'
@@ -2284,16 +2268,6 @@ function hud(pose = game.s) {
     else if (!game.jumpCount && vaultAt(s)) prompt = '<span><kbd>Space</kbd> Vault rock</span>'
   }
   if (game.wading && !a) prompt = ''
-  if (game.beachPractice && !sea) {
-    marker.hidden = true
-    if (!a && !game.swimming)
-      prompt =
-        s.time < 4 && !game.wading
-          ? handheld
-            ? '<span>Walk into the surf to swim</span>'
-            : '<span><kbd>W</kbd> Walk into the surf to swim</span>'
-          : ''
-  }
   if (handheld && !game.fight && !sea && !s.room && !game.swimming) {
     const key = $('pads').querySelector('[data-k="r"]')
     const word = s.alarm ? 'Parry' : s.port >= 3 ? 'Pier' : 'Line'

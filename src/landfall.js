@@ -20,7 +20,6 @@ export function sailingTerms(s, i, to, fast, days) {
   const fee = loaded ? (fast ? 5 : 8) + Math.min(6, Math.floor(days / 21)) : 0
   const rotation = (s.seed >>> 0) + t.legs * 7 + Math.floor(s.ship.day) + to + 1
   return {
-    merchant: true,
     fee,
     sponsored: job,
     // A new captain's first landfall comes in on high water.
@@ -82,7 +81,6 @@ export function arriveAtBar(s, q) {
   const t = s.ship.trade,
     a = t.approach
   Object.assign(a, {
-    merchant: true,
     cut: q.cut,
     tide: q.tide,
     fast: q.fast,
@@ -112,7 +110,7 @@ export function depthAhead(s, reach = 32) {
 export function castLead(g, power = 0.6) {
   const s = g.s,
     a = s.ship.trade.approach
-  if (!a?.merchant || a.cut == null || a.past || s.skiff || s.port >= 0) return false
+  if (!a || a.cut == null || a.past || s.skiff || s.port >= 0) return false
   const reach = Math.round(23 + 45 * power),
     low = depthAhead(s, reach)
   a.cast = { at: s.time, x: s.x + Math.sin(s.heading) * reach, z: s.z - Math.cos(s.heading) * reach, low }
@@ -134,7 +132,7 @@ export function transferPrice(t, tide, lots) {
 export function lighterOffer(s) {
   const t = s.ship.trade,
     a = t.approach
-  if (!a?.merchant || a.cut == null || a.past || s.port >= 0 || s.z < barZ - 48 || s.skiff) return null
+  if (!a || a.cut == null || a.past || s.port >= 0 || s.z < barZ - 48 || s.skiff) return null
   const d = draft(s, a.off.length),
     depth = feet[a.tide]
   const need = Math.max(0, Math.ceil((d - depth) / 1.5))
@@ -229,7 +227,7 @@ export function portWatch(g, i, dt) {
       g.notice(damp ? 'A wrapper took water · rewrap at market' : 'A breaker over the bow')
     }
   }
-  if (!a?.merchant) return
+  if (!a) return
   a.elapsed += dt
   if (a.rival && a.elapsed >= a.rival.eta && unloadRival(s))
     g.notice('Red Kite unloaded · open bids have fallen')

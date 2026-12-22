@@ -20,7 +20,6 @@ export const nameIn = (s, i) => standing(s, i)
 export const rankIn = (s, i) => ranks.findLastIndex((r) => nameIn(s, i) >= r.at)
 // A port deals with you by the standing you arrived with, so a price holds for the call.
 export function trusted(s, i, level) {
-  if (!s.openVoyage) return false
   const r = s.port === i && visit(s)
   return (r ? r.rank : rankIn(s, i)) >= level
 }
@@ -31,7 +30,7 @@ export function regard(s) {
 // The present call at a port. Leaving for the roadstead and coming back
 // continues it. A passage begins another.
 export function visit(s) {
-  if (!s.openVoyage || !(s.port >= 0)) return null
+  if (!(s.port >= 0)) return null
   const r = regard(s),
     key = s.port + '.' + s.ship.trade.legs
   if (r.key !== key)
@@ -93,7 +92,7 @@ export function present(s) {
 // A tenth on the first private sale, within the range of a good bargain.
 export function letterGain(s, to, gross) {
   const r = s.regard
-  if (!r || !s.openVoyage || gross <= 0) return 0
+  if (!r || gross <= 0) return 0
   const here = r.open?.at === to && r.open.key === r.key && s.port === to
   const carried = r.letter?.to === to && s.port !== to
   return here || carried ? max(6, min(30, round(gross * 0.1))) : 0

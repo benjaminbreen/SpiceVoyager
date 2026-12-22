@@ -10,7 +10,7 @@ import { dutyOn } from '../src/customs.js'
 import { fullHold, occupied } from '../src/hold.js'
 
 function fresh(i, seed = 1679) {
-  return new Game(Object.assign(newRun(1, seed), { openVoyage: true, network: true, coins: 96, port: i }))
+  return new Game(Object.assign(newRun(1, seed), { coins: 96, port: i }))
 }
 
 for (const { id, name } of entries)

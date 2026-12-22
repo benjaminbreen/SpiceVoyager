@@ -8,11 +8,11 @@ import { measure } from './guards.js'
 const pins = {
   panels: 66,
   actions: 82,
-  mainLines: 2599,
+  mainLines: 2573,
   gameLines: 953,
   modules: 177,
-  modeFlags: 93,
-  paySites: 12,
+  modeFlags: 14,
+  paySites: 10,
 }
 // commerce and trade: a sale. house: the merchant's own cargo. company: a
 // captain's order. exchange: single pieces. landfall: a letter carried.

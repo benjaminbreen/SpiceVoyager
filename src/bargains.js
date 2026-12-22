@@ -8,7 +8,7 @@ import { goodsForSale } from './trade.js'
 // This list is both the model's commercial authority and the offline menu.
 // Generate it again at acceptance so a saved proposal cannot refer to sold goods.
 export function freightTerms(s, id) {
-  if (!s.openVoyage || s.port < 0 || actors[id]?.port !== s.port) return []
+  if (s.port < 0 || actors[id]?.port !== s.port) return []
   const p = s.bourse?.people[id],
     t = s.ship.trade,
     to = defaultBuyer(s, s.port)

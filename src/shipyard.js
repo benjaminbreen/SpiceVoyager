@@ -1,36 +1,13 @@
 import { passer } from './citizen.js'
 import { appearance } from './appearance.js'
 import { pennant } from './vessels.js'
-import { approachMark, channel } from './trade.js'
 import { draft, occupied } from './hold.js'
 import { Color, Vector3, Mesh, CylinderGeometry, MeshBasicMaterial } from 'three'
 import { group, box, cyl, ring, rod, cloth, bake } from './mesh.js'
 import { dyes } from './passage.js'
 import { waveHeight } from './ocean.js'
-import { ports, dist, squall } from './world.js'
+import { squall } from './world.js'
 
-function post(scene, sign) {
-  const g = group(scene)
-  cyl(g, '#7f4129', 0, 0.21, 0, 0.49, 0.58, 0.78)
-  for (const h of [0.1, 0.5]) cyl(g, '#302326', 0, h, 0, 0.55, 0.55, 0.084)
-  cyl(g, '#834a28', 0, 2, 0, 0.04, 0.09, 4)
-  for (let j = 0; j < 4; j++) {
-    const h = 4 - j * 0.32
-    cloth(
-      g,
-      j % 2 ? '#ffebba' : sign > 0 ? '#ce311e' : '#15584c',
-      [
-        [0, h, 0],
-        [sign * 1.68, h - 0.12, 0.17],
-        [sign * 1.68, h - 0.44, 0.17],
-        [0, h - 0.32, 0],
-      ],
-      [[0, 1, 2, 0, 2, 3]],
-    )
-  }
-  bake(g)
-  return g
-}
 function launch(scene, freight = false) {
   const g = group(scene)
   const hull = (a, side, high) => [
@@ -165,7 +142,6 @@ export function rigging(scene, ship) {
     }
     return g
   })
-  const gates = Array.from({ length: 2 }, () => [-1, 1].map((a) => post(scene, a)))
   // Only this ship owns these color buffers. Leave the other hulls and canvas untouched.
   const swatches = []
   for (const g of [sail, ship.children[0]]) {
@@ -211,12 +187,11 @@ export function rigging(scene, ship) {
       a = book?.approach,
       sea = s.port < 0 && !s.skiff && !s.life?.wreck
     chest.visible = book?.deck === 'chest'
-    const count = s.openVoyage ? occupied(s) - (a?.off?.length || 0) : 0
+    const count = occupied(s) - (a?.off?.length || 0)
     bales.forEach((b, n) => {
       b.visible = n < count && !(chest.visible && (n === 2 || n === 3))
     })
-    if (s.openVoyage && ship.visible)
-      ship.position.y -= Math.max(0, draft(s, a?.off?.length || 0) - 2) * 0.033
+    if (ship.visible) ship.position.y -= Math.max(0, draft(s, a?.off?.length || 0) - 2) * 0.033
     if (sea && book?.deck === 'tow' && !a?.off?.length) {
       const x = s.x - 8 * Math.sin(s.heading),
         z = s.z + 8 * Math.cos(s.heading)
@@ -264,27 +239,6 @@ export function rigging(scene, ship) {
       p1.set(cast.x, -0.1, cast.z).lerp(p0, 1 - f)
       p1.y += age < 0.53 ? Math.sin(Math.PI * f) * 3 : 0
       span()
-    }
-    for (const [j, pair] of gates.entries()) {
-      const a = h.trade?.approach
-      const r = a &&
-          !a.merchant && { points: [0, 1, 2].map((index) => approachMark({ ...a, index })), leg: a.index },
-        k = (r?.leg || 0) + j,
-        p = r?.points?.[k]
-      const show = s.port < 0 && p && dist(p, s) < 116
-      for (const [index, m] of pair.entries()) {
-        m.visible = !!show
-        if (!show) continue
-        const q =
-          r.points[k - 1] || (h.trade?.approach ? channel(h.trade.approach.to, 0, 206) : ports[h.from].dock)
-        const a = Math.atan2(p.x - q.x, q.z - p.z),
-          side = index ? 1 : -1
-        const x = p.x + side * 7 * Math.cos(a),
-          z = p.z + side * 7 * Math.sin(a)
-        m.scale.setScalar(h.trade?.approach ? (j ? 1.28 : 1.55) : 1)
-        m.position.set(x, waveHeight(x, z, t, squall(s)), z)
-        m.rotation.set(0.083 * Math.sin(t + x), -a, 0.11 * Math.sin(t * 1.72 + z))
-      }
     }
   }
 }

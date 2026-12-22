@@ -22,8 +22,6 @@ import { makeCounter } from '../server/counter.js'
 const game = (port = 8, seed = 1679) =>
   new Game({
     ...newRun(0, seed),
-    openVoyage: true,
-    network: true,
     port,
     ...allPorts[port].market,
     coins: 196,

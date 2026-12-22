@@ -42,7 +42,6 @@ import { makeRain } from './weather.js'
 import { sway } from './impact.js'
 import { seaSpray } from './spray.js'
 import { handheld } from './mesh.js'
-import { approachMark } from './trade.js'
 import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight } from './lamplight.js'
 import { underway, passageCamera } from './passageView.js'
@@ -78,25 +77,6 @@ function harbour() {
   rim.position.set(-4, 2, -8)
   scene.add(sun, sun.target, sky, rim)
   const shadows = Array.from({ length: 6 }, () => contact(scene, 0.73))
-  const marks = []
-  for (let k = 0; k < 3; k++)
-    for (let j of [-1, 1]) {
-      const o = new T.Group()
-      const pole = new T.Mesh(
-        new T.CylinderGeometry(0.065, 0.19, 4, 6),
-        new T.MeshLambertMaterial({ color: '#773b24' }),
-      )
-      pole.position.y = 1.58
-      o.add(pole)
-      const cloth = new T.Mesh(
-        new T.ConeGeometry(0.37, 1, 6),
-        new T.MeshLambertMaterial({ color: j === 1 ? '#ca4b28' : '#fff1bd' }),
-      )
-      cloth.position.y = 3.85
-      o.add(cloth)
-      scene.add(o)
-      marks.push({ o, k, j })
-    }
   return {
     scene,
     effects: impactArt(scene),
@@ -105,7 +85,6 @@ function harbour() {
     sky,
     rim,
     traffic: [],
-    marks,
     shadows,
     traders: [],
     rain: makeRain(scene),
@@ -239,14 +218,6 @@ export function drawPort(view, game, s, settings, t, dt) {
   if (lost) ship.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
   if (sailing) ship.userData.gust.value += game.luff || 0
   view.rigging(s, time, sailing ? speed : 0)
-  for (const { o, k, j } of a.marks) {
-    const q = s.ship.trade.approach
-    o.visible = !!q && !q.merchant && q.index <= k
-    if (o.visible) {
-      const mark = approachMark({ ...q, index: k })
-      o.position.set(mark.x + 6 * j, 0, mark.z)
-    }
-  }
   hero.actor.position.copy(pos)
   hero.actor.rotation.set(0, PI - s.heading, 0)
   if (sea) {
@@ -315,7 +286,6 @@ export function drawPort(view, game, s, settings, t, dt) {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
-        greet: d < 4 && !active && !s.openVoyage,
         act,
       })
   })
@@ -346,7 +316,6 @@ export function drawPort(view, game, s, settings, t, dt) {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
-        greet: d < 3 && !s.openVoyage,
         act:
           active || fleeing
             ? null
@@ -421,7 +390,7 @@ export function drawPort(view, game, s, settings, t, dt) {
         : ((velocity < 0 ? len * 2 - stride : stride) * Math.PI * Math.round(len * 1.81)) / len + j,
       fleeing ? 0.92 : 0.69 * Math.abs(velocity),
       near,
-      s.openVoyage ? 0 : Math.sin(glance) * 0.55 * Math.max(0, 1 - dist * 0.23),
+      0,
       null,
       near && !fleeing ? { act: manner(game, 'lane-' + j, x, z, actor.rotation.y) } : null,
     )

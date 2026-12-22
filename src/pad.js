@@ -52,7 +52,7 @@ export class Pad {
       else if (edge(15)) click('next')
       else if (edge(0)) press('enter')
       else if (edge(9)) click('settings')
-      else if (edge(3)) click('new')
+      else if (edge(3)) click('atlas')
     } else {
       let choices = [
         ...document.querySelectorAll('#overlay button:not(:disabled),#overlay input,#overlay select'),

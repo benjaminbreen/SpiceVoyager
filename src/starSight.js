@@ -15,7 +15,7 @@ export function starFor(to) {
   if (lat > -8) return { name: 'the brighter Guard', fingers: (14.5 + lat) / isba }
   return { name: 'the Plough', fingers: (26.5 + lat) / isba }
 }
-export const canSight = (q) => !!q?.merchant && !q.fast && q.phase === 'out' && !q.sight
+export const canSight = (q) => !!q && !q.fast && q.phase === 'out' && !q.sight
 export const tries = 3
 export function newSight(q, steady = false) {
   return {

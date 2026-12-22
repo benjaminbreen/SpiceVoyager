@@ -55,7 +55,7 @@ export function sightsIn(i) {
   }))
 }
 export function nearSight(s) {
-  if (!s.openVoyage || s.port < 0 || s.country || s.room || s.y > (s.port < 3 ? 30 : 3)) return
+  if (s.port < 0 || s.country || s.room || s.y > (s.port < 3 ? 30 : 3)) return
   let near,
     d = 6.5
   for (const q of sightsIn(s.port)) {

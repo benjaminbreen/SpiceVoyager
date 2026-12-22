@@ -196,7 +196,7 @@ export function pilotCall(s, touch = false) {
         : touch
           ? 'Breakers · tap Trim or wait'
           : 'Breakers · reef with F or wait for a lull'
-  if (!a?.merchant) return ''
+  if (!a) return ''
   if (a.cut == null || a.past)
     return a.rival && !a.rival.sold && !t.lostSail ? 'Make the quay before Red Kite' : 'Make for the quay'
   const d = draft(s, a.off.length)

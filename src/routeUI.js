@@ -8,7 +8,7 @@ import { shore } from './atlasShore.js'
 import { allPorts as ports, regionOf } from './coasts.js'
 import { button } from './parts.js'
 import { gauges } from './ledger.js'
-import { goodsForSale, requestFor, invoice, schedule, station, offshore, farPort } from './trade.js'
+import { goodsForSale, requestFor, invoice, schedule, station, offshore } from './trade.js'
 const signed = (n) => (n >= 0 ? '+' + n : String(n))
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
 const pin = ([x, y]) => [(x - 31) * 10, (31 - y) * 10].map((n) => +n.toFixed(1))
@@ -70,27 +70,10 @@ export function routePage(g, k) {
     const q = t.crossing,
       choice = q.phase === 'decision',
       from = q.from
-    const issue = [
-      'A sail has followed us since noon. Take the zigzag channel to shake them.',
-      'Two sailors are ill. With fewer hands we’ll be slower. Catch the gusts.',
-      'A squall covers the outer channel. Reef the sail to protect the hull.',
-    ][q.risk]
-    const penalty = ['hull', 'food', 'water'][q.risk]
-    const actions =
-      choice && q.merchant
-        ? seaDecision(q)
-        : choice
-          ? '<p>' +
-            issue +
-            '</p><div class="nextWatch">' +
-            (q.pass ? button('risk-pilot', 'Use your island pilot · keep bonus', true) : '') +
-            button('risk-wait', 'Shelter · +2 days, forgo bonus') +
-            button('risk-race', 'Race the tide · risk 12 ' + penalty, true) +
-            '</div><p class="caption">Pass two marks and land within 22 seconds to keep ' +
-            q.bonus +
-            ' silver.</p>'
-          : '<h3 id="watchDay">Under way</h3><p class="caption" id="logline"></p>' +
-            button('skipsea', 'Skip ahead')
+    const actions = choice
+      ? seaDecision(q)
+      : '<h3 id="watchDay">Under way</h3><p class="caption" id="logline"></p>' +
+        button('skipsea', 'Skip ahead')
     return [
       choice ? q.riskName : ports[q.to].name + ' bound',
       'At sea · ' + q.days + ' days',
@@ -101,8 +84,7 @@ export function routePage(g, k) {
         '</div></div>',
     ]
   }
-  const to =
-    g.nextPort === i || !ports[g.nextPort] ? (s.openVoyage ? defaultBuyer(s, i) : farPort(i)) : g.nextPort
+  const to = g.nextPort === i || !ports[g.nextPort] ? defaultBuyer(s, i) : g.nextPort
   const fast = !!g.express,
     q = schedule(s, to, fast),
     v = invoice(s, to),
@@ -145,19 +127,15 @@ export function routePage(g, k) {
       row('Water · ' + Math.floor(h.water) + ' aboard', '−' + q.water) +
       row('Food · ' + Math.floor(h.food) + ' aboard', '−' + q.food) +
       (v.count
-        ? row((s.openVoyage ? 'Estimate for ' : 'Offer for ') + v.count + ' lots', v.gross) +
+        ? row('Estimate for ' + v.count + ' lots', v.gross) +
           row('Net after costs', signed(q.profit) + ' silver')
-        : '<p class="caption">No freight for this port. Cabinet goods sell separately.</p>') +
+        : '<p class="caption">You have no cargo for this port.</p>') +
       '<p class="caption">' +
-      (s.openVoyage
-        ? (fast
-            ? 'Express · ' + q.fee + ' silver · ' + (q.rival ? 'distress signal' : q.riskName)
-            : 'Convoy · ' + q.fee + ' silver') +
-          (q.sponsored ? ' · stores assured' : '') +
-          (q.cut != null ? '<br>' + barReport(s, q) : '')
-        : fast
-          ? q.riskName + ' · ' + (q.pass ? 'Pilot aboard' : 'Make the tide to protect the premium')
-          : 'Protected passage · ' + q.fee + ' silver from the sale') +
+      (fast
+        ? 'Express · ' + q.fee + ' silver · ' + (q.rival ? 'distress signal' : q.riskName)
+        : 'Convoy · ' + q.fee + ' silver') +
+      (q.sponsored ? ' · stores assured' : '') +
+      (q.cut != null ? '<br>' + barReport(s, q) : '') +
       '</p>' +
       (!q.ok
         ? '<p class="caption">Keep ' +
@@ -171,7 +149,7 @@ export function routePage(g, k) {
           ? button('track-outward', 'Mark departure', true)
           : '') +
       button('close', s.port < 0 ? 'Stay local' : 'Back') +
-      (station(s) && s.openVoyage ? button('market', 'Return to market') : '') +
+      (station(s) ? button('market', 'Return to market') : '') +
       '</div></div></div>',
   ]
 }

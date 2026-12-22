@@ -23,8 +23,6 @@ import { sightsIn, idlers } from '../src/landmarks.js'
 const start = (port, more = {}) =>
   new Game({
     ...newRun(1, 1679),
-    openVoyage: true,
-    network: true,
     coins: 96,
     port,
     x: allPorts[port].x,

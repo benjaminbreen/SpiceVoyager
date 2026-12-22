@@ -68,7 +68,7 @@ export function stations(s, i = s.port) {
 }
 // The ladder to the roofs.
 export function wayUp(s) {
-  if (s.port < 0 || s.room || s.country || s.skiff || !s.openVoyage) return
+  if (s.port < 0 || s.room || s.country || s.skiff) return
   const { climb } = stations(s)
   if (s.y > climb.y + 1.2 || distance(s, climb) > 2) return
   return climb

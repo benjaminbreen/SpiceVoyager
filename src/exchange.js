@@ -192,7 +192,7 @@ export function exchange(s) {
       }
     }
     const owners = [...firstOwners]
-    if (s.botica || s.openVoyage) owners[Math.floor(r() * 3)] = 'you'
+    owners[Math.floor(r() * 3)] = 'you'
     owners.forEach((owner, j) => {
       stones[stoneIds[j]] = piece(s.seed, stoneIds[j], owner)
     })
@@ -203,7 +203,7 @@ export function exchange(s) {
   for (const [k, old] of Object.entries(w.stones))
     if (!old.kind) w.stones[k] = { ...piece(s.seed, k, old.owner), trail: old.trail ?? [] }
   shelve(s)
-  if ((s.network || s.port >= 3 || s.foreignSea >= 3) && !w.people['11-9']) {
+  if (!w.people['11-9']) {
     // Extend a running ledger without rerolling the original cases or promises.
     const firstExpansion = !w.people['3-m']
     const r = rng(s.seed ^ 28661)

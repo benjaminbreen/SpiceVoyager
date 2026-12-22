@@ -11,8 +11,6 @@ import { ledger, deadline } from '../src/deals.js'
 function campaign(port = 8) {
   const g = new Game({
     ...newRun(0, 1679),
-    openVoyage: true,
-    network: true,
     port,
     ...allPorts[port].market,
     coins: 96,

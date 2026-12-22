@@ -44,15 +44,7 @@ export function freight(i, to) {
 }
 export function loadFreight(s, to) {
   const t = s.ship.trade
-  if (
-    !s.openVoyage ||
-    !entries[to] ||
-    s.port === to ||
-    s.port < 0 ||
-    fullHold(s) ||
-    t.lots.some((l) => l.hire)
-  )
-    return false
+  if (!entries[to] || s.port === to || s.port < 0 || fullHold(s) || t.lots.some((l) => l.hire)) return false
   t.lots.push(freight(s.port, to))
   s.destination = to
   s.goal = 'outward'
@@ -96,7 +88,7 @@ export function advanceStores(s) {
   // back as freight after the ship has made use of the advance.
   const h = s.ship,
     job = h.trade.lots.find((l) => l.hire && !l.advanced)
-  if (!s.openVoyage || !job) return
+  if (!job) return
   job.advanced = true
   h.water = Math.max(28, h.water)
   h.food = Math.max(20, h.food)
@@ -148,6 +140,7 @@ export function quoteRow(s, l, to, n, old) {
   if (l.hire) return l.to === to ? l.hire : 0
   if (l.reserved) return l.reserved.to === to ? l.reserved.amount : 0
   if (l.from === to) return 0
+  // A voyage saved mid-passage by an older version carries the prices it was promised.
   if (old?.offers?.[l.key] != null)
     return Math.round(old.offers[l.key] * [1, 0.77, 0.57, 0.45][Math.min(3, n)])
   const resin = l.resin

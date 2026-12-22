@@ -345,11 +345,7 @@ export class View {
     const sun0 = lightAt(
       settings.style === 'Moon indigo' ? 23 : menu ? 10 : watching ? passageHour(game) : hourOf(s),
     )
-    const cycle = watching
-      ? sun0.cycle
-      : (sea || s.openVoyage) && !menu && settings.style !== 'Moon indigo'
-        ? sun0.cycle
-        : 1
+    const cycle = watching ? sun0.cycle : !menu && settings.style !== 'Moon indigo' ? sun0.cycle : 1
     const dusk = T.MathUtils.smoothstep(-cycle, -0.12, 0.45)
     const darkness = T.MathUtils.smoothstep(-cycle, 0.41, 0.79)
     const waterClock = watching ? s.time + (game.seaTime ?? 0) * 1.3 : menu || game.yard ? t : s.time

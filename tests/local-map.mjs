@@ -68,8 +68,6 @@ try {
         for (const port of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
           const s = new Game({
             ...newRun(0, 1679),
-            network: true,
-            openVoyage: true,
             ...allPorts[port].market,
             port,
             goal: 'market',

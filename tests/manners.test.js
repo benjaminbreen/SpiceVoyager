@@ -17,8 +17,6 @@ function start(port, more = {}) {
   const g = new Game(
     {
       ...newRun(1, 1679),
-      openVoyage: true,
-      network: true,
       coins: 96,
       port,
       x: allPorts[port].x,

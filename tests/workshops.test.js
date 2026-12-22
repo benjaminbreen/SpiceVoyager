@@ -13,8 +13,6 @@ import { navigation, station } from '../src/trade.js'
 function start(port) {
   const g = new Game({
     ...newRun(port % 3, 162),
-    network: true,
-    openVoyage: true,
     coins: 104,
     port,
     x: 0,

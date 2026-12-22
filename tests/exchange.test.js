@@ -64,7 +64,7 @@ test('Each traveler starts with the same set of dealers and a way to the market'
   const { game, s, w } = setup()
   assert.deepEqual(w, setup().w)
   assert.notDeepEqual(w, setup(45).w)
-  assert.equal(Object.keys(w.people).length, 18)
+  assert.equal(Object.keys(w.people).length, 117)
   assert.equal(target(s).goal, 'market')
   s.goal = 'stall-1'
   assert.equal(target(s).x, ports[1].market.x)
@@ -294,11 +294,15 @@ test('An improvised opinion influences one correspondent, crosses the sea slowly
   assert.ok(price() < base)
   assert.ok(ask({ dispatch: letter(remote, token) }))
   assert.equal(w.mail.length, 1)
-  advance(s, 3)
-  assert.equal(brief(s, remote, token).hearsay.length, 0)
+  // The correspondent is in another port, so the letter takes as long as the passage.
+  const lag = w.mail[0].day - w.day
+  assert.ok(lag >= 4)
+  const heard = (state) => brief(state, remote, token).hearsay.filter((h) => h.from === 'Isabel').length
+  advance(s, lag - 1)
+  assert.equal(heard(s), 0)
   const revived = JSON.parse(JSON.stringify(s))
   advance(revived, 1)
-  assert.equal(brief(revived, remote, token).hearsay[0].from, 'Isabel')
+  assert.equal(heard(revived), 1)
   advance(s, 7)
   assert.equal(price(), base)
   assert.equal(w.mail.length, 0)

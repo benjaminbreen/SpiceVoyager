@@ -27,8 +27,6 @@ function stall(port, more = {}) {
   const { market } = allPorts[port]
   const { s } = new Game({
     ...newRun(1, 1679),
-    openVoyage: true,
-    network: true,
     coins: 96,
     port,
     x: market.x,

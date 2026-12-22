@@ -205,7 +205,7 @@ export function ensureTrade(s) {
       const p = ports[1]
       if (s.port === -1 && !h.trade.crossing && bank(1, s.x, s.z) > -2) {
         Object.assign(s, channel(1, 0, 206), { heading: -Math.PI / 3, yaw: -Math.PI / 3 })
-        if (h.trade.approach) Object.assign(h.trade.approach, { index: 0, marks: 0, elapsed: 0 })
+        if (h.trade.approach) h.trade.approach.elapsed = 0
       }
       if (s.port === 1 && !s.room) {
         const stranded = s.moor && bank(1, s.moor.x, s.moor.z) > -2
@@ -218,40 +218,23 @@ export function ensureTrade(s) {
   }
   prepareHold(s)
   company(s)
-  if (s.openVoyage) for (const lot of h.trade.lots) if (!lot.id) stamp(s, lot)
+  for (const lot of h.trade.lots) if (!lot.id) stamp(s, lot)
   return h.trade
 }
-export const farPort = (i) => (i === 0 ? 1 : 0)
 export function station(s) {
   return s.port >= 0 && !s.country && !s.room && distance(s, ports[s.port].market) < 4.1
-}
-export function offer(s, key, to, legs = s.ship.trade.legs) {
-  const t = s.ship.trade,
-    g = goodsForSale[key],
-    base = g[2 + to]
-  if (s.openVoyage) return priceAt(s, key, to, g[1])
-  if (!base) return 0
-  const roll = (s.seed + legs * 7 + key * 3 + to * 5) % 11
-  const glut = t.demand[to + '-' + key] ?? -10
-  const demand = glut >= legs - 2 ? 0.76 : roll < 3 ? 1.25 : roll < 6 ? 0.91 : 1
-  return round(base * demand * (s.id === 2 ? 1.1 : 1) * (s.kit.coat === 'broker' ? 1.07 : 1))
 }
 export function slots(t) {
   return capacityOf(t)
 }
-function lotBid(base, index) {
-  return round(base * [1, 0.77, 0.57, 0.45][Math.min(index, 3)])
-}
 export function bid(s, key, to) {
-  if (s.openVoyage)
-    return priceAt(
-      s,
-      key,
-      to,
-      goodsForSale[key][1],
-      s.ship.trade.lots.filter((l) => l.key === key && !l.hire).length,
-    )
-  return lotBid(offer(s, key, to), s.ship.trade.lots.filter((l) => l.key === key).length)
+  return priceAt(
+    s,
+    key,
+    to,
+    goodsForSale[key][1],
+    s.ship.trade.lots.filter((l) => l.key === key && !l.hire).length,
+  )
 }
 export function returnLot(s) {
   const t = s.ship.trade,
@@ -267,7 +250,7 @@ export function returnLot(s) {
 export function buy(s, key) {
   const t = ensureTrade(s),
     g = goodsForSale[key]
-  if (!station(s) || !g || (s.openVoyage ? fullHold(s) : t.lots.length >= slots(t))) return false
+  if (!station(s) || !g || fullHold(s)) return false
   if (key >= 6 && key < 9) {
     if (key !== 6 + s.port || !(t.warrants?.[s.port] > 0)) return false
     t.warrants[s.port]--
@@ -279,8 +262,7 @@ export function buy(s, key) {
     if (!credit) s.coins -= g[1]
     t.lots.push({ key, from: s.port, cost: g[1], owed: credit ? g[1] + 5 : 0 })
   }
-  if (s.openVoyage) stamp(s, t.lots.at(-1))
-  else t.cleared = null
+  stamp(s, t.lots.at(-1))
   s.goal = 'outward'
   return true
 }
@@ -290,7 +272,7 @@ export function commissionLot(s, to) {
   return true
 }
 export function marketAction(s, op, id, to) {
-  if (!s.openVoyage || !station(s)) return false
+  if (!station(s)) return false
   const l = s.ship.trade.lots.find((l) => l.id === id)
   if (op === 'carry') return commissionLot(s, to)
   if (op === 'sell') return sellLots(s, id)
@@ -306,99 +288,36 @@ export function marketAction(s, op, id, to) {
   return inspect(s, id, op)
 }
 export function invoice(s, to, only = null) {
-  if (s.openVoyage) return accounts(s, to, requestFor(s, to), only)
-  const t = s.ship.trade
-  const rows = t.lots.filter((q) => q.from !== to)
-  const locked = t.lock?.to === to ? t.lock : null
-  let gross = 0,
-    cost = 0,
-    debt = 0
-  const counts = {}
-  for (const lot of rows) {
-    const index = counts[lot.key] ?? 0
-    gross += lotBid(locked?.offers[lot.key] ?? offer(s, lot.key, to), index)
-    counts[lot.key] = index + 1
-    cost += lot.cost
-    debt += lot.owed
-  }
-  const fee = locked?.fee || 0
-  const order = requestFor(s, to)
-  const extra = order?.signed ? order.bonus : 0
-  const premium = (locked?.bonus || 0) + extra
-  return {
-    gross,
-    cost,
-    count: rows.length,
-    origins: rows.map((l) => l.from),
-    debt,
-    fee,
-    premium,
-    cash: gross - debt - fee + premium,
-    profit: gross - fee - cost + premium - rows.reduce((n, q) => n + (q.owed ? q.owed - q.cost : 0), 0),
-  }
+  return accounts(s, to, requestFor(s, to), only)
 }
 export function sellLots(s, only = null) {
   if (!station(s)) return false
-  if (s.openVoyage) return settle(s, invoice(s, s.port, only), requestFor(s, s.port))
-  const v = invoice(s, s.port),
-    t = s.ship.trade
-  if (!v.count) return false
-  s.coins += v.cash
-  s.earned += max(0, v.profit)
-  t.profit += v.profit
-  for (const q of t.lots) if (q.from !== s.port) t.demand[s.port + '-' + q.key] = t.legs
-  t.lots = t.lots.filter((q) => q.from === s.port)
-  t.lock = null
-  t.introduction = null
-  const back = t.lastSale === 1 && s.port === 0 && t.started && t.arrival?.from === 1 && t.arrival.to === 0
-  if (s.port === 1) {
-    t.started = t.arrival?.from === 0 && t.arrival.to === 1
-    t.outProfit = v.profit
-  }
-  if (back) {
-    t.lifetime++
-    v.trip = v.profit + (t.outProfit || 0)
-    t.best = Math.max(t.best || 0, v.trip)
-    t.started = false
-  }
-  t.lastSale = s.port
-  t.cleared = { ...v, back }
-  s.goal = 'auto'
-  return true
+  return settle(s, invoice(s, s.port, only), requestFor(s, s.port))
 }
 export function schedule(s, to, fast) {
   const i = regionOf(s),
     h = s.ship,
     t = h.trade
   const known = t.charts.includes(i + '-' + to)
-  const long = i + to === 2
-  const extended = s.openVoyage || i >= 3 || to >= 3
   const miles = lane(i, to).miles
   // The game year comprises two sailing seasons. Weight north/south
   // travel as well as longitude on the African and Indian coasts.
   const southwest = (Math.floor(h.day) + s.seed) % 360 < 180
-  const season = extended ? (southwest ? 'SW monsoon' : 'NE monsoon') : null
+  const season = southwest ? 'SW monsoon' : 'NE monsoon'
   const projection = entries[to].lon - entries[i].lon + 0.63 * (entries[to].lat - entries[i].lat)
-  const following = extended
-    ? southwest === projection > 0
-    : (Math.floor(h.day / 9) + s.seed) % 2 === (to > i ? 0 : 1)
+  const following = southwest === projection > 0
   const days = Math.max(
     3,
-    (extended ? Math.max(6, Math.round(miles / 100) + 2) : long ? 13 : i + to === 3 ? 7 : 9) +
-      (following ? -2 : 1) +
-      (fast ? -2 : 2) -
-      (known ? 1 : 0),
+    Math.max(6, Math.round(miles / 100) + 2) + (following ? -2 : 1) + (fast ? -2 : 2) - (known ? 1 : 0),
   )
   // Long routes include calls for fresh water. Charge stores for the longest leg.
-  const calls = extended
-    ? Math.max(0, Math.ceil(days / (s.openVoyage && t.deck === 'jars' ? 39 : 24)) - 1)
-    : 0
+  const calls = Math.max(0, Math.ceil(days / (t.deck === 'jars' ? 39 : 24)) - 1)
   const stores = Math.ceil(days / (calls + 1))
   const special = carried(s)
   const food = max(0, Math.ceil(stores * 2 * (1 - 0.25 * hands(s, 'cook'))) + (special?.food ?? 0)),
     water = max(0, stores * 3 + (special?.water ?? 0))
   const v = invoice(s, to)
-  const terms = s.openVoyage ? sailingTerms(s, i, to, fast, days) : null
+  const terms = sailingTerms(s, i, to, fast, days)
   const fee = terms
     ? max(0, terms.fee - 5 * hands(s, 'purser'))
     : !fast && v.count
@@ -456,7 +375,7 @@ export function castOff(g, to, fast) {
   const q = schedule(s, to, fast)
   if (!q.ok) return false
   if (q.wages) s.coins -= q.wages
-  if (s.openVoyage && t.lock?.fee) {
+  if (t.lock?.fee) {
     // A captain who carries a parcel onward still owes for the first passage.
     const paid = Math.min(s.coins, t.lock.fee)
     s.coins -= paid
@@ -464,7 +383,7 @@ export function castOff(g, to, fast) {
     q.fee += t.lock.fee - paid
     t.lock.fee = 0
   }
-  if (s.openVoyage && t.arrival?.rival && !t.lostSail && !t.arrival.rival.sold) {
+  if (t.arrival?.rival && !t.lostSail && !t.arrival.rival.sold) {
     const r = t.arrival.rival
     deliver(s, r.key, 9, r.quantity)
     r.sold = true
@@ -474,12 +393,11 @@ export function castOff(g, to, fast) {
     h.food = Math.max(h.food, q.food + 10)
     h.hull = Math.max(24, h.hull)
   }
-  if (s.openVoyage) for (const lot of t.lots) lot.sailed = true
+  for (const lot of t.lots) lot.sailed = true
   t.crossing = {
     ...q,
     phase: 'out',
     buyer: requestFor(s, to)?.j,
-    offers: s.openVoyage ? null : Object.fromEntries(t.lots.map((l) => [l.key, offer(s, l.key, to)])),
   }
   g.speed = 0
   g.emit('save')
@@ -492,20 +410,7 @@ export function passageChoice(g, answer) {
     t = h.trade,
     q = t.crossing
   if (!q || q.phase !== 'decision') return false
-  if (q.merchant) return onDecision(g, q, answer)
-  if (answer === 'pilot' && q.pass) {
-    delete t.guide[q.from]
-  } else if (answer === 'wait') {
-    q.days += 2
-    q.food += 4
-    q.water += 6
-    q.bonus = 0
-  } else if (answer === 'race') {
-    q.racing = true
-  } else return false
-  q.phase = 'in'
-  g.emit('save')
-  return true
+  return onDecision(g, q, answer)
 }
 export function advancePassage(g) {
   const s = g.s,
@@ -521,7 +426,6 @@ export function advancePassage(g) {
   const p = ports[q.to],
     yaw = q.to === 1 ? -Math.PI / 3 : p.sign === 1 ? 0 : Math.PI
   Object.assign(s, channel(q.to, 0, 206), { heading: yaw, yaw, y: 0, moor: null })
-  s.network = true
   s.foreignSea = q.to >= 3 ? q.to : null
   h.day += q.days
   h.food -= q.food
@@ -529,7 +433,7 @@ export function advancePassage(g) {
   h.mode = 0
   h.chain = 0
   t.legs++
-  t.lock = { to: q.to, buyer: q.buyer, offers: q.offers, fee: q.fee, bonus: q.racing ? 0 : q.bonus }
+  t.lock = { to: q.to, buyer: q.buyer, fee: q.fee, bonus: q.racing ? 0 : q.bonus }
   t.approach = {
     to: q.to,
     from: q.from,
@@ -537,15 +441,11 @@ export function advancePassage(g) {
     risk: q.risk,
     bonus: q.bonus,
     elapsed: 0,
-    marks: 0,
-    index: 0,
     days: q.days,
   }
-  if (q.merchant) {
-    arrival(s, q)
-    arriveAtBar(s, q)
-    t.approach.expense = (t.approach.expense || 0) + (q.wages || 0)
-  }
+  arrival(s, q)
+  arriveAtBar(s, q)
+  t.approach.expense = (t.approach.expense || 0) + (q.wages || 0)
   const key = q.from + '-' + q.to
   if (!t.charts.includes(key)) t.charts.push(key)
   t.crossing = null
@@ -559,59 +459,18 @@ export function advancePassage(g) {
   return true
 }
 export function approachMark(a) {
-  if (!a || a.index >= 3) return null
-  if (a.merchant) return a.cut != null && !a.past ? { x: a.cut, z: -79 } : null
-  const offsets = a.racing
-    ? [
-        [15, -15, 9],
-        [9, -9, 6],
-        [12, 4, -13],
-      ][a.risk]
-    : [13, -12, 8]
-  return channel(a.to, offsets[a.index] * (a.to ? 1 : -1), [165, 108, 56][a.index])
+  if (!a) return null
+  return a.cut != null && !a.past ? { x: a.cut, z: -79 } : null
 }
 export function landed(g) {
   const s = g.s,
     t = s.ship.trade,
     a = t.approach
   if (!a) return
-  if (a.merchant) {
-    finishLanding(g, a)
-    ashore(s)
-    present(s)
-    if (t.arrival?.won) vouch(s, 'sea')
-    return
-  }
-  const extra = a.marks * 3
-  const won = a.marks >= 2 && a.elapsed <= 22
-  if (a.racing && !won) {
-    const k = ['hull', 'food', 'water'][a.risk]
-    s.ship[k] = max(1, s.ship[k] - 12)
-  }
-  const rush = a.racing && won ? a.bonus : 0
-  if (t.lock && a.to === s.port) t.lock.bonus += rush
-  s.coins += extra
-  s.earned += extra
-  if (carried(s) || t.lots.length) s.goal = 'market'
-  t.arrival = { ...a, won, rush, extra }
+  finishLanding(g, a)
+  ashore(s)
   present(s)
-  if (won) vouch(s, 'sea')
-  t.approach = null
-  if (s.arrivalGoal) {
-    s.goal = s.arrivalGoal
-    s.arrivalGoal = null
-  }
-  g.notice(
-    (a.racing
-      ? (won
-          ? 'Made the tide · +' + rush + ' at market'
-          : 'Missed the tide · −12 ' + ['hull', 'food', 'water'][a.risk]) + ' · '
-      : '') +
-      a.marks +
-      '/3 marks · +' +
-      extra +
-      ' silver',
-  )
+  if (t.arrival?.won) vouch(s, 'sea')
 }
 export function roadstead(g, dt) {
   const s = g.s,
@@ -621,21 +480,7 @@ export function roadstead(g, dt) {
     p = ports[i]
   if (h.run) return
   const a = t.approach
-  if (s.openVoyage) portWatch(g, i, dt)
-  if (a && !a.merchant) {
-    a.elapsed += dt
-    const m = approachMark(a)
-    if (m) {
-      if (distance(s, m) < 5.6) {
-        a.index++
-        a.marks++
-        g.cool = 0
-        g.boost = max(g.boost, 0.65)
-        g.emit('pluck', a.marks + 2)
-        g.notice('Clean pass · +3 silver · Gust ready')
-      } else if ((i === 1 ? 0.866 * (s.x - m.x) + 0.5 * (s.z - m.z) : (s.z - m.z) * p.sign) < -6) a.index++
-    }
-  }
+  portWatch(g, i, dt)
   t.rockWait = max(0, (t.rockWait || 0) - dt)
   for (const rock of reefs[i]) {
     const d = distance(s, rock)
@@ -697,7 +542,7 @@ export function navigation(s) {
     return {
       ...(approachMark(a) ?? p.dock),
       goal: 'landing',
-      label: approachMark(a) ? 'Pilot mark ' + (a.index + 1) + ' / 3 · ' + p.name : 'Land at ' + p.name,
+      label: approachMark(a) ? 'The cut through the bar · ' + p.name : 'Land at ' + p.name,
     }
   }
   if (s.goal === 'returnPier' || s.goal === 'market')

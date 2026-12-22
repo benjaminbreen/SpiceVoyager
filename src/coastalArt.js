@@ -3,8 +3,8 @@ import { industry } from './quays.js'
 import { group, box, rod, oval, bake, cyl, ring, wood, cream, surface } from './mesh.js'
 import { boat, floatHull } from './vessels.js'
 import { dist, rng } from './world.js'
-import { regionOf, landHeight, ports } from './coasts.js'
-import { reefs, outposts, traffic, channel } from './trade.js'
+import { regionOf, landHeight } from './coasts.js'
+import { reefs, outposts, traffic } from './trade.js'
 
 const { sin, cos, PI } = Math
 function roof(root, y, w, d, goa) {
@@ -168,22 +168,9 @@ export function coastArt(scene) {
     bake(g)
     return { q, g }
   })
-  const rival = boat(scene, 0.83, 0)
   return (s, t, light, storm) => {
     const i = regionOf(s),
       tr = s.ship.trade
-    rival.visible = false
-    const arrival = tr.approach
-    if (!arrival?.merchant && arrival?.racing && arrival.risk === 0 && s.port < 0) {
-      const p = ports[i],
-        d = 206 + 31 - arrival.elapsed * 9.3
-      if (d > 32 && d < 235) {
-        rival.visible = true
-        const pos = channel(i, 17, d)
-        rival.position.set(pos.x, 0, pos.z)
-        floatHull(rival, t, i === 1 ? (PI * 4) / 3 : p.sign > 0 ? PI : 0, 0, storm)
-      }
-    }
     for (let j = 0; j < 2; j++) {
       const b = boats[j],
         q = traffic(j, s.time)

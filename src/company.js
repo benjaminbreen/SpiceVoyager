@@ -112,7 +112,6 @@ export function log(s, text) {
   f.news.length = Math.min(28, f.news.length)
 }
 export function company(s) {
-  if (!s.openVoyage) return
   if (s.company) return s.company
   const port = s.port < 0 ? (s.foreignSea ?? s.ship.from ?? 0) : s.port
   const f = (s.company = {
@@ -690,7 +689,6 @@ export function takeNotice(s, b, op) {
   )
 }
 export function arrival(s, q) {
-  if (!s.openVoyage) return
   advanceFleet(s)
   const f = s.company,
     kite = f.captains[29]
@@ -701,7 +699,6 @@ export function arrival(s, q) {
   if (q.wages) log(s, 'Paid ' + q.wages + ' silver to the crew')
 }
 export function ashore(s) {
-  if (!s.openVoyage) return
   advanceFleet(s)
   visit(s, s.port)
   payCrew(s)

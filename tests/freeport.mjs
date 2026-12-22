@@ -60,7 +60,7 @@ try {
         const i = entries.find((q) => q.slug === params.get('port')).id
         const s = Object.assign(
           newRun(preview.game.s.id, 1679),
-          { port: i, visited: [i], goal: 'market', coins: 96, network: true, openVoyage: true },
+          { port: i, visited: [i], goal: 'market', coins: 96 },
           params.has('boats') ? besideBoat(i) : roofStart(i),
         )
         preview.start(false, s)

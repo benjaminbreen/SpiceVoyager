@@ -360,7 +360,7 @@ test('Traffic is reproducible for each visit and varies across ports, crews, arm
     s.ship.trade.legs++
     assert.notDeepEqual(seaTraffic(s), ships)
   }
-  assert.equal(types.size, 5)
+  assert.equal(types.size, 6)
   assert.equal(hulls.size, 10)
   assert.equal(weapons.size, 5)
 })
@@ -373,7 +373,8 @@ test('Standing varies by character, follows the flag and responds to actions', (
   assert.ok(dealAtSea(g, 'aid'))
   assert.ok(!dealAtSea(g, 'aid'))
   assert.equal(standing(s, b.home), affinity + 2)
-  credit(s, b.home, -7)
+  // The captain remembers the water, so it takes more ill will than it would from a stranger.
+  credit(s, b.home, -9)
   assert.equal(attitude(s, b), 'Hostile')
   assert.ok(!dealAtSea(g, 'stores'))
   assert.ok(dealAtSea(g, 'peace'))

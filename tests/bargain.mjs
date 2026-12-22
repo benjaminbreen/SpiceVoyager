@@ -48,8 +48,6 @@ try {
       preview.start(
         false,
         Object.assign(M.newRun(1, 1679), {
-          network: true,
-          openVoyage: true,
           port: i,
           coins: 160,
           goal: 'market',

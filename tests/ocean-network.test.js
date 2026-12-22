@@ -24,8 +24,6 @@ import {
 const launch = (i) => {
   const s = {
     ...newRun(i % 3, 1679),
-    openVoyage: true,
-    network: true,
     coins: 96,
     port: i,
     ...allPorts[i].market,

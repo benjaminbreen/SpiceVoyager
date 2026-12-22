@@ -36,7 +36,7 @@ const s = new Game({
   country: inland,
   coins: 115,
   bag: { pearl: 2 },
-  ...(freight ? { port: 8, openVoyage: true, network: true, ...allPorts[8].market } : {}),
+  ...(freight ? { port: 8, ...allPorts[8].market } : {}),
 }).s
 const w = exchange(s),
   token = Object.keys(w.stones).find((t) => w.stones[t].owner === 'you')

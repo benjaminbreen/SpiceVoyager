@@ -13,7 +13,7 @@ import { visit, regard, rankIn } from './goodname.js'
 import { capacity } from './passage.js'
 const { hypot, sin, cos, PI, floor, max, min, round, atan2 } = Math
 
-const outdoors = (s) => s.openVoyage && s.port >= 0 && !s.country && !s.room && !s.skiff
+const outdoors = (s) => s.port >= 0 && !s.country && !s.room && !s.skiff
 const wrap = (a) => atan2(sin(a), cos(a))
 
 // Greetings. Strangers look, acquaintances nod, friends wave. People you have

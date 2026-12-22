@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { company } from '../src/company.js'
 import { newRun, squall, windAngle, windForce, gustFront, surfing, wrap } from '../src/world.js'
 import {
   squalls,
@@ -141,20 +142,10 @@ test('Crew orders last a spell, rest, and only do the work of that berth', () =>
   // Open water off Mannar. The ship is held there while the clock runs.
   const berth = { port: -1, x: 60, z: -160 }
   Object.assign(s, berth, { time: 50 })
-  s.company = {
-    crew: [
-      { key: 'a', name: 'Rahim', role: 'pilot', wage: 3 },
-      { key: 'b', name: 'Leonor', role: 'carpenter', wage: 3 },
-    ],
-    captains: [],
-    news: [],
-    charts: {},
-    fed: {},
-    jobs: [],
-    settled: {},
-    friends: {},
-    day: 1,
-  }
+  company(s).crew.push(
+    { key: 'a', name: 'Rahim', role: 'pilot', wage: 3 },
+    { key: 'b', name: 'Leonor', role: 'carpenter', wage: 3 },
+  )
   g.emit = () => {}
   assert.deepEqual(
     orderList(g).map((o) => [o.key, o.role, o.state]),

@@ -165,14 +165,19 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
     h.losses++
     h.run = null
     if (s.quay) s.quay.lot = null
-    if (s.openVoyage) {
-      for (const { reserved } of h.trade.lots) {
-        const buyer = reserved?.funded && s.bourse?.people[reserved.funded]
-        if (buyer) buyer.cash += reserved.amount
-      }
-      Object.assign(h.trade, { lots: [], passenger: null, letter: null, surf: null })
+    for (const { reserved } of h.trade.lots) {
+      const buyer = reserved?.funded && s.bourse?.people[reserved.funded]
+      if (buyer) buyer.cash += reserved.amount
     }
-    Object.assign(h.trade, { approach: null, lock: null, crossing: null })
+    Object.assign(h.trade, {
+      lots: [],
+      passenger: null,
+      letter: null,
+      surf: null,
+      approach: null,
+      lock: null,
+      crossing: null,
+    })
   }
   const free = bearing(s, shore)
   for (const side of [5.35, -5.35, 2.9, -2.9, 0]) {

@@ -478,7 +478,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         target?.focus({ preventScroll: true })
       }
     }
-    if (mode === 'talk' && s.openVoyage) {
+    if (mode === 'talk') {
       const text = root.querySelector('.stage .scroll,.counter .scroll')
       text?.insertAdjacentHTML('beforeend', sailorCall(s, id))
     }

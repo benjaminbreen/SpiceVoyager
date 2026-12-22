@@ -44,7 +44,6 @@ export function fitCost(t, k, id) {
 export function canFit(s, k, id) {
   const t = s.ship.trade
   return !!(
-    s.openVoyage &&
     s.port >= 0 &&
     !s.skiff &&
     Object.hasOwn(outfits, k) &&
@@ -74,7 +73,7 @@ export function changeFit(s, k, id) {
 export function prepareHold(s) {
   const h = s.ship,
     t = h.trade
-  if (!s.openVoyage || t.owned) return
+  if (t.owned) return
   const owned = (t.owned = {})
   if (h.gear.tank) {
     owned.jars = true

@@ -76,7 +76,6 @@ try {
       // One fixed sky, so every run meets the same clouds.
       s.seed = 27
       s.wind = 0.9
-      s.openVoyage = true
       for (const [role, name] of [
         ['pilot', 'Ibrahim'],
         ['carpenter', 'Velu'],

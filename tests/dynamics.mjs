@@ -58,14 +58,7 @@ try {
       advance(2)
     }
     window.begin = (port, data) => {
-      preview.start(
-        false,
-        Object.assign(
-          newRun(1, 1679),
-          { port, coins: 96, openVoyage: true, network: true, time: 3, goal: 'market' },
-          data,
-        ),
-      )
+      preview.start(false, Object.assign(newRun(1, 1679), { port, coins: 96, time: 3, goal: 'market' }, data))
       preview.view.wasMenu = true
       preview.view.pitch = 0.27
       advance(2)

@@ -199,7 +199,6 @@ export function seaTraffic(s) {
       t = s.ship.trade
     if (
       k === 2 &&
-      s.openVoyage &&
       !t.lostSail &&
       !s.company?.captains[29].retired &&
       (i === 8 || (i === 9 && t.approach?.rival))
@@ -385,7 +384,7 @@ function exchangeAtSea(g, op) {
     if (!offer) return false
     s.coins += offer
     s.earned = (s.earned ?? 0) + max(0, offer - (s.quay.lot.paid ?? consignments[s.quay.lot.id].cost))
-    if (s.openVoyage) s.ship.trade.profit += offer - s.quay.lot.paid
+    s.ship.trade.profit += offer - s.quay.lot.paid
     b.received = { ...s.quay.lot }
     delete s.quay.lot
     credit(s, b.home, 1)
@@ -397,7 +396,7 @@ function exchangeAtSea(g, op) {
     credit(s, b.home, 2)
     return 'Water shared · standing +2'
   }
-  if (op === 'freight' && (!s.openVoyage || !fullHold(s)) && b.hold > 0 && !s.quay?.lot && !s.skiff) {
+  if (op === 'freight' && !fullHold(s) && b.hold > 0 && !s.quay?.lot && !s.skiff) {
     const price = consignments[b.cargo].cost + Math.ceil(cost * 0.47)
     if (s.coins < price) return false
     s.coins -= price

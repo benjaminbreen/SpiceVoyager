@@ -332,7 +332,7 @@ export class Game {
         landed(this)
       } else if (what === 'launch') {
         advanceStores(s)
-        if (p.id === 8 && s.openVoyage) s.ship.trade.surf = true
+        if (p.id === 8) s.ship.trade.surf = true
         Object.assign(s, {
           x: 0,
           z: -23,
@@ -474,7 +474,7 @@ export class Game {
     if (key === 'e') return this.act()
     if (this.street?.held && ['f', 'r', 'shift'].includes(key)) return this.street.lift(this)
     if (sea) {
-      if (key === 'r' && s.openVoyage) return castLead(this)
+      if (key === 'r') return castLead(this)
       if (key === '1' || key === '2') return giveOrder(this, key)
       if (key === 'f') return changeTrim(this)
       // With a gust in the sail Space is for the sheet, not for a burst of speed.
@@ -621,7 +621,7 @@ export class Game {
     roadTick(this)
     restTick(this, dt, input)
     // The day goes on ashore, and quickly while you sit and watch it.
-    if (s.openVoyage && s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
+    if (s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
     if (s.life.over || s.room || this.fight || s.ship.trade.crossing) return
     if (!s.country) trafficTick(this, dt)
@@ -671,7 +671,7 @@ export class Game {
     let s = this.s
     s.time += dt
     slowSky(s, dt)
-    if (s.openVoyage && s.ship.trade.arrival?.rival) quayWatch(this, dt)
+    if (s.ship.trade.arrival?.rival) quayWatch(this, dt)
     if (s.room) return stepInside(this, dt, input)
     this.releaseWall = Math.max(0, (this.releaseWall || 0) - dt)
     this.kickoff = Math.max(0, this.kickoff - dt)

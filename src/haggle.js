@@ -50,7 +50,7 @@ const priced = (s, v, rate, won = 0) => {
   return { ...v, premium: v.premium + extra, cash: v.cash + extra, profit: v.profit + extra, bargain: extra }
 }
 export function canHaggle(s) {
-  if (!s.openVoyage || !station(s) || !lots(s).length) return false
+  if (!station(s) || !lots(s).length) return false
   const v = bill(s)
   return v.count > 0 && s.coins + v.cash >= 0
 }

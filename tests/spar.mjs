@@ -54,6 +54,7 @@ for (const style of ['still', 'hold', 'mash', 'dodge', 'read']) {
     (wins + '/' + runs).padStart(7),
     'won · health left ' + (hp / runs).toFixed(1) + ' of 8 · ' + (time / runs).toFixed(0) + ' seconds',
   )
-  if (style === 'read' || style === 'dodge') assert.ok(wins >= runs * 0.9, style + ' should nearly always win')
+  if (style === 'read' || style === 'dodge')
+    assert.ok(wins >= runs * 0.9, style + ' should nearly always win')
   if (style === 'still' || style === 'hold') assert.equal(wins, 0, style + ' should never win')
 }

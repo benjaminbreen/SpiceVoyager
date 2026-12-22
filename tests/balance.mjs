@@ -20,8 +20,7 @@ import { lighterOffer, crossBar } from '../src/landfall.js'
 import { stock } from '../src/passage.js'
 import { changeFit } from '../src/hold.js'
 
-const start = (port, seed) =>
-  new Game({ ...newRun(0, seed), network: true, openVoyage: true, port, ...allPorts[port].market, coins: 96 })
+const start = (port, seed) => new Game({ ...newRun(0, seed), port, ...allPorts[port].market, coins: 96 })
 function options(s, hire) {
   const t = s.ship.trade,
     old = s.coins,

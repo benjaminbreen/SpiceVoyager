@@ -188,6 +188,7 @@ export const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
 export function newRun(id, seed) {
   let random = rng(seed)
   return {
+    version: 2,
     id,
     atlas: 3,
     seed,

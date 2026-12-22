@@ -48,7 +48,7 @@ export const trims = ['Full', 'Reefed', 'Press']
 export function refit(s, key) {
   const h = manifest(s),
     part = fittings[key]
-  if (s.openVoyage && ['sail', 'helm', 'tank'].includes(key)) return false
+  if (['sail', 'helm', 'tank'].includes(key)) return false
   if (s.port < 0 || !part || s.coins < part[1] || (key === 'sail' ? s.upgrade >= 2 : h.gear[key]))
     return false
   s.coins -= part[1]
@@ -92,7 +92,7 @@ export function heelLoad(g, a, rain, front, reef, press) {
     beam *
     (press ? 1.5 : 1) *
     (g.eased ? 0.15 : 1) *
-    (s.openVoyage && t?.rig === 'spread' ? 1.12 : s.openVoyage && t?.rig === 'handy' ? 0.9 : 1) *
+    (t?.rig === 'spread' ? 1.12 : t?.rig === 'handy' ? 0.9 : 1) *
     (orderOn(g, 'topman') ? 0.78 : 1)
   )
 }
@@ -216,9 +216,9 @@ export function sailing(g, dt, x, z, ease = false) {
   h.day += dt / 165
   if (h.chain && s.time - h.lastRide > 7) h.chain = 0
   const t = h.trade
-  const load = s.openVoyage ? occupied(s) - (t.approach?.off?.length || 0) : 0,
-    wide = s.openVoyage && t.rig === 'spread',
-    handy = s.openVoyage && t.rig === 'handy'
+  const load = occupied(s) - (t.approach?.off?.length || 0),
+    wide = t.rig === 'spread',
+    handy = t.rig === 'handy'
   const turn =
     (((wide ? 0.83 : 1) * (handy ? 1.05 : 1) * (t?.hullType === 'trader' ? 0.82 : 1)) / (1 + 0.044 * load)) *
     (h.gear.helm ? 2.39 : 1.96) *

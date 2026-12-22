@@ -46,7 +46,7 @@ test('A pre-city save with the boat inland resumes in the river with the same ca
   const s = { ...newRun(0, 1), port: -1, x: 1, z: 820, y: 0 }
   new Game(s)
   s.atlas = 2
-  s.ship.trade.lots.push({ key: 0, cost: 42, from: 0, owed: 0 })
+  s.ship.trade.lots.push({ key: 0, cost: 42, from: 0, owed: 0, id: 1 })
   assert.ok(bank(1, s.x, s.z) > 0)
   const restored = new Game(structuredClone(s)).s
   assert.ok(bank(1, restored.x, restored.z) < -8)

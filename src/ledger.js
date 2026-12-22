@@ -86,41 +86,39 @@ export function ledger(k, s, outing) {
       button('flag', 'Pennants · ' + (h.burgee + 1)) +
       button('orders', 'Sailing orders', true) +
       '</div>'
-    if (s.openVoyage) {
-      const t = h.trade
-      body +=
-        '<div class="tag">' +
-        occupied(s) +
-        ' / ' +
-        capacityOf(t) +
-        ' spaces · ' +
-        draft(s) +
-        ' ft draught · ' +
-        s.coins +
-        ' silver</div>'
-      for (const [k, list] of Object.entries(outfits)) {
-        body += '<h3>' + { rig: 'Sail', deck: 'Deck', furniture: 'Rail', hullType: 'Hull' }[k] + '</h3>'
-        for (const [id, [label, , effect]] of Object.entries(list)) {
-          const cost = fitCost(t, k, id),
-            fitted = currentFit(t, k) === id
-          body +=
-            '<div class="part"><div>' +
-            label +
-            '<small>' +
-            effect +
-            '</small></div>' +
-            button(
-              'outfit-' + k + '-' + id,
-              fitted ? 'Fitted' : cost ? cost + ' silver' : 'Switch',
-              false,
-              !canFit(s, k, id),
-            ) +
-            '</div>'
-        }
+    const t = h.trade
+    body +=
+      '<div class="tag">' +
+      occupied(s) +
+      ' / ' +
+      capacityOf(t) +
+      ' spaces · ' +
+      draft(s) +
+      ' ft draught · ' +
+      s.coins +
+      ' silver</div>'
+    for (const [k, list] of Object.entries(outfits)) {
+      body += '<h3>' + { rig: 'Sail', deck: 'Deck', furniture: 'Rail', hullType: 'Hull' }[k] + '</h3>'
+      for (const [id, [label, , effect]] of Object.entries(list)) {
+        const cost = fitCost(t, k, id),
+          fitted = currentFit(t, k) === id
+        body +=
+          '<div class="part"><div>' +
+          label +
+          '<small>' +
+          effect +
+          '</small></div>' +
+          button(
+            'outfit-' + k + '-' + id,
+            fitted ? 'Fitted' : cost ? cost + ' silver' : 'Switch',
+            false,
+            !canFit(s, k, id),
+          ) +
+          '</div>'
       }
     }
     for (const [key, [name, price, info]] of Object.entries(fittings)) {
-      if (s.openVoyage && ['sail', 'helm', 'tank'].includes(key)) continue
+      if (['sail', 'helm', 'tank'].includes(key)) continue
       const installed = key === 'sail' ? s.upgrade >= 2 : h.gear[key]
       body +=
         '<div class="part"><div>' +

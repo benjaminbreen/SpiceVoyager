@@ -160,13 +160,7 @@ export function titleStage(id, save, btn) {
   const h = people[id]
   const entries = [
     ...(save
-      ? [
-          [
-            'continue',
-            'Continue',
-            people[save.id].name + (save.openVoyage ? ' · ' + (ports[save.port]?.name ?? 'at sea') : ''),
-          ],
-        ]
+      ? [['continue', 'Continue', people[save.id].name + ' · ' + (ports[save.port]?.name ?? 'at sea')]]
       : []),
     ['atlas', save ? 'New voyage' : 'Set sail', 'Twelve ports and one small ship'],
   ]

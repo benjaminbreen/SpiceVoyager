@@ -357,7 +357,7 @@ const talk = ['nod', 'beckon', 'ponder', 'keen', 'doubt', 'nod']
 function loiter(view, a, scene, game, s, t, light, off) {
   let near,
     d = light ? 24 : 46
-  if (!off && s.openVoyage)
+  if (!off)
     for (const q of sightsIn(s.port)) {
       const gap = hypot(q.point.x - s.x, q.point.z - s.z)
       if (gap < d && idlers(s.port, q)) {

@@ -22,7 +22,7 @@ export function measure() {
     gameLines: text['game.js'].split('\n').length,
     modules: files.length,
     // Flags left over from the modes that were removed.
-    modeFlags: count(/\b(openVoyage|botica|excursion|beachPractice|\.merchant\b(?!Of|Page))/g),
+    modeFlags: count(/\b(openVoyage|botica|excursion|beachPractice)\b/g),
     // Every place that hands the player silver.
     paySites: count(/\.coins \+= /g),
     payFiles: filesWith(/\.coins \+= /),

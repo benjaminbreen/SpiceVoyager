@@ -51,6 +51,8 @@ try {
   const state = (f) => p.evaluate(f)
   const shot = async (name) => {
     await p.evaluate(() => window.advance(2))
+    // Panels fade in on the real clock.
+    await p.waitForTimeout(500)
     await p.screenshot({ path: out + '/' + name + '.jpg', quality: 85 })
   }
 

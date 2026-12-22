@@ -38,8 +38,6 @@ export const words = (html) =>
 export function start(port, coins = 96) {
   const g = new Game({
     ...newRun(0, 1679),
-    openVoyage: true,
-    network: true,
     novice: true,
     port,
     ...allPorts[port].market,

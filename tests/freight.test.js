@@ -26,12 +26,11 @@ import { damageShip, seaTraffic } from '../src/shipping.js'
 import { houseDeal } from '../src/house.js'
 import { draft, capacityOf, occupied, changeFit } from '../src/hold.js'
 import { steer } from './tradePilot.js'
+import { canSight } from '../src/starSight.js'
 
 function start(port = 8, seed = 1679) {
   const g = new Game({
     ...newRun(0, seed),
-    openVoyage: true,
-    network: true,
     port,
     ...allPorts[port].market,
     coins: 96,
@@ -44,6 +43,8 @@ function cross(g, to, choice) {
     from = s.port
   Object.assign(s, gate(from), { port: -1, foreignSea: from < 3 ? null : from })
   assert.ok(castOff(g, to, !!choice))
+  // A convoy passage, as the game makes it, leaves time for one star sight.
+  assert.equal(canSight(s.ship.trade.crossing), !choice)
   assert.ok(advancePassage(g))
   if (choice) {
     assert.ok(passageChoice(g, choice))

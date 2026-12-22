@@ -6,7 +6,6 @@ import { daylight, hourOf, passageHour, shoreDay } from '../src/daylight.js'
 
 const passage = (over = {}) => ({
   to: 7,
-  merchant: true,
   phase: 'out',
   days: 20,
   water: 40,
