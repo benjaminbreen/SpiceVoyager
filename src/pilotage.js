@@ -67,7 +67,7 @@ function chart(i, reefs) {
     if (distance(s, first) > 4) path.push(first)
     const route = []
     let pos = s
-    for (let k = path.length - 1; k >= 0; ) {
+    for (let k = path.length - 1; k >= 0;) {
       let j = 0
       while (j < k && !line(pos, path[j])) j++
       pos = path[j]

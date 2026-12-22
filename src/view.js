@@ -4,7 +4,18 @@ import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight, shoreLamps } from './lamplight.js'
 import { underway, passageCamera } from './passageView.js'
 import { gaze, clearView } from './gaze.js'
-import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage, atStall, strolling, idleRoots } from './townActs.js'
+import {
+  townActs,
+  heroPlay,
+  buyerPlay,
+  stageView,
+  shoulderLoad,
+  manner,
+  stage,
+  atStall,
+  strolling,
+  idleRoots,
+} from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
 import { localId } from './gazetteer.js'
@@ -50,26 +61,7 @@ import { drawInside } from './rooms'
 import { traveller } from './people'
 import { places } from './places'
 import * as T from 'three'
-import {
-  group,
-  mesh,
-  box,
-  cyl,
-  rod,
-  oval,
-  ring,
-  path,
-  cloth,
-  brass,
-  wood,
-  cream,
-  dark,
-  gold,
-  bake,
-  rand,
-  toon,
-  V,
-} from './mesh.js'
+import { group, mesh, cyl, rod, oval, ring, path, cloth, cream, dark, gold, bake, toon, V } from './mesh.js'
 import {
   stepAt,
   solved,
@@ -78,7 +70,6 @@ import {
   scales,
   priest,
   tracks,
-  goat,
   whale,
   waves,
   pearls,
@@ -436,7 +427,9 @@ export class View {
     breeze.value = t
     walker.value.set(s.x, s.z)
     const watching = !!underway(s)
-    const sun0 = lightAt(settings.style === 'Moon indigo' ? 23 : menu ? 10 : watching ? passageHour(game) : hourOf(s))
+    const sun0 = lightAt(
+      settings.style === 'Moon indigo' ? 23 : menu ? 10 : watching ? passageHour(game) : hourOf(s),
+    )
     const cycle = watching
       ? sun0.cycle
       : (sea || s.openVoyage) && !menu && settings.style !== 'Moon indigo'
@@ -482,7 +475,11 @@ export class View {
     this.marks(s, wide)
     // The sun crosses from east to west. Goa lies under the southern sky.
     const base = goa ? morning : tradeSun
-    lowSun.set(sun0.x * 27, base.y * (0.42 + 0.58 * Math.max(0, sun0.night > 0.5 ? -sun0.cycle : sun0.cycle)), base.z)
+    lowSun.set(
+      sun0.x * 27,
+      base.y * (0.42 + 0.58 * Math.max(0, sun0.night > 0.5 ? -sun0.cycle : sun0.cycle)),
+      base.z,
+    )
     plantSun(this.sun, pos, lowSun)
     const night = settings.style === 'Moon indigo',
       silk = settings.style === 'Painted silk'
@@ -631,7 +628,8 @@ export class View {
             : manner(game, 'street-' + i, v.x, v.z, a.yaw)
         if (
           !npc.distant(
-            !dialog && (wide > 0.27 || dist(s, v) > (light ? 5.75 - (dealing ? 0 : (this.guests || 0) * 1.6) : 18)),
+            !dialog &&
+              (wide > 0.27 || dist(s, v) > (light ? 5.75 - (dealing ? 0 : (this.guests || 0) * 1.6) : 18)),
             t,
             a.phase,
             Math.min(1, a.speed * 0.32),
@@ -657,7 +655,8 @@ export class View {
     townActs(this, this.scene, game, s, t, dt, {
       light,
       wide,
-      hidden: menu || sea || inside || !!game.dialog || !!game.yard || !!game.fight || !!game.kites || !!s.trial,
+      hidden:
+        menu || sea || inside || !!game.dialog || !!game.yard || !!game.fight || !!game.kites || !!s.trial,
       hero,
       buyer: this.sellers[s.port],
       y: (x, z) => floor(s.port, x, z) + 0.03,

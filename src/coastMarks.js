@@ -6,7 +6,7 @@ import { ports, landHeight, regionOf } from './coasts.js'
 import { homes } from './world.js'
 import { handheld } from './mesh.js'
 import { mason } from './portArt.js'
-import { kit, baobab, roundTower } from './landmarkArt.js'
+import { kit, baobab } from './landmarkArt.js'
 import { sitesOf } from './sights.js'
 const { cos, sin, PI, min, floor, abs } = Math
 const TAU = PI * 2

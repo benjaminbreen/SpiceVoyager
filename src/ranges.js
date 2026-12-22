@@ -21,7 +21,7 @@ import {
   gold,
   surface,
 } from './mesh'
-import { ports, site, trail, camp, cave, height, inland, landHeight } from './coasts'
+import { ports, site, camp, cave, height, landHeight } from './coasts'
 import { stage, location, thief, shells, lookout, rings } from './field'
 import { dist, people, rng, wrap, squall } from './world'
 import { traveller } from './people'

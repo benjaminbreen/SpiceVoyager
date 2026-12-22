@@ -9,7 +9,7 @@ import { carried, quoteDeck } from './consignments.js'
 import { occupied, draft, capacityOf, fullHold } from './hold.js'
 import { goodsForSale, invoice, schedule, requestFor, bid } from './trade.js'
 import { defaultBuyer, merchant, freight, reservationPrice, priceAt, supply } from './commerce.js'
-import { feet, tideNames, lighterOffer, transferPrice, surfStrength, barZ, barDepth } from './landfall.js'
+import { feet, tideNames, lighterOffer, transferPrice, surfStrength, barZ } from './landfall.js'
 
 const plus = (n) => (n >= 0 ? '+' + n : '−' + Math.abs(n))
 const label = (k) => goodsForSale[k][0]

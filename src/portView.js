@@ -1,7 +1,18 @@
 import { ahead } from './shipping.js'
 import { gaze, clearView } from './gaze.js'
 import { surveyor, solidsAt } from './solids.js'
-import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage, atStall, strolling, idleRoots } from './townActs.js'
+import {
+  townActs,
+  heroPlay,
+  buyerPlay,
+  stageView,
+  shoulderLoad,
+  manner,
+  stage,
+  atStall,
+  strolling,
+  idleRoots,
+} from './townActs.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { impactArt } from './impactArt.js'
@@ -167,16 +178,26 @@ export function drawPort(view, game, s, settings, t, dt) {
   const [haze, daylight, thick] = air[i]
   // Dusk warms the air first, then the hills, and the lamps come on as it goes.
   const warm = gold * (1 - night)
-  scene.fog.color.set(haze).lerp(tones.duskAir, warm * 0.82).lerp(tones.nightAir, night)
-  scene.fog.density = ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick * (1 + warm * 0.12)) / (1 + wide * 1.84)
+  scene.fog.color
+    .set(haze)
+    .lerp(tones.duskAir, warm * 0.82)
+    .lerp(tones.nightAir, night)
+  scene.fog.density =
+    ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick * (1 + warm * 0.12)) / (1 + wide * 1.84)
   plantSun(sun, pos, ray.set(sun0.x, sun0.y, sun0.z).normalize().multiplyScalar(58))
   sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.72) * sun0.direct
   sun.color
     .set(daylight)
     .lerp(tones.duskSun, warm * 0.9)
     .lerp(tones.moon, night)
-  sky.color.set('#e4f2fa').lerp(tones.duskSky, warm * 0.75).lerp(tones.nightSky, night)
-  sky.groundColor.set(0xad8680).lerp(tones.duskGround, warm * 0.6).lerp(tones.nightGround, night)
+  sky.color
+    .set('#e4f2fa')
+    .lerp(tones.duskSky, warm * 0.75)
+    .lerp(tones.nightSky, night)
+  sky.groundColor
+    .set(0xad8680)
+    .lerp(tones.duskGround, warm * 0.6)
+    .lerp(tones.nightGround, night)
   sky.intensity = 1.46 + storm * 0.17 - night * 0.52
   rim.intensity = 0.73 - night * 0.46
   rainFilm.value = storm
@@ -285,7 +306,10 @@ export function drawPort(view, game, s, settings, t, dt) {
     const fleeing = crowdPose(game, 'factor-' + j, actor)
     a.shadows[j].position.set(actor.position.x, 1.394, actor.position.z)
     a.shadows[j].visible = actor.visible
-    if (actor.visible && !npc.distant(!active && !dealing && (d > (light ? 9 - spare : 20) || wide > 0.31), t, j, 0))
+    if (
+      actor.visible &&
+      !npc.distant(!active && !dealing && (d > (light ? 9 - spare : 20) || wide > 0.31), t, j, 0)
+    )
       npc.animate(t + j * 0.68, fleeing ? t * 14 : 0, fleeing ? 0.82 : 0, false, 0, 0, false, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
@@ -313,7 +337,10 @@ export function drawPort(view, game, s, settings, t, dt) {
     a.shadows[4 + idx].visible = actor.visible && d < 19
     const fleeing = crowdPose(game, 'neighbour-' + q.id, actor)
     a.shadows[4 + idx].position.set(actor.position.x, 1.387, actor.position.z)
-    if (actor.visible && !npc.distant(!active && (wide > 0.31 || d > (light ? 9 - spare : 20)), t, phase, speed))
+    if (
+      actor.visible &&
+      !npc.distant(!active && (wide > 0.31 || d > (light ? 9 - spare : 20)), t, phase, speed)
+    )
       npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
@@ -439,7 +466,13 @@ export function drawPort(view, game, s, settings, t, dt) {
   look.z -= cos(s.heading) * a.lead
   const carrying = s.holding || game.castAt > s.time - 0.34
   // Your own sail hides what lies ahead, so the view moves over for a fight or a rescue.
-  const aside = carrying ? 0.85 : sea && !launch && !crossing && ahead(s) ? (cam.aspect < 0.74 ? 1.5 : 3.1) : 0
+  const aside = carrying
+    ? 0.85
+    : sea && !launch && !crossing && ahead(s)
+      ? cam.aspect < 0.74
+        ? 1.5
+        : 3.1
+      : 0
   a.shoulder = T.MathUtils.damp(a.shoulder || 0, aside, sea ? 2.4 : 12, dt)
   look.x += cos(yaw) * a.shoulder
   look.z += sin(yaw) * a.shoulder

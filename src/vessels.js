@@ -1,4 +1,4 @@
-import { handheld, group, surface, box, oval, cyl, path, rod, cloth, ring, bake } from './mesh'
+import { handheld, group, surface, box, cyl, path, rod, cloth, ring, bake } from './mesh'
 import { waveHeight } from './ocean'
 import { fleetBerths } from './world'
 

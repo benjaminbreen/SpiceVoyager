@@ -1,5 +1,5 @@
 import { households, crafts, lots, resident, address } from './households'
-import { ports, doors, nearestDoor, dist } from './world'
+import { ports, doors } from './world'
 import { hint } from './work'
 export const button = (id, label, primary = false) =>
   `<button data-a="${id}" class="${primary ? 'main' : ''}">${label}</button>`

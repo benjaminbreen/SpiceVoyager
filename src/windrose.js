@@ -169,18 +169,7 @@ export function titleStage(id, save, btn, ongoing) {
           ],
         ]
       : []),
-    ['atlas', save ? 'New captain' : 'Set sail', 'Twelve ports, a boat and a name to make'],
-  ]
-  // The shorter games stay close by without competing with the voyage.
-  const shorter = [
-    ['new', 'Original story'],
-    ['trader', 'Merchant voyage'],
-    ['botica', ongoing ? 'Resume private trade' : 'Private trade'],
-    ['trails', 'Explore'],
-    ['regatta', 'Sailing'],
-    ['caves', 'Expeditions'],
-    ['bandits', 'Bandit road'],
-    ...(save ? [] : [['visit', 'Diving']]),
+    ['atlas', save ? 'New voyage' : 'Set sail', 'Twelve ports and one small ship'],
   ]
   return `<div class="arrival">
  <header>${eyebrow('Indian Ocean &nbsp; / &nbsp; 1679')}<nav>${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav></header>
@@ -189,7 +178,7 @@ export function titleStage(id, save, btn, ongoing) {
  <div>${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}</div>
  <i>${h.origin}</i><p>${h.story}</p><small>${h.perk}</small></section>
  <nav class="routes" aria-label="Voyages">${entries.map(([action, title, note], i) => button(action, arrow + '<span>' + title + (note ? '<small>' + note + '</small>' : '') + '</span>', i ? '' : 'first')).join('')}</nav>
- <footer>${eyebrow('Shorter games') + shorter.map(([action, title]) => button(action, title)).join('')}</footer>
+
  </div>`
 }
 

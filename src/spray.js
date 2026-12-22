@@ -78,7 +78,7 @@ export function seaSpray(scene) {
         params.setXY(
           count++,
           bulk ? 0.095 + f * 0.16 : 0.012 + v * 0.038,
-          Math.min(1, k) * (bulk ? 0.29 : 0.94) * (1 - f) * (1-f*.63),
+          Math.min(1, k) * (bulk ? 0.29 : 0.94) * (1 - f) * (1 - f * 0.63),
         )
       }
     }

@@ -48,13 +48,7 @@ export function cover(id, save, btn, ongoing) {
  <div class="byline">${h.role} &nbsp; / &nbsp; ${h.origin}</div>
  <p>${h.story}</p><div class="knack">${rosette} ${h.perk}</div></div>
  <nav class="sailList" aria-label="Voyages">${save ? row('continue', 'Continue', people[save.id].name + ' · ' + (ports[save.port]?.name ?? 'At sea'), 'sail', true) : ''}
- ${row('atlas', 'Twelve ports', 'Choose a starting port', 'sail', false)}
- ${row('new', save ? 'New voyage' : 'Begin voyage', h.goal, 'sail', !save)}
- ${row('botica', 'Private trade', (ongoing ? 'Resume' : 'Negotiate in your own words') + ' · ' + (ongoing ? h.name : 'Goa'), 'stock')}
- ${row('trader', 'Merchant voyage', 'Carry freight between Mannar and Goa', 'chest')}
- </nav>
- <nav class="sideTrips" aria-label="Outings">
- ${go('trails', 'Explore') + go('regatta', 'Sailing') + go('caves', 'Expeditions') + go('bandits', 'Bandit road') + (!save ? go('visit', 'Pearl diving') : '')}
+ ${row('atlas', save ? 'New voyage' : 'Set sail', 'Twelve ports and one small ship', 'sail', !save)}
  </nav></article>`
 }
 export function quayTitle(s) {

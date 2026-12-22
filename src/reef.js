@@ -1,6 +1,6 @@
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
-import { group, swatch, surface, mesh, cyl, rod, oval, path, cloth, cream, bake, V } from './mesh'
+import { group, swatch, surface, mesh, cyl, rod, oval, cloth, cream, bake } from './mesh'
 import { rng, TAU } from './world'
 const { sin, cos } = Math
 export function reef() {

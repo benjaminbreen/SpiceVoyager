@@ -1,26 +1,8 @@
 import { stands } from './solids.js'
 import { windLines } from './windLines.js'
 import * as T from 'three'
-import {
-  group,
-  surface,
-  mesh,
-  box,
-  cyl,
-  rod,
-  oval,
-  ring,
-  path,
-  cloth,
-  brass,
-  wood,
-  cream,
-  dark,
-  gold,
-  bake,
-  rand,
-} from './mesh'
-import { runGate, steps, TAU, vanes, solved, dist } from './world'
+import { group, surface, mesh, box, cyl, rod, oval, ring, brass, wood, cream, gold, bake } from './mesh'
+import { runGate, steps, TAU, vanes, solved } from './world'
 function college(g) {
   let h = group(g, -55, 1.15, 935)
   h.scale.y = 1.17

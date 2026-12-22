@@ -435,7 +435,7 @@ export class Street {
     this.collisions.length = 0
     for (const j of this.startled) {
       scare(this.walkers[j], s)
-      if(!this.room)g.reportAssault?.(this.walkers[j].body.position)
+      if (!this.room) g.reportAssault?.(this.walkers[j].body.position)
     }
     this.startled.length = 0
     for (const a of this.walkers) {

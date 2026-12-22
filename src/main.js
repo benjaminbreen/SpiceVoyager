@@ -52,9 +52,8 @@ import { mountHeel } from './heelUI.js'
 import { lightning, reading } from './squalls.js'
 import { cover, switcher, pageHead, pausePage, quayTitle } from './calico.js'
 import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
+import { ledger as openDeals } from './deals.js'
 import { exchange } from './exchange.js'
-import { welcome } from './work.js'
-import { indoors } from './households.js'
 import { landmarks as oldGoaSites } from './velha.js'
 import { routePage, stopsPage, market as freightPage } from './routeUI.js'
 import {
@@ -94,20 +93,19 @@ import {
 } from './caves'
 import { caveHUD, cavePage } from './caveBook'
 import { mountTrial } from './trials'
-import { ledger, instruments, stops } from './ledger'
+import { ledger, instruments } from './ledger'
 import { stock, startCharter, takeTender, refit, swell } from './passage'
-import { inns, height, bank } from './coasts'
+import { height, bank } from './coasts'
 import { handheld } from './mesh'
 import { fitting } from './fitting'
 import { equip, learn, goods as wardrobe } from './kit.js'
 import { besideBoat, hulls } from './smallboats.js'
-import { vaultAt, approach, link, underfoot, roofStart, roofs, tile } from './parkour'
-import { outerNames, paths, camp, inland, site } from './coasts'
-import { trailhead, stage } from './field'
+import { vaultAt, approach, link, underfoot, roofStart } from './parkour'
+import { inland } from './coasts'
 import { pageFor, commission, button } from './journal'
 import { crafts, resident } from './households'
 import { playMove, puzzle, complete, leave, startDive, closestShell } from './work'
-import { windAngle, doors } from './world'
+import { windAngle } from './world'
 let trialUI, task
 import { asset } from './assets'
 import { Pad } from './pad'
@@ -117,7 +115,6 @@ import {
   runGate,
   steps,
   allSold,
-  solved,
   newRun,
   goods,
   people,
@@ -130,7 +127,6 @@ import {
   target,
   qualifies,
   wrap,
-  TAU,
   floor,
 } from './world'
 import { Sound } from './audio'
@@ -218,7 +214,7 @@ const timeText = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).pa
 const seed = () => Math.floor(Math.random() * 99999) + 1
 let excursion = false,
   firstPort = 8
-let save = read('v1'),
+let save = voyageSave(read('v1')),
   id = save?.id ?? 0,
   menu = true,
   panel = '',
@@ -254,7 +250,10 @@ function adapt(dt) {
 let nightTone = false
 function shadeTone() {
   const dark =
-    !!game && playing && !panel && (!!game.s.room || daylight(hourOf(game.s)).night > (nightTone ? 0.35 : 0.6))
+    !!game &&
+    playing &&
+    !panel &&
+    (!!game.s.room || daylight(hourOf(game.s)).night > (nightTone ? 0.35 : 0.6))
   if (dark === nightTone) return
   nightTone = dark
   document.body.dataset.tone = dark ? 'dark' : config.tone
@@ -290,15 +289,16 @@ function apply() {
   sound.update()
   store('settings', config)
 }
+// Saves from the earlier story game are left alone and not offered.
+function voyageSave(v) {
+  return v?.openVoyage ? v : null
+}
+function pauseLine(s) {
+  const n = openDeals(s).length
+  return s.coins + ' silver · ' + (n ? n + (n === 1 ? ' open deal' : ' open deals') : 'no open deals')
+}
 function saveGame() {
   if (!excursion && !menu && !game.reel && !game.motion) {
-    if (game.s.merchant || game.s.botica) {
-      const snap = structuredClone(game.s)
-      if (game.kites) Object.assign(snap, game.kites.back)
-      if (game.fight) Object.assign(snap, game.fight.back)
-      store((game.s.botica ? 'botica' : 'trader') + game.s.id, snap)
-      return
-    }
     save = structuredClone(game.s)
     if (game.kites) Object.assign(save, game.kites.back)
     if (game.fight) Object.assign(save, game.fight.back)
@@ -329,7 +329,7 @@ function title() {
  <p class="story">${h.story}</p><p class="goal">${h.goal}</p>
  <div class="ability">${icon('compass')} ${h.perk}</div>
  <div class="flex">${save ? `<button class="main" data-a="continue">Continue · ${people[save.id].name.split(' ')[0]} ${icon('next')}</button>` : ''}
- ${button('atlas', 'Twelve ports')} <button class="${save ? '' : 'main'}" data-a="new">${icon('sail')} ${save ? 'New voyage' : 'Begin voyage'}</button>${save ? '' : button('visit', 'Visit the diving family')}</div><button class="ramble" data-a="trails">Explore the wilds</button> <button class="ramble merchant" data-a="trader">Merchant voyage</button> <button class="ramble" data-a="botica">Private trade</button> <button class="ramble" data-a="regatta">Sailing practice</button> <button class="ramble" data-a="caves">Expeditions</button> <button class="ramble" data-a="bandits">Bandit road</button></article>`
+ <button class="${save ? '' : 'main'}" data-a="atlas">${icon('sail')} ${save ? 'New voyage' : 'Set sail'}</button></div></article>`
 }
 function startInPort(s, i) {
   const p = ports[i],
@@ -697,7 +697,13 @@ function close() {
 }
 // The market keeps the merchant in view wherever the page leaves room for it.
 const counterOpen = (s) =>
-  s.openVoyage && config.layout !== 'classic' && config.layout !== 'calico' && s.port >= 0 && !s.room && !s.country && dist(s, places(s.port).mid) < 9
+  s.openVoyage &&
+  config.layout !== 'classic' &&
+  config.layout !== 'calico' &&
+  s.port >= 0 &&
+  !s.room &&
+  !s.country &&
+  dist(s, places(s.port).mid) < 9
 // The clerk's page is set at the ledger table, with both of you in view.
 const atDesk = (s) => {
   if (!s.openVoyage || config.layout === 'classic' || config.layout === 'calico') return false
@@ -752,7 +758,16 @@ function runHaggle(dt) {
   if (change === 'stop') return open('market')
   if (change === 'late') return dealt(h, false)
   if (change === 'clasp') saveGame()
-  if (change) sound.fire({ tell: 'click', close: 'click', clasp: 'cloth', count: 'silver', done: h.sold?.over ? 'chime' : 'paper' }[change])
+  if (change)
+    sound.fire(
+      {
+        tell: 'click',
+        close: 'click',
+        clasp: 'cloth',
+        count: 'silver',
+        done: h.sold?.over ? 'chime' : 'paper',
+      }[change],
+    )
   if (change || before !== showing(h)) drawHaggle(game.s, h, !change)
 }
 let watch = 0
@@ -1025,16 +1040,15 @@ function open(k) {
           ['help', 'Controls'],
           ['settings', 'Settings'],
           ['title', excursion ? 'End outing' : 'Save & title'],
-          ...(s.botica ? [['new-ledger', 'Start a fresh trade']] : []),
         ],
-        s.botica ? privateLedger(s) : h.goal,
+        pauseLine(s),
       )
     } else
       body = game.dive
         ? `<p>The dive is paused. Returning to the title or reloading resets the dive.</p>${button('close', 'Resume', true)}${button('title', 'Title')}`
-        : (s.botica
-            ? privateLedger(s)
-            : `<p>${h.goal}</p><p class="caption">Sell all four rarities · ${timeText(s.record || s.time)} elapsed · ${read('best')?.[s.id] ? timeText(read('best')[s.id]) + ' best' : 'No record yet'}</p>`) +
+        : '<p>' +
+          pauseLine(s) +
+          '</p>' +
           `<div class="grid">${buttons([
             ['close', 'Resume'],
             ['map', 'Sea chart'],
@@ -1044,85 +1058,7 @@ function open(k) {
             ['help', 'Controls'],
             ['settings', 'Settings'],
             ['title', excursion ? 'End outing' : 'Save & title'],
-            ...(s.botica ? [['new-ledger', 'Start a fresh trade']] : []),
           ])}</div>`
-  } else if (k === 'new-ledger') {
-    name = 'A fresh trade in Goa'
-    sub = h.name
-    body =
-      '<p>Replace this traveler’s private trade save with a different set of goods, contacts and buyers? The other travelers and campaign are kept.</p>' +
-      buttons([
-        ['pause', 'Keep playing'],
-        ['fresh-ledger', 'Replace private trade'],
-      ])
-  } else if (k === 'trails') {
-    name = 'Explore the wilds'
-    sub = menu
-      ? 'Free exploration · ' + people[id].name
-      : 'Overland routes · ' + (s.shells?.length || 0) + ' shells'
-    body =
-      (menu
-        ? '<p>Choose a trail. Your saved voyage stays untouched. These outings end when you return to the title.</p>'
-        : '<p>Choose a trail to track from your current position. Follow the dirt track inland to the fire.</p>') +
-      (menu
-        ? '<button class="trek" data-a="goa"><b>Old Goa · 1679</b><span>Inspect the skyline, sail to the arch and walk Rua Direita</span></button><button class="trek" data-a="beach"><b>Mannar · Shell beach</b><span>Wade into the bay, swim and collect five shells for a pearl</span></button><button class="trek" data-a="bandits"><b>Bandit road</b><span>Three rounds · guard, dodge and counter</span></button><button class="trek" data-a="practice"><b>Mannar · Roof run</b><span>Catch a ledge, jump the lanes and earn runner’s shoes</span></button>'
-        : '') +
-      (menu || (s.port === 0 && !s.room && !s.trial && !game.motion && !game.jumpCount && !game.reel)
-        ? '<button class="trek" data-a="kite-start"><b>Mannar · Kite chase</b><span>Five jumps across six roofs · race your best time</span></button>'
-        : '') +
-      paths
-        .map(
-          (a, i) =>
-            `<button class="trek" data-a="${menu ? 'hike-' : 'track-hike'}${i}"><b>${ports[i].name} · ${a}</b><span>${['Feral pigs left by a crew, shell beaches and the flamingo lagoon', 'Waterfalls, mango woods and a hidden passage', 'Shepherds, leaping ibex and sandstone ridges'][i]}</span></button>`,
-        )
-        .join('') +
-      '<h3>Hinterland houses</h3>' +
-      inns
-        .map(
-          (a, i) =>
-            '<button class="trek" data-a="' +
-            (menu ? 'inn-' : 'track-inn') +
-            i +
-            '"><b>' +
-            ports[i].name +
-            ' · ' +
-            a +
-            '</b><span>' +
-            stops[i] +
-            '</span></button>',
-        )
-        .join('') +
-      '<h3>Beyond the lookouts</h3>' +
-      outerNames
-        .map(
-          (a, i) =>
-            '<button class="trek" data-a="' +
-            (menu ? 'outer-' : 'track-outer') +
-            i +
-            '"><b>' +
-            ports[i].name +
-            ' · ' +
-            a +
-            '</b><span>' +
-            (!menu && s.survey?.includes(i)
-              ? 'Chest opened'
-              : [
-                  'Walk the dykes between the salt pans',
-                  'Follow the paddies past the waterwheel',
-                  'Cross the ravine beneath the stone arch',
-                ][i]) +
-            '</span></button>',
-        )
-        .join('') +
-      '<p class="caption">Hover or tap a tree for its name. Speak to the shepherd at the fire with E.</p>'
-  } else if (k === 'new') {
-    name = 'Start a new voyage?'
-    body = `<p>This replaces your saved voyage with a new crossing as ${people[id].name}. The cinnamon weight, winds and market bonus may change.</p><div class="flex">${buttons(
-      [
-        ['reset', 'Start anew'],
-        ['close', 'Keep my save'],
-      ],
-    )}</div>`
   } else if (k === 'help') {
     name = 'How to play'
     sub = 'Field guide'
@@ -1562,10 +1498,6 @@ function click(a) {
     return
   }
   if (a === 'parley') return speak(panel)
-  if (a === 'botica' && menu) return startBotica()
-  if (a === 'new-ledger' && s.botica && panel === 'pause') return open('new-ledger')
-  if (a === 'fresh-ledger' && s.botica && panel === 'new-ledger') return startBotica(true)
-  if (a === 'trader' && menu) return startTrader()
   if (a.startsWith('load-') && panel === 'market') {
     if (buy(s, Number(a.slice(5)))) {
       trade(game, Number(a.slice(5)), true)
@@ -1665,14 +1597,6 @@ function click(a) {
     if (castOff(game, to, !!game.express)) return open('crossing')
     return open('passages')
   }
-  if (a === 'goa' && menu) return startGoa()
-  if (a === 'beach' && menu) return startBeach()
-  if (a === 'bandits' && menu) {
-    excursion = true
-    start(false)
-    startFight(game, true)
-    return
-  }
   if (a === 'road-retry' && game.fight) {
     startFight(game, game.fight.practice)
     close()
@@ -1724,12 +1648,6 @@ function click(a) {
     game.press('q')
     saveGame()
     return
-  }
-  if (a === 'regatta') {
-    excursion = true
-    start(false)
-    game.s.coins = 90
-    return open('orders')
   }
   if (panel === 'receipt') {
     delete h.receipt
@@ -1823,19 +1741,6 @@ function click(a) {
       return open('orders')
     }
   }
-  if (menu && a.startsWith('inn-')) {
-    excursion = true
-    start(false)
-    const i = Number(a.at(-1)),
-      p = site(i, 164, 6),
-      yaw = bearing(p, site(i, 174, 4))
-    Object.assign(game.s, p, { port: i, y: height(i, 164, 6), yaw, heading: yaw, goal: 'inn' + i })
-    view.pitch = 0.23
-    view.zoom = 1.21
-    view.wasMenu = true
-    locationTitle()
-    return
-  }
   if (a === 'line' && panel === 'host') {
     learn(game)
     return open('line')
@@ -1888,18 +1793,6 @@ function click(a) {
     if (excursion) return click('title')
     return
   }
-  if (a === 'practice') {
-    excursion = true
-    start(false)
-    const r = roofs(0)[4],
-      p = tile(r, 0.04, r.d + 0.88)
-    Object.assign(game.s, { x: p.x, z: p.z, y: 1.22, yaw: bearing(p, r), heading: bearing(p, r) })
-    view.pitch = 0.13
-    view.zoom = 0.91
-    view.wasMenu = true
-    flash('Space to climb · W to pull up · X to drop')
-    return
-  }
   if (a === 'close' && panel === 'delivered') a = 'settle'
   if (a === 'settle') {
     close()
@@ -1934,32 +1827,11 @@ function click(a) {
     open('work')
     return
   }
-  if (a === 'trails') return open('trails')
-  if (menu && (a.startsWith('hike-') || a.startsWith('outer-'))) {
-    excursion = true
-    start(false)
-    const i = Number(a.at(-1))
-    const outer = a.startsWith('outer-')
-    trailhead(game, i, outer)
-    view.pitch = outer ? [0.22, 0.18, 0.023][i] : i === 1 ? -0.05 : i === 2 ? 0.074 : 0.19
-    view.zoom = 1.18
-    view.wasMenu = true
-    locationTitle()
-    return
-  }
-  if (a === 'visit' && !save) {
-    start(false)
-    const door = doors[0][0]
-    Object.assign(game.s, { x: door.x, z: door.z, goal: 'door-0-0' })
-    game.press('e')
-    return
-  }
   if (a === 'prev' || a === 'next') {
     id = (id + (a === 'prev' ? 2 : 1)) % 3
     game.s.id = id
     title()
   } else if (a === 'continue') start(true)
-  else if (a === 'reset' || (a === 'new' && !save)) start(false)
   else if (a === 'close') close()
   else if (a === 'title') {
     saveGame()
@@ -2178,7 +2050,8 @@ function press(k) {
     return
   }
   if (panel === 'crossing') {
-    if (game.sight) return k === ' ' || k === 'enter' ? holdSight(true) : k === 'escape' ? endSight() : undefined
+    if (game.sight)
+      return k === ' ' || k === 'enter' ? holdSight(true) : k === 'escape' ? endSight() : undefined
     if (k === ' ' || k === 'enter') click('skipsea')
     return
   }
@@ -3555,66 +3428,7 @@ function frame(now) {
 }
 apply()
 title()
-function startBotica(fresh = false) {
-  excursion = false
-  const prior = !fresh && read('botica' + id)
-  if (prior?.botica) {
-    start(false, prior)
-    if (!panel && game.s.room && indoors(game.s.room) === 'host') speak('host')
-    return
-  }
-  const s = newRun(id, seed())
-  Object.assign(s, {
-    botica: true,
-    port: 1,
-    visited: [1],
-    goal: 'market',
-    x: ports[1].x,
-    z: ports[1].z,
-    y: 1.22,
-    coins: 115,
-    bag: { pearl: 2 },
-  })
-  start(false, s)
-  exchange(s)
-  welcome(game, 0)
-  Object.assign(s.room, { x: -2.45, z: -0.64 })
-  speak('host')
-}
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'botica') startBotica()
-function startTrader() {
-  const state = read('trader' + id)
-  if (state?.merchant) {
-    start(false, state)
-    if (!panel && station(game.s)) open('market')
-    return
-  }
-  const s = newRun(id, seed())
-  Object.assign(s, {
-    merchant: true,
-    x: 4.38,
-    z: 2,
-    y: 1.22,
-    heading: Math.PI / 2,
-    yaw: Math.PI / 2,
-    coins: 96,
-  })
-  start(false, s)
-  open('market')
-}
 if (!labMode && new URLSearchParams(location.search).has('atlas')) open('atlas')
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'trade') startTrader()
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'expeditions') open('caves')
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'goa') startGoa()
-function startGoa() {
-  const s = newRun(id, 17)
-  Object.assign(s, { port: -1, x: 24, z: 1042, heading: -0.68, yaw: 0.82, coins: 96, goal: 'market', y: 0 })
-  excursion = true
-  start(false, s)
-  s.ship.from = 1
-  view.reach = view.overview = 0.795
-  view.pitch = 0.022
-}
 const chartVisit = entries.find((p) => p.slug === new URLSearchParams(location.search).get('port'))
 if (!labMode && chartVisit) {
   const p = chartVisit
@@ -3686,21 +3500,6 @@ if (!labMode && new URLSearchParams(location.search).get('practice') === 'sail')
   start(false, s)
   s.ship.from = 0
   view.pitch = 0.14
-}
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'beach') startBeach()
-function startBeach() {
-  excursion = true
-  const shore = newRun(id, 1679)
-  Object.assign(shore, { port: 0, x: 40, z: 44.75, heading: 3.42, yaw: 3.42 })
-  shore.y = floor(0, shore.x, shore.z)
-  start(false, shore)
-  game.beachPractice = true
-  view.pitch = 0.375
-}
-if (!labMode && new URLSearchParams(location.search).get('practice') === 'bandits') {
-  excursion = true
-  start(false)
-  startFight(game, true)
 }
 requestAnimationFrame(frame)
 $('loading').hidden = true

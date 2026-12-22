@@ -133,7 +133,7 @@ function palmShape(fan, distant = false) {
 
 // Separate crowns give the canopy depth from overhead and through the streets.
 // Keep the same centres and sizes for the static sunlight pass.
-export function trees(root, list, palm, i, district=false) {
+export function trees(root, list, palm, i, district = false) {
   if (!list.length) return
   const dry = i === 2,
     fan = palm && list[0].type === 'palmyra'
@@ -176,7 +176,7 @@ export function trees(root, list, palm, i, district=false) {
       `,
         )
     }
-    if(!district)receiveSun(s, 1.85)
+    if (!district) receiveSun(s, 1.85)
   }
   const leaf = palm ? palmShape(fan) : new T.PlaneGeometry(1, 1)
   const farLeaf = palm && handheld && !district ? palmShape(fan, true) : null
@@ -242,10 +242,12 @@ export function trees(root, list, palm, i, district=false) {
         crowns.setColorAt(index, tint)
       }
     })
-    if(district){stems.castShadow=crowns.castShadow=true}
+    if (district) {
+      stems.castShadow = crowns.castShadow = true
+    }
     if (farLeaf) {
       crowns.computeBoundingSphere()
-      crowns.userData.canopy = {leaf,farLeaf}
+      crowns.userData.canopy = { leaf, farLeaf }
     }
     root.add(stems, crowns)
   }

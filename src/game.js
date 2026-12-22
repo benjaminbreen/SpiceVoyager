@@ -3,15 +3,7 @@ import { climbUp, unseen } from './outlook.js'
 import { shoreDay } from './daylight.js'
 import { vouch, regard, landmark } from './goodname.js'
 import { nearSight } from './leads.js'
-import {
-  callAction,
-  answerCall,
-  handOver,
-  parcelOf,
-  parcelTick,
-  restTick,
-  moodTick,
-} from './manners.js'
+import { callAction, answerCall, handOver, parcelOf, parcelTick, restTick, moodTick } from './manners.js'
 import { reportAssault, watchTick, guardPrompt, payWatch } from './watch.js'
 import { cargoTick, cargoAction, handleCargo, dropCargo } from './looseCargo.js'
 import {
@@ -22,7 +14,6 @@ import {
   fireGun,
   nearestShip,
   tenderPapers,
-  damagePlayer,
 } from './shipping.js'
 import { vitality, breath, swimWreck, plunge } from './survival.js'
 import { airborne, tuck, fall, enter, collapse, recovery, floored, waterAt } from './drop.js'
@@ -106,7 +97,6 @@ import {
   tracks,
   goat,
   priest,
-  goods,
   whale,
   waves,
   price,
@@ -853,7 +843,10 @@ export class Game {
     if (key === 'shift' && this.cool <= 0) {
       this.rollAim = 1
       this.roll = ROLL
-      this.rolled = { kind: this.sprint > 0.5 && this.speed > 7 ? 'dive' : 'tuck', side: Math.sin(this.stride) > 0 ? 1 : -1 }
+      this.rolled = {
+        kind: this.sprint > 0.5 && this.speed > 7 ? 'dive' : 'tuck',
+        side: Math.sin(this.stride) > 0 ? 1 : -1,
+      }
       this.skid = this.landed = null
       this.cool = s.kit.feet === 'soft' ? 0.47 : 0.78
       this.emit('roll')
@@ -1196,7 +1189,12 @@ export class Game {
       }
       this.creep = !!slow
       const fast =
-        !slow && !s.trial && !this.kites && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
+        !slow &&
+        !s.trial &&
+        !this.kites &&
+        !this.roll &&
+        !limping &&
+        (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
       const pace = slow
         ? 2.35
@@ -1206,7 +1204,11 @@ export class Game {
         ? s.kit.head === 'scarf' && !s.trial
           ? 12.6
           : 9.3
-        : mag * (limping ? Math.min(pace, 3.1) : pace) * legs * (1 - 0.5 * this.hit) * (this.swing > 0.24 ? 0.4 : 1)
+        : mag *
+          (limping ? Math.min(pace, 3.1) : pace) *
+          legs *
+          (1 - 0.5 * this.hit) *
+          (this.swing > 0.24 ? 0.4 : 1)
       if (s.holding) {
         this.speed *= s.holding === 'keg' ? 0.72 : 0.92
         if (this.roll) dropCargo(this)
@@ -1261,7 +1263,8 @@ export class Game {
         const step = (x, z) =>
           canStep(s, x, z) ||
           (!s.country &&
-            (portPlan(s.port).strand(x, z) != null || (this.jumpCount && portPlan(s.port).distance(x, z) < 1.1)))
+            (portPlan(s.port).strand(x, z) != null ||
+              (this.jumpCount && portPlan(s.port).distance(x, z) < 1.1)))
         if (step(nx, s.z)) s.x = nx
         if (step(s.x, nz)) s.z = nz
       } else if (canStep(s, nx, s.z) || waterStep(this, nx, s.z)) s.x = nx

@@ -1,4 +1,4 @@
-import { group, rod, cloth, cyl, box, oval, path, rand, cream, wood, dark } from './mesh'
+import { group, rod, cloth, cyl, box, oval, path, rand, cream, wood } from './mesh'
 import { TAU } from './world'
 const { sin, cos } = Math
 function fishing(g, x, z, r, k = 1) {

@@ -5,7 +5,7 @@ import { asset } from './assets.js'
 import { proud } from './proud.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { TAU, rng } from './world.js'
+import { rng } from './world.js'
 export const handheld = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches
 export const rand = rng(1679),
   V = T.Vector3

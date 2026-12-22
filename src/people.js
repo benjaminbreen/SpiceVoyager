@@ -6,7 +6,7 @@ import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
 import { dress } from './costume'
 import * as T from 'three'
-import { group, surface, mesh, box, cyl, rod, oval, ring, path, cloth, wood, cream, bake } from './mesh'
+import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake } from './mesh'
 import { rng, TAU, clamp } from './world'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',

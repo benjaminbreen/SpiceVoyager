@@ -9,7 +9,7 @@ export function thatch() {
   const c = page.getContext('2d')
   c.fillStyle = '#63422e'
   c.fillRect(0, 0, 1024, 128)
-  for (let x = -25; x < 1050; ) {
+  for (let x = -25; x < 1050;) {
     const w = 6 + rand() * 14,
       drift = rand() * 16 - 8,
       light = 47 + rand() * 24 + 6 * Math.sin(x / 43)

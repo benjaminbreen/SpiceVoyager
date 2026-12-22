@@ -22,26 +22,10 @@ export function beachTime(g, s, t) {
 import { farther } from './hinterland'
 import { scatter } from './field.js'
 import * as T from 'three'
-import {
-  group,
-  box,
-  rod,
-  cyl,
-  ring,
-  oval,
-  cloth,
-  mesh,
-  bake,
-  surface,
-  swatch,
-  cream,
-  wood,
-  rand,
-  brokenRock,
-} from './mesh'
-import { rng, TAU, dist, clearOfBuildings } from './world'
-import { lanes, bounds, site, inland, height, shore, trail, smooth, ports, cave, falls, camp } from './coasts'
-import { vegetation, flora, location, shells, lookout } from './field'
+import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock } from './mesh'
+import { rng, dist } from './world'
+import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts'
+import { vegetation, flora, location } from './field'
 import { breeze, walker } from './ground'
 
 const { sin, cos, abs, hypot, max, min } = Math
@@ -804,7 +788,7 @@ export function landscape(scene) {
           p.loaded = false
           continue
         }
-        p.m.visible = wide <= 0.48 && d < (light ? (s.y>4.5 ? 58:76) : 158)
+        p.m.visible = wide <= 0.48 && d < (light ? (s.y > 4.5 ? 58 : 76) : 158)
         if (p.strand) p.strand.visible = wide <= 0.48 && d < (light ? 43 : 59)
       }
       for (const p of plants) {

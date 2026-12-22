@@ -1,11 +1,9 @@
 import { stands } from './solids.js'
 import { ground } from './ground'
 import { district, facade } from './districts'
-import * as T from 'three'
 import {
   group,
   surface,
-  mesh,
   box,
   cyl,
   rod,
@@ -20,7 +18,7 @@ import {
   bake,
   rand,
 } from './mesh.js'
-import { ports, scales, homes, floor, TAU, dist, pt } from './world.js'
+import { ports, scales, homes, TAU } from './world.js'
 function house(g, i, [x, z, w, d, a], idx) {
   let h = group(g, x, 1.16, z)
   h.rotation.y = a

@@ -1,4 +1,4 @@
-import { group, oval, box, rod, cyl, surface, bake, wood, cream } from './mesh'
+import { group, oval, box, rod, cyl, surface, bake, cream } from './mesh'
 import { contact } from './cargo'
 import { passer } from './citizen.js'
 import { passerby } from './appearance.js'

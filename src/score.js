@@ -27,7 +27,9 @@ const chords = {
 // the low and high darbuka strokes, s is a shaker, and r is a finger roll.
 const parts = {
   mannar: {
-    title: 'The Pearl Fishers', pulse: 0.265, lead: 'flute',
+    title: 'The Pearl Fishers',
+    pulse: 0.265,
+    lead: 'flute',
     chords: 'Am AmG F7 G Am Em Dm G C G Am F7 Dm Em G Am',
     tune: [
       'E--GAB c-BAG- A--EC- D---.E',
@@ -39,7 +41,9 @@ const parts = {
     drums: ['D.st.s', 'o.sdt.', 'D.sots', 'd.t.sr'],
   },
   goa: {
-    title: 'Bells of Goa', pulse: 0.326, lead: 'harp',
+    title: 'Bells of Goa',
+    pulse: 0.326,
+    lead: 'harp',
     chords: 'C Em F7 G Am CE Dm Gs F7 G Em Am Dm Gs C C',
     tune: [
       'G-c-e- d-B-G- A--cBA G--.DE',
@@ -51,7 +55,9 @@ const parts = {
     drums: ['d.s.s.', '..s.s.', 'o.s.t.', '..s...'],
   },
   sindh: {
-    title: 'The Indigo Road', pulse: 0.236, lead: 'zither',
+    title: 'The Indigo Road',
+    pulse: 0.236,
+    lead: 'zither',
     chords: 'A BbA A A Dm Bb Gm A A BbA Dm A Gm Bb BbA A',
     tune: [
       'E-FAE-D ^C-D-_B,-- A,-^CDE-- ..E-F-E',
@@ -63,7 +69,9 @@ const parts = {
     drums: ['D.to.dt', 'D.sotdr', 'Ddto.st', 'D.sot.t'],
   },
   sail: {
-    title: 'Beyond the Breakers', pulse: 0.245, lead: 'flute',
+    title: 'Beyond the Breakers',
+    pulse: 0.245,
+    lead: 'flute',
     chords: 'Dm C G Dm F C G Am Dm F G C Bb F Cs Dm',
     tune: [
       'D--A-G E--DC- DGB-d- A---.G',
@@ -75,7 +83,9 @@ const parts = {
     drums: ['D.sots', 'D.sdst', 'Ddtost', 'D.tdsr'],
   },
   storm: {
-    title: 'Black Rain', pulse: 0.256, lead: 'viola',
+    title: 'Black Rain',
+    pulse: 0.256,
+    lead: 'viola',
     chords: 'Dm Dm Bb Gm Dm Dm Bb A Dm F Gm Bb Gm Dm Bb A',
     tune: [
       'A---..AG F--ED--- D---.FED _B,--A,----',
@@ -87,16 +97,17 @@ const parts = {
     drums: ['D.sd.sot', 'D.tD.dto', 'D.doD.tt', 'D..d.otD'],
   },
   dive: {
-    title: 'Glass Tide', pulse: 0.46, lead: 'harp',
+    title: 'Glass Tide',
+    pulse: 0.46,
+    lead: 'harp',
     chords: 'Am F7 Dm Em AmG F7 Dm Am',
-    tune: [
-      'e---.c-A G-----.. A---F--E B----G..',
-      'c--B-A-E c--G--E- F-.A-d-e A---....',
-    ],
+    tune: ['e---.c-A G-----.. A---F--E B----G..', 'c--B-A-E c--G--E- F-.A-d-e A---....'],
     picking: ['0.1.3.4.', '0..2.41.', '0.135..4', '0...31..'],
   },
   cave: {
-    title: 'The Outgoing Tide', pulse: 0.39, lead: 'flute',
+    title: 'The Outgoing Tide',
+    pulse: 0.39,
+    lead: 'flute',
     chords: 'Dm BbA F Cs Gm Dm Bb A Dm F7 Gm Am BbA Gm A Dm',
     tune: [
       'A---.F E-D-.. A--cA- G-..E-',
@@ -104,10 +115,12 @@ const parts = {
       'd---A- c-A-.F G--_B-A E--C..',
       'D--F-A G--FD- E-^C-E- D---..',
     ],
-    picking: ['0.13.4','0..2.4','0.2.31','0...1.'],
+    picking: ['0.13.4', '0..2.4', '0.2.31', '0...1.'],
   },
   house: {
-    title: 'By Lamplight', pulse: 0.385, lead: 'zither',
+    title: 'By Lamplight',
+    pulse: 0.385,
+    lead: 'zither',
     chords: 'Am F7 C G Am Em F7 G Dm G C CE F Dm E Am',
     tune: [
       'E--C-E A---G- E-.D-C D---..',
@@ -118,7 +131,9 @@ const parts = {
     picking: ['0.134.', '0.4.1.', '0.23.1', '0..3..'],
   },
   wild: {
-    title: 'The Inland Path', pulse: 0.305, lead: 'flute',
+    title: 'The Inland Path',
+    pulse: 0.305,
+    lead: 'flute',
     chords: 'D G Bm A D G Em D Bm G A DF G Em A D',
     tune: [
       'D--E^F--A-- B----A-^F-E D--B,-D-^F-A E-----....',
@@ -130,7 +145,9 @@ const parts = {
     drums: ['D..s..d.s.', '...s..o.t.', 'd..s..o.st', 'D..s..d...'],
   },
   chase: {
-    title: 'Over the Eaves', pulse: 0.205, lead: 'zither',
+    title: 'Over the Eaves',
+    pulse: 0.205,
+    lead: 'zither',
     chords: 'Am G F7 E Am G Dm E F G C G Am Dm E Am',
     tune: [
       'A-EA-cBA G-DG-BAG A-EC-AGF E-^G-B-E-',
@@ -142,7 +159,9 @@ const parts = {
     drums: ['D.toD.st', 'D.sdo.tt', 'D.toD.st', 'DtdoD.tr'],
   },
   ending: {
-    title: 'Homeward', pulse: 0.355, lead: 'flute',
+    title: 'Homeward',
+    pulse: 0.355,
+    lead: 'flute',
     chords: 'Am F7 C G Dm F7 Gs C F7 G Em Am F Dm G C',
     tune: [
       'A,EABc--B A--G-E-F G---c--e d----..G',
@@ -159,9 +178,13 @@ function melody(bar) {
   return bar.match(/[_^]?[a-gA-G],?|[.-]/g).map((mark) => {
     if (mark === '-' || mark === '.') return mark
     const letter = mark.match(/[a-gA-G]/)[0]
-    return 60 + 'C D EF G A B'.indexOf(letter.toUpperCase()) +
-      (letter === letter.toLowerCase() ? 12 : 0) - (mark.endsWith(',') ? 12 : 0) +
+    return (
+      60 +
+      'C D EF G A B'.indexOf(letter.toUpperCase()) +
+      (letter === letter.toLowerCase() ? 12 : 0) -
+      (mark.endsWith(',') ? 12 : 0) +
       (mark.startsWith('^') ? 1 : mark.startsWith('_') ? -1 : 0)
+    )
   })
 }
 

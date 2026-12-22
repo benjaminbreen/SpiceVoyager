@@ -4,7 +4,7 @@ import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
 import { mouth, caveNames } from './caves.js'
 import { outpost, route, trunk } from './field.js'
-import { inns, lodge, provisionsAt, chores, ports, landHeight, solid, inland, bank } from './coasts.js'
+import { inns, lodge, provisionsAt, chores, ports, landHeight, solid, inland } from './coasts.js'
 import { households } from './households.js'
 import { weather } from './squalls.js'
 export const TAU = Math.PI * 2,

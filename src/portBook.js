@@ -45,7 +45,13 @@ export function harbourBook(s, k) {
         '</p><div class="flex">' +
         (done
           ? '<span>Stores loaded · pilot aboard</span>'
-          : button('port-aid', trusted(s, i, 3) ? 'Pilot and full stores · as a friend' : 'Work a watch · pilot and full stores', true)) +
+          : button(
+              'port-aid',
+              trusted(s, i, 3)
+                ? 'Pilot and full stores · as a friend'
+                : 'Work a watch · pilot and full stores',
+              true,
+            )) +
         button('map', 'See the district') +
         button('close', 'Return') +
         '</div>',

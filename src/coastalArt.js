@@ -1,7 +1,6 @@
 import { stands } from './solids.js'
 import { industry } from './quays.js'
-import * as T from 'three'
-import { group, box, rod, oval, cloth, bake, cyl, ring, wood, cream, surface } from './mesh.js'
+import { group, box, rod, oval, bake, cyl, ring, wood, cream, surface } from './mesh.js'
 import { boat, floatHull } from './vessels.js'
 import { dist, rng } from './world.js'
 import { regionOf, landHeight, ports } from './coasts.js'

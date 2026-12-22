@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, bake, surface, ring, cyl, box, rod, oval, cream } from './mesh'
+import { group, bake, surface, ring, cyl, box, rod, oval } from './mesh'
 const { sin, cos, PI } = Math
 export function frameSubject(cam) {
   if (document.querySelector('#overlay')?.hidden) {
@@ -122,7 +122,7 @@ export function tailor() {
     cam.position.set(0, zoom ? 1.52 : 1.31, (zoom ? 2.19 : 3.76) * (narrow ? 1.91 : 1))
     cam.lookAt(0, y, 0)
     frameSubject(cam)
-    view.paint(scene,cam,.64)
+    view.paint(scene, cam, 0.64)
     view.scene.add(model.actor)
     view.wasMenu = true
   }

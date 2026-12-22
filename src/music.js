@@ -2,7 +2,7 @@ import { play, tone, space } from './instruments.js'
 import { theme, tracks } from './score.js'
 
 const levels = { original: 1.65, chase: 0.86, storm: 0.92, house: 1.1, dive: 1.13 }
-export const trackLevel = name => levels[name] ?? 1
+export const trackLevel = (name) => levels[name] ?? 1
 
 // Keep the original 32-step tune, including its shift on the third pass.
 function original(out, bar, time) {
@@ -66,8 +66,7 @@ export function bar(out, samples, name, count, time, motion = 1) {
     play(out, samples, voice, pitch, t, d, v * lift, pan, bend)
 
   // The bass bow crosses the barline. The upper strings enter in answer.
-  if (name !== 'house' || second)
-    hit('cello', chord[0], time, length + 0.38, intimate ? 0.124 : 0.205, -0.17)
+  if (name !== 'house' || second) hit('cello', chord[0], time, length + 0.38, intimate ? 0.124 : 0.205, -0.17)
   if ((second || name === 'sail' || name === 'ending' || name === 'dive') && !quiet) {
     const harmony = chord[3]
     hit('viola', harmony, time + 0.075, length + 0.24, intimate ? 0.09 : 0.136, 0.37)
@@ -137,8 +136,7 @@ export function bar(out, samples, name, count, time, motion = 1) {
         hit(lead, note, t, hold * pulse + 0.68, v * (lead === 'zither' ? 0.94 : 1.16), 0.21)
         if (name === 'sindh' && hold >= 3) hit(lead, note, t + pulse * 0.55, 0.49, v * 0.46, 0.26)
       }
-      if (name === 'dive' || (name === 'goa' && j === 0))
-        tone(out, note + 12, t + 0.008, 1.68, 0.021)
+      if (name === 'dive' || (name === 'goa' && j === 0)) tone(out, note + 12, t + 0.008, 1.68, 0.021)
       if (name === 'ending' && hold >= 2) hit('harp', note, t, 1.22, 0.19, -0.24)
       prev = note
     }
@@ -170,11 +168,17 @@ export class Music {
     // Crossing the edge of a roof or veering in and out of whale range
     // shouldn't restart the band with every step.
     const transient = desired === 'wild' || this.name === 'wild' || this.name === 'chase'
-    const immediate = !this.name || choice !== this.choice || !transient ||
-      scene.dive || scene.inside || scene.ending || scene.menu
+    const immediate =
+      !this.name ||
+      choice !== this.choice ||
+      !transient ||
+      scene.dive ||
+      scene.inside ||
+      scene.ending ||
+      scene.menu
     if (desired !== this.name && (immediate || now - this.since > 1.25)) {
       if (this.channel) this.channel.gain.setTargetAtTime(0, now, 0.23)
-      const gain = this.channel = this.ctx.createGain()
+      const gain = (this.channel = this.ctx.createGain())
       gain.connect(this.input)
       gain.gain.value = this.name ? 0 : 0.75
       gain.gain.setTargetAtTime(trackLevel(desired), now, this.name ? 0.22 : 0.07)
@@ -185,9 +189,8 @@ export class Music {
     this.choice = choice
     if (this.next < now) this.next = now + 0.025
     if (this.next < now + 0.55) {
-      const motion = choice !== 'auto' || scene.ending || scene.gust
-        ? 1
-        : Math.min(1, scene.speed / (scene.sea ? 10 : 6))
+      const motion =
+        choice !== 'auto' || scene.ending || scene.gust ? 1 : Math.min(1, scene.speed / (scene.sea ? 10 : 6))
       this.next += bar(this.channel, this.samples, this.name, this.count++, this.next, motion)
       this.position[this.name] = this.count
     }
