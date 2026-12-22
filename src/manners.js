@@ -11,8 +11,7 @@ import { neighbour } from './neighbours.js'
 import { passerby, appearance } from './appearance.js'
 import { actors } from './factors.js'
 import { stations } from './quay.js'
-import { sightsIn } from './leads.js'
-import { visit, regard, vouch, rankIn } from './goodname.js'
+import { visit, regard, rankIn } from './goodname.js'
 import { capacity } from './passage.js'
 const { hypot, sin, cos, PI, floor, max, min, round, atan2 } = Math
 
@@ -28,11 +27,9 @@ export function manner(g, id, x, z, yaw) {
   const s = g.s
   if (!outdoors(s)) return null
   const d = hypot(s.x - x, s.z - z)
-  const party = g.party
-  if (party && s.time < party.until && s.time > party.at + d * 0.06 && d < 17) return [{ name: 'cheer' }]
   if (d > 17) return null
   const r = visit(s)
-  const rank = r.written ? max(3, rankIn(s, s.port)) : rankIn(s, s.port)
+  const rank = rankIn(s, s.port)
   const look = { name: 'glance', yaw: wrap(atan2(s.x - x, s.z - z) - yaw) }
   const met = ((g.met ??= new Map()), g.met.get(id)) ?? {}
   if (d > reach[rank]) {
@@ -165,45 +162,13 @@ export function hear(s, who) {
   return `${w.item} costs ${w.cost} here and fetches ${w.price} in ${entries[w.to].name}. ${who ? 'Say ' + who + ' sent you.' : ''}`.trim()
 }
 
-export function parcelOf(s) {
-  const p = s.parcel
-  return p && s.openVoyage && s.port === p.port && visit(s)?.key === p.key ? p : null
-}
-function addresses(s) {
-  const i = s.port
-  // The first three ports keep their houses close round the square. Somebody
-  // waits by a landmark instead.
-  if (i < 3) {
-    const by = friend(s).name,
-      waiting = names[i].filter((n) => n !== by)
-    return [
-      ...doors[i].map((q) => ({ x: q.x, z: q.z, id: q.id, name: q.name, shop: q.title })),
-      ...sightsIn(i).map((q, n) => ({ x: q.point.x, z: q.point.z, name: waiting[n % 3], shop: q.name })),
-    ]
-  }
-  const plan = portPlan(i)
-  return plan.places
-    .filter((q) => q.kind === 'house')
-    .map((q) => ({ x: q.x, z: q.z, id: q.id, name: neighbour(i, q.id).name, shop: q.label }))
-}
 const low = (s) => s.ship.water < capacity(s.ship) * 0.6 || s.ship.food < 60
-// One favour in a call, and a gift for the road once the letter is sealed.
+// One favour in a call from someone who knows you: stores if you are short,
+// otherwise word of a price.
 export function caller(s) {
-  if (!outdoors(s) || s.alarm || parcelOf(s)) return null
+  if (!outdoors(s) || s.alarm) return null
   const r = visit(s)
-  const kind = r.written
-    ? r.gift
-      ? null
-      : 'gift'
-    : r.called || rankIn(s, s.port) < 2
-      ? null
-      : low(s)
-        ? 'stores'
-        : r.seals.some((q) => q.kind === 'errand') ||
-            s.errand ||
-            (s.seed + s.port + s.ship.trade.legs) % 3 === 2
-          ? 'word'
-          : 'carry'
+  const kind = r.called || rankIn(s, s.port) < 2 ? null : low(s) ? 'stores' : 'word'
   const spot = kind && callSpot(s)
   if (!spot) return null
   const { look, name } = friend(s)
@@ -215,8 +180,6 @@ export function callAction(s) {
   if (s.y - (s.port < 3 ? landHeight(s.port, s.x, s.z) : 1.36) > 1.7) return
   const q = caller(s)
   if (q && dist(s, q) < 2.5) return [q.name + ' is calling you', 'caller']
-  const p = parcelOf(s)
-  if (p && dist(s, p) < 2.4) return ['Hand the bundle to ' + p.name, 'parcel']
 }
 export function answerCall(g) {
   const s = g.s,
@@ -226,102 +189,18 @@ export function answerCall(g) {
   const say = (text) => g.emit('call', { who: q.name, text })
   g.emote('salaam', 1.1)
   if (s.goal === 'caller') s.goal = 'auto'
-  if (q.kind === 'gift' || q.kind === 'stores') {
-    if (q.kind === 'gift') r.gift = true
-    else r.called = true
+  r.called = true
+  if (q.kind === 'stores') {
     s.ship.water = min(capacity(s.ship), s.ship.water + 30)
     s.ship.food = min(100, s.ship.food + 25)
     g.emit('chime')
-    say(
-      q.kind === 'gift'
-        ? 'You have a letter from us now. Take water and rice for the road.'
-        : 'You helped us, and your jars are low. Take water and rice.',
-    )
-  } else if (q.kind === 'word') {
-    r.called = true
+    say('Your jars are low. Take water and rice.')
+  } else {
     g.emit('paper')
     say(hear(s, q.name))
-  } else {
-    // Far enough for a run. A small port sends you to its farthest door.
-    const list = addresses(s)
-      .map((a) => ({ ...a, d: dist(a, q) }))
-      .filter((a) => a.d < 130)
-      .sort((a, b) => a.d - b.d)
-    const far = list.filter((a) => a.d > 18).slice(0, 5)
-    const to = far.length ? far[(s.seed + s.ship.trade.legs) % far.length] : list.at(-1)
-    r.called = true
-    s.parcel = {
-      port: s.port,
-      key: r.key,
-      from: q.name,
-      id: to.id,
-      name: to.name,
-      shop: to.shop,
-      x: to.x,
-      z: to.z,
-      pay: 8 + round(to.d / 8),
-      // A brisk walk by the lanes. The roofs or a run beat it.
-      par: round(9 + (to.d * 1.45) / 6.3),
-      start: s.time,
-      sound: 3,
-      hurt: 0,
-    }
-    s.goal = 'parcel'
-    g.emit('catch')
-    say('Take this to ' + to.name + ' before it is missed. Mind how you land with it.')
   }
   g.emit('save')
   return true
-}
-export const parcelTime = (s, p = parcelOf(s)) => p && Math.ceil(p.start + p.par - s.time)
-export function parcelPay(s, p = parcelOf(s)) {
-  const tip = p.sound === 3 && parcelTime(s, p) >= 0 ? 6 : 0
-  return { pay: max(3, p.pay - 3 * (3 - p.sound)) + tip, tip }
-}
-export function handOver(g) {
-  const s = g.s,
-    p = parcelOf(s)
-  if (!p) return false
-  const { pay, tip } = parcelPay(s, p)
-  s.coins += pay
-  s.earned += pay
-  s.parcel = null
-  if (s.goal === 'parcel') s.goal = 'auto'
-  // The receiver stands at the door for a moment after you go.
-  g.received = { ...p, until: s.time + 6 }
-  g.emit('silver')
-  g.notice(
-    (tip ? 'Quick and sound' : p.sound === 3 ? 'Sound' : p.sound ? 'A little knocked' : 'Badly knocked') +
-      ' · ' +
-      pay +
-      ' silver',
-  )
-  vouch(s, 'errand', p.name)
-  g.emote('salaam', 1.1)
-  g.emit('save')
-  return true
-}
-// Heavy landings, rolls and blows cost the bundle. Running does not.
-export function parcelTick(g) {
-  const s = g.s
-  if (s.parcel && !parcelOf(s)) {
-    // Leaving port sends it back. A walk upcountry or indoors keeps it.
-    if (s.port !== s.parcel.port || visit(s)?.key !== s.parcel.key) {
-      s.parcel = null
-      if (s.goal === 'parcel') s.goal = 'auto'
-    }
-    return
-  }
-  const p = s.parcel
-  if (!p) return
-  const bad = g.landing >= 0.95 || g.roll > 0 || g.hit > 0.8 || g.swimming
-  if (bad && !g.knocked && p.sound && s.time > p.hurt) {
-    p.sound--
-    p.hurt = s.time + 0.9
-    g.emit('thud', 2)
-    g.notice(p.sound ? 'The bundle took a knock · −3 silver' : 'The bundle is split · it still has a taker')
-  }
-  g.knocked = bad
 }
 
 // Sit down for a while and the port goes on around you.
@@ -344,8 +223,7 @@ export function restTick(g, dt, input) {
     !g.reel &&
     !g.kites &&
     !g.fight &&
-    !g.roll &&
-    !parcelOf(s)
+    !g.roll
   if (!can || hypot(input.x || 0, input.z || 0) > 0.12 || input.slow || g.swing > 0) {
     g.idle = 0
     if (g.sitting) g.sitting = null
@@ -379,9 +257,5 @@ export function moodTick(g) {
   if (g.beat === r.beat) return
   g.beat = r.beat
   const n = r.news
-  if (n?.sealed) {
-    g.emote('cheer', 2.8)
-    g.party = { at: s.time, until: s.time + 3.6, x: s.x, y: s.y, z: s.z }
-  } else if (n?.lost) g.emote('slump', 1.5)
-  else if (n && !n.landed) g.emote('salaam', 1.1)
+  if (n && !n.landed) g.emote('salaam', 1.1)
 }

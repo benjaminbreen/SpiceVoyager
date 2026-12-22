@@ -11,7 +11,6 @@ import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
 import { button } from './journal.js'
-import { namePanel } from './letterUI.js'
 import { trusted } from './goodname.js'
 
 const details = [
@@ -81,7 +80,6 @@ export function harbourBook(s, k) {
     p.sub + ' · ' + p.rule,
     `<div class="portGuide"><section><canvas id="map" width="600" height="424"></canvas>
     ${receipt(s)}
-    ${s.country ? '' : namePanel(s, i)}
     <p>${s.country ? district.note : p.note}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 3 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
     ${s.country ? '' : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the quay.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`}
     <small>${s.port < 0 ? 'Land to visit the district.' : 'Select a stop. Q or Look faces the next turn. Use E at a striped doorway or travel arch.'}</small></section>

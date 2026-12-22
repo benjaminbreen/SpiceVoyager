@@ -1,19 +1,16 @@
 // The people and goods around a moment: the friend who calls you over, the bundle
 // on your shoulder, the bargain at the stall and the porters who clear the sale.
 import * as T from 'three'
-import { group, bake, cyl, oval, rod, swatch, handheld } from './mesh.js'
+import { group, bake, cyl, oval, rod, swatch } from './mesh.js'
 import { passer } from './citizen.js'
 import { passerby } from './appearance.js'
 import { parcel } from './portGoods.js'
-import { consignments } from './consignments.js'
 import { goodsForSale } from './trade.js'
 import { portPlan } from './portPlan.js'
-import { allPorts as ports, landHeight } from './coasts.js'
-import { stations } from './quay.js'
-import { sightsIn } from './leads.js'
-import { idlers } from './outlook.js'
+import { landHeight } from './coasts.js'
+import { sightsIn, idlers } from './landmarks.js'
 import { walkable } from './world.js'
-import { caller, parcelOf, manner, taker } from './manners.js'
+import { caller, manner } from './manners.js'
 import { stage, buyerActs, heroActs } from './haggle.js'
 const { sin, cos, PI, hypot, atan2, min, max, abs } = Math
 const V = T.Vector3
@@ -48,34 +45,12 @@ const clear = (o) => {
   o.removeFromParent()
 }
 
-// The bundle rides on the shoulder of whoever you are playing, indoors as well.
-export function shoulderLoad(view, game, s) {
-  const p = parcelOf(s),
-    rig = view.people[s.id].rig
-  const a = (view.load ??= {})
-  if (!p || a.owner !== rig || a.port !== p.port) {
-    clear(a.g)
-    a.g = null
-    if (!p) return
-    const c = consignments[p.port]
-    a.owner = rig
-    a.port = p.port
-    a.g = props(rig.spine, { form: 'bolt', dye: c.dye, trim: c.trim }, 0.74)
-    a.g.position.set(-0.245, 0.47, -0.02)
-    a.g.rotation.set(0.08, PI / 2 - 0.12, 0.05)
-  }
-  // Knocks show. The wrapping slips a little each time.
-  a.g.rotation.z = 0.05 + (3 - p.sound) * 0.13
-  a.g.position.y = 0.47 + (game.hit || 0) * 0.05
-  a.g.visible = s.port >= 0 && !game.swimming
-}
 // Everything your character is acting out this frame.
 export function heroPlay(game) {
   const s = game.s
   if (game.haggle) return heroActs(game.haggle)
   if (game.counter) return counterActs(game.counter, true)
   const list = []
-  if (parcelOf(s) && !game.motion) list.push({ name: 'shoulder' })
   if (game.sitting) list.push({ name: 'sit' })
   else if (game.emotion && s.time < game.emotion.until && !game.motion && !game.swimming && !game.fight)
     list.push({ name: game.emotion.name })
@@ -87,7 +62,7 @@ export function heroPlay(game) {
 export const clockOf = (game) => game.s.time + (game.idle || 0)
 // Walking about freely, with the camera behind your own shoulder.
 export const strolling = (g) =>
-  !g.haggle && !g.counter && !g.desk && !g.view && !g.dialog && !g.fight && !g.s.room && !g.s.trial
+  !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room && !g.s.trial
 export const idleRoots = (view) => (view.loiterers ?? []).map((p) => p.root)
 export const atStall = (game) => game.haggle || game.counter
 export const placeAt = (s) => {
@@ -144,40 +119,6 @@ function wayBack(i, side) {
   }
 }
 
-const petalCount = handheld ? 46 : 90
-function petals(scene) {
-  const geo = new T.CircleGeometry(0.052, 5)
-  geo.scale(1, 0.62, 1)
-  const m = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ side: T.DoubleSide }), petalCount)
-  m.frustumCulled = false
-  const dye = ['#f2a51d', '#ee7a1f', '#fbe3b0', '#d23a35'].map((c) => new T.Color(c))
-  for (let j = 0; j < petalCount; j++) m.setColorAt(j, dye[j % 4])
-  scene.add(m)
-  const o = new T.Object3D()
-  return (party, time) => {
-    const age = party ? time - party.at : 99
-    m.visible = age < 3.6
-    if (!m.visible) return
-    for (let j = 0; j < petalCount; j++) {
-      const a = j * 2.4,
-        r = (0.5 + 0.09 * (j % 17)) * (0.35 + 0.65 * ease(age, 0, 0.8)),
-        born = (j % 9) * 0.07,
-        f = max(0, age - born)
-      const y = 1.15 + 3.7 * f - 2.35 * f * f * (1 - 0.28 * sin(j))
-      o.position.set(
-        party.x + r * cos(a) + 0.12 * sin(age * 4 + j),
-        party.y + max(0.02, y),
-        party.z + r * sin(a) + 0.12 * cos(age * 3.4 + j),
-      )
-      o.rotation.set(age * 5 + j, j, y > 0.02 ? age * 4 : 0)
-      o.scale.setScalar(f > 0 ? 1 - ease(age, 2.9, 3.6) : 0)
-      o.updateMatrix()
-      m.setMatrixAt(j, o.matrix)
-    }
-    m.instanceMatrix.needsUpdate = true
-  }
-}
-
 function set(scene) {
   const g = group(scene)
   const cloth = group(g)
@@ -206,7 +147,7 @@ function set(scene) {
   for (let j = 0; j < 7; j++) cyl(coins, '#e9e4d4', 0, 0, 0, 0.026, 0.026, 0.007, 10)
   const cup = group(g)
   const scale = balance(g)
-  return { g, cloth, coins, cup, scale, porters: [], wares: null, petals: petals(scene) }
+  return { g, cloth, coins, cup, scale, porters: [], wares: null }
 }
 // A hand balance: a beam, two cords and two brass pans.
 function balance(parent) {
@@ -262,56 +203,27 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
   const a = all.get(scene)
   const h = game.haggle
   const quiet = hidden || s.port < 0 || !!s.country
-  a.petals(quiet ? null : game.party, s.time)
 
-  // One figure serves the friend who calls and the neighbour who receives.
-  const left = game.received?.until > s.time && game.received.port === s.port && game.received
-  const p = !quiet && !h && (left || parcelOf(s)),
-    call = !quiet && !h && !p && caller(s)
+  // The friend who calls you over.
+  const call = !quiet && !h && caller(s)
   const role = call
     ? { key: 'call' + s.port + '.' + s.ship.trade.legs, look: call.look, x: call.x, z: call.z, y: call.y }
-    : p
-      ? {
-          key: 'take' + p.port + p.name,
-          look: taker(p),
-          x: p.x,
-          z: p.z,
-          y: p.port < 3 ? y(p.x, p.z) : 1.36,
-        }
-      : null
+    : null
   if (a.friendKey !== role?.key) {
     a.friend?.dispose()
-    clear(a.gift)
-    a.gift = null
     a.friend = role ? passer(scene, role.look) : null
     a.friendKey = role?.key
   }
   if (role) {
-    const d = hypot(s.x - role.x, s.z - role.z),
-      done = p && p.until
+    const d = hypot(s.x - role.x, s.z - role.z)
     const root = a.friend.root
     root.visible = d < (light ? 45 : 90) && wide < 0.5
     root.position.set(role.x, role.y, role.z)
     const face = atan2(s.x - role.x, s.z - role.z)
     root.rotation.y = d < 40 ? face : root.rotation.y
-    if (done && !a.gift) {
-      const c = consignments[p.port]
-      a.gift = props(root, { form: 'bolt', dye: c.dye, trim: c.trim }, 0.74)
-      a.gift.position.set(0, 0.9 * role.look.scale[1], 0.4)
-      a.gift.rotation.y = PI / 2
-    }
-    const act = done
-      ? [{ name: 'wares' }, { name: 'nod' }]
-      : call
-        ? [{ name: d < 2.6 ? 'nod' : 'beckon' }]
-        : d < 3
-          ? [{ name: 'nod' }]
-          : d < 16
-            ? [{ name: 'wave' }]
-            : null
     if (root.visible)
       a.friend.move(t, 0, 0, wide < 0.28 && d < (light ? 11 : 24), 0, null, {
-        act: !done && game.party && s.time < game.party.until ? [{ name: 'cheer' }] : act,
+        act: [{ name: d < 2.6 ? 'nod' : 'beckon' }],
       })
   }
 
@@ -551,37 +463,9 @@ function counterView(view, cam, game, dt) {
   )
   cam.updateProjectionMatrix()
 }
-// At the clerk's table you see both of you across the ledger.
-function deskView(view, cam, game, dt) {
-  view.staging = (view.staging || 0) + dt
-  const s = game.s,
-    { clerk } = stations(s),
-    tall = cam.aspect < 0.9,
-    k = ease(view.staging, 0, 0.7)
-  const x = clerk.x - 0.3 + (s.x - clerk.x) * (tall ? 0.42 : 0.5),
-    z = clerk.z + (s.z - clerk.z) * 0.5
-  // Stand off to the side the water is not on, looking a little over the shoulder.
-  const out = s.port < 3 ? -ports[s.port].sign : 1,
-    range = tall ? 5 : 3.7
-  const eye = new V(x + (tall ? 1.3 : 1.9), clerk.y + 1.95, z + out * range)
-  if (view.staging <= dt * 1.5) view.stageFrom = cam.position.clone()
-  cam.position.lerpVectors(view.stageFrom ?? eye, eye, k)
-  cam.lookAt(new V(x, clerk.y + 0.98, z))
-  cam.fov = tall ? 66 : 46
-  cam.setViewOffset(
-    innerWidth,
-    innerHeight,
-    tall ? 0 : innerWidth * 0.25 * k,
-    tall ? innerHeight * 0.27 * k : 0,
-    innerWidth,
-    innerHeight,
-  )
-  cam.updateProjectionMatrix()
-}
 export function stageView(view, cam, game, dt) {
   const h = game.haggle,
     c = game.counter
-  if (game.desk && !h && !c) return deskView(view, cam, game, dt)
   if (!h && !c) {
     view.staging = 0
     return

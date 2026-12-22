@@ -1,4 +1,3 @@
-import { smudge } from './goodname.js'
 import { postAt, surfaceHeight } from './habitat.js'
 import { dist, walkable, bearing } from './world.js'
 import { quayObstacle } from './quay.js'
@@ -56,7 +55,6 @@ export function reportAssault(g, where) {
     return
   }
   credit(s, s.port, -2)
-  smudge(s)
   const heading = bearing(where, s)
   let spot
   for (const radius of [8, 5, 3]) {

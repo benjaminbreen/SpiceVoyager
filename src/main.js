@@ -1,4 +1,3 @@
-import { tickOutlook, sighted, clue } from './outlook.js'
 import { trade, placeAt } from './townActs.js'
 import { daylight, hourOf } from './daylight.js'
 import { canSight, newSight, tickSight, keepSight } from './starSight.js'
@@ -12,8 +11,7 @@ import { defaultBuyer } from './commerce.js'
 import { castLead, crossBar } from './landfall.js'
 import { sandbarPage, pilotCall } from './freightBook.js'
 import { dangerHUD, dangerPage } from './dangerUI.js'
-import { trusted } from './goodname.js'
-import { mountLetter, mountBundle, namePage, namePanel, sightPage } from './letterUI.js'
+import { trusted, takeLetter } from './goodname.js'
 import {
   openHaggle,
   haggleTick,
@@ -25,12 +23,11 @@ import {
   stage as places,
 } from './haggle.js'
 import { hagglePage, drawHaggle, drawPatience } from './haggleUI.js'
-import { follow, sightsIn, offered } from './leads.js'
+import { sightsIn } from './landmarks.js'
 import { recover } from './survival.js'
 import { prospect, midair } from './drop.js'
 import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
-import { landingLink, quayBook } from './quayBook.js'
-import { quayDeal, stations, quayMark } from './quay.js'
+import { houseDeal } from './house.js'
 import { doWork } from './piecework.js'
 import { receipt as workReceipt } from './workbench.js'
 import { province } from './neighbours.js'
@@ -50,12 +47,14 @@ import { giveOrder } from './orders.js'
 import { mountOrders } from './ordersUI.js'
 import { mountHeel } from './heelUI.js'
 import { lightning, reading } from './squalls.js'
-import { cover, switcher, pageHead, pausePage, quayTitle } from './calico.js'
+import { cover, switcher, pageHead, pausePage } from './calico.js'
 import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
 import { ledger as openDeals } from './deals.js'
+import { merchantPage, cargoPage } from './merchantBook.js'
+import { dealsPage } from './dealsBook.js'
 import { exchange } from './exchange.js'
 import { landmarks as oldGoaSites } from './velha.js'
-import { routePage, stopsPage, market as freightPage } from './routeUI.js'
+import { routePage, stopsPage } from './routeUI.js'
 import {
   buy,
   returnLot,
@@ -119,13 +118,11 @@ import {
   goods,
   people,
   pt,
-  price,
   dist,
   has,
   clamp,
   bearing,
   target,
-  qualifies,
   wrap,
   floor,
 } from './world'
@@ -492,17 +489,14 @@ function event(k, v) {
   if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
   if (k === 'host' && game.s.errand?.to === game.s.port + '-' + game.s.room?.id) return open(k)
-  // Someone who sent for you about an order shows you the order first.
-  if (k === 'host' && offered(game.s)) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
   if (k === 'sight') {
     // Close the card facing the landmark.
     game.s.yaw = bearing(game.s, { x: v.X, z: v.Z })
-    game.view = { ...v, look: game.outlook }
-    game.outlook = null
+    game.view = { ...v }
     return open(k)
   }
-  if (k === 'portVisit' || k === 'quay') return open(k)
+  if (k === 'portVisit') return open(k)
   if (game.s.botica && ['host', 'talk', 'market'].includes(k)) return speak(k)
 
   if (['station', 'hail', 'passages', 'sandbar'].includes(k)) return open(k)
@@ -640,7 +634,7 @@ function close() {
   }
   endTalk()
   endHaggle()
-  game.counter = game.desk = null
+  game.counter = null
   if (game.s.ship.trade.crossing) return
   if (panel === 'passages' && game.s.port < 0 && offshore(game.s)) {
     game.s.ship.trade.declined = true
@@ -704,11 +698,6 @@ const counterOpen = (s) =>
   !s.room &&
   !s.country &&
   dist(s, places(s.port).mid) < 9
-// The clerk's page is set at the ledger table, with both of you in view.
-const atDesk = (s) => {
-  if (!s.openVoyage || config.layout === 'classic' || config.layout === 'calico') return false
-  return s.port >= 0 && !s.room && !s.country && dist(s, stations(s).clerk) < 4
-}
 // Porters clear away whatever was sold, once the page is closed.
 function haulAway(before) {
   const kept = new Set(game.s.ship.trade.lots),
@@ -807,11 +796,6 @@ function open(k) {
   if (k !== 'haggle') endHaggle()
   if (k !== 'market') game.counter = null
   else if (counterOpen(game.s)) game.counter ??= { clock: 0 }
-  if (k !== 'quay') game.desk = null
-  else if (atDesk(game.s) && !game.desk) {
-    game.desk = { clock: 0 }
-    game.s.yaw = game.s.heading = bearing(game.s, stations(game.s).clerk)
-  }
   if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
@@ -849,8 +833,6 @@ function open(k) {
   }
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
-  } else if (['quay', 'quayWork', 'quayTrade'].includes(k)) {
-    ;[name, sub, body] = quayBook(s, k)
   } else if (k === 'atlas') {
     ;[name, sub, body] = beginnings(id, firstPort, !!save)
   } else if (k === 'sandbar') {
@@ -948,7 +930,6 @@ function open(k) {
         (s.company ? button('co:offers', 'Captains & crew · N') : '') +
         button('passages', 'Ocean chart', true) +
         button('map', 'Local waters') +
-        landingLink(s) +
         button('harbour', 'Harbour watch & ships') +
         button(station(s) ? 'market' : 'track-market', station(s) ? 'Trade' : 'Find the market') +
         '</div>' +
@@ -1095,61 +1076,48 @@ function open(k) {
     name = 'History & invention'
     sub = 'Indian Ocean · 1679'
     body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p><p>Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p><p>Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p><p>A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p><p>Closing a sale by touch, with both hands hidden under a cloth, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>${buttons([['close', 'Return']])}`
-  } else if (k === 'market' || k === 'bag') {
-    let market = k === 'market'
-    name = market ? p.name + ' market' : 'Your cabinet'
-    sub = h.name + ' · ' + s.coins + ' silver'
-    body = `<div class="tag">${market ? (s.bonus === s.port ? 'High demand · 20% premium' : 'High demand in ' + ports[s.bonus].name) : 'Personal aim'}</div>
- <p>${h.goal} ${qualifies(s) ? '✓' : ''}</p>`
-    const printed = config.layout !== 'classic'
-    const freight = (s.openVoyage ? '' : landingLink(s)) + freightPage(s, market, printed)
+  } else if (k === 'market') {
+    ;[name, sub, body] = merchantPage(s)
+    const deals = openDeals(s).length
     body =
+      parleyLink(s, k) +
+      body +
+      '<div class="flex">' +
       (s.company ? marketCall(s) : '') +
-      (market ? parleyLink(s, k) : privateLedger(s)) +
-      (s.openVoyage ? landingLink(s) : '') +
-      (printed ? '' : freight) +
-      (market || s.botica ? '' : body)
-    if (printed && market)
-      body =
-        '<div class="quay"><section>' + freight + '</section><section class="chandler">' + quayTitle(s) + body
-    if (printed && !market) body = freight + body
-    if (!market) body += button('kit', 'Outfit · G')
-    if (!market)
-      body +=
-        commission(s) +
-        button(
-          'journal',
-          'House book · ' + s.visits.filter((x) => Number(x.split('-')[0]) < 3).length + '/14',
-        )
-    for (let [key, v] of Object.entries(goods)) {
-      let n = s.bag[key] || 0,
-        recorded = has(s, key)
-      if (market && !n) continue
-      body += `<div class="entry">${art(key)}<div class="grow">${v.label} ${n ? '× ' + n : ''}<div class="caption">${market ? price(s, key) + ' silver each' : recorded ? v.info : 'Undiscovered · ' + ['Mannar', 'Whale passage', 'Goa', 'Sindh', 'Coastal shallows'][Object.keys(goods).indexOf(key)]}</div></div>${market ? `<button data-a="sell-${key}">Sell · ${n * price(s, key)}</button>` : s.sold[key] ? '<span class="tag">Sold</span>' : ''}</div>`
-    }
-
-    body += `<div class="row"><span>${cash}</span><span class="caption">Lifetime sales · ${s.earned}</span></div>`
-    if (market) body += button('orders', 'Charters & shipwright')
-    if (market && !s.openVoyage)
-      body += `<div class="row"><span>Lateen sail ${s.upgrade}/2</span><button data-a="buy" ${s.coins < 55 || s.upgrade >= 2 ? 'disabled' : ''}>${s.upgrade >= 2 ? 'Fitted' : 'Faster sail · 55'}</button></div>`
-    body += `<div class="flex">${buttons([
-      ['map', 'Chart'],
-      ['sources', 'History'],
-      ['close', 'Return'],
-    ])}</div>`
-    if (printed && market) body += '</section></div>'
+      button('deals', deals ? 'Your deals · ' + deals : 'Your deals') +
+      buttons([
+        ['map', 'Chart'],
+        ['sources', 'History'],
+        ['close', 'Leave'],
+      ]) +
+      '</div>'
+  } else if (k === 'bag') {
+    name = 'Your cargo'
+    sub = h.name + ' · ' + s.coins + ' silver'
+    body =
+      cargoPage(s) +
+      privateLedger(s) +
+      '<div class="flex">' +
+      buttons([
+        ['deals', 'Your deals'],
+        ['kit', 'Outfit · G'],
+        ['close', 'Close'],
+      ]) +
+      '</div>'
+  } else if (k === 'deals') {
+    ;[name, sub, body] = dealsPage(s)
   } else if (k === 'haggle' && game.haggle) {
     ;[name, sub, body] = hagglePage(s, game.haggle)
   } else if (k === 'sight' && game.view) {
-    ;[name, sub, body] = sightPage(s, game.view)
-  } else if (k === 'myname' && s.openVoyage && s.port >= 0) {
-    ;[name, sub, body] = namePage(s)
+    name = game.view.name
+    sub = p.name
+    body = '<p>' + game.view.about + '</p><div class="flex">' + button('close', 'Walk on', true) + '</div>'
   } else if (localId(s) >= 3 && ['map', 'portVisit', 'journal'].includes(k)) {
     ;[name, sub, body] = harbourBook(s, k)
   } else if (k === 'map') {
     name = ports[regionOf(s)].name + ' · Local waters'
     sub = 'Voyage ' + s.seed + ' · star marks high demand'
-    body = `<canvas id="map" width="600" height="424"></canvas>${namePanel(s)}${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')} ${button('trails', 'Explore the wilds')}${stopsPage(s)}${commission(s)}<div class="tag">Choose a destination</div>
+    body = `<canvas id="map" width="600" height="424"></canvas>${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')}${stopsPage(s)}${commission(s)}<div class="tag">Choose a destination</div>
  <div class="grid">${[
    ['auto', s.botica ? 'Local trade' : 'Next discovery'],
    ['cinnamon', 'Mannar · cinnamon'],
@@ -1391,24 +1359,22 @@ function click(a) {
     if (a.startsWith('risk-') && passageChoice(game, a.slice(5))) open('crossing')
     return
   }
-  if (['quay', 'quayWork', 'quayTrade'].includes(panel) && a.startsWith('quay-')) {
-    const action = a.slice(5)
-    const message = quayDeal(s, action)
-    if (!message) return open('quay')
-    const payment = ['buy', 'sell', 'collect', 'bond'].includes(action)
-    sound.fire(payment ? 'silver' : 'paper')
-    saveGame()
-    if (payment) {
-      if (action === 'bond') game.nextPort = s.destination
-      if (!game.finish()) open('quayTrade')
-    } else if (action === 'check') {
-      open('quay')
-    } else {
-      close()
-      view.reach = 0
-      aim()
+  if (panel === 'market' && a.startsWith('introduce-')) {
+    if (takeLetter(s, Number(a.slice(10)))) {
+      sound.fire('paper')
+      saveGame()
     }
-    flash(message)
+    return open('market')
+  }
+  if (panel === 'market' && a.startsWith('house-')) {
+    const message = houseDeal(s, a.slice(6))
+    if (message) {
+      sound.fire('silver')
+      if (a === 'house-sealed') game.nextPort = s.destination
+      saveGame()
+      flash(message)
+    }
+    if (!game.finish()) open('market')
     return
   }
   if (a.startsWith('bench-') && s.room && s.port >= 3 && ['host', 'folio'].includes(panel)) {
@@ -1857,8 +1823,6 @@ function click(a) {
     apply()
     if (menu) title()
     open('settings')
-  } else if (a === 'myname') {
-    open('myname')
   } else if (a.startsWith('track-')) {
     if (s.room) leave(game)
     game.cancelRun()
@@ -1897,7 +1861,6 @@ document.addEventListener('click', (e) => {
   let a = e.target.closest('[data-a]')?.dataset.a
   if (a) click(a)
   // A drag that ends outside the card turns the view, so it does not close the page.
-  else if (e.target === $('overlay') && looking()) return
   else if (e.target === $('overlay') && (panel !== 'haggle' || game.haggle?.phase === 'done')) click('close')
 })
 $('compass').onclick = () => {
@@ -1953,16 +1916,6 @@ function aim() {
           return
         }
       }
-  }
-  const destination = quayMark(s)
-  if (destination) {
-    s.yaw =
-      dist(s, destination) < 1.9 && destination.yaw != null
-        ? destination.yaw
-        : bearing(s, s.port >= 3 && s.y < 3.3 ? streetRoute(s)[0] : destination)
-    view.pitch = 0.21
-    cameraTime = 1
-    return
   }
   const span = link(s, true, true)
   if (span) {
@@ -2764,11 +2717,6 @@ papers.id = 'papersCall'
 papers.dataset.a = 'co:offers'
 papers.title = 'Captains and crew (N)'
 $('hud').appendChild(papers)
-const letterSlip = mountLetter($('hud'), (k) => {
-  sound.fire(k)
-  follow(game.s)
-})
-const bundleSlip = mountBundle()
 let posted = ''
 function hud(pose = game.s) {
   const f = game.s.company
@@ -2796,8 +2744,6 @@ function hud(pose = game.s) {
       papers.dataset.a = f.jobs.length ? 'co:signed' : pose.port < 0 ? 'co:crew' : 'co:offers'
     }
   }
-  letterSlip(game.s, show && !pose.country && pose.port >= 0 && !panel, performance.now())
-  bundleSlip(game.s, show && !panel)
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
   if (windActive() && (game.s.room || game.dive || game.s.below || game.fight || game.kites))
@@ -2936,7 +2882,7 @@ function hud(pose = game.s) {
     desc += ' · ' + ['N', 'E', 'S', 'W'][s.mirrors[s.mirrors[0] === 1 ? 1 : 0]]
   if (s.port >= 0 && dist(g, p.tower) < 0.5 && d > 3 && d < game.range) desc = 'Cast a line to the hoist'
   if (s.done && allSold(s) && !s.trial && s.goal === 'auto') desc = 'Cabinet complete · all four sold'
-  if (s.goal !== 'quay' && (game.motion?.edge || underfoot(s)))
+  if (game.motion?.edge || underfoot(s))
     desc =
       game.chainUntil > s.time
         ? 'Roof run ×' + game.roofChain
@@ -3113,12 +3059,9 @@ function hud(pose = game.s) {
     } else if (midair(game)) prompt = '<span>' + midair(game) + '</span>'
     else if (game.jumpCount && game.vertical < -6 && !game.air?.style && game.cool <= 0.15)
       prompt = '<span><kbd>X</kbd> Roll on landing</span>'
-    else if (a?.[1] === 'quay') prompt = '<span>' + (handheld ? 'Act · ' : '<kbd>E</kbd> ') + a[0] + '</span>'
     else if (next) prompt = '<span><kbd>Space</kbd> Leap to next roof</span>'
     else if (edge && !game.jumpCount) prompt += '<span><kbd>Space</kbd> Climb</span>'
     else if (!a && !game.jumpCount && !game.swimming && drop()) prompt = '<span>' + drop() + '</span>'
-    else if (overhead && s.goal === 'quay')
-      prompt = '<span>Move to the edge to drop back to the street</span>'
     else if (overhead)
       prompt =
         '<span>' +
@@ -3296,45 +3239,6 @@ function sailWatch(dt) {
               : 'The pilot takes soundings. Land ahead.'
   if (u >= 1) nextWatch()
 }
-// Up on a landmark. Hold what you came to find in the middle of the view.
-function lookOut(v, dt) {
-  const o = v.look
-  if (o.done) return
-  const turn = key('d') + key('arrowright') - key('a') - key('arrowleft')
-  if (tickOutlook(o, dt, clamp(turn, -1, 1))) {
-    sound.fire('chime')
-    sighted(game, v)
-  }
-  const arc = $('outlookArc')
-  if (!arc) return
-  $('outlookName').textContent = o.found ? o.target.name[0].toUpperCase() + o.target.name.slice(1) : ''
-  $('outlookClue').textContent = o.found ? 'There. You could find it again in the dark.' : clue(o)
-  arc.setAttribute('stroke-dasharray', (o.found ? 100 : clamp(o.held * 200, 0, 100)) + ' 100')
-  arc.parentNode.parentNode.classList.toggle('found', o.found)
-  if (o.found && (o.after = (o.after ?? 0) + dt) > 1.5) {
-    o.done = true
-    open('sight')
-  }
-}
-let lookX = null
-function looking() {
-  return panel === 'sight' && !!game.view?.look && !game.view.look.done
-}
-$('overlay').addEventListener('pointerdown', (e) => {
-  if (!looking() || e.target.closest('button')) return
-  lookX = { id: e.pointerId, x: e.clientX, y: e.clientY }
-  $('overlay').setPointerCapture(e.pointerId)
-})
-$('overlay').addEventListener('pointermove', (e) => {
-  const o = game.view?.look
-  if (!lookX || lookX.id !== e.pointerId || !o || o.found) return
-  const k = (e.pointerType === 'touch' ? 0.0062 : 0.004) * (config.sense / 100)
-  o.yaw = wrap(o.yaw - (e.clientX - lookX.x) * k)
-  o.pitch = clamp(o.pitch - (e.clientY - lookX.y) * k * 0.6, -0.12, 0.62)
-  lookX.x = e.clientX
-  lookX.y = e.clientY
-})
-for (const kind of ['pointerup', 'pointercancel']) $('overlay').addEventListener(kind, () => (lookX = null))
 function endSight() {
   const q = game.s.ship.trade.crossing
   if (q) keepSight(q, game.sight)
@@ -3398,7 +3302,6 @@ function frame(now) {
     pose = placeAt(game.s)
   }
   if (panel === 'haggle') runHaggle(dt)
-  if (panel === 'sight' && game.view?.look) lookOut(game.view, dt)
   mouse.draw(game)
   // Retain a static background while reading. The controller, CSS transitions
   // and sound keep running. Animated scenes still render normally.
@@ -3414,7 +3317,6 @@ function frame(now) {
     panel &&
     !['crossing', 'sight', 'haggle'].includes(panel) &&
     !(game.counter && panel === 'market') &&
-    !(game.desk && panel === 'quay') &&
     !game.dialog &&
     !game.fitting &&
     !game.yard
@@ -3439,16 +3341,6 @@ if (!labMode && chartVisit) {
   if (beachView) Object.assign(s, { x: -46, z: 5.4, yaw: -1.54, heading: -1.54, time: 3, goal: 'door-4-0' })
   if (new URLSearchParams(location.search).has('boats')) Object.assign(s, besideBoat(p.id))
   if (new URLSearchParams(location.search).has('roofs')) Object.assign(s, roofStart(p.id))
-  if (new URLSearchParams(location.search).has('quay')) {
-    const a = stations(s)
-    Object.assign(s, {
-      x: p.x + 0.6,
-      z: a.clerk.z - p.sign * 2.9,
-      yaw: p.sign === 1 ? -2.88 : -0.26,
-      goal: 'quay',
-      time: 3.1,
-    })
-  }
   const stall = new URLSearchParams(location.search).get('stall')
   if (p.id >= 3 && /^[012]$/.test(stall)) {
     const q = portPlan(p.id).stops[Number(stall)]

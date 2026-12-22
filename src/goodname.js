@@ -1,41 +1,24 @@
-// One rule joins the work ashore. Three different kinds of help in a port earn
-// a letter of introduction. The letter opens the next port: a better first
-// sale and a name to start from. Every kind also raises your name where you
-// did it, and the crews of that port already deal with you by that name at sea.
+// Your standing in a port. It rises once for each kind of dealing in a call:
+// a sale, an order kept for a captain, a crew brought in from the sea. The
+// crews of that port deal with you by the same standing when you meet them
+// at sea. A merchant who knows you will write to a correspondent elsewhere.
 import { standing, credit } from './shipping.js'
 const { max, min, round } = Math
 
-export const kinds = {
-  quay: 'Quay work',
-  craft: 'Workshop',
-  errand: 'Errand',
-  trade: 'Sale',
-  roof: 'Rooftops',
-  sight: 'Landmark',
-  stores: 'Stores',
-  captain: 'Captain',
-  sea: 'Landfall',
-  wild: 'Country',
-  dive: 'High dive',
-}
 export const ranks = [
   { at: -99, name: 'Watched', gain: 'People turn away, and the watch asks more to let you go.' },
-  { at: 0, name: 'Stranger', gain: 'Help out ashore to make a name.' },
+  { at: 0, name: 'A stranger', gain: 'Trade here to become known.' },
   {
     at: 1,
     name: 'Known',
-    gain: 'Workshops take 2 silver off a lot. People call you over with errands and news.',
+    gain: 'People pass on news of prices. The merchant will write you a letter of introduction.',
   },
-  {
-    at: 4,
-    name: 'Trusted',
-    gain: 'The quay pays 3 more. A pilot and full stores cost no day. Buyers bargain for a fourth round.',
-  },
+  { at: 4, name: 'Trusted', gain: 'A pilot and full stores cost no day. Buyers bargain for a fourth round.' },
   { at: 6, name: 'One of their own', gain: 'The shipwright mends your hull when you land.' },
 ]
 export const nameIn = (s, i) => standing(s, i)
 export const rankIn = (s, i) => ranks.findLastIndex((r) => nameIn(s, i) >= r.at)
-// A port deals with you by the name you arrived with, so a price holds for the call.
+// A port deals with you by the standing you arrived with, so a price holds for the call.
 export function trusted(s, i, level) {
   if (!s.openVoyage) return false
   const r = s.port === i && visit(s)
@@ -43,7 +26,7 @@ export function trusted(s, i, level) {
 }
 
 export function regard(s) {
-  return (s.regard ??= { seen: [], letters: 0, seals: [], key: '', beat: 0 })
+  return (s.regard ??= { key: '', beat: 0 })
 }
 // The present call at a port. Leaving for the roadstead and coming back
 // continues it. A passage begins another.
@@ -54,43 +37,35 @@ export function visit(s) {
   if (r.key !== key)
     Object.assign(r, {
       key,
-      seals: [],
-      lead: null,
-      written: false,
+      kinds: [],
       news: null,
       rank: rankIn(s, s.port),
-      // One favour, one bargain, one rumour and one gift in a call.
+      // One favour, one bargain and one rumour in a call.
       called: false,
       dealt: false,
       heard: false,
-      gift: false,
     })
+  r.kinds ??= []
   return r
 }
-export function vouch(s, kind, who = '') {
+export function vouch(s, kind) {
   const r = visit(s)
-  if (!r || r.seals.some((q) => q.kind === kind)) return false
+  if (!r || r.kinds.includes(kind)) return false
   const before = rankIn(s, s.port)
-  r.seals.push({ kind, who })
+  r.kinds.push(kind)
   credit(s, s.port, 1)
-  r.lead = null
-  r.beat++
+  r.beat = (r.beat || 0) + 1
   r.news = { kind, rose: rankIn(s, s.port) > before }
-  if (r.seals.length === 3 && !r.written) {
-    r.written = r.news.sealed = true
-    r.letter = { from: s.port, legs: s.ship.trade.legs }
-    r.letters++
-  }
   return true
 }
-// Trouble in the street costs the last seal, until the letter is closed.
-export function smudge(s) {
-  const r = visit(s)
-  if (!r || r.written || !r.seals.length) return false
-  const { kind } = r.seals.pop()
-  r.lead = null
-  r.beat++
-  r.news = { kind, lost: true }
+
+// A letter of introduction is written to one named port and is good for the
+// first sale there.
+export const mayIntroduce = (s, to) =>
+  !!visit(s) && to !== s.port && rankIn(s, s.port) >= 2 && !regard(s).letter
+export function takeLetter(s, to) {
+  if (!mayIntroduce(s, to)) return false
+  regard(s).letter = { from: s.port, to }
   return true
 }
 // Hand the letter over on landing.
@@ -99,7 +74,7 @@ export function present(s) {
   if (!r) return
   const i = s.port,
     news = {}
-  if (r.letter && r.letter.from !== i) {
+  if (r.letter && r.letter.to === i) {
     r.open = { at: i, from: r.letter.from, key: r.key }
     r.letter = null
     credit(s, i, max(1, 1 - nameIn(s, i)))
@@ -112,7 +87,7 @@ export function present(s) {
   }
   if (news.from != null || news.mended) {
     r.news = { ...news, landed: true }
-    r.beat++
+    r.beat = (r.beat || 0) + 1
   }
 }
 // A tenth on the first private sale, within the range of a good bargain.
@@ -120,7 +95,7 @@ export function letterGain(s, to, gross) {
   const r = s.regard
   if (!r || !s.openVoyage || gross <= 0) return 0
   const here = r.open?.at === to && r.open.key === r.key && s.port === to
-  const carried = r.letter && r.letter.from !== to && s.port !== to
+  const carried = r.letter?.to === to && s.port !== to
   return here || carried ? max(6, min(30, round(gross * 0.1))) : 0
 }
 export function spendLetter(s) {
@@ -133,4 +108,3 @@ const bare = /^(The |the |your |St |Bom Jesus|Our Lady|Mannar )/
 const proper = /^(Viceroys|Sé |College|Oxinden|Santiago|Church|Mosque of|Temple of the Green)/
 export const landmark = (n) =>
   bare.test(n) ? the(n) : 'the ' + (proper.test(n) ? n : n[0].toLowerCase() + n.slice(1))
-export const letterFrom = (s) => s.regard?.open?.from ?? s.regard?.letter?.from

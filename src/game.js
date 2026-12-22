@@ -1,9 +1,8 @@
 import { slowSky } from './squalls.js'
-import { climbUp, unseen } from './outlook.js'
 import { shoreDay } from './daylight.js'
-import { vouch, regard, landmark } from './goodname.js'
-import { nearSight } from './leads.js'
-import { callAction, answerCall, handOver, parcelOf, parcelTick, restTick, moodTick } from './manners.js'
+import { vouch, landmark } from './goodname.js'
+import { nearSight } from './landmarks.js'
+import { callAction, answerCall, restTick, moodTick } from './manners.js'
 import { reportAssault, watchTick, guardPrompt, payWatch } from './watch.js'
 import { cargoTick, cargoAction, handleCargo, dropCargo } from './looseCargo.js'
 import {
@@ -19,7 +18,7 @@ import { vitality, breath, swimWreck, plunge } from './survival.js'
 import { airborne, tuck, fall, enter, collapse, recovery, floored, waterAt } from './drop.js'
 import { skidding, balance, pickup, ROLL } from './footwork.js'
 import { stepLength } from './gait.js'
-import { wayUp, toRoof, quayAction, hitsLighter, quayObstacle, workBoat } from './quay.js'
+import { wayUp, hitsLighter, quayObstacle, workBoat } from './quay.js'
 import { tenderAction, tenderPress, takeTender, driveTender } from './smallboats.js'
 import { neighbour } from './neighbours.js'
 import { foreign, localId } from './gazetteer.js'
@@ -269,23 +268,8 @@ export class Game {
       const ship = !landing && !s.ship.run && nearestShip(s, 16)
       if (ship) return ['Hail ' + ship.name, 'hailShip']
     }
-    if (
-      !this.jumpCount &&
-      !this.reel &&
-      !this.local?.held &&
-      !this.street?.held &&
-      !this.swimming &&
-      !this.dive
-    ) {
-      const work = quayAction(this.s)
-      if (work) return work
-      if (toRoof(this.s)) return ['Climb to the roofs', 'ladder']
-    }
-    // Both hands are on the bundle.
-    const burden = parcelOf(this.s)
-    const load = burden ? null : cargoAction(this)
+    const load = cargoAction(this)
     const call = !this.jumpCount && !this.swimming && callAction(this.s)
-    if (call && call[1] === 'parcel') return call
     if (underfoot(this.s)) return load ?? null
     if (
       load &&
@@ -318,7 +302,7 @@ export class Game {
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
         if (call) return call
-        if (wayUp(s) && !burden) return ['Climb to the roofs', 'ladder']
+        if (wayUp(s)) return ['Climb to the roofs', 'ladder']
         const view = nearSight(s)
         return view ? ['Look over ' + landmark(view.name), 'sight', view] : (load ?? null)
       }
@@ -383,7 +367,7 @@ export class Game {
       )
         return [this.sneak < 0.65 ? 'Stay still…' : 'Complete the hunt', 'hunt']
     }
-    const other = call || (burden ? null : this.street?.prompt(this)) || load
+    const other = call || this.street?.prompt(this) || load
     if (!other && wayUp(s)) return ['Climb to the roofs', 'ladder']
     const view = !other && nearSight(s)
     return view ? ['Look over ' + landmark(view.name), 'sight', view] : (other ?? null)
@@ -403,7 +387,6 @@ export class Game {
     if (what === 'fine') return payWatch(this)
     if (what === 'castLoad' || what === 'pickLoad') return handleCargo(this, a)
     if (what === 'hailShip' || what === 'flotsam') return this.emit(what)
-    if (what === 'quay') return this.emit('quay')
     if (what === 'ladder') {
       const { x, z, yaw } = wayUp(s)
       Object.assign(s, { x, z, yaw, heading: yaw })
@@ -412,17 +395,8 @@ export class Game {
       return
     }
     if (what === 'caller') return answerCall(this)
-    if (what === 'parcel') return handOver(this)
     if (what === 'sight' || what === 'portVisit') {
-      const r = regard(s),
-        key = i?.key ?? s.port + '-home'
-      // The first climb in each visit has something to find before the seal.
-      this.outlook = what === 'sight' && unseen(s, key) ? climbUp(s, i) : null
-      if (this.outlook) return this.emit(what, i)
-      if (!r.seen.includes(key)) r.seen.push(key)
-      vouch(s, 'sight')
       if (s.goal === i?.goal || (what === 'portVisit' && s.goal === 'landmark')) s.goal = 'auto'
-      this.emit('save')
       return this.emit(what, i)
     }
     if (what === 'takeTender') return takeTender(this, i)
@@ -711,8 +685,6 @@ export class Game {
     }
     this.idle = 0
     this.sitting = null
-    if (key === 'f' && !this.fight && parcelOf(this.s) && !this.s.room)
-      return this.notice('Both hands are on the bundle')
     if (this.s.life.wreck) {
       if (key === ' ' || key === 'shift') kickOff(this)
       return
@@ -977,7 +949,6 @@ export class Game {
     breath(this, dt)
     watchTick(this, dt)
     restTick(this, dt, input)
-    parcelTick(this)
     // The day goes on ashore, and quickly while you sit and watch it.
     if (s.openVoyage && s.port >= 0 && !s.trial) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
@@ -1213,7 +1184,6 @@ export class Game {
         this.speed *= s.holding === 'keg' ? 0.72 : 0.92
         if (this.roll) dropCargo(this)
       }
-      if (s.parcel && parcelOf(s)) this.speed *= 0.95
       if (this.swimming) {
         this.speed = swimSpeed(this, mag, input)
         if (!mag) a = s.heading

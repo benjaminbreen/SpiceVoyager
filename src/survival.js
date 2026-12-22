@@ -72,7 +72,6 @@ export function recover(s) {
   for (const group of [s.waters?.loose, s.waters?.inland])
     for (const o of group ?? []) if (o.held) o.held = false
   s.alarm = null
-  if (s.quay) s.quay.job = null
 }
 export function breath(g, dt) {
   const s = g.s,

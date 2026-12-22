@@ -184,9 +184,7 @@ export function marketCall(s) {
       'Deliver ' + place(j.key) + ' to ' + s.company.captains[j.by].name + '’s factor · ' + j.pay + ' silver',
     )
   const ready = s.company.jobs.some((q) => (q.kind === 'mate' || q.kind === 'news') && validIntel(s, q))
-  return ready
-    ? btn('signed', 'Send a report to the captain')
-    : btn('offers', 'Captain offers · Crew ' + s.company.crew.length + '/2')
+  return ready ? btn('signed', 'Send a report to the captain') : btn('offers', 'Captains in port')
 }
 function onBoard(s, p) {
   const o = orderNote(s, p)

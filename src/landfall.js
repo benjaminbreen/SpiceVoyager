@@ -1,6 +1,5 @@
 import { draft, fullHold } from './hold.js'
 import { deliver, reservationPrice } from './commerce.js'
-import { carried } from './consignments.js'
 
 export const tideNames = ['Low', 'Rising', 'High']
 export const feet = [4, 5.5, 8.5]
@@ -283,7 +282,7 @@ export function finishLanding(g, a) {
     news += ' · +' + pay
   }
   if (a.expense) t.profit -= a.expense
-  s.goal = s.arrivalGoal || (carried(s) ? 'quay' : 'market')
+  s.goal = s.arrivalGoal || 'market'
   s.arrivalGoal = null
   g.notice(news)
 }

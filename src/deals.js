@@ -15,7 +15,7 @@
 //   pay    silver the player receives when it is completed, or null if not fixed
 //   due    { days } game days left, { direct: true } if the next port called at
 //          must be `where`, or null
-//   go     the action that opens the screen where it is completed
+//   go     where it is completed: 'market', 'company', or null for by speaking
 import { entries } from './gazetteer.js'
 import { goodsForSale } from './trade.js'
 import { consignments, quoteDeck } from './consignments.js'
@@ -92,6 +92,22 @@ function letters(s) {
     },
   ]
 }
+function introductions(s) {
+  const l = s.regard?.letter
+  if (!l || !cast[l.to + '-m']) return []
+  return [
+    {
+      id: 'introduce-' + l.from + '-' + l.to,
+      kind: 'introduce',
+      ...of(l.from + '-m'),
+      what: 'Take a letter of introduction to ' + cast[l.to + '-m'].name + ' in ' + port(l.to),
+      where: l.to,
+      pay: null,
+      due: null,
+      go: 'market',
+    },
+  ]
+}
 function captains(s) {
   const f = s.company
   if (!f) return []
@@ -142,7 +158,7 @@ function pledges(s) {
       where: cast[key].port,
       pay: o.pay,
       due: { days: o.due - today(s) },
-      go: 'record',
+      go: null,
     })
   }
   for (const [t, item] of Object.entries(w.stones ?? {})) {
@@ -155,7 +171,7 @@ function pledges(s) {
       where: cast[item.sale.by].port,
       pay: null,
       due: { days: item.sale.due - today(s) },
-      go: 'record',
+      go: null,
     })
   }
   return list
@@ -169,6 +185,7 @@ export function ledger(s) {
     ...fixed(s),
     ...sealed(s),
     ...letters(s),
+    ...introductions(s),
     ...captains(s),
     ...pledges(s),
     ...(s.deals ?? []),

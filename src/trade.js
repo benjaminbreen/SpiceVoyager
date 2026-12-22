@@ -582,10 +582,6 @@ export function advancePassage(g) {
   h.mode = 0
   h.chain = 0
   t.legs++
-  if (s.quay) {
-    delete s.quay.job
-    if (s.goal === 'quay') s.goal = 'market'
-  }
   t.salvage = 0
   t.lock = { to: q.to, buyer: q.buyer, offers: q.offers, fee: q.fee, bonus: q.racing ? 0 : q.bonus }
   t.approach = {
@@ -651,8 +647,7 @@ export function landed(g) {
   if (t.lock && a.to === s.port) t.lock.bonus += rush
   s.coins += extra
   s.earned += extra
-  if (carried(s)) s.goal = 'quay'
-  else if (t.lots.length || s.merchant) s.goal = 'market'
+  if (carried(s) || t.lots.length) s.goal = 'market'
   t.arrival = { ...a, won, rush, extra }
   present(s)
   if (won) vouch(s, 'sea')

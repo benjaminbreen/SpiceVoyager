@@ -1,5 +1,4 @@
-import { leadMark } from './leads.js'
-import { quayMark } from './quay.js'
+import { placeMark } from './landmarks.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
 import { mouth, caveNames } from './caves.js'
@@ -287,9 +286,7 @@ export function target(s) {
     const b = s.waters?.salvage?.find((b) => s.time - b.at > 1.2 && Math.hypot(b.x - s.x, b.z - s.z) < 70)
     if (b) return { x: b.x, z: b.z, label: 'Survivors in the water', goal: 'flotsam' }
   }
-  const watch = quayMark(s)
-  if (watch) return watch
-  const led = leadMark(s)
+  const led = placeMark(s)
   if (led) return led
   if (s.skiff) return { ...s.skiff.home, goal: 'mooring', label: 'Return to the landing' }
   if (s.port >= 3 || (s.port < 0 && s.foreignSea >= 3)) return navigation(s)

@@ -217,7 +217,7 @@ export function page(k, name, sub, body, g, menu, close) {
         .map((key) => button(key, sign(key) + labelFor(key), key === k ? 'selected' : ''))
         .join('')}</nav>`
     : ''
-  const pic = portrait.includes(k) || (k === 'market' && !!g.counter) || (k === 'quay' && !!g.desk)
+  const pic = portrait.includes(k) || (k === 'market' && !!g.counter)
   const center = k === 'crossing'
   return `<section class="panel windPage ${pic ? 'scenePage' : center ? 'watchPage' : full ? 'fullPage' : 'minorPage'}" role="dialog" aria-label="${name}">
  <header class="pageCrown">${k === 'crossing' || k === 'rendezvous' ? '' : nightKey()}${browse}${close}</header>

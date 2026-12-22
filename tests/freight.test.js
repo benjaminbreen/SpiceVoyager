@@ -23,7 +23,7 @@ import { brief, exchange, receive } from '../src/exchange.js'
 import { barDepth, depthAhead, crossBar, lighterOffer, portWatch } from '../src/landfall.js'
 import { wreck } from '../src/survival.js'
 import { damageShip, seaTraffic } from '../src/shipping.js'
-import { quayDeal } from '../src/quay.js'
+import { houseDeal } from '../src/house.js'
 import { draft, capacityOf, occupied, changeFit } from '../src/hold.js'
 import { steer } from './tradePilot.js'
 
@@ -164,7 +164,7 @@ test('A sunk competitor cannot unload. A tow costs time and buys a transfer.', (
 test('One hold for the quay, shipper, equipment and Kaveri. The letter pays only once.', () => {
   const g = start(),
     s = g.s
-  assert.ok(quayDeal(s, 'buy'))
+  assert.ok(houseDeal(s, 'buy'))
   assert.ok(commissionLot(s, 9))
   assert.ok(marketAction(s, 'night', 2))
   assert.equal(occupied(s), 3)

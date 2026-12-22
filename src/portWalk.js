@@ -1,6 +1,5 @@
-import { quayMark } from './quay.js'
 import { markFor } from './country.js'
-import { leadMark } from './leads.js'
+import { placeMark } from './landmarks.js'
 import { portPlan } from './portPlan.js'
 import { postAt } from './habitat.js'
 
@@ -66,7 +65,7 @@ function field(plan, goal) {
 let active
 export function streetRoute(s) {
   const plan = portPlan(s.port, s.country)
-  const goal = quayMark(s)?.point ?? leadMark(s)?.point ?? markFor(s, plan)
+  const goal = placeMark(s)?.point ?? markFor(s, plan)
   if (active?.goal !== goal) active = { goal }
   if (
     active.last &&

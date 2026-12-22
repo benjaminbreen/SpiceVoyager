@@ -1,19 +1,16 @@
 import { inline } from './world.js'
-import { manifestPage, barReport, seaDecision } from './freightBook.js'
+import { barReport, seaDecision } from './freightBook.js'
 import { defaultBuyer } from './commerce.js'
 import { entries, localKeys } from './gazetteer.js'
 import { carriageNote } from './consignments.js'
 import { lane } from './seaLanes.js'
 import { shore } from './atlasShore.js'
-import { cargoCut } from './prints.js'
 import { allPorts as ports, regionOf } from './coasts.js'
 import { button } from './journal.js'
 import { gauges } from './ledger.js'
 import {
   goodsForSale,
   requestFor,
-  bid as nextBid,
-  slots,
   invoice,
   schedule,
   outposts,
@@ -143,125 +140,6 @@ export function stopsPage(s) {
       )
       .join('')
   )
-}
-export function market(s, canBuy, printed = false) {
-  if (s.openVoyage) return manifestPage(s, canBuy)
-  const i = regionOf(s),
-    to = s.destination != null && s.destination !== i ? s.destination : farPort(i),
-    h = s.ship,
-    t = h.trade,
-    local = invoice(s, i),
-    sale = t.cleared
-  let content =
-    '<div class="tag">Freight · ' +
-    t.lots.length +
-    '/' +
-    slots(t) +
-    ' lots · ' +
-    t.lifetime +
-    ' round trips</div>'
-  if (sale)
-    content +=
-      '<div class="receiptLine">' +
-      (sale.back
-        ? (sale.partner == null
-            ? 'Mannar → Goa → Mannar'
-            : entries[i].name + ' → ' + entries[sale.partner].name + ' → ' + entries[i].name) + ' complete'
-        : 'Account settled') +
-      ' · ' +
-      signed(sale.profit) +
-      ' profit · ' +
-      signed(t.profit) +
-      ' to date</div>'
-  if (sale?.back)
-    content +=
-      row('Round trip · best ' + t.best, signed(sale.trip) + ' silver') +
-      (t.lifetime === 1 ? '<p class="caption">The brokers now trust you with a fourth lot.</p>' : '')
-  if (canBuy && s.merchant && !t.legs && !t.lots.length)
-    content +=
-      '<p class="caption">Sell a cargo in Goa and bring a second one back to Mannar. Fill three spaces or keep silver for the shipwright.</p>'
-  if (printed) {
-    content +=
-      '<div class="lotList">' +
-      Array.from({ length: slots(t) }, (_, index) => {
-        const lot = t.lots[index]
-        if (!lot) return '<div class="emptyLot">Empty</div>'
-        return (
-          '<div>' +
-          cargoCut(lot.key) +
-          goodsForSale[lot.key][0] +
-          (lot.owed ? ' · owe ' + lot.owed : '') +
-          '</div>'
-        )
-      }).join('') +
-      '</div>'
-  }
-  if (t.lots.length && !printed)
-    content +=
-      '<p class="caption">' +
-      t.lots.map((l) => goodsForSale[l.key][0] + (l.owed ? ' (owe ' + l.owed + ')' : '')).join(' · ') +
-      '</p>'
-  const order = requestFor(s, i)
-  if (order?.aboard)
-    content += order.signed
-      ? `<p>${order.buyer} approved the ${inline(order.item)}. The offer includes ${order.bonus} extra silver.</p>`
-      : `<p>Before selling, show ${order.buyer} a sample of ${inline(order.item)} for ${order.bonus} more silver.</p>${button('track-door-' + i + '-' + order.j, 'Find ' + order.shop)}`
-  if (local.count)
-    content +=
-      row('Buyer’s bid', local.gross) +
-      row('Cost of lots', local.cost) +
-      row('Pilotage / bonus', signed(local.premium - local.fee)) +
-      (local.debt ? row('Credit due', local.debt) : '') +
-      row('Net profit', signed(local.profit)) +
-      (canBuy ? button('unload', 'Sell imports · ' + local.cash + ' silver', true) : '')
-  if (canBuy) {
-    content += '<div class="tag">For ' + ports[to].name + ' · ' + s.coins + ' silver in hand</div>'
-    const available = localKeys(i)
-    if (t.warrants?.[i]) available.unshift(i + 6)
-    for (const k of available) {
-      const [name, cost] = goodsForSale[k],
-        bid = nextBid(s, k, to),
-        warrant = k >= 6 && k < 9,
-        credit = warrant || (s.coins < cost && k === localKeys(i)[1] && !t.lots.length),
-        fee = credit && !warrant ? 5 : 0
-      content +=
-        '<div class="row lot">' +
-        (printed ? cargoCut(k) : '') +
-        '<span>' +
-        name +
-        (warrant ? ' · Agent’s order ×' + t.warrants[i] : '') +
-        '<small class="caption"> · ' +
-        ports[to].name +
-        ' bids ' +
-        bid +
-        (printed
-          ? ' &nbsp; <b class="' +
-            (bid < cost + fee ? 'loss' : 'margin') +
-            '">' +
-            signed(bid - cost - fee) +
-            ' margin</b>'
-          : '') +
-        '</small></span><button data-a="load-' +
-        k +
-        '" ' +
-        (t.lots.length >= slots(t) || (!credit && s.coins < cost) ? 'disabled' : '') +
-        '>' +
-        (credit ? 'Consign · owe ' + (cost + fee) : 'Buy · ' + cost) +
-        '</button></div>'
-    }
-    if (printed) content += '<small class="caption">Margins are per lot before voyage costs.</small>'
-    if (t.lots.at(-1)?.from === i)
-      content +=
-        '<div class="caption">Each repeat lot fetches less. ' + button('unpack', 'Return last lot') + '</div>'
-    if (h.water < 50 || h.food < 40 || h.hull < 50)
-      content += button('provision', 'Repair & restock · ' + (h.courts.length === 3 ? 0 : 12))
-    content +=
-      '<div class="flex">' +
-      button('depart', 'Walk to the pier', true) +
-      button('passages', 'Compare passages') +
-      '</div>'
-  }
-  return '<div class="freight">' + content + '</div>'
 }
 export function routePage(g, k) {
   const s = g.s,

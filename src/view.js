@@ -9,7 +9,6 @@ import {
   heroPlay,
   buyerPlay,
   stageView,
-  shoulderLoad,
   manner,
   stage,
   atStall,
@@ -547,7 +546,6 @@ export class View {
     if (!menu) this.survey(this.scene, s)
     syncCargo(this, this.scene, street, s, atStall(game) && stage(s.port).mid)
     this.phase = s.renderStride ?? game.stride
-    if (!menu) shoulderLoad(this, game, s)
     this.people.forEach(({ actor, animate }, i) => {
       actor.visible = s.id === i
       if (!actor.visible) return
@@ -868,7 +866,6 @@ export class View {
       !s.trial &&
       !menu &&
       dist(s, goal) < 40 &&
-      goal.goal !== 'quay' &&
       !(goal.goal === 'cinnamon' && !s.weighed)
     if (game.fight) this.highlight.visible = false
     if (this.highlight.visible)

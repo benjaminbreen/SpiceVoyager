@@ -6,7 +6,6 @@ import {
   heroPlay,
   buyerPlay,
   stageView,
-  shoulderLoad,
   manner,
   stage,
   atStall,
@@ -251,7 +250,6 @@ export function drawPort(view, game, s, settings, t, dt) {
     hero.actor.position.set(0, 0.646, -1.52).applyQuaternion(ship.quaternion).add(ship.position)
     hero.actor.quaternion.copy(ship.quaternion)
   }
-  shoulderLoad(view, game, s)
   if (!hero.distant(wide > 0.39, t, game.stride, 0))
     hero.animate(
       t,
