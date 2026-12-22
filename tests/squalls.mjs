@@ -22,7 +22,6 @@ try {
     ['desktop', 1280, 800, 'helm'],
     ['portrait', 390, 844, 'helm'],
     ['windrose', 1280, 800, 'windrose'],
-    ['classic', 1024, 640, 'classic'],
   ]) {
     if (process.argv[2] && kind !== process.argv[2]) continue
     const mobile = kind === 'portrait'
@@ -41,7 +40,15 @@ try {
       window.requestAnimationFrame = (f) => (f.name === 'frame' ? ((window.draw = f), 0) : raf(f))
       localStorage.setItem(
         'monsoon.settings',
-        JSON.stringify({ sound: 0, music: false, quality: 'Light', layout, tone: 'dark', gauge: 'bars' }),
+        JSON.stringify({
+          sound: 0,
+          music: false,
+          quality: 'Light',
+          layout,
+          tone: 'dark',
+          gauge: 'bars',
+          helmFirst: 1,
+        }),
       )
       window.clock = 0
     }, layout)

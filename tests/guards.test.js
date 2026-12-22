@@ -8,9 +8,9 @@ import { measure } from './guards.js'
 const pins = {
   panels: 63,
   actions: 81,
-  mainLines: 2538,
+  mainLines: 2444,
   gameLines: 953,
-  modules: 176,
+  modules: 175,
   modeFlags: 14,
   paySites: 10,
 }

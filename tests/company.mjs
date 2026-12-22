@@ -30,6 +30,7 @@ try {
         'monsoon.settings',
         JSON.stringify({
           layout: 'windrose',
+          helmFirst: 1,
           tone: kind === 'phone' ? 'dark' : 'light',
           music: false,
           sound: 0,

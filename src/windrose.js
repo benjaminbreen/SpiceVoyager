@@ -6,7 +6,6 @@ import { regionOf } from './coasts.js'
 import { cut } from './prints.js'
 import { dayOf } from './factors.js'
 
-export const windActive = () => document.body.dataset.layout === 'windrose'
 const button = (key, label, cls = '') =>
   `<button type="button" class="${cls}" data-a="${key}">${label}</button>`
 const eyebrow = (str) => `<small class="legend">${str}</small>`
@@ -174,6 +173,17 @@ export function titleStage(id, save, btn) {
  </div>`
 }
 
+// The choice of interface in Settings.
+const block = (id, title, mark, caption, primary = false) =>
+  `<button data-a="${id}" class="settingChoice${primary ? ' chosen' : ''}" aria-pressed="${primary}">${mark}<span><strong>${title}</strong><small>${caption}</small></span>${primary ? cut('check') : ''}</button>`
+const helmMark =
+  '<svg class="cut" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="8" opacity=".35"/><path d="M13 5a8 8 0 1 1-8 8M27 9h9M27 15h6"/><path d="M5 31h30" opacity=".35"/><path d="M5 31h19" stroke-width="4.4"/></svg>'
+export function switcher(layout) {
+  return `<div class="chooseLayout">${
+    block('layout-helm', 'Helm', helmMark, 'Live instruments', layout === 'helm') +
+    block('layout-windrose', 'Windrose', star, 'Compass menu', layout === 'windrose')
+  }</div>`
+}
 export function tones(cfg) {
   return `<div class="toneOptions" role="group" aria-label="Windrose appearance">
  ${['light', 'dark'].map((t) => `<button data-a="tone-${t}" class="toneChoice" aria-pressed="${cfg.tone === t}">${eclipse}${t === 'light' ? 'Light' : 'Dark'}${cut('check')}</button>`).join('')}
@@ -292,13 +302,59 @@ export function mountBridge(hud) {
 
 // Dialogue and examination share the same exchange state. No second set of offers.
 import { actors, titleOf } from './factors.js'
-import { pieceCut, pieceView } from './prints.js'
-import { deal, shelves } from './calico.js'
-import { finding, label, measure, provenance, state, sworn, trials, trialsFor } from './lots.js'
+import { pieceCut, pieceView, cargoCut } from './prints.js'
+import { ready, inventory, quote, errand } from './exchange.js'
+import { asset } from './assets.js'
+import { finding, label, measure, provenance, state, sworn, trials, trialsFor, unchecked } from './lots.js'
 const esc = (v) =>
   String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const op = (action, label, cls = '') =>
   `<button type="button" class="${cls}" data-p="${action}">${label}</button>`
+// Terms on the table, and what each side holds.
+const act = (key, text, cls = '', icon = '') =>
+  `<button type="button" data-p="${key}" class="${cls}">${icon ? cut(icon) : ''}${text}</button>`
+const rubric = (t) => '<div class="rubric">' + t + '</div>'
+const money = (n) => `<span class="money">${cut('silver')} ${n} <span>silver</span></span>`
+const goodsArt = { bark: 'cinchona_bark', bezoar: 'bezoar_stone', cinnamon: 'cinnamon' }
+const picture = (w, key) =>
+  key === 'pearl'
+    ? cargoCut(0)
+    : w.stones[key]
+      ? pieceCut(w.stones[key])
+      : goodsArt[key]
+        ? `<img loading="eager" alt="" src="${asset(goodsArt[key] + '_icon.webp')}">`
+        : cut(key === 'silver' ? 'silver' : 'case')
+function sides(w, k, n, c, label) {
+  const goods = n ? [n + ' × ' + titleOf(k, w)] : []
+  if (c > 0) goods.push(c + ' silver')
+  return `<div class="side"><i>${picture(w, n ? k : 'silver')}</i><div>${rubric(label)}<strong>${goods.join(' + ')}</strong></div></div>`
+}
+function deal(s, p, w, canSpeak) {
+  const o = p.offer
+  if (!o) return ''
+  const due = o.due === w.day ? 'today' : 'by day ' + o.due
+  return `<section class="termsSlip">${rubric((o.signed ? 'Pledged' : o.posted ? 'Counter price' : 'Offer') + ' · ' + due)}
+ <div class="swap">${sides(w, o.take, o.takeCount, -o.pay, 'You give')}${cut('right')}${sides(w, o.give, o.giveCount, o.pay, 'You receive')}</div>
+ ${o.warrant ? '<p class="bondLine">Warranted sound. If warm water shows paste under the coats, the stone comes back to you and the silver goes back.</p>' : ''}
+ <div class="paperActions">${ready(s, o) ? act('settle', 'Exchange now', 'main', 'stock') : '<small>Missing goods or silver</small>'}
+ ${!o.signed && o.days ? act('promise', 'Pledge delivery') : ''}${!o.signed && canSpeak ? act('counter', 'Counter', 'textAction') : ''}
+ ${act('decline', o.signed ? 'Break pledge' : 'Decline', 'textAction')}</div></section>`
+}
+function shelves(s, a, p, w, armed) {
+  const mine = inventory(s, 'you'),
+    stock = inventory(s, a.key)
+  return `<div class="shelfTitle">${rubric(a.name + '’s purse')} ${money(p.cash)}</div>
+ <section class="shelves">${Object.keys(p.need ? { ...mine, ...stock } : stock)
+   .map((t) => {
+     const buy = stock[t] && quote(s, a.key, t, true),
+       sell = mine[t] && quote(s, a.key, t),
+       bond = sell && quote(s, a.key, t, false, true)
+     return `<div class="stockLine"><i>${picture(w, t)}</i><div><strong>${titleOf(t, w)}</strong><small>You × ${mine[t] || 0} &nbsp; ${a.name} × ${stock[t] || 0}${unchecked(w.stones[t], a.key) ? ' &nbsp; Priced as described' : ''}</small></div><div>${p.offer?.signed ? '' : (sell ? act('price-' + t, (bond ? 'As it is · ' : 'Sell · ') + sell.pay) + (bond ? act('bond-' + t, 'Warranted · ' + bond.pay) : '') : errand(s, a.key, t) ? act('send-' + t, armed === 'send-' + t ? 'Confirm' : 'Send to be sold', armed === 'send-' + t ? 'main' : '') : '') + (buy ? act('buy-' + t, 'Buy · ' + -buy.pay) : '')}</div></div>`
+   })
+   .join('')}</section>
+ <div class="tomorrow">${act('day', 'Wait until tomorrow', 'textAction', 'right')}<small>Orders and prices may change.</small></div>`
+}
+
 const tabList = [
   ['talk', 'Speak'],
   ['inspect', 'Examine'],

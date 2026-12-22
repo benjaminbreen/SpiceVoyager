@@ -13,7 +13,7 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 const choices = {
   gauge: ['dials', 'bars'],
-  face: ['rutter', 'signal', 'almanac'],
+  face: ['signal', 'rutter', 'almanac'],
   feedback: ['lively', 'calm'],
 }
 const chosen = (cfg, key) => (choices[key].includes(cfg[key]) ? cfg[key] : choices[key][0])

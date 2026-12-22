@@ -33,7 +33,14 @@ try {
       if (!localStorage.getItem('monsoon.settings'))
         localStorage.setItem(
           'monsoon.settings',
-          JSON.stringify({ sound: 0, music: false, quality: 'Light', layout: 'windrose', tone: 'light' }),
+          JSON.stringify({
+            sound: 0,
+            music: false,
+            quality: 'Light',
+            layout: 'windrose',
+            tone: 'light',
+            helmFirst: 1,
+          }),
         )
       window.clock = 0
     })
@@ -108,9 +115,7 @@ try {
     if (kind === 'desktop') {
       await click('pause')
       await click('settings')
-      await click('layout-classic')
-      await click('skin-imprint')
-      await click('layout-calico')
+      await click('layout-helm')
       await click('layout-windrose')
       assert.equal(await p.getAttribute('body', 'data-tone'), 'light')
       await click('close')

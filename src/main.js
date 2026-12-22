@@ -35,13 +35,13 @@ import { buyFromMaker } from './makers.js'
 import { province } from './neighbours.js'
 import { harbourBook, beginnings, pilotFee } from './portBook.js'
 import {
-  windActive,
   titleStage,
   page as windPage,
   wheel,
   connectWheel,
   mountBridge,
   tones,
+  switcher,
 } from './windrose.js'
 import { helmActive, dressHelm, helmSet, helmOptions, mountHelm } from './helm.js'
 import { impact, jolt, settle, shakeLevels, stall } from './impact.js'
@@ -49,7 +49,6 @@ import { giveOrder } from './orders.js'
 import { mountOrders } from './ordersUI.js'
 import { mountHeel } from './heelUI.js'
 import { lightning, reading } from './squalls.js'
-import { cover, switcher, pageHead, pausePage } from './calico.js'
 import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
 import { ledger as openDeals } from './deals.js'
 import { button } from './parts.js'
@@ -137,8 +136,8 @@ function store(k, v) {
 }
 const preferences = read('settings') || {}
 const config = {
-  tone: 'light',
-  theme: 'lagoon',
+  layout: 'helm',
+  tone: 'dark',
   style: 'Sunwash',
   quality: handheld ? 'Light' : 'Balanced',
   sound: 42,
@@ -152,7 +151,7 @@ const config = {
   sense: 100,
   // Helm interface options.
   gauge: 'dials',
-  face: 'rutter',
+  face: 'signal',
   feedback: 'lively',
   // Camera shake and hit-stop: Full, Gentle or Off.
   shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Off' : 'Full',
@@ -160,9 +159,12 @@ const config = {
   // Previous versions stored false even when the player never opened Settings.
   mapRevision: 1,
   localMap: preferences.mapRevision ? preferences.localMap !== false : true,
-  // Install the new presentation once. Keep the old theme on hand for Classic.
-  layout: preferences.tone && preferences.layout ? preferences.layout : 'windrose',
+  // Helm in its Signal face, on the night tone, became the way the game opens on
+  // 22 December 2026. Set it once for everyone. A choice made after that is kept.
+  ...(preferences.helmFirst ? {} : { layout: 'helm', face: 'signal', tone: 'dark' }),
+  helmFirst: 1,
 }
+if (config.layout !== 'windrose') config.layout = 'helm'
 // Set once the HUD is mounted. flash() can run before that.
 let helm = null
 const seed = () => Math.floor(Math.random() * 99999) + 1
@@ -222,11 +224,9 @@ function applyTone() {
 function apply() {
   stillPanel = null
   // Helm is Windrose with its own instruments, so it keeps the Windrose rules.
-  const layout = config.layout === 'helm' ? 'windrose' : config.layout
-  document.body.dataset.layout = layout
+  document.body.dataset.layout = 'windrose'
   dressHelm(config)
   applyTone()
-  document.body.dataset.theme = config.layout === 'classic' ? config.theme : layout
   document.documentElement.style.setProperty('--scale', config.scale / 100)
   impact.level = shakeLevels[config.shake] ?? 1
   $('world').style.filter = {
@@ -248,10 +248,6 @@ function voyageSave(v) {
   if (v?.openVoyage) Object.assign(v, { version: 2, openVoyage: undefined })
   return v?.version === 2 ? v : null
 }
-function pauseLine(s) {
-  const n = openDeals(s).length
-  return s.coins + ' silver · ' + (n ? n + (n === 1 ? ' open deal' : ' open deals') : 'no open deals')
-}
 function saveGame() {
   if (!excursion && !menu && !game.reel && !game.motion) {
     save = structuredClone(game.s)
@@ -262,23 +258,8 @@ function saveGame() {
 function title() {
   $('hud').classList.remove('fighting')
   $('rival0').hidden = $('rival1').hidden = true
-  let h = people[id]
   document.body.classList.remove('submerged', 'indoors', 'below')
-  if (config.layout !== 'classic') {
-    $('start').innerHTML = (windActive() ? titleStage : cover)(id, save, btn)
-    return
-  }
-  $('start').innerHTML =
-    `<div class="corner">${btn('help', 'How to play') + btn('settings', 'Settings')}</div>
- <article><div class="brand"><div class="logoLine small">${icon('compass')}Indian Ocean &nbsp; · &nbsp; 1679</div><h1>Monsoon</h1>
- <div class="divider"><span>The Western Sea</span></div></div>
- <div class="tag">${h.role} &nbsp; / &nbsp; ${h.origin}</div>
- <div class="heroSelect">${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}
- <div class="pips">${people.map((_, i) => `<i class="${id === i ? 'active' : ''}"></i>`).join('')}</div></div>
- <p class="story">${h.story}</p>
- <div class="ability">${icon('compass')} ${h.perk}</div>
- <div class="flex">${save ? `<button class="main" data-a="continue">Continue · ${people[save.id].name.split(' ')[0]} ${icon('next')}</button>` : ''}
- <button class="${save ? '' : 'main'}" data-a="atlas">${icon('sail')} ${save ? 'New voyage' : 'Set sail'}</button></div></article>`
+  $('start').innerHTML = titleStage(id, save, btn)
 }
 function startInPort(s, i) {
   const p = ports[i],
@@ -509,13 +490,7 @@ function close() {
   game.book = null
   game.dialog = null
   game.fitting = null
-  if (
-    panel === 'pause' &&
-    wheelKey &&
-    !menu &&
-    windActive() &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
+  if (panel === 'pause' && wheelKey && !menu && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const card = $('overlay').querySelector('.roseFace')
     if (card) {
       const ghost = card.cloneNode(true)
@@ -545,13 +520,7 @@ function close() {
   touch()
 }
 // The market keeps the merchant in view wherever the page leaves room for it.
-const counterOpen = (s) =>
-  config.layout !== 'classic' &&
-  config.layout !== 'calico' &&
-  s.port >= 0 &&
-  !s.room &&
-  !s.country &&
-  dist(s, places(s.port).mid) < 9
+const counterOpen = (s) => s.port >= 0 && !s.room && !s.country && dist(s, places(s.port).mid) < 9
 // Porters clear away whatever was sold, once the page is closed.
 function haulAway(before) {
   const kept = new Set(game.s.ship.trade.lots),
@@ -744,19 +713,7 @@ function open(k) {
       `<select aria-label="${key}" data-field="${key}">${arr.map((v) => `<option ${config[key] === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`
     const slider = (key, l, min, max) =>
       `<label class="row">${l}<input data-field="${key}" type="range" min="${min}" max="${max}" value="${config[key]}"></label>`
-    body = `<div class="tag">Interface</div>${switcher(config.layout)}${windActive() ? tones(config) : ''}${helmActive() ? helmOptions(config) : ''}
-    <div class="classicOptions"><div class="tag">Classic themes</div><div class="grid">${Object.entries({
-      lagoon: 'Lacquer & gold',
-      indigo: 'Silk & coral',
-      paper: 'Vellum & ink',
-      jade: 'Jade & pearl',
-      imprint: 'Woodcut',
-    })
-      .map(
-        ([a, b]) =>
-          `<button data-a="skin-${a}" class="${config.layout === 'classic' && a === config.theme ? 'on' : ''}">${b}</button>`,
-      )
-      .join('')}</div></div>
+    body = `<div class="tag">Interface</div>${switcher(config.layout)}${tones(config)}${helmActive() ? helmOptions(config) : ''}
  <div class="preferences"><section><div class="tag">Picture & controls</div>
  ${slider('scale', 'Interface size', 85, 125)}
  <label class="row">World style ${opts('style', ['Sunwash', 'Cel print', 'Painted silk', 'Moon indigo', 'Old print'])}</label>
@@ -782,36 +739,6 @@ function open(k) {
    ['help', 'Controls'],
    ['close', 'Done'],
  ])}</div>`
-  } else if (k === 'pause') {
-    name = excursion ? 'Outing paused' : 'Voyage paused'
-    sub = h.name + ' · ' + (p?.name || 'At sea')
-    if (config.layout === 'calico') {
-      body = pausePage(
-        [
-          ['close', 'Resume'],
-          ['map', 'Port map'],
-          ['bag', 'Cargo'],
-          ['kit', 'Outfit'],
-          ['help', 'Controls'],
-          ['settings', 'Settings'],
-          ['title', excursion ? 'End outing' : 'Save & title'],
-        ],
-        pauseLine(s),
-      )
-    } else
-      body =
-        '<p>' +
-        pauseLine(s) +
-        '</p>' +
-        `<div class="grid">${buttons([
-          ['close', 'Resume'],
-          ['map', 'Port map'],
-          ['bag', 'Cargo'],
-          ['kit', 'Outfit · G'],
-          ['help', 'Controls'],
-          ['settings', 'Settings'],
-          ['title', excursion ? 'End outing' : 'Save & title'],
-        ])}</div>`
   } else if (k === 'help' || k === 'sources') {
     ;[name, sub, body] = manual(k)
   } else if (k === 'market') {
@@ -861,18 +788,12 @@ function open(k) {
   const oldPanel = $('overlay').querySelector('.panel')
   const oldScroll = oldPanel?.querySelector('.leafBody')?.scrollTop || 0
   const scrolling = k === 'yard' && $('overlay').dataset.panel === k && oldPanel ? oldPanel.scrollTop : 0
-  const heading =
-    config.layout === 'calico'
-      ? pageHead(k, name, sub, btn('close', 'Close'))
-      : `<div class="head"><div><div class="tag">${sub}</div><h2>${name}</h2></div>${btn('close', 'Close')}</div>`
-  const useWheel = windActive() && k === 'pause'
+  const useWheel = k === 'pause'
   const root = $('overlay')
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
   root.innerHTML = useWheel
     ? wheel(game, excursion)
-    : windActive()
-      ? windPage(k, name, sub, body, game, menu, btn('close', 'Close'))
-      : `<section class="panel" role="dialog" aria-label="${name}">${heading}${body}</section>`
+    : windPage(k, name, sub, body, game, menu, btn('close', 'Close'))
   if (useWheel) wheelKey = connectWheel(root, click)
   $('overlay').hidden = false
   $('overlay').dataset.panel = k
@@ -880,7 +801,7 @@ function open(k) {
   if (k === 'overboard' || k === 'rendezvous' || k === 'crossing')
     $('overlay').querySelector('[data-a=close]').remove()
   $('overlay').querySelector('.panel').scrollTop = scrolling
-  if (windActive() && previousPanel === k && oldPanel?.querySelector('.leafBody')) {
+  if (previousPanel === k && oldPanel?.querySelector('.leafBody')) {
     const body = root.querySelector('.leafBody')
     if (body) body.scrollTop = k === 'market' && s.ship.trade.cleared ? 0 : oldScroll
   }
@@ -1009,7 +930,7 @@ function click(a) {
     return
   }
   if (a === 'survey') {
-    if (panel === 'pause' && windActive()) close()
+    if (panel === 'pause') close()
     return toggleSurvey()
   }
   if (a === 'unfocus') {
@@ -1297,15 +1218,8 @@ function click(a) {
     $('start').hidden = false
     $('hud').hidden = true
     title()
-  } else if (
-    a.startsWith('skin-') ||
-    a === 'layout-calico' ||
-    a === 'layout-classic' ||
-    a === 'layout-windrose' ||
-    a === 'layout-helm'
-  ) {
-    if (a.startsWith('skin-')) config.theme = a.slice(5)
-    config.layout = a.startsWith('skin-') ? 'classic' : a.slice(7)
+  } else if (a === 'layout-windrose' || a === 'layout-helm') {
+    config.layout = a.slice(7)
     apply()
     if (menu) title()
     open('settings')
@@ -1423,8 +1337,7 @@ function toggleSurvey() {
 function press(k) {
   if (panel === 'pause' && wheelKey) return wheelKey(k)
   if (panel === 'parley') {
-    if (config.layout !== 'classic' && /^[1-4]$/.test(k))
-      $('overlay').querySelectorAll('.tabs button')[Number(k) - 1]?.click()
+    if (/^[1-4]$/.test(k)) $('overlay').querySelectorAll('.tabs button')[Number(k) - 1]?.click()
     if (k === 'escape') close()
     return
   }
@@ -1510,18 +1423,12 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.metaKey || e.ctrlKey || e.altKey || (k !== 'escape' && e.target.matches('input,select,textarea')))
     return
-  if (
-    windActive() &&
-    k === 'tab' &&
-    panel === 'pause' &&
-    wheelKey &&
-    document.activeElement === document.body
-  ) {
+  if (k === 'tab' && panel === 'pause' && wheelKey && document.activeElement === document.body) {
     e.preventDefault()
     if (!e.repeat) close()
     return
   }
-  if (windActive() && k === 'tab' && !menu && !panel && !e.shiftKey && !game.fight) {
+  if (k === 'tab' && !menu && !panel && !e.shiftKey && !game.fight) {
     e.preventDefault()
     if (!e.repeat) {
       open('pause')
@@ -1529,7 +1436,7 @@ document.addEventListener('keydown', (e) => {
     }
     return
   }
-  if (windActive() && panel === 'pause' && wheelKey) {
+  if (panel === 'pause' && wheelKey) {
     if (k === 'tab' && heldDial && e.repeat) {
       e.preventDefault()
       return
@@ -2073,7 +1980,7 @@ function hud(pose = game.s) {
   }
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
-  if (windActive() && (game.s.room || game.fight)) bridge(pose, null, 0, 0, true)
+  if (game.s.room || game.fight) bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
   $('hud').classList.toggle('fighting', !!game.fight)
   if (game.fight) {
@@ -2155,7 +2062,7 @@ function hud(pose = game.s) {
     )
   let marker = $('mark'),
     off = wrap(bearing(pose, g) - pose.yaw)
-  if (windActive()) bridge(pose, desc, d, off, false)
+  bridge(pose, desc, d, off, false)
   helm.sail(game, pose, sea && !boat)
   orderStrip.frame(game, sea && !boat)
   heelGauge.frame(game, sea && !boat)
@@ -2315,7 +2222,7 @@ function hud(pose = game.s) {
     if (pin) pin.style.left = (swell(pose) * 100).toFixed(2) + '%'
     if (wind) wind.style.transform = 'rotate(' + wrap(windAngle(pose) - pose.yaw) + 'rad)'
   }
-  if ((!windActive() || config.localMap) && !view.site) updateLocalMap($('compass'), pose, g)
+  if (config.localMap && !view.site) updateLocalMap($('compass'), pose, g)
 }
 let last,
   acc = 0,

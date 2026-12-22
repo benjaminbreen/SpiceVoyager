@@ -35,6 +35,7 @@ try {
             'monsoon.settings',
             JSON.stringify({
               layout: 'windrose',
+              helmFirst: 1,
               localMap: false,
               quality: 'Light',
               tone: kind === 'desktop' ? 'dark' : 'light',

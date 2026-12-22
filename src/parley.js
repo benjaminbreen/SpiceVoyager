@@ -2,9 +2,8 @@ import { sailorCall } from './companyBook.js'
 import { share, recruit } from './company.js'
 import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
-import { windActive, exchangeStage } from './windrose.js'
-import { parleyPage } from './calico.js'
-import { cut, pieceView } from './prints.js'
+import { exchangeStage } from './windrose.js'
+import { cut } from './prints.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
@@ -17,23 +16,11 @@ import {
   inspect,
   inventory,
   quote,
-  ready,
   receive,
   terms,
   trades,
 } from './exchange.js'
-import {
-  finding,
-  kinds,
-  label,
-  measure,
-  provenance,
-  state,
-  sworn,
-  trials,
-  trialsFor,
-  unchecked,
-} from './lots.js'
+import { kinds, trials } from './lots.js'
 
 const esc = (v) =>
   String(v).replace(
@@ -127,7 +114,6 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     a = actors[id]
   const w = exchange(s),
     p = w.people[id]
-  const calico = document.body.dataset.layout !== 'classic'
   const cases = () => stoneIds.filter((t) => [id, 'you'].includes(w.stones[t]?.owner))
   let focus = cases().find((t) => w.stones[t].owner === 'you') ?? cases()[0] ?? null
   const status = { connecting: true, enabled: false }
@@ -155,103 +141,6 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   }
   const controller = new AbortController()
   g.dialog = { emotion: 'relief', time: 0, length: 0, market: source === 'market' }
-  const offerMarkup = () => {
-    const o = p.offer
-    if (!o) return ''
-    return (
-      '<div class="deed"><div class="tag">' +
-      (o.signed ? 'Pledged' : o.posted ? 'Counter price' : 'Proposed terms') +
-      ' · ' +
-      (o.due === w.day ? 'Today' : 'Until day ' + o.due) +
-      '</div>' +
-      '<p>' +
-      esc(terms(o, w)) +
-      '</p>' +
-      (o.warrant
-        ? '<p class="caption">If warm water shows paste under the coats, the stone comes back to you and the silver goes back.</p>'
-        : '') +
-      '<div class="moves">' +
-      (ready(s, o) ? btn('settle', 'Exchange now', true) : '<i>Missing goods or silver</i>') +
-      (!o.signed && o.days > 0 ? btn('promise', 'Pledge delivery') : '') +
-      btn('decline', o.signed ? 'Break pledge' : 'Decline') +
-      '</div></div>'
-    )
-  }
-  function evidence() {
-    if (!focus) return ''
-    const item = w.stones[focus],
-      mine = item.owner === 'you'
-    const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
-    return (
-      '<div class="caseStudy">' +
-      pieceView(item, mode === 'inspect' && scene, 'locket') +
-      '<section><b>' +
-      esc(label(item)) +
-      '</b> · ' +
-      (mine ? 'Yours' : esc(a.name) + '’s') +
-      '<div class="caption">' +
-      esc(provenance(item)) +
-      ' · ' +
-      state(item) +
-      '</div>' +
-      (mode === 'inspect' ? '' : btn('inspect', 'Examine')) +
-      '</section></div>' +
-      (mode === 'inspect'
-        ? '<div class="moves">' +
-          tools.map((k) => btn(k, blade === k ? 'Confirm' : trials[k].name, blade === k)).join('') +
-          '</div>'
-        : '') +
-      (mode === 'inspect'
-        ? item.found.map((k) => '<div class="finding">' + esc(finding(item, k)) + '</div>').join('') +
-          (sworn(item) ? '<p class="caption sworn">' + esc(sworn(item)) + '</p>' : '') +
-          '<p class="caption book">' +
-          esc(measure(item)) +
-          '</p>'
-        : '')
-    )
-  }
-  function speech() {
-    const last = p.history.at(-1)?.reply ? p.history.at(-1) : null
-    if (!last) {
-      const news = p.heard.at(-1)
-      return (
-        '<div class="intro">' +
-        (a.line ? '<p>“' + esc(a.line) + '”</p>' : '') +
-        (news
-          ? '<div class="caption">Word has reached ' +
-            a.name +
-            ' from ' +
-            actors[news.from].name +
-            ' about ' +
-            titleOf(news.subject, w) +
-            '.</div>'
-          : '') +
-        (p.need
-          ? '<p>Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + '</p>'
-          : '<p>Rare goods are not ' + a.name + '’s trade.</p>') +
-        '<p class="caption">' +
-        'On hand · ' +
-        esc(describe(inventory(s, 'you'), w)) +
-        '</p>' +
-        (focus ? evidence() : '') +
-        '<div class="caption">' +
-        (p.need
-          ? 'Ask for an opinion, name a price or seek an introduction. '
-          : 'Ask for news or an introduction. ') +
-        a.name +
-        ' knows ' +
-        p.links.map((k) => actors[k].name).join(' and ') +
-        '.</div></div>'
-      )
-    }
-    return (
-      '<div class="lastWord current"><span>' +
-      esc(last.player) +
-      '</span><p>“' +
-      esc(last.reply) +
-      '”</p></div>'
-    )
-  }
   function compose() {
     const o = proposal(s, id)
     if (!o) return voice()
@@ -296,61 +185,12 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       '…" rows="2" aria-label="Your words" required maxlength="400">' +
       esc(draft) +
       '</textarea><button class="main" type="submit">' +
-      (busy ? 'Waiting…' : calico ? 'Send' + cut('right') : 'Say it') +
+      (busy ? 'Waiting…' : 'Send' + cut('right')) +
       '</button></div>' +
       '<div class="caption lineState">' +
-      (calico ? '<i></i>' : 'Live · ') +
+      '<i></i>' +
       esc(status.model) +
       ' · Your words and scene go to OpenAI. Replies are fictional.</div></form>'
-    )
-  }
-  function stockPage() {
-    const yours = inventory(s, 'you'),
-      theirs = inventory(s, id)
-    const rows = p.need ? [...new Set([...Object.keys(yours), ...Object.keys(theirs)])] : Object.keys(theirs)
-    return (
-      '<div class="caption">' +
-      a.name +
-      ' has ' +
-      p.cash +
-      ' silver. Posted prices change with stock, news and demand.</div>' +
-      rows
-        .map((t) => {
-          const bid = yours[t] && quote(s, id, t),
-            bond = bid && quote(s, id, t, false, true),
-            ask = theirs[t] && quote(s, id, t, true)
-          return (
-            '<div class="row"><span>' +
-            esc(titleOf(t, w)) +
-            '<small class="caption">You × ' +
-            (yours[t] || 0) +
-            ' · ' +
-            a.name +
-            ' × ' +
-            (theirs[t] || 0) +
-            (unchecked(w.stones[t], id) ? ' · priced as described' : '') +
-            '</small></span>' +
-            (p.offer?.signed
-              ? ''
-              : '<div class="moves">' +
-                (bid
-                  ? btn('price-' + t, (bond ? 'As it is · ' : 'Sell · ') + bid.pay) +
-                    (bond ? btn('bond-' + t, 'Warranted · ' + bond.pay) : '')
-                  : errand(s, id, t)
-                    ? btn(
-                        'send-' + t,
-                        blade === 'send-' + t ? 'Confirm' : 'Send to be sold',
-                        blade === 'send-' + t,
-                      )
-                    : '') +
-                (ask ? btn('buy-' + t, 'Buy · ' + -ask.pay) : '') +
-                '</div>') +
-            '</div>'
-          )
-        })
-        .join('') +
-      ledger(s) +
-      btn('day', 'Wait until tomorrow')
     )
   }
   function draw(refocus = false) {
@@ -359,96 +199,25 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     const active = cases()
     if (!active.includes(focus)) focus = active[0] ?? null
     if (mode === 'stock' && !trades(s, id)) mode = 'talk'
-    if (calico) {
-      root.dataset.motion = root.querySelector('.counter')?.dataset.leaf === mode ? 'still' : 'switch'
-      root.innerHTML = (windActive() ? exchangeStage : parleyPage)({
-        s,
-        w,
-        p,
-        a,
-        source,
-        mode,
-        trades: trades(s, id),
-        focus,
-        active,
-        busy,
-        blade,
-        scene: mode === 'inspect' && scene,
-        message,
-        status,
-        compose,
-        record,
-      })
-    } else
-      root.innerHTML =
-        '<section class="panel counter" role="dialog" aria-label="Private trade with ' +
-        esc(a.name) +
-        '">' +
-        '<div class="head"><div><div class="tag">' +
-        esc(a.place) +
-        ' · Day ' +
-        w.day +
-        ' · ' +
-        s.coins +
-        ' silver</div><h2>' +
-        esc(a.name) +
-        ' <i>' +
-        esc(a.craft) +
-        '</i></h2></div>' +
-        btn('leave', 'Leave') +
-        '</div>' +
-        '<div class="moves tabs">' +
-        Object.entries({ talk: 'Talk', inspect: 'Examine', stock: 'Trade', book: 'Record' })
-          .filter(([k]) => k !== 'stock' || trades(s, id))
-          .map(([k, name]) => btn(k, name, mode === k))
-          .join('') +
-        '</div>' +
-        '<div class="scroll">' +
-        (mode === 'talk'
-          ? speech() + offerMarkup()
-          : mode === 'stock'
-            ? offerMarkup() + stockPage()
-            : mode === 'book'
-              ? record()
-              : '') +
-        (mode === 'talk' || mode === 'inspect'
-          ? '<div class="moves focusRow">' +
-            (active.length > 1
-              ? active
-                  .map((k) =>
-                    btn(
-                      'lot-' + k,
-                      label(w.stones[k]) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'),
-                      focus === k,
-                    ),
-                  )
-                  .join('')
-              : '') +
-            '</div>'
-          : '') +
-        (mode === 'inspect'
-          ? focus
-            ? evidence() +
-              '<p class="caption">' +
-              a.name +
-              ' sees each trial. Water and the hot iron cannot be undone.</p>'
-            : '<p>Neither of you has a single piece here. Ask who might hold one.</p>'
-          : '') +
-        '</div><div role="status" class="counterNotice">' +
-        esc(message) +
-        '</div>' +
-        (mode === 'talk' ? compose() : '') +
-        '<div class="counterFoot">' +
-        (source === 'host'
-          ? btn('normal', 'Back to the house')
-          : source === 'market'
-            ? btn('normal', 'Market')
-            : btn('normal', 'Other business')) +
-        btn('journal', 'Port map') +
-        btn('settings', 'Settings') +
-        '<i>' +
-        esc(ports[s.port].name) +
-        ' · 1679</i></div></section>'
+    root.dataset.motion = root.querySelector('.counter')?.dataset.leaf === mode ? 'still' : 'switch'
+    root.innerHTML = exchangeStage({
+      s,
+      w,
+      p,
+      a,
+      source,
+      mode,
+      trades: trades(s, id),
+      focus,
+      active,
+      busy,
+      blade,
+      scene: mode === 'inspect' && scene,
+      message,
+      status,
+      compose,
+      record,
+    })
     if (scene) scene.fresh = false
     if (mode === 'talk' && s.port >= 3) {
       const referrals = mentioned(s, id, p.history.at(-1)?.reply)
@@ -474,13 +243,11 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     root.querySelectorAll('button,textarea,input').forEach((el) => {
       if (el.dataset.p !== 'leave') el.disabled = busy
     })
-    if (calico) {
-      keyboard()
-      // Restore keyboard navigation when replacing a tab or a list of findings.
-      if (focused && !busy && !refocus && document.activeElement === document.body) {
-        const target = Array.from(root.querySelectorAll('[data-p]')).find((b) => b.dataset.p === focused)
-        target?.focus({ preventScroll: true })
-      }
+    keyboard()
+    // Restore keyboard navigation when replacing a tab or a list of findings.
+    if (focused && !busy && !refocus && document.activeElement === document.body) {
+      const target = Array.from(root.querySelectorAll('[data-p]')).find((b) => b.dataset.p === focused)
+      target?.focus({ preventScroll: true })
     }
     if (mode === 'talk') {
       const text = root.querySelector('.stage .scroll,.counter .scroll')
@@ -643,7 +410,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     }
     if (op !== blade) blade = ''
     if (['talk', 'inspect', 'stock', 'book'].includes(op)) {
-      if (calico && mode !== op) play('paper')
+      if (mode !== op) play('paper')
       mode = op
       scene = null
     }
@@ -723,10 +490,8 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   function input(e) {
     if (e.target.id !== 'words') return
     draft = e.target.value
-    if (calico) {
-      e.target.style.height = 'auto'
-      e.target.style.height = e.target.scrollHeight + 2 + 'px'
-    }
+    e.target.style.height = 'auto'
+    e.target.style.height = e.target.scrollHeight + 2 + 'px'
   }
   function enter(e) {
     if (e.target.id === 'words' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -745,12 +510,10 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       root.style.setProperty('--viewportTop', screen.offsetTop + 'px')
     }
   }
-  if (calico) {
-    screen?.addEventListener('resize', keyboard)
-    screen?.addEventListener('scroll', keyboard)
-    root.addEventListener('focusin', keyboard)
-    root.addEventListener('focusout', keyboard)
-  }
+  screen?.addEventListener('resize', keyboard)
+  screen?.addEventListener('scroll', keyboard)
+  root.addEventListener('focusin', keyboard)
+  root.addEventListener('focusout', keyboard)
   root.addEventListener('click', click)
   root.addEventListener('input', input)
   root.addEventListener('keydown', enter)
@@ -761,15 +524,13 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   return () => {
     disposed = true
     controller.abort()
-    if (calico) {
-      screen?.removeEventListener('resize', keyboard)
-      screen?.removeEventListener('scroll', keyboard)
-      root.removeEventListener('focusin', keyboard)
-      root.removeEventListener('focusout', keyboard)
-      root.classList.remove('typing')
-      root.style.removeProperty('--available')
-      root.style.removeProperty('--viewportTop')
-    }
+    screen?.removeEventListener('resize', keyboard)
+    screen?.removeEventListener('scroll', keyboard)
+    root.removeEventListener('focusin', keyboard)
+    root.removeEventListener('focusout', keyboard)
+    root.classList.remove('typing')
+    root.style.removeProperty('--available')
+    root.style.removeProperty('--viewportTop')
     root.removeEventListener('click', click)
     root.removeEventListener('input', input)
     root.removeEventListener('keydown', enter)

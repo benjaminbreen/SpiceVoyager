@@ -45,6 +45,7 @@ try {
             music: false,
             quality: 'Light',
             layout: 'windrose',
+            helmFirst: 1,
             tone: 'dark',
           }),
         )
@@ -106,19 +107,18 @@ try {
     await p.goto(server.resolvedUrls.local[0])
     await p.waitForFunction(() => window.preview && window.draw)
 
-    // Settings: a fourth interface with its own options.
+    // Settings: the second interface, with its own options.
     await click('settings')
-    assert.equal(await p.locator('.chooseLayout .settingChoice').count(), 4)
+    assert.equal(await p.locator('.chooseLayout .settingChoice').count(), 2)
     assert.equal(await shown('.hxOptions'), false)
     await click('layout-helm')
     assert.deepEqual(await body(), {
       layout: 'windrose',
       hud: 'helm',
       gauge: 'dials',
-      face: 'rutter',
+      face: 'signal',
       fx: 'lively',
       tone: 'dark',
-      theme: 'windrose',
     })
     assert.equal(await shown('.hxOptions'), true)
     assert.equal((await saved()).layout, 'helm')
@@ -245,17 +245,11 @@ try {
     assert.deepEqual(await body(), {
       layout: 'windrose',
       tone: 'dark',
-      theme: 'windrose',
     })
     assert.equal(await shown('.helmHUD'), false)
     assert.equal(await shown('#status .bridge'), true)
     assert.equal(await shown('#tools .wind'), true)
     await shot('windrose')
-    await p.evaluate(() => preview.click('layout-classic'))
-    await p.evaluate(() => preview.click('close'))
-    await step(3)
-    assert.equal((await body()).layout, 'classic')
-    assert.equal(await shown('.helmHUD'), false)
     await p.evaluate(() => preview.click('layout-helm'))
     await p.evaluate(() => preview.click('close'))
     await step(3)

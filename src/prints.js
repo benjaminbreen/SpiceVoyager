@@ -38,56 +38,6 @@ const marks = {
 export const cut = (key) =>
   plate('0 0 24 24', `<path stroke-width="1.65" d="${marks[key] || marks.compass}"/>`, 'cut')
 
-function flower(n = 8) {
-  return (
-    repeat(
-      n,
-      (i) =>
-        `<g transform="rotate(${(360 * i) / n})"><path d="M-1 0Q-6-6-2-9L0-11 2-9Q6-6 1 0Z" fill="currentColor" stroke="none"/><path d="M0-3V-8" stroke="var(--petal)" stroke-width=".75"/></g>`,
-    ) + '<circle r="3.6" fill="var(--petal)" stroke-width=".7"/><circle r="1.5" fill="currentColor"/>'
-  )
-}
-export const rosette = plate('-12 -12 24 24', flower(), 'floret')
-const leaf = `<path fill="currentColor" stroke="none" d="M0 0Q-8-19 2-39C4-22 14-9 0 0Z"/><path d="M0 1Q4-13 2-32${repeat(6, (i) => ` M2 ${-6 - i * 3.6}l3 -5m-3 4-4-5`)}" stroke="var(--petal)" stroke-width=".67"/>`
-const sprig = (x, y, r, scale, c = 'currentColor') =>
-  `<g transform="translate(${x} ${y}) rotate(${r}) scale(${scale})" color="${c}">${leaf}</g>`
-const bloom = (x, y, r, scale) =>
-  `<g transform="translate(${x} ${y}) rotate(${r}) scale(${scale})" color="var(--dye)">${flower(9)}</g>`
-// A bent flowering stem printed in the outside margin.
-export const vine = plate(
-  '0 0 240 205',
-  `<path stroke-width="2.5" d="M236 199C132 163 231 43 120 48 69 51 49 94 5 54M188 124Q173 85 117 96T56 138M128 49Q117 38 107 22M214 185Q165 161 140 171M174 100Q132 134 126 149M189 139C223 120 192 63 233 42"/>
-${[
-  [188, 130, -54, 1.33],
-  [186, 113, 16, 1.53],
-  [183, 91, -54, 1.34],
-  [159, 58, 13, 1.25],
-  [151, 53, -27, 1.34],
-  [115, 48, -53, 1.12],
-  [84, 60, -35, 1.17],
-  [78, 63, -113, 0.96],
-  [62, 68, -66, 0.92],
-  [128, 96, -41, 1.14],
-  [123, 96, -129, 0.99],
-  [98, 100, -73, 1.17],
-  [97, 100, -153, 1.3],
-  [171, 103, -139, 1.22],
-  [151, 121, -118, 0.95],
-  [206, 182, -34, 1.55],
-  [187, 172, -114, 1],
-  [203, 122, 48, 1.23],
-  [211, 84, 25, 1.12],
-  [211, 74, -20, 1.11],
-  [215, 183, 23, 1.52],
-  [18, 61, 16, 0.61],
-]
-  .map((args) => sprig(...args))
-  .join('')}
-${bloom(54, 138, 10, 2.3)}${bloom(108, 22, -10, 1.24)}${bloom(124, 153, 5, 1.75)}${bloom(20, 50, 30, 1.32)}${bloom(221, 32, -6, 1.86)}
-${repeat(7, (i) => `<circle cx="${27 + 13 * i}" cy="${177 + 8 * Math.sin(i * 1.4)}" r="1.5" fill="currentColor"/>`)}`,
-  'printVine',
-)
-
 export const ship = plate(
   '0 0 210 104',
   `<g stroke-width="1.55">

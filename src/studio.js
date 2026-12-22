@@ -7,34 +7,13 @@ export function frameSubject(cam) {
     return
   }
   const narrow = innerWidth <= 720
-  if (
-    document.body.dataset.layout === 'windrose' &&
-    document.querySelector('#overlay')?.dataset.panel === 'parley'
-  ) {
+  if (document.querySelector('#overlay')?.dataset.panel === 'parley') {
     const stacked = innerWidth <= 760 && innerHeight > innerWidth
     cam.setViewOffset(
       innerWidth,
       innerHeight,
       0,
       innerHeight * (stacked ? 0.22 : 0.062),
-      innerWidth,
-      innerHeight,
-    )
-    return
-  }
-  if (
-    document.body.dataset.layout === 'calico' &&
-    document.querySelector('#overlay')?.dataset.panel === 'parley'
-  ) {
-    const stack = innerWidth <= 720 && innerHeight > innerWidth
-    const offset = stack
-      ? 0
-      : Math.min(700, innerWidth * (innerHeight <= 545 || innerWidth <= 900 ? 0.54 : 0.47)) * 0.5
-    cam.setViewOffset(
-      innerWidth,
-      innerHeight,
-      offset,
-      innerHeight * (stack ? 0.282 : -0.035),
       innerWidth,
       innerHeight,
     )
