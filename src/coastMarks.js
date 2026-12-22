@@ -1,5 +1,6 @@
 // Landmarks for the two older coasts: the fort and baobab at Mannar, and the
 // mosque, carved tombs and shrine on the bluff behind Lahari Bandar.
+import { stands } from './solids.js'
 import * as T from 'three'
 import { ports, landHeight, regionOf } from './coasts.js'
 import { homes } from './world.js'
@@ -286,7 +287,7 @@ const draw = { mannarfort: fort, baobab, thattamosque: mosque, chaukhandi: tombs
 export function coastMarks(scene) {
   const groups = []
   for (const i of [0, 2]) {
-    const root = new T.Group(),
+    const root = stands(new T.Group()),
       p = ports[i],
       m = mason(root)
     root.name = 'Landmarks ' + p.name

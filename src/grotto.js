@@ -3,7 +3,7 @@ import { asset } from './assets.js'
 import { clearance } from './caves.js'
 import { PaintedMaterial } from './finish.js'
 import { handheld, swatch } from './mesh.js'
-import { skyFragment } from './sky.js'
+import { skyFragment, puffs } from './sky.js'
 import { ripples } from './surf.js'
 import { clamp, rng } from './world.js'
 import { workYards } from './expeditionArt.js'
@@ -379,6 +379,7 @@ export function grotto(layout) {
     dusk: { value: sun.dusk },
     darkness: { value: 0 },
     clouds: { value: atlas },
+    puff: { value: puffs() },
     sunDir: { value: dir },
     delta: { value: port === 2 ? 1 : 0 },
     reflected: { value: new T.Matrix4() },

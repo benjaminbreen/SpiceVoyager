@@ -1,3 +1,4 @@
+import { inline } from './world.js'
 import { manifestPage, barReport, seaDecision } from './freightBook.js'
 import { defaultBuyer } from './commerce.js'
 import { entries, localKeys } from './gazetteer.js'
@@ -203,8 +204,8 @@ export function market(s, canBuy, printed = false) {
   const order = requestFor(s, i)
   if (order?.aboard)
     content += order.signed
-      ? `<p>${order.buyer} approved the ${order.item.toLowerCase()}. The offer includes ${order.bonus} extra silver.</p>`
-      : `<p>Before selling, show ${order.buyer} a sample of ${order.item.toLowerCase()} for ${order.bonus} more silver.</p>${button('track-door-' + i + '-' + order.j, 'Find ' + order.shop)}`
+      ? `<p>${order.buyer} approved the ${inline(order.item)}. The offer includes ${order.bonus} extra silver.</p>`
+      : `<p>Before selling, show ${order.buyer} a sample of ${inline(order.item)} for ${order.bonus} more silver.</p>${button('track-door-' + i + '-' + order.j, 'Find ' + order.shop)}`
   if (local.count)
     content +=
       row('Buyer’s bid', local.gross) +
@@ -321,7 +322,7 @@ export function routePage(g, k) {
     can = s.port < 0 && offshore(s) && !h.run && !t.approach
   const order = requestFor(s, to)
   const localOrder = order
-    ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${order.item.toLowerCase()} from ${order.source}. Show a sample before selling for ${order.bonus} extra silver.${order.aboard ? ' You have it aboard.' : ''}</p>`
+    ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${inline(order.item)} from ${order.source}. Show a sample before selling for ${order.bonus} extra silver.${order.aboard ? ' You have it aboard.' : ''}</p>`
     : ''
   const destinations = entries
     .map((p, j) => (j === i ? '' : button('destination-' + j, p.name, j === to)))

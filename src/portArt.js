@@ -1,4 +1,5 @@
-import { sandBank } from './tide.js'
+import { stands } from './solids.js'
+import { sandBank, strandHeight } from './tide.js'
 import { portRoof } from './roofline.js'
 import { shutters } from './joinery.js'
 import { stall, planter } from './bazaar.js'
@@ -7,10 +8,12 @@ import { marketWear, roadFinish } from './roadSurface.js'
 import { neighbour } from './neighbours.js'
 import * as T from 'three'
 import { swatch, handheld } from './mesh.js'
+import { proud } from './proud.js'
 import { trees } from './groves.js'
 import { rng } from './world.js'
 import { reefs } from './trade.js'
 import { skin, dress, acrossLanes, pier, soil, pitch } from './streetArt.js'
+import { lampGlow } from './lamplight.js'
 import { landmarkArt, kit, church1679, drawbridge, volcano, watchtower, townwall } from './landmarkArt.js'
 const { cos, sin, PI, abs, min, max, hypot } = Math
 const linen = '#fff1cd',
@@ -26,7 +29,7 @@ function paint(key) {
   if (materials.has(key)) return materials.get(key)
   const map = ['lattice', 'panels', 'blinds'].includes(key)
     ? shutters(key)
-    : key && key !== 'wash'
+    : key && key !== 'wash' && key !== 'crop'
       ? swatch(key)
       : null
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
@@ -123,6 +126,29 @@ function paint(key) {
         )
     }
   }
+  if (map && ['lattice', 'panels', 'blinds'].includes(key)) {
+    // Lamplight through the slats. Each house is lit at its own moment.
+    const strength = { lattice: 1.5, blinds: 1.15, panels: 0.5 }[key]
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.lampGlow = lampGlow
+      shader.vertexShader =
+        'flat varying float own;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nown=fract(sin(dot(position,vec3(12.99,78.23,37.72)))*4375.85);',
+        )
+      shader.fragmentShader =
+        'flat varying float own;uniform float lampGlow;\n' +
+        shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `
+        float slit=1.-smoothstep(.02,.3,dot(texture2D(map,vMapUv).rgb,vec3(.33)));
+        float home=smoothstep(own*1.35,own*1.35+.12,lampGlow);
+        totalEmissiveRadiance+=vec3(1.,.5,.15)*home*(.09+slit)*${strength.toFixed(2)};
+      `,
+        )
+    }
+  }
   m.customProgramCacheKey = () => 'port-' + key
   materials.set(key, m)
   return m
@@ -149,9 +175,15 @@ export function mason(root) {
         g.uv.push((corner[axis] - a[axis]) * ratio, corner === a || corner === b ? 0 : v)
     } else g.uv.push(offset, 0, offset + u, 0, offset + u, v, offset, v)
     g.tri.push(j, j + 1, j + 2)
-    if (e) g.tri.push(j + 2, j + 3, j)
+    // Both halves end on the same corner, so a flat value covers the whole face.
+    if (e) g.tri.push(j + 3, j, j + 2)
   }
   function box(c, x, y, z, w, h, l, mat = '') {
+    const [px, py, pz] = proud(w, h, l, x + y * 3 + z * 7)
+    w += 2 * px
+    l += 2 * pz
+    y -= py
+    h += 2 * py
     const a = x - w / 2,
       b = x + w / 2,
       d = z - l / 2,
@@ -249,6 +281,8 @@ export function mason(root) {
       const m = new T.Mesh(geo, paint(g.mat))
       m.receiveShadow = true
       m.castShadow = true
+      // Standing corn parts for a walker.
+      if (g.mat === 'crop') m.userData.soft = true
       root.add(m)
     }
     bins.clear()
@@ -931,9 +965,8 @@ function land(root, plan, R) {
       const hills = max(0, abs(x) - width - 4, z - depth - 4, plan.country ? -z - 4 : 0)
       const hilly = i === 6 ? 1.8 : [8, 7, 11, 5, 3].includes(i) ? 0.055 : 0.63
       const y =
-        1.34 +
+        strandHeight(h) +
         relief(plan, x, z) +
-        (-1.03 + 0.32 * h) * (1 - T.MathUtils.smoothstep(h, -1.05, 1.1)) +
         min(24, hills * 0.25) *
           (0.51 + 0.23 * sin(z * 0.12) + 0.18 * sin(x * 0.08) + 0.08 * sin(x * 0.33 + z * 0.18)) *
           hilly *
@@ -1134,9 +1167,44 @@ const shadeTree = ({ x, z }) =>
     rot: k * 1.9 + x,
     scale,
   }))
+// Small oil lamps where people work after dark: the stalls, the workshop doors,
+// the clerk's desk, the landing and the landmarks.
+function hangLamps(m, plan) {
+  const list = [],
+    brass = '#a9752f'
+  const hang = (x, y, z, drop = 0.4, r = 1) => {
+    m.cell(x, z)
+    m.box(ink, x, y + 0.1, z, 0.022, drop, 0.022)
+    m.drum(brass, x, y - 0.07, z, 0.05, 0.07, 0.13, 7)
+    m.drum(brass, x, y + 0.09, z, 0.1, 0.05, 0.02, 7)
+    list.push({ x, y: y + 0.05, z, r })
+  }
+  const stand = (x, z, r = 1) => {
+    m.cell(x, z)
+    m.box(teak, x, 1.3, z, 0.1, 1.95, 0.1, 'teak')
+    m.box(teak, x + 0.17, 3.12, z, 0.44, 0.06, 0.07, 'teak')
+    hang(x + 0.34, 2.72, z, 0.36, r)
+  }
+  if (!plan.country) {
+    for (const q of plan.stops.slice(0, 3))
+      for (const k of [-1, 1]) hang(q.x + 1.72 * k, 3.36, q.z + 2.36, 0.8, 1.15)
+    hang(-1.55, 2.92, -9, 0.6)
+    for (const z of [-4.5, -13.5]) for (const k of [-1, 1]) stand(2.95 * k, z + (k > 0 ? 1.2 : 0))
+    for (const q of plan.pitches ?? []) hang(q.x, 3.02, q.z, 0.5, 0.9)
+  }
+  for (const q of plan.places) {
+    if (q.kind !== 'house') continue
+    const { x, z, d, side } = q.house
+    const y = plan.i === 9 || (plan.i === 10 && x > 10 && q.house.type === 3) ? 1.42 : 0
+    hang(x + 1.22, 3.5 + y, z + side * (d / 2 + 0.52), 0.5)
+  }
+  for (const q of plan.sights ?? [])
+    if (q.name && q.type !== 'townwall') stand(q.x + Math.min(q.w / 2 + 0.7, 5), q.z - q.d / 2 - 1.1, 1.2)
+  return list
+}
 export function portArt(plan) {
   const { i, p, features, blocks } = plan
-  const root = new T.Group(),
+  const root = stands(new T.Group()),
     R = rng(9973 + i),
     m = mason(root)
   land(root, plan, R)
@@ -1217,6 +1285,7 @@ export function portArt(plan) {
       if (i !== 4) ridge(m, x, z, h, j, hill ? '#a26b4d' : p.palette[4], hill)
     }
   }
+  root.userData.lamps = hangLamps(m, plan)
   // One pass for the whole port. Houses and landmarks share their batches.
   m.flush()
   // Low trees on the opposite bank break the level skyline across
@@ -1581,20 +1650,24 @@ function landscape(m, plan, R) {
           const a = x + u + R() * 0.41,
             b = z + l + R() * 0.78
           const color = i === 9 ? (k < 0.5 ? '#9baa42' : '#cabe51') : i === 4 ? '#c0a14f' : '#678534'
-          for (let j of [-1, 1]) {
+          // A clump of narrow blades: up together from the root, then over.
+          const turn = R() * PI,
+            wide = i === 11 ? 0.075 : 0.05
+          for (let j = 0; j < (handheld ? 3 : 5); j++) {
+            const lean = turn + j * 2.4,
+              out = (0.16 + 0.2 * R()) * (0.6 + h * 0.5),
+              cx = cos(lean),
+              cz = sin(lean),
+              tall = h * (0.82 + 0.36 * R())
+            const px = a + cx * out * 0.42,
+              pz = b + cz * out * 0.42
             face(
-              color,
-              [a - 0.21, 1.35, b],
-              [a + 0.21, 1.35, b],
-              [a + j * 0.88, h + 1.32, b + j * 0.4],
-              [a + j * 0.23, h + 1.15, b],
-            )
-            face(
-              tint(color, 0.77),
-              [a, 1.35, b - 0.21],
-              [a, 1.35, b + 0.18],
-              [a - j * 0.37, h + 1.44, b + j * 0.86],
-              [a, h + 1.38, b + j * 0.34],
+              tint(color, 0.8 + 0.42 * R()),
+              [a + cx * 0.05, 1.32, b + cz * 0.05],
+              [px - cz * wide, 1.35 + tall * 0.66, pz + cx * wide],
+              [a + cx * out * 1.5, 1.35 + tall, b + cz * out * 1.5],
+              [px + cz * wide, 1.35 + tall * 0.66, pz - cx * wide],
+              'crop',
             )
           }
         }

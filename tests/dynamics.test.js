@@ -18,10 +18,12 @@ import {
   depth,
   houses,
   recoverCrew,
+  register,
   seaTraffic,
   shipBid,
   standing,
   tenderPapers,
+  trafficTick,
 } from '../src/shipping.js'
 
 function init(i = 4, init = {}) {
@@ -263,6 +265,9 @@ test('Landing roll, fatal drop, frozen game over, save and paid recovery', () =>
   const g = init(4, { x: 0, z: 0, y: 15 })
   const rolled = reload(g)
   step(g, 99)
+  // The body lies there a moment before the page comes up.
+  assert.ok(g.fallen && !g.s.life.over && !g.s.life.health)
+  step(g, 110)
   assert.match(g.s.life.over.cause, /Fell/)
   const frozen = JSON.stringify(g.s)
   g.press('f')
@@ -400,6 +405,25 @@ test('A fired shot takes time to reach the hull, provokes return fire and has a 
   b.reload = 0.1
   step(g, 90)
   assert.ok(s.ship.hull < 100)
+})
+test('The first collision is forgiven and the second starts a fight', () => {
+  const s = { ...newRun(0, 11), port: -1, x: 0, z: -110, y: 0, foreignSea: 8 }
+  const g = new Game(s)
+  const b = seaTraffic(s).find((q) => q.hp > 60 && !q.anchored && attitude(s, q) !== 'Hostile')
+  const before = standing(s, b.home)
+  const ram = () => {
+    Object.assign(s, { x: b.x - 3, z: b.z, heading: Math.PI / 2, yaw: Math.PI / 2 })
+    Object.assign(g, { speed: 14, boost: 1 })
+    register(s).impact = 0
+    trafficTick(g, 1 / 60)
+  }
+  const hull = b.hp
+  for (let n = 0; n < 40 && b.hp === hull; n++) ram()
+  assert.ok(b.hp < hull, 'the hulls meet')
+  assert.ok(!b.angry && standing(s, b.home) === before - 1)
+  const left = b.hp
+  for (let n = 0; n < 40 && b.hp === left; n++) ram()
+  assert.ok(b.hp < left && b.angry)
 })
 test('Losing a stolen boat removes it from the beach without scuttling the main ship', () => {
   const g = init()

@@ -1,3 +1,4 @@
+import { slowSky } from './squalls.js'
 import { rng, bearing, dist, clamp, wrap } from './world.js'
 import { capacity } from './passage.js'
 import { ports } from './coasts.js'
@@ -527,6 +528,7 @@ export function caveTick(g, dt, { x, z }) {
     p = s.below,
     progress = g.progress
   s.time += dt
+  slowSky(s, dt)
   if (progress.timeLeft != null && (progress.timeLeft -= dt) <= 0) {
     missBoat(g)
     g.emit('miss')

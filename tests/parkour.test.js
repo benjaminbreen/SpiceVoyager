@@ -79,7 +79,7 @@ test('A run into the Mannar boulder recoils once, then a vault clears it', () =>
   const x = b.x,
     z = b.z + 4
   const g = new Game({ ...newRun(2, 1), port: 0, x, z, y: floor(0, x, z), yaw: 0, heading: 0 })
-  step(g, 23, 0, 1)
+  step(g, 26, 0, 1)
   assert.ok(g.hit > 0.85)
   step(g, 60, 0, 1)
   assert.equal(g.hit, 0)

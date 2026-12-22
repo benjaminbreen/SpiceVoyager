@@ -17,14 +17,23 @@ const smooth = (a, b, x) => {
 // One cell is born near each lattice site in turn. It builds, crosses the
 // site and rains itself out before the next one forms.
 export const SPACING = 400
-export const PERIOD = 140
-export const LIFE = 96
+export const PERIOD = 178
+export const LIFE = 122
 const GROW = 12
 const FADE = 14
-// A squall outruns a ship. Running before the gust under full sail she makes
-// 15 or so, and the rain overtakes her. Pressed, she can hold her place ahead
-// of it, at a cost to the hull.
-export const SPEED = 16.5
+// A squall overtakes any ship on another course. One that runs before the gust
+// under full sail makes 15 or so and can hold her place on its leading edge.
+export const SPEED = 13
+// Ashore the eye has streets and people to judge by, and a cloud at a ship's
+// pace would tear across the sky. The weather goes by the slower clock of a
+// walker there: a shower comes up, passes over and clears in a few minutes.
+export const ASHORE = 0.17
+const pace = (s) => (s.port >= 0 ? ASHORE : 1)
+export const skyClock = (s) => s.time - (s.lag || 0)
+// Called wherever the game clock runs, so the sky never jumps at a landing.
+export function slowSky(s, dt) {
+  if (s.port >= 0) s.lag = (s.lag || 0) + dt * (1 - ASHORE)
+}
 // The pilot boat is seven units long. Sound covers 343 metres in a second.
 export const METRES = 2.5
 // Distance over which a cell can change the wind, in rain radii.
@@ -81,7 +90,7 @@ function cellAt(seed, time, i, j, ux, uz) {
     if (age >= at && e > 0.5) {
       const turn = TAU * unit(mix(seed, i, j + 17 * n, 200 + k)),
         out = 0.62 * cell.r * Math.sqrt(unit(mix(seed, i + n, j, 300 + k)))
-      cell.flash = time - (age - at)
+      cell.since = age - at
       cell.strike = { x: cell.x + Math.cos(turn) * out, z: cell.z + Math.sin(turn) * out, k }
     }
   }
@@ -92,11 +101,14 @@ const cache = [null, null]
 let turnover = 0
 // Cells close enough to see, nearest first.
 export function squalls(s) {
+  const sky = skyClock(s)
   for (const hit of cache)
     if (
       hit &&
       hit.s === s.seed &&
       hit.t === s.time &&
+      hit.sky === sky &&
+      hit.p === s.port &&
       hit.w === s.wind &&
       hit.x === s.x &&
       hit.z === s.z &&
@@ -110,8 +122,9 @@ export function squalls(s) {
   const list = []
   for (let i = Math.floor((s.x - span) / SPACING); i <= Math.floor((s.x + span) / SPACING); i++)
     for (let j = Math.floor((s.z - span) / SPACING); j <= Math.floor((s.z + span) / SPACING); j++) {
-      const c = cellAt(s.seed, s.time, i, j, ux, uz)
+      const c = cellAt(s.seed, sky, i, j, ux, uz)
       if (!c || c.e <= 0) continue
+      if (c.strike) c.flash = s.time - c.since / pace(s)
       c.d = Math.hypot(c.x - s.x, c.z - s.z)
       if (c.d < SIGHT) list.push(c)
     }
@@ -120,7 +133,7 @@ export function squalls(s) {
   if (o > 0)
     list.push({ id: 'landfall', x: s.x, z: s.z, r: 60, e: o, ux, uz, age: GROW, d: 0, flash: -Infinity })
   list.sort((a, b) => a.d - b.d)
-  cache[turnover] = { s: s.seed, t: s.time, w: s.wind, x: s.x, z: s.z, o, list }
+  cache[turnover] = { s: s.seed, t: s.time, sky, p: s.port, w: s.wind, x: s.x, z: s.z, o, list }
   turnover = 1 - turnover
   return list
 }
@@ -155,7 +168,15 @@ let flip = 0
 // The air at the traveller's position.
 export function weather(s) {
   for (const hit of memo)
-    if (hit && hit.s === s.seed && hit.t === s.time && hit.x === s.x && hit.z === s.z && hit.w === s.wind)
+    if (
+      hit &&
+      hit.s === s.seed &&
+      hit.t === s.time &&
+      hit.sky === skyClock(s) &&
+      hit.x === s.x &&
+      hit.z === s.z &&
+      hit.w === s.wind
+    )
       return hit.air
   const base = prevailing(s)
   let rain = 0,
@@ -194,7 +215,7 @@ export function weather(s) {
     cell: lead,
     felt,
   }
-  memo[flip] = { s: s.seed, t: s.time, x: s.x, z: s.z, w: s.wind, air }
+  memo[flip] = { s: s.seed, t: s.time, sky: skyClock(s), x: s.x, z: s.z, w: s.wind, air }
   flip = 1 - flip
   return air
 }
@@ -209,8 +230,9 @@ export function sighting(s, speed = 0) {
     dz = c.z - s.z
   const bearing = Math.atan2(dx, -dz)
   // Closest approach if both hold their present course and speed.
-  const vx = c.ux * SPEED - Math.sin(s.heading) * speed,
-    vz = c.uz * SPEED + Math.cos(s.heading) * speed
+  const go = SPEED * pace(s)
+  const vx = c.ux * go - Math.sin(s.heading) * speed,
+    vz = c.uz * go + Math.cos(s.heading) * speed
   const v2 = vx * vx + vz * vz
   const eta = v2 > 0.01 ? clamp(-(dx * vx + dz * vz) / v2, 0, 90) : 0
   const miss = Math.hypot(dx + vx * eta, dz + vz * eta)

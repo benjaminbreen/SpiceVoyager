@@ -2,6 +2,7 @@ import { weave } from './loom.js'
 import { grains } from './sand.js'
 import { thatch } from './thatch.js'
 import { asset } from './assets.js'
+import { proud } from './proud.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { TAU, rng } from './world.js'
@@ -73,7 +74,8 @@ export function mesh(g, geo, col, x = 0, y = 0, z = 0) {
 }
 export function box(g, c, x, y, z, w, h, d, rot = 0) {
   let o = mesh(g, cube, c, x, y, z)
-  o.scale.set(w, h, d)
+  const [a, b, e] = proud(w, h, d, x + y * 3 + z * 7)
+  o.scale.set(w + 2 * a, h + 2 * b, d + 2 * e)
   o.rotation.y = rot
   return o
 }
@@ -154,6 +156,15 @@ export function surface(name, color = '#ffffff', u = 1, v = 1, plane = '', offse
   }
   return paints.get(key)
 }
+// The rock picture repeats by mirror image, which shows as faces and ink blots
+// on a large cliff. Two turns of it, chosen between by a slow wander, hide that.
+export const brokenRock = `
+vec3 brokenRock(sampler2D m,vec2 p){
+ vec2 q=mat2(.79,-.61,.61,.79)*p*.87+vec2(3.7,1.3);
+ float k=smoothstep(.38,.62,.5+.27*sin(p.x*2.1+1.9*sin(p.y*1.7))+.23*sin(p.y*2.6+1.5*sin(p.x*1.2+2.)));
+ return mix(texture2D(m,p).rgb,texture2D(m,q).rgb,k);
+}
+`
 function finish(name) {
   if (!finishes.has(name)) {
     const mat = material(new T.Color(0xffffff))
@@ -167,6 +178,21 @@ function finish(name) {
       mat.bumpScale =
         { teak: 0.012, masonry: 0.025, tile: 0.023, plaster: 0.012, rock: 0.018, cane: 0.006 }[name] ?? 0.002
       mat.roughness = name === 'teak' ? 0.62 : 0.91
+      if (name === 'rock') {
+        const before = mat.onBeforeCompile
+        mat.onBeforeCompile = (shader, renderer) => {
+          before?.call(mat, shader, renderer)
+          shader.fragmentShader =
+            brokenRock +
+            shader.fragmentShader.replace(
+              '#include <map_fragment>',
+              // One grain size on every face, whichever way it is turned.
+              `vec3 lie=abs(normalize(cross(dFdx(brush),dFdy(brush))));lie=pow(lie,vec3(4.));lie/=dot(lie,vec3(1.));
+              diffuseColor.rgb*=brokenRock(map,brush.zy*.27)*lie.x+brokenRock(map,brush.xz*.27)*lie.y+brokenRock(map,brush.xy*.27)*lie.z;`,
+            )
+        }
+        mat.customProgramCacheKey = () => 'broken rock'
+      }
     }
     finishes.set(name, mat)
   }

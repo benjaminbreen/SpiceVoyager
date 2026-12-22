@@ -8,7 +8,10 @@ import { parcel } from './portGoods.js'
 import { consignments } from './consignments.js'
 import { goodsForSale } from './trade.js'
 import { portPlan } from './portPlan.js'
-import { allPorts as ports } from './coasts.js'
+import { allPorts as ports, landHeight } from './coasts.js'
+import { stations } from './quay.js'
+import { sightsIn } from './leads.js'
+import { idlers } from './outlook.js'
 import { walkable } from './world.js'
 import { caller, parcelOf, manner, taker } from './manners.js'
 import { stage, buyerActs, heroActs } from './haggle.js'
@@ -70,6 +73,7 @@ export function shoulderLoad(view, game, s) {
 export function heroPlay(game) {
   const s = game.s
   if (game.haggle) return heroActs(game.haggle)
+  if (game.counter) return counterActs(game.counter, true)
   const list = []
   if (parcelOf(s) && !game.motion) list.push({ name: 'shoulder' })
   if (game.sitting) list.push({ name: 'sit' })
@@ -78,6 +82,49 @@ export function heroPlay(game) {
   return list
 }
 
+// While the market page is open you stand at the counter. A sale or a purchase
+// moves your hands, the merchant's and the goods.
+export const clockOf = (game) => game.s.time + (game.idle || 0)
+// Walking about freely, with the camera behind your own shoulder.
+export const strolling = (g) =>
+  !g.haggle && !g.counter && !g.desk && !g.view && !g.dialog && !g.fight && !g.s.room && !g.s.trial
+export const idleRoots = (view) => (view.loiterers ?? []).map((p) => p.root)
+export const atStall = (game) => game.haggle || game.counter
+export const placeAt = (s) => {
+  const q = stage(s.port).hero
+  return { ...s, x: q.x, z: q.z, heading: PI - q.yaw, renderSpeed: 0 }
+}
+export function trade(game, key, bought) {
+  const c = game.counter
+  if (!c) return
+  Object.assign(c, { deal: { key, bought }, at: c.clock })
+  if (!bought) return
+  const now = clockOf(game)
+  if (game.haul?.port !== game.s.port || !game.haul.out)
+    game.haul = { port: game.s.port, keys: [], out: true, from: now + 0.9 }
+  game.haul.keys.push(key)
+}
+function counterActs(c, mine) {
+  const t = c.deal ? c.clock - c.at : 9
+  if (t < 1.5) return [{ name: c.deal.bought === mine ? 'palm' : 'wares', bare: mine }]
+  if (t < 2.7) return [{ name: mine ? 'pleased' : 'salaam', bare: mine }]
+  if (c.clock < 1.1) return [{ name: 'salaam', bare: mine }]
+  return mine ? [{ name: 'ponder', bare: true }] : [{ name: c.clock % 9 < 2.4 ? 'nod' : 'restless' }]
+}
+// Bought goods go off toward the boats, on the side away from the page.
+function wayOut(i) {
+  const q = stage(i),
+    free = i < 3 ? (x, z) => walkable(i, x, z, 1.3) : (x, z) => portPlan(i).free(x, z)
+  const line = (side) =>
+    [
+      [1.35, -0.45],
+      [2.3, 0.1],
+      [4.6, 1.2],
+      [8.5, 2.6],
+    ].map(([u, v]) => new V(q.mid.x + side * u, q.y, q.mid.z + q.out * v))
+  const sides = [-q.out, q.out]
+  return new T.CatmullRomCurve3(line(sides.find((k) => line(k).every((p) => free(p.x, p.z))) ?? sides[0]))
+}
 // Porters step from the stall round to the store behind it.
 function wayBack(i, side) {
   const q = stage(i),
@@ -268,10 +315,17 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
       })
   }
 
+  loiter(view, a, scene, game, s, t, light, quiet || !!h || wide > 0.4)
+
   // Porters clear what was sold once you step back from the scales.
   if (game.haul && (game.haul.port !== s.port || quiet)) game.haul = null
-  const haul = !h && game.haul
-  if (a.haul !== haul) {
+  const haul = !h && game.haul,
+    now = clockOf(game)
+  if (a.haul !== haul || (haul && a.count !== haul.keys.length)) {
+    const joined = a.haul === haul && haul
+    a.count = haul ? haul.keys.length : 0
+    if (joined) haul.keys.splice(0, max(0, haul.keys.length - (light ? 1 : 3)))
+    if (haul) a.count = haul.keys.length
     for (const w of a.porters) {
       w.man.dispose()
       clear(w.load)
@@ -279,8 +333,8 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
     a.porters = []
     a.haul = haul
     if (haul) {
-      haul.at = s.time
-      const ways = [1, -1].map((k) => wayBack(s.port, k))
+      haul.at = haul.out ? now + 0.9 : now
+      const ways = haul.out ? [{ open: true, path: wayOut(s.port) }] : [1, -1].map((k) => wayBack(s.port, k))
       const good = ways.filter((w) => w.open)
       for (const [j, key] of haul.keys.slice(0, light ? 1 : 3).entries()) {
         const man = passer(scene, { ...passerby(s.port, 80 + j, false, s.seed, true), work: 'none' })
@@ -289,7 +343,7 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
         a.porters.push({
           man,
           load,
-          way: (good.length ? good : ways)[j % (good.length || 2)].path,
+          way: (good.length ? good : ways)[j % (good.length || ways.length)].path,
           wait: j * 1.05,
         })
       }
@@ -297,12 +351,13 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
   }
   let walking = false
   for (const w of a.porters) {
-    const age = s.time - haul.at - w.wait,
+    const age = now - haul.at - w.wait,
       len = w.way.getLength(),
       f = (max(0, age - 0.9) * 1.55) / len
-    w.man.root.visible = f < 1
+    w.man.root.visible = f < 1 && age > -0.4
     if (f >= 1) continue
     walking = true
+    if (age <= -0.4) continue
     const at = w.way.getPointAt(min(1, f)),
       dir = w.way.getTangentAt(min(0.999, f))
     w.man.root.position.copy(at)
@@ -323,7 +378,8 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
   // A phone draws the others a little plainer while these are close.
   view.guests =
     a.porters.filter((w) => w.man.root.visible).length + (role && a.friend.root.userData.detailed ? 1 : 0)
-  if (haul && !walking && s.time - haul.at > 1) game.haul = null
+  if (haul && !walking && now - haul.at > 1) game.haul = null
+  handOver(a, scene, game, s, hero, buyer)
 
   // The bargain itself.
   a.g.visible = !!h
@@ -383,16 +439,154 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
     c.rotation.set(f * 6 + j, 0, f * 4)
   }
 }
-export const buyerPlay = (game) => (game.haggle ? buyerActs(game.haggle) : null)
+export const buyerPlay = (game) =>
+  game.haggle ? buyerActs(game.haggle) : game.counter ? counterActs(game.counter, false) : null
+// Two people stand and talk at each landmark. They greet you when you come up.
+const talk = ['nod', 'beckon', 'ponder', 'keen', 'doubt', 'nod']
+function loiter(view, a, scene, game, s, t, light, off) {
+  let near,
+    d = light ? 24 : 46
+  if (!off && s.openVoyage)
+    for (const q of sightsIn(s.port)) {
+      const gap = hypot(q.point.x - s.x, q.point.z - s.z)
+      if (gap < d && idlers(s.port, q)) {
+        near = q
+        d = gap
+      }
+    }
+  if (a.idleKey !== near?.key) {
+    for (const p of a.idle ?? []) p.dispose()
+    a.idleKey = near?.key
+    a.idle = near
+      ? [0, 1].map((n) =>
+          passer(scene, {
+            ...passerby(
+              s.port,
+              120 + n + 7 * near.key.length,
+              n === 1,
+              s.seed + near.key.charCodeAt(2),
+              true,
+            ),
+            work: 'none',
+          }),
+        )
+      : []
+  }
+  view.loiterers = a.idle
+  if (!near) return
+  const at = idlers(s.port, near)
+  for (const [n, p] of a.idle.entries()) {
+    const { x, z } = at[n],
+      gap = hypot(x - s.x, z - s.z),
+      met = gap < 4.2 && !game.view
+    p.root.visible = true
+    p.root.position.set(x, s.port < 3 ? landHeight(s.port, x, z) + 0.02 : 1.36, z)
+    const face = met ? atan2(s.x - x, s.z - z) : n ? -PI / 2 : PI / 2
+    p.root.rotation.y = T.MathUtils.lerp(p.root.rotation.y || face, face, 0.12)
+    const turn = Math.floor(t / 2.6)
+    const act = met ? 'salaam' : turn % 2 === n ? talk[(turn + n) % talk.length] : null
+    p.move(t + n * 1.7, 0, 0, gap < (light ? 4.4 : 22), 0, null, {
+      act: act && (!met || t % 7 < 1.6) ? [{ name: act }] : null,
+    })
+  }
+}
+// The lot itself passes from one pair of hands to the other, then to the ground.
+function handOver(a, scene, game, s, hero, buyer) {
+  const c = game.counter,
+    d = c?.deal,
+    t = d ? c.clock - c.at : 9
+  if (!d || t > 2.1 || !buyer) {
+    clear(a.given)
+    a.given = a.givenAt = null
+    return
+  }
+  if (a.givenAt !== c.at) {
+    clear(a.given)
+    a.given = props(scene, shapeOf(d.key), 0.7)
+    a.givenAt = c.at
+  }
+  const q = stage(s.port),
+    [from, to] = d.bought ? [buyer, hero] : [hero, buyer]
+  const grip = (who) => {
+    who.rig.spine.updateWorldMatrix(true, false)
+    return who.rig.spine.localToWorld(new V(0, -0.02, 0.45))
+  }
+  const pass = ease(t, 0.25, 0.8),
+    drop = ease(t, 1, 1.45)
+  a.given.position.lerpVectors(grip(from), grip(to), pass)
+  a.given.position.y += 0.12 * sin(PI * pass)
+  a.given.position.lerp(
+    new V(q.mid.x - q.out * (d.bought ? 1 : -1) * 0.95, q.y + 0.02, q.mid.z - q.out * 0.5),
+    drop,
+  )
+  a.given.rotation.y = q.hero.yaw + PI / 2 + drop * 0.5
+  a.given.visible = !d.bought || t < 1.75
+}
 export { manner, stage }
 
 // Side on, waist up, with the stall behind and room for the page below.
+// At the counter the page takes the right of the screen, or the foot of a tall one.
+function counterView(view, cam, game, dt) {
+  view.staging = (view.staging || 0) + dt
+  const q = stage(game.s.port),
+    tall = cam.aspect < 0.9,
+    k = ease(view.staging, 0, 0.7)
+  const range = tall ? 4.6 : game.s.port === 2 ? 3.1 : 3.9
+  const eye = new V(
+    q.mid.x - q.out * 0.62 + 0.1 * sin(game.counter.clock * 0.3),
+    q.y + 1.62,
+    q.mid.z + q.out * range,
+  )
+  if (view.staging <= dt * 1.5) view.stageFrom = cam.position.clone()
+  cam.position.lerpVectors(view.stageFrom ?? eye, eye, k)
+  cam.lookAt(new V(q.mid.x, q.y + 1.12, q.mid.z))
+  cam.fov = tall ? 50 : 46
+  cam.setViewOffset(
+    innerWidth,
+    innerHeight,
+    tall ? 0 : innerWidth * 0.25 * k,
+    tall ? innerHeight * 0.27 * k : 0,
+    innerWidth,
+    innerHeight,
+  )
+  cam.updateProjectionMatrix()
+}
+// At the clerk's table you see both of you across the ledger.
+function deskView(view, cam, game, dt) {
+  view.staging = (view.staging || 0) + dt
+  const s = game.s,
+    { clerk } = stations(s),
+    tall = cam.aspect < 0.9,
+    k = ease(view.staging, 0, 0.7)
+  const x = clerk.x - 0.3 + (s.x - clerk.x) * (tall ? 0.42 : 0.5),
+    z = clerk.z + (s.z - clerk.z) * 0.5
+  // Stand off to the side the water is not on, looking a little over the shoulder.
+  const out = s.port < 3 ? -ports[s.port].sign : 1,
+    range = tall ? 5 : 3.7
+  const eye = new V(x + (tall ? 1.3 : 1.9), clerk.y + 1.95, z + out * range)
+  if (view.staging <= dt * 1.5) view.stageFrom = cam.position.clone()
+  cam.position.lerpVectors(view.stageFrom ?? eye, eye, k)
+  cam.lookAt(new V(x, clerk.y + 0.98, z))
+  cam.fov = tall ? 66 : 46
+  cam.setViewOffset(
+    innerWidth,
+    innerHeight,
+    tall ? 0 : innerWidth * 0.25 * k,
+    tall ? innerHeight * 0.27 * k : 0,
+    innerWidth,
+    innerHeight,
+  )
+  cam.updateProjectionMatrix()
+}
 export function stageView(view, cam, game, dt) {
-  const h = game.haggle
-  if (!h) {
+  const h = game.haggle,
+    c = game.counter
+  if (game.desk && !h && !c) return deskView(view, cam, game, dt)
+  if (!h && !c) {
     view.staging = 0
     return
   }
+  if (c && !h) return counterView(view, cam, game, dt)
   view.staging = (view.staging || 0) + dt
   const q = stage(game.s.port),
     k = ease(view.staging, 0, 0.75),

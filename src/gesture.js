@@ -78,7 +78,7 @@ export function performer(rig) {
     const hit = game?.hit || 0
     stagger = damp(stagger, hit, 25)
     sneak = damp(sneak, game?.creep && !move && !sea && run > 0.01 && !jump ? 1 : 0, 10)
-    land = damp(land, game?.landing || 0, 29)
+    land = damp(land, game?.landed ? 0 : (game?.landing || 0) * (run > 0.6 ? 0.45 : 1), 29)
     fall = damp(fall, jump && game?.vertical < 0 ? 1 : 0, 9)
     const direction = game?.hitSide || 1
     hips.position.y -= 0.155 * sneak + 0.077 * land + 0.084 * stagger
@@ -174,13 +174,7 @@ export function performer(rig) {
         0.07 * sin(t * 4),
       )
     }
-    if (roll > 0) {
-      const k = sin((PI * roll) / 0.36)
-      head.rotation.x += k * 0.7
-      spine.rotation.z += 0.51 * k
-      hips.rotation.z += 0.21 * k
-      pole.visible = false
-    }
+    if (roll > 0) pole.visible = false
     for (const [j, { thigh, shin, foot, s: side }] of legs.entries()) {
       const r = side > 0 ? 1 : -1
       let slope = 0
@@ -254,11 +248,6 @@ export function performer(rig) {
           : 0
       const free = gripping && side === 1 && pole.visible ? 0 : open
       arm.pose(free, gripping && !talk ? 1 - free : 0, point, dt)
-      if (roll > 0) {
-        const k = sin((roll / 0.36) * PI)
-        upper.rotation.x -= 1.01 * k
-        lower.rotation.x -= 1.89 * k
-      }
       if (rig.lamp && side === -1) {
         const { anchor, frame } = rig.lamp
         anchor.visible =

@@ -9,7 +9,7 @@ import { stations, account } from './quay.js'
 import { neighbour } from './neighbours.js'
 import { actors } from './factors.js'
 import { dayOf } from './factors.js'
-import { visit, regard, the } from './goodname.js'
+import { visit, regard, the, landmark } from './goodname.js'
 import { households } from './households.js'
 import { caller, parcelOf } from './manners.js'
 import { doors } from './world.js'
@@ -17,6 +17,16 @@ const { hypot, abs, max, floor, cos, sin, PI, min } = Math
 
 const lists = []
 // Every landmark in a port, with a clear place to stand in front of it.
+// Open ground a person could stand on.
+export function clearAt(i) {
+  const o = i < 3 ? ports[i] : { x: 0, z: 0 },
+    plan = i >= 3 && portPlan(i)
+  return (x, z) =>
+    plan
+      ? plan.free(x, z) && !postAt(i, false, x, z)
+      : landHeight(i, x, z) > 0.7 &&
+        !solid(i, ...(i === 0 ? [x - o.x, z - o.z] : i === 1 ? [o.x - x, z - o.z] : [o.z - z, x - o.x]))
+}
 export function sightsIn(i) {
   if (lists[i]) return lists[i]
   const o = i < 3 ? ports[i] : { x: 0, z: 0 }
@@ -34,12 +44,7 @@ export function sightsIn(i) {
           goal: 'sight-1-' + n,
         }))
       : sitesOf(i).filter((q) => q.name && q.type !== 'townwall')
-  const plan = i >= 3 && portPlan(i)
-  const clear = (x, z) =>
-    plan
-      ? plan.free(x, z) && !postAt(i, false, x, z)
-      : landHeight(i, x, z) > 0.7 &&
-        !solid(i, ...(i === 0 ? [x - o.x, z - o.z] : i === 1 ? [o.x - x, z - o.z] : [o.z - z, x - o.x]))
+  const clear = clearAt(i)
   return (lists[i] = raw.flatMap((q) => {
     let best
     for (let j = 0; j < 40; j++) {
@@ -60,7 +65,7 @@ export function nearSight(s) {
   if (!s.openVoyage || s.port < 0 || s.country || s.room || s.below || s.trial || s.y > (s.port < 3 ? 30 : 3))
     return
   let near,
-    d = 4.4
+    d = 6.5
   for (const q of sightsIn(s.port)) {
     const gap = hypot(max(0, abs(s.x - q.X) - q.w / 2), max(0, abs(s.z - q.Z) - q.d / 2))
     if (gap < d) {
@@ -121,7 +126,7 @@ function options(s, r) {
     add('roof', 'roofrun', stations(s).climb, 'Cross the rooftops', 'the quickest way across town is over it')
   const unseen = sightsIn(i).filter((q) => !r.seen.includes(q.key))
   for (const q of (unseen.length ? unseen : sightsIn(i)).slice(0, 8))
-    add('sight', q.goal, q.point, q.name, 'you should see ' + the(q.name) + ' while you are here')
+    add('sight', q.goal, q.point, q.name, 'you should see ' + landmark(q.name) + ' while you are here')
   if (plan) {
     const today = dayOf(s)
     for (const q of plan.places) {
@@ -141,6 +146,13 @@ function options(s, r) {
         )
   return list.filter((q) => !r.seals.some((v) => v.kind === q.kind))
 }
+// You are in the house of the person whose order the lead was about.
+export function offered(s) {
+  const lead = s.openVoyage && s.room && visit(s)?.lead
+  if (lead?.kind !== 'craft') return false
+  if (s.port < 3) return lead.goal === 'door-' + s.port + '-' + s.room.id
+  return portPlan(s.port).places.some((q) => q.goal === lead.goal && q.id === s.room.id)
+}
 export function speaker(s, seal) {
   if (!seal) return 'Word on the quay'
   return (
@@ -151,6 +163,36 @@ export function speaker(s, seal) {
     'A neighbour'
   )
 }
+// A job you have already started, so it is finished before anything new is offered.
+export function inHand(s) {
+  const { job, settled } = account(s)
+  if (job && !settled) {
+    const left = job.track !== 'clerk' && !job[job.track]
+    return {
+      kind: 'quay',
+      goal: 'quay',
+      label: left
+        ? job.track === 'roof'
+          ? 'Find the sorter on the roof'
+          : 'Count at the hoist'
+        : 'Report to the clerk',
+      line: left ? 'the clerk is waiting for the count' : 'the clerk has your wages',
+      who: 'The quay clerk',
+      busy: true,
+    }
+  }
+  if (s.errand && s.errand.port === s.port)
+    return {
+      kind: 'errand',
+      goal: 'door-' + s.errand.to,
+      label: 'Take the receipt to ' + s.errand.receiver,
+      line: s.errand.receiver + ' is waiting at ' + spot(s.port, s.errand.shop),
+      who: s.errand.sender,
+      busy: true,
+    }
+}
+// Bundles go to houses and to people who wait beside a landmark.
+const spot = (i, n) => (sightsIn(i).some((q) => q.name === n) ? landmark(n) : the(n))
 export function lead(s) {
   const r = visit(s)
   if (!r) return null
@@ -160,9 +202,11 @@ export function lead(s) {
       kind: 'errand',
       goal: 'parcel',
       label: 'Take the bundle to ' + load.name,
-      line: load.name + ' is waiting at ' + the(load.shop),
+      line: load.name + ' is waiting at ' + spot(s.port, load.shop),
       who: load.from,
     }
+  const busy = inHand(s)
+  if (busy) return busy
   if (
     r.lead &&
     !(r.lead.goal === 'caller' && !caller(s)) &&
@@ -185,24 +229,38 @@ export function lead(s) {
       997
     return 0.4 + 1.6 * (n - floor(n))
   }
+  // A new captain chooses a cargo first, and the marker says the same.
+  if (s.novice && !s.ship.trade.lots.length)
+    return {
+      kind: 'load',
+      goal: 'market',
+      label: 'Choose a cargo',
+      line: actors[s.port + '-m'].name + ' has goods for the next port',
+      who: 'Word on the quay',
+    }
   const all = options(s, r).map((q) => ({
     ...q,
     d: q.kind === 'trade' ? -1 : (12 + hypot(q.point.x - s.x, q.point.z - s.z)) * lean(q.kind),
   }))
   const best = all.sort((a, b) => a.d - b.d)[0]
   if (!best) return null
-  const { kind, goal, label, line } = best
+  const { kind, goal, label } = best
+  let { line } = best
+  if (s.novice && !r.seals.length)
+    line = 'your cargo is aboard. Sail now, or help here first and earn a letter'
   return (r.lead = { kind, goal, label, line, who: speaker(s, r.seals.at(-1)) })
 }
 // Follow the lead unless the player is already on their way somewhere.
 export function follow(s) {
   const next = lead(s),
     done = regard(s).seals.map((q) => q.kind)
+  const busy = next?.busy && s.goal === next.goal
   const free =
-    ['auto', 'market', 'quay'].includes(s.goal) ||
+    ['auto', 'market'].includes(s.goal) ||
+    (s.goal === 'quay' && !busy) ||
     (s.goal === 'roofrun' && done.includes('roof')) ||
     (s.goal === 'caller' && (done.includes('errand') || !caller(s))) ||
-    (s.goal?.startsWith('door-') && done.includes('craft') && !s.errand)
+    (s.goal?.startsWith('door-') && done.includes('craft') && !busy && !s.errand)
   if (next && free) s.goal = next.goal
   return next
 }

@@ -1,3 +1,4 @@
+import { slowSky } from './squalls.js'
 import { credit, tenderPapers, damagePlayer } from './shipping.js'
 import { hitsLighter } from './quay.js'
 import { allPorts, bank } from './coasts.js'
@@ -336,6 +337,7 @@ export function driveTender(g, dt, input) {
     h = hulls[b.type],
     pivot = b.brake > 0
   s.time += dt
+  slowSky(s, dt)
   b.elapsed += dt
   g.boost = max(0, g.boost - dt)
   g.cool = max(0, g.cool - dt)

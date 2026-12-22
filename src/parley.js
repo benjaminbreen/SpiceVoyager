@@ -289,7 +289,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
           ? 'Live speech needs the hosted game.'
           : status.problem
             ? 'Dialogue server unavailable.'
-            : 'Live speech is off. Set OPENAI_API_KEY on the server.') +
+            : 'Live speech is not set up on this server.') +
         ' You can still inspect pieces and trade at posted prices. ' +
         (!status.file ? btn('retry', 'Reconnect') : '') +
         '</div>'

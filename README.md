@@ -1,6 +1,6 @@
 # Monsoon · The Western Sea
 
-A single-player 3D action and trading game set in the Indian Ocean in 1679. Choose **Twelve ports** on the title screen to start a campaign anywhere from Mozambique Island to Batavia. Pick a traveler, take freight, examine a specimen, visit traders and sail between ports. The campaign carries your ship, cargo, silver, contacts and findings across passages.
+A single-player 3D action and trading game set in the Indian Ocean in 1679. Choose **Set sail** on the title screen to start a campaign in any of twelve ports from Mozambique Island to Batavia. With a saved voyage the title offers **Continue** and **New captain**. The rest of this file calls the campaign **Twelve ports**, which is also its name on the Calico and Classic titles. The shorter games are in one row at the foot of the title. Pick a traveler, take freight, examine a specimen, visit traders and sail between ports. The campaign carries your ship, cargo, silver, contacts and findings across passages.
 
 ## Your name in port
 
@@ -18,15 +18,19 @@ A bundle earns the errand seal. Take it to the named person. It pays more for a 
 
 When the letter is sealed, you and everyone nearby celebrate.
 
+Your first voyage as a new captain is gentler. The first marker leads to the market so that you leave with a cargo, a missed lull in the Madras surf costs speed but does not wet the cloth, the tide is in your favour at Aceh, and the rival boat gives you a minute more.
+
+A job you have started keeps the marker until it is done. When somebody "has an order to finish", going in to speak with them opens the order itself.
+
 Press **T** to sit down, or stand still for ten seconds. Resting ashore restores your health. Once in each call you overhear what one of the local goods fetches in another port. Move to stand up.
 
-Press **E** beside a landmark to look it over. The lookout labels landmarks. Select a label to mark one.
+Press **E** beside a landmark to climb it. From the top you are asked to find something you know: your boat, the market awning or another landmark. Drag, or hold **A** or **D**, to look round, and hold the thing in the ring for half a second. Finding it earns the seal. After seven seconds the page tells you which way to look. Each new call asks again. Two people who know the place stand beside most landmarks and greet you when you come up. The lookout labels landmarks. Select a label to mark one.
 
-`goodname.js` holds the rules, `leads.js` chooses the suggestions, `letterUI.js` draws the slip and pages, and `gaze.js` moves the camera back from a landmark. `tests/goodname.test.js` checks the rules and walks the suggestions in all twelve ports. `manners.js` holds the greetings, favours, bundle and rest, with checks in `tests/manners.test.js`. `acting.js` holds the gestures. `townActs.js` draws the people and goods around them.
+`goodname.js` holds the rules, `leads.js` chooses the suggestions, `letterUI.js` draws the slip and pages, `outlook.js` holds the search from the top of a landmark, and `gaze.js` moves the camera up to it and back again. `tests/goodname.test.js` checks the rules and walks the suggestions in all twelve ports. `manners.js` holds the greetings, favours, bundle and rest, with checks in `tests/manners.test.js`. `acting.js` holds the gestures. `townActs.js` draws the people and goods around them.
 
 ## Bargaining
 
-In **Twelve ports**, open the market with goods of your own to sell and choose **Bargain**. Signed orders and carried freight are left out because their price is already agreed. The buyer weighs the goods or feels the cloth, then shows what they are thinking with their hands.
+In **Twelve ports**, open the market with goods of your own to sell and choose **Bargain**. Signed orders are left out because their price is already agreed, and freight you carried for somebody is signed for and paid before the talk begins. The buyer weighs the goods or feels the cloth, then shows what they are thinking with their hands.
 
 | What the buyer does | Your answer | Key |
 |---|---|---|
@@ -34,11 +38,13 @@ In **Twelve ports**, open the market with goods of your own to sell and choose *
 | Rubs their chin | Show the goods | 2 |
 | Folds their arms and looks away | Offer betel, or coffee at Mocha and Muscat | 3 |
 
-Each right answer raises the price by 5 to 7 percent. A wrong one takes back 3 percent, but never below the asking price. A second wrong answer ends the talk and the sale closes at the price you have reached. In a port that is watching you, the first one does. Where you are trusted there is a fourth round. From the third round a buyer may start one gesture and settle into another.
+The right answers raise the price by 7, 8, 9 and then 9 percent of what your own goods are worth, and each one is worth at least 2 silver. A wrong one takes back 3 percent, but never below the asking price. A second wrong answer ends the talk and the sale closes at the price you have reached. In a port that is watching you, the first one does. Where you are trusted there is a fourth round. From the third round a buyer may start one gesture and settle into another.
+
+When the talk has gone well the buyer holds out a hand. Shake it, or press for more. Up to twice you can read one more gesture for another 10 percent. Get it wrong and you lose half of everything you have gained, and the sale closes. Pressing opens after your first bargain.
 
 Shake hands at any point to sell at the price shown. The buyer counts out the silver, and when you step back porters carry the goods away. Each port bargains once in a call. **Sell** still sells at the asking price without any talk.
 
-The first two bargains describe each gesture in words and have no time limit. After that you have eight seconds to answer. If somebody told you what sells in this port and you bring it, you start 5 percent up.
+The first two bargains describe each gesture in words and have no time limit. After that you have eight seconds to answer. If somebody told you what sells in this port and you bring it, you start 6 percent up.
 
 The covered handshake follows Jean-Baptiste Tavernier, who describes sellers and buyers agreeing prices by touch under a cloth for all kinds of goods. See his [Travels in India](https://archive.org/stream/travelsinindia00tavegoog/travelsinindia00tavegoog_djvu.txt), book 2, chapter 15. The gestures before the handshake and the percentages are invented for play.
 
@@ -73,6 +79,34 @@ Run `npm run test:freeport` to check roof traversal and boat handling in all twe
 Try [Hira’s loom outside Surat](http://127.0.0.1:5178/?port=surat&visit=5) or [the cane mill outside Batavia](http://127.0.0.1:5178/?port=batavia&visit=5). Press **E** at the door. The left counter offers conversation and work. The open book on the right records an object. **R** steps outside. Use the chart for town and country addresses. The nine added regions contain 45 workshops and 27 walking contacts. [Compare the towns and countryside in the screenshot gallery](playtests/harbours/index.html). Live conversations require the server.
 
 Try [Bwana Ali’s chandlery in Mombasa](http://127.0.0.1:5178/?port=mombasa&stall=1) and press **E** to speak with him. On temporary visits to the nine overseas ports, `stall=0` opens near the main market and `stall=1` or `stall=2` places you at a specialist’s counter.
+
+## Day and night ashore
+
+In **Twelve ports** the clock runs on shore as well as at sea. The log turns over at eight in the morning and an hour ashore takes 40 seconds. Sitting down makes it pass five times faster. The sun sets over the water, windows light up, and lamps are lit at the stalls, doors and piers. At night the instruments change to their dark colours by themselves and change back at dawn. Pages keep the tone you chose.
+
+`daylight.js` holds the clock and the sun. `lamplight.js` draws all the flames in one draw call and their pools of light in another, with one real light near the player except on phones.
+
+## The market and the quay
+
+The market page leaves the stall in view. You stand at the counter with the dealer, and the goods you buy or sell pass between you before porters take them to the boats or the store. The quay clerk’s page is set at the ledger table in the same way. In Calico and Classic both pages stay as they were.
+
+A ladder leads up to the roofs in every port, marked by a strip of house cloth. Press **E** at its foot to climb without holding anything. In the overseas ports it stands against a side or back wall if it can, away from the awnings.
+
+## The middle watch
+
+A convoy passage in **Twelve ports** shows your ship leaving, the night at sea and the landfall. At midnight the pilot calls you to take the height of a star with a kamal, a small board on a knotted cord. Hold **Space** or the button on the screen to raise the board, and let go when its top edge touches the star. The board moves with the ship. You have three tries. Choose **Leave it to the pilot** or press **Escape** to skip it. Set **Shake on impact** to Off in Settings to hold the board still. Express passages have no star sight. Half way across, an Express passage meets a following sail, fever or a squall. This happens at night with the ship in view, and a squall brings rain and a heavier sea while you choose.
+
+A true reading saves one or two days on a passage of more than three days, with their food and water, and gives you 24 seconds more before the rival boat unloads. A near one gives you 8 seconds.
+
+The instrument is documented. It came from Arab pilots, was used across the Indian Ocean, and measured heights in *isba*, or fingers. Ibn Majid and Sulaiman al-Mahri wrote about such measurements around 1500, and two Portuguese pilot books of the early sixteenth century describe it. See [Kamal](https://en.wikipedia.org/wiki/Kamal_(navigation)), [Malhão Pereira, 2003](https://arquivo.pt/wayback/20230119122710mp_/http://chcul.fc.ul.pt/textos/malhao_pereira_2003a.pdf), [an article on Ottoman sources](https://dergipark.org.tr/en/download/article-file/659838) and [UNESCO on navigation by the stars](https://en.unesco.org/silkroad/knowledge-bank/lastronomie-nautique-le-long-de-la-route-maritime-de-la-soie). The game uses the Pole Star for ports north of about 6° N, one of the Guards near the equator and the Plough for Mozambique. The last two are the game’s own choice, and no source was found for Gujarati pilots using the kamal in the 1670s. The days saved are invented.
+
+`starSight.js` holds the rules, with checks in `tests/star-sight.test.js`. `passageView.js` places the ship, the camera and the board.
+
+## Fights and rescues at sea
+
+The first hard collision with a friendly ship damages both hulls and costs a little of your standing with its flag. A second one with the same ship starts a fight.
+
+When a hostile ship or people in the water lie ahead, the camera moves to one side so that your own sail does not hide them. A beaten ship takes about nine seconds to go down. The compass then marks the survivors until you reach them, move away or 95 seconds have passed.
 
 ## Madras to Aceh
 
@@ -162,7 +196,7 @@ Sending a line makes one model request. Walking, inspecting, trading at posted p
 | Face the objective, align at sea | Q | LB |
 | Jump or catch a gust. Hold at sea to ease the sheet | Space | A |
 | Sprint on foot | Hold Shift | Hold the left stick button |
-| Roll or creep | X or hold C | B or hold LT |
+| Roll or creep. In the air over water, tuck and open out | X or hold C | B or hold LT |
 | Swing staff or change sail trim | F | X |
 | Give the first or second order to the crew, under sail | 1 or 2 | D-pad left or right |
 | Sailing orders and shipwright | V or the ship button | — |
@@ -266,11 +300,25 @@ Choose **Explore the wilds → Mannar · Roof run** at the title to practice out
 - Look at a wall and press Space to climb. Let go of W to hang. Move along the eave with A and D, pull up with W or Space, or drop with X. Turn the camera away from the house and press Space to spring off. Press X just before landing to roll. Timing it in the last 0.15 seconds gives you a short burst of speed, including after a vault or roof leap.
 - For a race, choose **Explore the wilds → Mannar · Kite chase** on the title screen or in the chart at Mannar. Hold W or push the stick forward, then jump between the pennants. Amber is safe. Green gives you a faster leap and a burst on landing. Race the turquoise kite to beat your best time. In a voyage your first finish pays three pearls and a faster run pays one. Title practice leaves the saved voyage untouched.
 - On a roof, move toward a neighboring building. Press Q to line up a jump when a roof is in reach, then Space to cross. Two different roofs unlock runner’s shoes. The original six homes in Mannar, four in Goa and three in Sindh still pay 12 silver each on the first visit. Generated houses in Goa and the nine additional ports count toward the shoes and jump chains. Bespoke monuments and towers are outside the route.
+- Let go at a sprint, or turn back sharply, and the captain skids to a stop. Wet ground and a longer run make a longer slide. Nobody skids near a drop.
 - Run into a large field boulder to see the impact response. Face the boulder and press Space when the vault prompt appears. Small stones are scenery.
 - Press G to preview clothes, headwear, footwear and equipment. Turn the model with the arrows. Only **Wear** or **Buy** changes your kit. Each tab equips one piece. The angarkha speeds up climbs. The pilot’s coat shortens the wait between gusts. The waistcoat raises selling prices. Footwear changes running, jumping or roll recovery.
 - Ask a host about a longer line to get the coir rope. Equipping it extends grapple reach by four paces. For the oyster beds, switch to the diver’s kit before the dive to raise air time from 24 to 34 seconds. Try the lantern outside with Moon indigo in Settings.
 
 The portable lamp, rewards and clothing bonuses are game inventions. Conversations use animated gestures and expressions with written dialogue.
+
+### Falls and dives
+
+You can jump off any roof or cliff. A prompt at the edge gives the height and says whether there is water below and whether it is deep enough to dive.
+
+- A drop of up to 5 metres does no harm. Beyond that each metre costs about 17 health, so a fall of 11 metres kills. Press X just before landing to roll. A roll is safe to about 6 metres and costs 11 health a metre after that.
+- Losing 8 health or more in a fall leaves a limp for up to 45 seconds. You cannot sprint and your jumps are lower.
+- Over deep water, move and jump to dive head first, or jump from a stand to go in feet first. A clean dive is safe to about 13 metres and a feet-first jump to about 16. Landing flat hurts from under 3 metres.
+- In the air, press X to tuck and turn over, and X again to open out. Open out late and you land flat.
+- Shallow water does not stop a dive. Striking the bottom hurts more head first than feet first.
+- A high, clean dive counts as a kind of help towards your name in that port. The game keeps your best dive in each port.
+
+A long fall is shown from the side. A fatal one ends on the game over page, and you resume at the last landing.
 
 ## Explore the wilds
 
@@ -328,7 +376,7 @@ At sea a squall is a place. Watch for the dark cloud and its rain, the mark on t
 
 A gust on the beam heels the ship, and a heel gauge appears with the first weight of wind. There are three answers. Hold Space, the Gust button or the A button on a gamepad to let the sheet fly: the sail shakes, the wind spills and she slows to half speed. Bear away so the wind comes from astern. Or reef before the cloud arrives, since a reefed ship is not laid over. Pressing on makes the heel half as bad again, and a topman tending the sheet takes about a fifth off it. If the gauge fills she capsizes and is lost with her cargo. You go into the water with a spar and swim for the nearest land. Strength starts lower if you are hurt or the ship was short of food or water, and the game ends if it runs out before you reach the shore. If you land, the wreck is towed to the landing with 20 hull and little food or water left. With the sun behind you a rainbow stands in the rain.
 
-Squalls are rain cells that drift across the sea. Each has a gust front ahead of the rain, wind that blows out of the cloud the way it is travelling, and light airs behind it. They travel about 30 degrees to the right of the surface wind north of the equator and to the left south of it. This follows modern accounts of tropical squalls for sailors: [Practical Sailor](https://www.practical-sailor.com/blog/squall-tactics-for-sailors), [Yachting World](https://www.yachtingworld.com/cruising/squalls-and-gusts-how-to-predict-and-cope-with-them-131625) and [Sail Magazine](https://www.sailmagazine.com/cruising/squall-strategies). William Dampier's _Discourse of Trade-Winds_ (1699) describes wind coming "fresh out of the Clouds" ([scan](https://archive.org/details/cihm_34673)). Thunder is delayed by the distance to the stroke at 343 metres a second, taking one world unit as 2.5 metres. The cells are far smaller and shorter-lived than real ones, and the ship makes way to windward more easily than a real lateen-rigged trader would.
+Squalls are rain cells that drift across the sea. Each has a gust front ahead of the rain, wind that blows out of the cloud the way it is travelling, and light airs behind it. They cross the sea at about 13 units a second, and at a sixth of that pace while you are ashore. They travel about 30 degrees to the right of the surface wind north of the equator and to the left south of it. This follows modern accounts of tropical squalls for sailors: [Practical Sailor](https://www.practical-sailor.com/blog/squall-tactics-for-sailors), [Yachting World](https://www.yachtingworld.com/cruising/squalls-and-gusts-how-to-predict-and-cope-with-them-131625) and [Sail Magazine](https://www.sailmagazine.com/cruising/squall-strategies). William Dampier's _Discourse of Trade-Winds_ (1699) describes wind coming "fresh out of the Clouds" ([scan](https://archive.org/details/cihm_34673)). Thunder is delayed by the distance to the stroke at 343 metres a second, taking one world unit as 2.5 metres. The cells are far smaller and shorter-lived than real ones, and the ship makes way to windward more easily than a real lateen-rigged trader would.
 
 Each order to the crew is a duty recorded for that post. The A'in-i Akbari (c. 1595), book 2, a'in 26, lists twelve classes in a ship's company. The wording used here is the translation quoted in Radhakumud Mookerji, [_Indian Shipping_](https://archive.org/details/indianshippinghi00mookrich) (1912), pp. 207–208: the mu'allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith's [_A Sea Grammar_](https://archive.org/details/bim_early-english-books-1475-1640_a-sea-grammar-_smith-john-governor-of_1627) (1627), chapter 8, gives the English counterparts. The crew speak in plain English with "larboard" for the left side. Durations, rest times and the size of each effect are invented for play.
 
@@ -466,6 +514,8 @@ With the dev server on port 5178, run `node tests/phone.mjs` to exercise the tou
 - `physics.js` runs the current Cannon rigid-body world, pedestrian routes and throwing challenge. The player has a kinematic body driven by movement inputs. Walkers use upright dynamic bodies. `cargo.js` renders the shared prop models, ground shadows and aiming arc.
 - `node tests/square.mjs` verifies the opening throw in Chrome. `node tests/reel.mjs` uses the development server, Chrome and ffmpeg to render a silent 12-second preview at 30 frames per second with staged starting positions. Add `--trails` to record the four outdoor shots in `screenshots/wilds.mp4`.
 - `view.js` owns the camera, lighting and animation. `people.js` creates the faces, clothing, joints and procedural movement. `mesh.js` batches static geometry. `land.js`, `ground.js`, `districts.js` and `places.js` create the towns. `vessels.js` samples the waves in `tide.js` at four points on each hull. The same wave parameters drive the sea surface in `ocean.js` and `surf.js`. `finish.js` handles contact shadows, highlights and color on Balanced and Fine.
+- `drop.js` works out falls, dives and injuries. `footwork.js` handles skids and balance at an edge. `gait.js` holds the paths of the feet for walking, running and sprinting, and `moves.js` the poses for jumps, dives, rolls, skids and landings. `fallView.js` places the camera for a long fall.
+- `solids.js` keeps the drawn shapes of cliffs, rocks and arches, so that walkers and the camera stop at what is on screen. `proud.js` keeps overlapping surfaces apart so that they do not flicker. `dustArt.js` draws dust and froth.
 - `households.js` holds residents, objects and indoor collision rules. `work.js` handles tasks, deliveries and puzzle generation. `rooms.js` builds interiors on demand and retains four scenes. `reef.js` supplies the dive environment. `journal.js` draws the house book and puzzle controls. `weather.js` draws rain.
 - `score.js` holds the melodies, chords, rhythms and scene choices. `music.js` schedules bars against the Web Audio clock and `instruments.js` plays the notes. `soundscape.js` reads the terrain and game state for `foley.js` and `ambience.js`.
 - With the dev server on port 5178, `node tests/audio.mjs` renders each piece in Chrome and checks its levels. `node tests/mix.mjs` checks playback, transitions, mute and suspension in the game. Add `--record` to the mix check to save a short game recording in `/private/tmp/monsoon-mix.webm`.

@@ -2,6 +2,8 @@ import { performances } from './acting.js'
 import { distantWalker } from './distant'
 import { glove, speech, complexion } from './portrait'
 import { performer, reach as solveArm } from './gesture'
+import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
+import { acrobat } from './moves.js'
 import { dress } from './costume'
 import * as T from 'three'
 import { group, surface, mesh, box, cyl, rod, oval, ring, path, cloth, wood, cream, bake } from './mesh'
@@ -719,6 +721,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     hips,
     pole,
   }
+  const stunt = player ? acrobat(rig) : null
   const perform = performer(rig),
     play = performances(rig),
     wear = dress(rig, id, seed, sculpt)
@@ -747,6 +750,10 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     prev = t
     const damp = (a, b, k) => T.MathUtils.damp(a, b, k, dt)
     // Smooth secondary movement independently of the distance-driven foot cycle.
+    const limp =
+      player && motion?.game?.s.life?.limp > 0 && !sea ? Math.min(1, motion.game.s.life.limp / 2) : 0
+    // A long robe shortens the step.
+    const gown = player ? 1 : look?.hem > 0.38 ? 0.62 : 0.8
     const rate =
       Math.atan2(sin(actor.rotation.y - lastYaw), cos(actor.rotation.y - lastYaw)) / Math.max(0.01, dt)
     lastYaw = actor.rotation.y
@@ -766,35 +773,44 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       step = phase,
       sprint = motion?.game?.sprint ?? (motion?.flee > 0 ? 1 : 0),
       fast = sprint * energy,
-      plant = 0.43 - 0.155 * sprint,
+      walk = walkShare(energy),
+      amp = smooth(0, player ? 0.3 : 0.24, energy),
+      plant = plantOf(walk, fast),
       drive = cos(step - PI * plant),
+      jog = amp * (1 - walk),
       flight = motion?.game?.bound || 0,
       apex = flight ? clamp((9.28 - motion.game.vertical) / 18.56, 0, 1) : 0,
       split = flight ? air * (1 - clamp((apex - 0.72) / 0.28, 0, 1) * 0.68) : 0,
       breath = sin(idle)
-    const curl = roll > 0 ? (1 - roll / 0.36) * TAU : 0
     const cut = swing > 0 && !motion?.game?.attack ? 1 - swing / 0.41 : 0,
       sw = sin(cut * PI),
       slash = sin((cut - 0.38) * PI * 1.48) * sw
-    const bob =
-      energy *
-        (1 - air) *
-        (-0.078 + 0.029 * sprint - (0.035 + 0.036 * sprint) * cos(2 * (step - PI * plant))) +
-      0.006 * breath
+    const bob = amp * (1 - air) * rise(step, walk, fast) + 0.006 * breath
     hips.position.set(
-      (0.042 - 0.017 * sprint) * drive * energy,
-      0.901 + bob - impact * 0.115 - 0.204 * lifting - 0.05 * shock - 0.037 * brake - 0.18 * sin(curl / 2),
+      (0.028 + 0.012 * walk - 0.012 * fast) * drive * amp,
+      0.901 + bob - impact * 0.115 - 0.204 * lifting - 0.05 * shock - 0.037 * brake,
       0,
     )
-    hips.rotation.set(curl, -(0.15 + 0.075 * sprint) * drive * energy, 0.063 * drive * energy)
+    hips.rotation.set(
+      0.05 * jog,
+      -(0.11 + 0.07 * jog + 0.08 * fast) * drive * amp,
+      (0.05 + 0.03 * walk) * drive * amp,
+    )
     spine.rotation.set(
-      0.046 + energy * 0.101 + fast * 0.24 + split * 0.16 + 0.45 * sin(curl / 2) + 0.11 * sw + 0.11 * impact,
-      (0.255 + 0.17 * sprint) * drive * energy - 1.32 * slash + 0.038 * sin(idle * 0.5),
-      -0.062 * drive * energy + (sea ? 0.055 * sin(t * 2.1) : 0),
+      0.046 + 0.02 * amp + 0.11 * jog + 0.17 * fast + split * 0.16 + 0.11 * sw + 0.11 * impact,
+      (0.17 + 0.14 * jog + 0.15 * fast) * drive * amp - 1.32 * slash + 0.038 * sin(idle * 0.5),
+      -0.055 * drive * amp + (sea ? 0.055 * sin(t * 2.1) : 0),
     )
     head.rotation.set(
-      -0.047 - energy * 0.084 - fast * 0.216 - split * 0.16 + air * 0.089 + 0.028 * sin(idle * 0.83),
-      0.14 * sin(idle * 0.6) + -(0.105 + 0.07 * sprint) * energy * drive + 0.9 * slash,
+      -0.047 -
+        0.02 * amp -
+        0.12 * jog -
+        0.17 * fast +
+        0.03 * jog * sin(2 * step) -
+        split * 0.16 +
+        air * 0.089 +
+        0.028 * sin(idle * 0.83),
+      0.14 * sin(idle * 0.6) + -(0.06 + 0.05 * jog + 0.07 * fast) * amp * drive + 0.9 * slash,
       0.026 * sin(idle + 0.21),
     )
     spine.rotation.z -= bank + 0.17 * shock
@@ -815,35 +831,26 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     ribbon.rotation.x += 0.27 * brake + 0.51 * shock
     tip.rotation.x += 0.18 * energy * sin(step * 2 - 0.34) + 0.3 * bank
     for (let { s, thigh, shin, foot } of legs) {
-      let f = step + (s === 1 ? PI : 0),
-        lift = Math.max(0, sin(f)),
-        fold = sin(curl / 2)
-      thigh.rotation.x =
-        -0.115 + energy * (cos(f) * 0.84 - 0.24) - air * (s > 0 ? 1.04 : 0.04) - impact * 0.39 - fold * 1.33
-      thigh.rotation.z = s * (0.081 + 0.076 * air)
-      shin.rotation.x =
-        0.226 + energy * (lift * 1.22 - 0.13) + air * (s > 0 ? 0.58 : 1.12) + impact * 0.83 + fold * 1.52
-      foot.rotation.x = -thigh.rotation.x - shin.rotation.x + energy * lift * 0.79 + air * 0.36
-      // Two-bone leg solve. Keep the planted ankle down and roll through the toe on release.
-      // A planted foot travels back at a steady rate. The recovery swings the heel
-      // high behind the hip, then swings the ankle forward before contact.
-      const cycle = (((f / TAU) % 1) + 1) % 1
-      const recover = clamp((cycle - plant) / (1 - plant), 0, 1)
-      const push = cycle < plant ? 1 - (2 * cycle) / plant : -cos(PI * recover)
-      const heel = sin(PI * recover)
-      const stride = player ? 0.443 + 0.068 * sprint : look?.hem > 0.38 ? 0.243 : 0.313
-      const reachZ = energy * stride * (push - (0.29 + 0.24 * sprint) * sin(2 * PI * recover))
-      const height =
-        hips.position.y - 0.105 - energy * heel * (0.136 + sprint * 0.21 + 0.058 * cos(PI * recover))
+      const f = step + (s === 1 ? PI : 0)
+      thigh.rotation.x = -0.115 - air * (s > 0 ? 1.04 : 0.04) - impact * 0.39
+      thigh.rotation.z = s * (0.081 + 0.076 * air - 0.045 * jog)
+      shin.rotation.x = 0.226 + air * (s > 0 ? 0.58 : 1.12) + impact * 0.83
+      foot.rotation.x = -thigh.rotation.x - shin.rotation.x + air * 0.36
+      // Two-bone leg solve towards the path of the ankle.
+      const q = ankle(f, walk, fast)
+      // A bad ankle takes short steps and is not lifted.
+      const lame = limp && s < 0 ? limp : 0
+      const reachZ = amp * gown * q.z * (1 - 0.34 * lame)
+      const height = hips.position.y - 0.105 - amp * q.y * (0.5 + 0.5 * gown) * (1 - 0.55 * lame)
       const bend = Math.acos(
         clamp((height ** 2 + reachZ ** 2 - 0.403 ** 2 - 0.395 ** 2) / (2 * 0.403 * 0.395), -0.995, 0.998),
       )
       const hip = -Math.atan2(reachZ, height) - Math.atan2(0.395 * sin(bend), 0.403 + 0.395 * cos(bend))
-      const grounded = (1 - air) * (1 - fold)
-      thigh.rotation.x += (hip - thigh.rotation.x) * grounded
+      const grounded = 1 - air
+      const tilt = hips.rotation.x
+      thigh.rotation.x += (hip - tilt - thigh.rotation.x) * grounded
       shin.rotation.x += (bend - shin.rotation.x) * grounded
-      foot.rotation.x +=
-        (-hip - bend + energy * ((0.57 + 0.54 * sprint) * heel - 0.16 * push) - foot.rotation.x) * grounded
+      foot.rotation.x += (-hip - bend + amp * q.pitch - foot.rotation.x) * grounded
       thigh.rotation.z += s * (0.12 * shock + 0.081 * brake)
       if (split) {
         const lead = s === flight
@@ -856,19 +863,27 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       if (!player && shock) thigh.rotation.x += s * shock * 0.37
     }
     for (let { s, upper, lower, hand } of arms) {
-      let arm = -energy * s * drive
+      // The arm goes with the opposite leg: loose in a walk, bent and driving in a run.
+      const arm = -s * drive
+      const back = Math.max(0, arm)
       upper.rotation.set(
-        0.13 +
-          0.068 * energy -
-          (0.53 + 0.59 * sprint) * arm -
+        0.13 -
+          0.03 * amp +
+          0.12 * jog +
+          amp * arm * (0.38 * walk + (1 - walk) * (0.66 + 0.42 * fast)) -
           air * 0.65 -
           (s < 0 ? reach * 2.04 : sw * 1.51),
-        s > 0 ? -slash * 1.1 : 0,
-        s * (0.17 + 0.075 * energy + 0.61 * air + 0.2 * sw + 0.024 * breath),
+        (s > 0 ? -slash * 1.1 : 0) - s * jog * 0.16,
+        s * (0.17 + 0.05 * jog + 0.61 * air + 0.2 * sw + 0.024 * breath),
       )
       lower.rotation.y = 0
       lower.rotation.x =
-        -0.37 - 0.013 * breath - energy * (0.28 + 0.73 * sprint + 0.19 * s * drive) + 0.19 * sw + 0.18 * reach
+        -0.37 -
+        0.013 * breath -
+        amp * walk * (0.1 + 0.14 * Math.max(0, -arm)) -
+        jog * (1.02 + 0.18 * fast - (0.3 + 0.32 * fast) * back) +
+        0.19 * sw +
+        0.18 * reach
       if (split) {
         const lead = s !== flight
         upper.rotation.x += ((lead ? -1.42 : 1.11) - upper.rotation.x) * split
@@ -890,8 +905,16 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     pole.position.set(-0.032, -0.08, 0.029)
     pole.rotation.order = 'YXZ'
     pole.rotation.set(0.21 + 0.97 * energy + sw * 2.56 + air * 0.66, slash * 1.94, -0.19)
+    if (limp) {
+      const down = Math.max(0, cos(step - PI * plant)) * amp * limp
+      hips.position.y -= 0.055 * down
+      spine.rotation.z += 0.2 * down
+      spine.rotation.x += 0.1 * limp * amp
+      head.rotation.z -= 0.12 * down
+    }
     perform(t, dt, step, motion, run, jump, roll, sea)
     play(motion?.act, t, dt, run)
+    if (player && motion?.game) stunt(motion.game, dt, sea)
     rig.settle?.()
   }
   // Blend in joint space so a fast entry or a retreating wave never snaps the arms.
@@ -949,6 +972,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     }
     ribbon.rotation.x = 0.09
     for (let i = 0; i < joints.length; i++) joints[i].quaternion.slerp(dry[i], 1 - blendWater)
+    stunt?.(game, dt, false, true)
     if (blendWater > 0.31 || game.swimming) pole.visible = false
   }
   function swim(t, speed) {

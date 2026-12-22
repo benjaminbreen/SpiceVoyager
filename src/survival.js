@@ -1,6 +1,8 @@
+import { slowSky } from './squalls.js'
 import { allPorts, regionOf, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
-import { floor, walkable, bearing, dist, clamp, wrap } from './world.js'
+import { floor, walkable, bearing, dist, clamp, wrap, squall } from './world.js'
+import { waveHeight } from './tide.js'
 import { immersion, resetWater, swimSpeed } from './swimming.js'
 
 export function vitality(s) {
@@ -29,17 +31,6 @@ export function harm(g, n, cause) {
   g.hit = 1
   g.emit('thud', 3)
   if (!l.health) die(g, cause)
-}
-export function fall(g, velocity, roll) {
-  const s = g.s
-  if (s.trial || g.kites || g.wading > 0.35 || velocity < 15.5) return
-  const height = velocity ** 2 / 44
-  const loss = (height - 5) * 17 * (roll ? 0.35 : 1)
-  if (loss > 0) {
-    harm(g, loss, 'Fell from a height of ' + Math.round(height) + ' metres')
-    if (!s.life.over)
-      g.notice((roll ? 'Rolled on impact' : 'Hard landing') + ' · −' + Math.ceil(loss) + ' health')
-  }
 }
 export function recover(s) {
   const l = s.life,
@@ -76,7 +67,7 @@ export function recover(s) {
     day: h.day + 1,
   })
   Object.assign(h.trade, { crossing: null, lock: null, approach: null, stop: null })
-  Object.assign(l, { over: null, health: 100, breath: 100, wreck: null, safe: s.time + 5 })
+  Object.assign(l, { over: null, health: 100, breath: 100, wreck: null, limp: 0, safe: s.time + 5 })
   delete s.holding
   for (const group of [s.waters?.loose, s.waters?.inland])
     for (const o of group ?? []) if (o.held) o.held = false
@@ -148,6 +139,8 @@ export function plunge(g) {
   }
   s.goal = 'survive'
   resetWater(g)
+  // Under the surface at once, even in the trough of a wave.
+  s.y = Math.min(s.y, waveHeight(s.x, s.z, s.time, squall(s)) - 0.72)
   immersion(g, 1 / 60, -4)
   g.emit('save')
 }
@@ -221,6 +214,7 @@ export function swimWreck(g, dt, input) {
     l = s.life,
     w = l.wreck
   s.time += dt
+  slowSky(s, dt)
   const mag = Math.min(1, Math.hypot(input.x, input.z))
   if (mag) s.heading += wrap(s.yaw + Math.atan2(input.x, input.z) - s.heading) * (1 - Math.exp(-dt * 14))
   g.speed = swimSpeed(g, mag, input) * clamp(0.55 + l.breath / 40, 0.55, 1) * (w.spar ? 0.9 : 1)

@@ -1,8 +1,11 @@
+import { stands } from './solids.js'
+import { lampGlow } from './lamplight.js'
 import { goanRoof } from './roofline.js'
 import { breeze } from './ground.js'
 import { receiveSun } from './goaLight.js'
 import * as T from 'three'
 import { swatch, handheld } from './mesh.js'
+import { proud } from './proud.js'
 import { height, ports } from './coasts.js'
 import { lots, precincts, cloisters, customs, strand } from './velha.js'
 const { sin, cos, abs, min, max, sqrt, PI, hypot } = Math
@@ -62,6 +65,11 @@ class Mason {
     }
   }
   box(c, x, b, z, w, h, d, k = 0) {
+    const [px, py, pz] = proud(w, h, d, x + b * 3 + z * 7)
+    w += 2 * px
+    d += 2 * pz
+    b -= py
+    h += 2 * py
     const i = x - w * 0.5,
       j = x + w * 0.5,
       l = z - d * 0.5,
@@ -175,6 +183,7 @@ function finish() {
     for (const key of ['plaster', 'tile', 'masonry', 'teak', 'ajrak'])
       s.uniforms[key] = { value: swatch(key) }
     s.uniforms.air = breeze
+    s.uniforms.lampGlow = lampGlow
     s.vertexShader =
       'uniform float air; attribute vec4 mason; varying vec4 limeUV;\n' +
       s.vertexShader.replace(
@@ -182,7 +191,7 @@ function finish() {
         '#include <begin_vertex>\nlimeUV=mason; if(mason.z>7.5) transformed.y+=.083*sin(air*1.7+position.x*1.4+position.z*.7)*max(0.,-mason.w);',
       )
     s.fragmentShader =
-      'uniform sampler2D plaster,tile,masonry,teak,ajrak;varying vec4 limeUV;\n' +
+      'uniform float lampGlow;uniform sampler2D plaster,tile,masonry,teak,ajrak;varying vec4 limeUV;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -239,6 +248,20 @@ function finish() {
     }
   `,
       )
+    // Candle and oil light behind the shutters and under the arcades.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `
+    #include <emissivemap_fragment>
+    if(lampGlow>.01&&kind>2.5&&kind<6.5&&(kind<3.5||kind>5.5)){
+      vec3 cell=floor(vec3(streetPoint.x*.23,streetPoint.y*.33,streetPoint.z*.23));
+      float home=fract(sin(dot(cell,vec3(12.99,78.23,37.72)))*4375.85);
+      float on=smoothstep(home*1.4,home*1.4+.12,lampGlow);
+      float gap=1.-smoothstep(.03,.2,dot(diffuseColor.rgb,vec3(.33)));
+      totalEmissiveRadiance+=vec3(1.,.5,.15)*on*(kind<3.5?.12+.9*gap:.55*gap);
+    }
+  `,
+    )
     receiveSun(s)
   }
   return mat
@@ -638,7 +661,7 @@ function waterfront(m) {
   }
 }
 export function oldGoa(scene) {
-  const root = new T.Group(),
+  const root = stands(new T.Group()),
     port = ports[1]
   root.position.set(port.x, 0, port.z)
   root.name = 'Velha'

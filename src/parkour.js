@@ -4,6 +4,7 @@ import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
 import { ports, homes, dist, bearing, clamp, walkable, floor } from './world.js'
 import { stoneAt } from './field.js'
+import { solidsAt, GIRTH } from './solids.js'
 const { sin, cos, abs, hypot, max, min, PI } = Math
 const layouts = []
 const mix = (a, b, f) => a + (b - a) * f
@@ -64,16 +65,79 @@ export function ground(s, x = s.x, z = s.z) {
     const r = surfaceAt(s.port, x, z, s.country)
     if (r && s.y >= r.y - 0.68) return r.y
   }
-  if (s.port >= 3) return y + (s.country ? relief(portPlan(s.port, true), x, z) : 0)
+  // Whatever is drawn there and firm enough to stand on. Paving laid on the ground is not a step.
+  let firm = solidsAt(s)?.top(x, z, s.y) ?? -Infinity
+  if (firm < y + 0.06) firm = -Infinity
+  if (s.port >= 3) {
+    if (s.country) return max(firm, y + relief(portPlan(s.port, true), x, z))
+    return max(firm, portPlan(s.port).strand(x, z) ?? y)
+  }
   const b = stoneAt(s.port, x, z, 0)
-  return b ? max(y, rockTop(b, x, z)) : y
+  return max(firm, b ? max(y, rockTop(b, x, z)) : y)
+}
+// The hillside itself. A slope steeper than a body can lean into is a wall.
+function steep(s, x, z) {
+  const dx = x - s.x,
+    dz = z - s.z,
+    l = hypot(dx, dz)
+  if (l < 1e-6) return false
+  const y = floor(s.port, x + (dx / l) * 0.3, z + (dz / l) * 0.3)
+  return y > s.y + 0.72 && y > floor(s.port, x, z) + 0.34
+}
+// Move a walker who has just stepped from (x0, z0) clear of rocks and walls.
+// Returns the face that was met, so that the stride can follow along it.
+export function clearOf(s, x0, z0) {
+  const solids = solidsAt(s)
+  if (!solids || underfoot(s)) return null
+  // The shelving sand under the water is no rock to be rescued from.
+  if (s.port >= 3 && !s.country) {
+    const plan = portPlan(s.port)
+    if (plan.distance(s.x, s.z) < 1.1 && !plan.free(s.x, s.z)) return null
+  }
+  // Caught inside a rock, by an old save or by scenery that came late: go to
+  // the nearest clear ground.
+  const caught = solids.touch(x0, s.y, z0)
+  if (caught && caught.deep > GIRTH + 0.1)
+    for (let r = 0.4; r < 9; r += 0.4)
+      for (let k = 0; k < 16; k++) {
+        const a = (k * PI) / 8,
+          x = x0 + cos(a) * r,
+          z = z0 + sin(a) * r,
+          y = ground({ ...s, y: s.y + 0.8 }, x, z)
+        if (abs(y - s.y) > 1.4 || solids.touch(x, y, z) || solids.under(x, y, z)) continue
+        if (!canStep({ ...s, x: x0, z: z0, y: max(y, s.y) }, x, z)) continue
+        Object.assign(s, { x, z, y })
+        return null
+      }
+  const got = solids.slide(x0, z0, s.x, s.z, s.y)
+  if (!got.hit) return null
+  const from = { ...s, x: x0, z: z0 }
+  if (canStep(from, got.x, got.z)) {
+    s.x = got.x
+    s.z = got.z
+  } else {
+    s.x = x0
+    s.z = z0
+  }
+  return got.hit
+}
+// A house stands on a little more ground than its roof covers. Someone coming off the
+// roof is above that strip, not walled out of it.
+function pastEaves(s, x, z) {
+  if (s.y <= 3.05) return false
+  for (const r of nearby(s.port, x, z, s.country)) {
+    const [u, v] = local(r, x, z)
+    if (abs(u) > r.w + 1.2 || abs(v) > r.d + 1.2) continue
+    if (s.y >= tile(r, clamp(u, -r.w, r.w), clamp(v, -r.d, r.d)).y - 0.68) return true
+  }
+  return false
 }
 export function canStep(s, x, z) {
   if (s.port >= 0 && postAt(s.port, s.country, x, z)) return false
   const r = s.y > 3.05 && surfaceAt(s.port, x, z, s.country)
   if (r && s.y >= r.y - 0.68) return true
-  if (s.port >= 3) return portPlan(s.port, s.country).free(x, z)
-  if (!walkable(s.port, x, z, s.y)) return false
+  if (s.port >= 3) return portPlan(s.port, s.country).free(x, z) || (!r && pastEaves(s, x, z))
+  if (!walkable(s.port, x, z, s.y) || steep(s, x, z)) return false
   const b = stoneAt(s.port, x, z)
   return !b || s.y > b.y + 0.37 * b.w - 0.17
 }
@@ -404,9 +468,12 @@ export function roofStart(i, skip = 0) {
   const buildings = [...roofs(i), ...districtRoofs(i).all].sort(
     (a, b) => dist(a, ports[i]?.dock ?? { x: 0, z: 0 }) - dist(b, ports[i]?.dock ?? { x: 0, z: 0 }),
   )
-  for (const along of [0, 2, -2])
+  // Awnings and steps fill the street front, so the ladder goes up another wall if it can.
+  const front = (r, side) => i >= 3 && side === 2 * r.side
+  for (const [along, street] of [0, 2, -2, 0, 2, -2].map((v, n) => [v, n > 2]))
     for (const r of buildings)
       for (const side of [2, -2, 1, -1]) {
+        if (front(r, side) !== street && i >= 3) continue
         const wall = lip(r, side, along)
         const x = wall.edge.x + wall.nx * 1.23,
           z = wall.edge.z + wall.nz * 1.23

@@ -1,5 +1,10 @@
-import { gaze } from './gaze.js'
-import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage } from './townActs.js'
+import { ahead } from './shipping.js'
+import { plantSun } from './sunShadow.js'
+import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
+import { lamplight, shoreLamps } from './lamplight.js'
+import { underway, passageCamera } from './passageView.js'
+import { gaze, clearView } from './gaze.js'
+import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage, atStall, strolling, idleRoots } from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
 import { localId } from './gazetteer.js'
@@ -14,6 +19,7 @@ import { shoreBoats } from './boatArt.js'
 import { regionOf } from './coasts.js'
 import { coastArt } from './coastalArt.js'
 import { footSpray } from './splash.js'
+import { fallView } from './fallView.js'
 import { beachTime } from './landscape.js'
 import { fightArt } from './fightArt.js'
 import { impactArt } from './impactArt.js'
@@ -33,9 +39,10 @@ import { coastMarks } from './coastMarks.js'
 import { ranges } from './ranges'
 import { lanes, inland, cave, landHeight } from './coasts'
 import { breeze, walker } from './ground'
-import { syncCargo, contact } from './cargo'
+import { syncCargo, contact, lay } from './cargo'
 import { makeRain } from './weather'
 import { squallArt } from './squallArt.js'
+import { surveyor, solidsAt } from './solids.js'
 import { impact, sway } from './impact.js'
 import { squall } from './world'
 import { drawCave } from './caveView'
@@ -248,6 +255,7 @@ function lantern(scene, c) {
   ring(g, gold, 0, 0, 0, 0.31, 0.032)
   return g
 }
+const lowSun = new V()
 export class View {
   constructor(canvas) {
     let r = (this.r = new T.WebGLRenderer({
@@ -267,7 +275,7 @@ export class View {
     this.resize(handheld ? 0.62 : 1)
     const sun = (this.sun = new T.DirectionalLight(0xffe0aa, 2.24))
     sun.castShadow = true
-    sun.shadow.mapSize.set(1536, 1536)
+    sun.shadow.mapSize.setScalar(handheld ? 1536 : 2048)
     Object.assign(sun.shadow.camera, { near: 1, far: 100, left: -28, right: 28, top: 28, bottom: -28 })
     sun.shadow.radius = 2.45
     sun.shadow.bias = -0.00031
@@ -281,6 +289,7 @@ export class View {
     this.sprayContacts = footSpray(scene)
     this.rain = makeRain(scene)
     this.squallArt = squallArt()
+    this.survey = surveyor()
     Object.assign(this, makeLand(scene), wildlife(scene))
     this.landmarks = places(scene)
     this.marks = coastMarks(scene)
@@ -354,21 +363,6 @@ export class View {
     this.dust = Array.from({ length: 23 }, () =>
       mesh(scene, new T.OctahedronGeometry(0.068), new T.MeshBasicMaterial({ color: 0xffdd60 })),
     )
-    this.sand = new T.BufferGeometry()
-    this.grains = new Float32Array(36 * 3).fill(-1000)
-    this.sand.setAttribute('position', new T.BufferAttribute(this.grains, 3))
-    this.puffs = new T.Points(
-      this.sand,
-      new T.PointsMaterial({
-        color: '#f3cb92',
-        size: 0.069,
-        opacity: 0.69,
-        transparent: true,
-        depthWrite: false,
-      }),
-    )
-    this.puffs.frustumCulled = false
-    scene.add(this.puffs)
     this.phase = 0
     this.t = 0
     this.pitch = 0.34
@@ -433,7 +427,7 @@ export class View {
       this.caveScene = null
     }
     if (s.room || game.dive) return drawInside(this, game, t, dt)
-    const storm = menu ? 0 : squall(s)
+    const storm = underway(s) ? (game.gale ?? 0) : menu ? 0 : squall(s)
     const radius = sea ? 29 : menu ? 9 : 17
     if (this.sun.shadow.camera.right !== radius) {
       Object.assign(this.sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
@@ -441,18 +435,19 @@ export class View {
     }
     breeze.value = t
     walker.value.set(s.x, s.z)
-    const watching = sea && !!s.ship.trade.crossing && s.ship.trade.crossing.phase !== 'decision'
+    const watching = !!underway(s)
+    const sun0 = lightAt(settings.style === 'Moon indigo' ? 23 : menu ? 10 : watching ? passageHour(game) : hourOf(s))
     const cycle = watching
-      ? Math.cos(5.65 * game.watch + 0.4)
-      : sea && settings.style !== 'Moon indigo'
-        ? Math.cos(s.ship.day * TAU)
+      ? sun0.cycle
+      : (sea || s.openVoyage) && !menu && settings.style !== 'Moon indigo'
+        ? sun0.cycle
         : 1
     const dusk = T.MathUtils.smoothstep(-cycle, -0.12, 0.45)
     const darkness = T.MathUtils.smoothstep(-cycle, 0.41, 0.79)
-    const waterClock = watching ? s.time + game.watch * 6 : menu || game.yard ? t : s.time
+    const waterClock = watching ? s.time + (game.seaTime ?? 0) * 1.3 : menu || game.yard ? t : s.time
     this.sky.contacts(game, s)
-    this.sky(waterClock, cam, settings, storm, dusk, darkness)
-    this.sprayContacts(game, s, settings.quality === 'Light')
+    this.sky(waterClock, cam, settings, storm, dusk, darkness, sun0.x)
+    this.sprayContacts(game, s, settings.quality === 'Light', cam)
     beachTime(game, s, waterClock)
 
     const light = settings.quality === 'Light'
@@ -461,7 +456,7 @@ export class View {
     if (menu || game.fight || game.kites || s.trial || game.dialog || game.yard || s.ship.trade.crossing)
       this.reach = 0
     const wide = (this.overview = T.MathUtils.damp(this.overview, this.reach, 6.8, dt))
-    cam.near = 0.066 + wide * 0.76
+    cam.near = 0.12 + wide * 0.7
     cam.far = goa || wide > 0.004 ? 1400 : 510
     if (goa) this.velha ??= oldGoa(this.scene)
     this.velha?.(s, wide, light)
@@ -485,8 +480,10 @@ export class View {
     this.rivals?.(game, t)
     this.landmarks(s, t)
     this.marks(s, wide)
-    this.sun.target.position.copy(pos)
-    this.sun.position.copy(pos).add(goa ? morning : tradeSun)
+    // The sun crosses from east to west. Goa lies under the southern sky.
+    const base = goa ? morning : tradeSun
+    lowSun.set(sun0.x * 27, base.y * (0.42 + 0.58 * Math.max(0, sun0.night > 0.5 ? -sun0.cycle : sun0.cycle)), base.z)
+    plantSun(this.sun, pos, lowSun)
     const night = settings.style === 'Moon indigo',
       silk = settings.style === 'Painted silk'
     this.fill.color.set(night ? 0x798ade : 0xd6ebff)
@@ -497,10 +494,12 @@ export class View {
     this.sun.intensity = night ? 1.52 : silk ? 2.92 : 2.24
     this.scene.fog.color.set(night ? 0x3e5d92 : silk ? 0xffc795 : 0xb2def0)
     this.scene.fog.density = night ? 0.017 : 0.0102
+    this.lamps ??= lamplight(this.scene, shoreLamps())
+    this.lamps.update(t, s, night ? lightAt(23) : sun0, this.r.domElement.height)
     if (dusk > 0) {
       this.scene.fog.color.lerp(new T.Color('#ea9364'), dusk).lerp(new T.Color('#3b527a'), darkness)
       this.sun.color.lerp(new T.Color('#ff9865'), dusk).lerp(new T.Color('#a3c2ff'), darkness)
-      this.sun.intensity *= 1 - 0.46 * darkness
+      this.sun.intensity *= (1 - 0.46 * darkness) * sun0.direct
       this.fill.color.lerp(new T.Color('#a97998'), dusk).lerp(new T.Color('#757fce'), darkness)
       this.fill.groundColor.lerp(new T.Color('#563b52'), dusk)
     }
@@ -531,14 +530,14 @@ export class View {
     const street = !sea && dist(s, p) < 41 ? game.street : null
     const [u, vv] = !sea ? inland(s.port, s.x, s.z) : [0, 0]
     const inside = s.port > 0 && Math.abs(u - cave[s.port][0]) < 11 && Math.abs(vv - cave[s.port][1]) < 3
-    this.sky.squalls(s, menu)
+    this.sky.squalls(s, menu || watching, game.view ? 1 : wide)
     // Lightning under a nearby cloud lights the whole scene for an instant.
     this.fill.intensity +=
       2.6 *
       this.squallArt(this.scene, s, waterClock, cam, {
         dusk,
         darkness,
-        off: menu,
+        off: menu || watching,
         sun: this.sky.sun,
         day: this.sky.day,
         wide: game.view ? 1 : wide,
@@ -548,40 +547,9 @@ export class View {
       this.torch.intensity = 5.1
       this.torch.position.set(s.x, s.y + 1.85, s.z)
     }
-    syncCargo(this, this.scene, street, s, game.haggle && stage(s.port).mid)
+    if (!menu) this.survey(this.scene, s)
+    syncCargo(this, this.scene, street, s, atStall(game) && stage(s.port).mid)
     this.phase = s.renderStride ?? game.stride
-    this.puffs.visible = !sea && !game.wading && !s.trial && !menu
-    if (this.puffs.visible) {
-      const foot = Math.floor(this.phase / Math.PI)
-      if (
-        !game.jumpCount &&
-        !game.motion &&
-        !game.fight?.dodge &&
-        game.speed > 2.4 &&
-        (this.foot !== foot || game.roll > 0)
-      ) {
-        this.kick = { x: s.x, y: s.y + 0.06, z: s.z, t, a: s.heading }
-      }
-      this.foot = foot
-      if (this.kick) {
-        const k = this.kick,
-          life = t - k.t
-        for (let j = 0; j < 36; j++) {
-          const age = life + (j % 9) * 0.019,
-            rad = 0.11 + age * (1.17 + Math.sin(j))
-          this.grains.set(
-            [
-              k.x + Math.cos(j * 7) * rad - Math.sin(k.a) * age,
-              k.y + age * (0.87 + 0.62 * Math.sin(j * 4)) - age * age * 4.2,
-              k.z + Math.sin(j * 7) * rad + Math.cos(k.a) * age,
-            ],
-            3 * j,
-          )
-        }
-        this.puffs.material.opacity = Math.max(0, 0.55 - life * 1.8)
-        this.sand.attributes.position.needsUpdate = true
-      }
-    }
     if (!menu) shoulderLoad(this, game, s)
     this.people.forEach(({ actor, animate }, i) => {
       actor.visible = s.id === i
@@ -651,7 +619,7 @@ export class View {
         npc.actor.position.set(v.x, y + 0.034, v.z)
         npc.actor.rotation.y = a.yaw
         const dialog = npc === (game.dialog?.market ? this.sellers[s.port] : this.monk) ? game.dialog : null
-        const dealing = i === 3 && game.haggle && stage(s.port).buyer
+        const dealing = i === 3 && atStall(game) && stage(s.port).buyer
         if (dealing) {
           npc.actor.position.set(dealing.x, floor(s.port, dealing.x, dealing.z) + 0.034, dealing.z)
           npc.actor.rotation.y = dealing.yaw
@@ -682,7 +650,7 @@ export class View {
           )
         const blob = this.shades[i]
         blob.visible = true
-        blob.position.set(v.x, y + 0.05, v.z)
+        lay(blob, v.x, y + 0.05, v.z, (a, b) => floor(s.port, a, b))
       })
     }
     this.hamlets(s, t, light, this.locals, this.sellers, this.shades)
@@ -734,7 +702,14 @@ export class View {
     let sh = this.sailorShadow
     sh.visible = !sea && !game.swimming
     sh.material.opacity = 0.68 / (1 + Math.max(0, s.y - sh.position.y) * 1.2)
-    if (!sea) sh.position.set(s.x, (s.trial ? (stepAt(s.x, s.z, s.y)?.y ?? 0.92) : ground(s)) + 0.052, s.z)
+    if (!sea)
+      lay(
+        sh,
+        s.x,
+        (s.trial ? (stepAt(s.x, s.z, s.y)?.y ?? 0.92) : ground(s)) + 0.052,
+        s.z,
+        s.trial ? null : (a, b) => ground(s, a, b),
+      )
     // A capsized ship lies on her side where she went over and settles.
     const lost = s.life?.wreck?.capsized ? s.life.wreck : null
     let b = this.ship,
@@ -927,8 +902,12 @@ export class View {
     } else {
       this.shoulder = T.MathUtils.damp(
         this.shoulder || 0,
-        street?.held || street?.launch > 0 || s.holding || game.castAt > s.time - 0.32 ? 1 : 0,
-        9,
+        street?.held || street?.launch > 0 || s.holding || game.castAt > s.time - 0.32
+          ? 1
+          : sea && !s.skiff && ahead(s)
+            ? 3.1
+            : 0,
+        sea ? 2.4 : 9,
         dt,
       )
       const over = this.shoulder * Math.min(1, cam.aspect)
@@ -1059,6 +1038,8 @@ export class View {
           }
         }
       }
+      const rock = !sea && !game.kites && solidsAt(s)
+      if (rock) size = Math.max(0.77, rock.reach(aim.x, aim.y, aim.z, v.x, v.y, v.z, size, 0.24))
       const arm = snap ? size : T.MathUtils.damp(this.len, size, size < this.len ? 11 : 6, dt)
       this.len = size < 3.7 ? Math.min(arm, size) : arm
       if (!snap) {
@@ -1192,19 +1173,19 @@ export class View {
       cam.position.lerp(eye, f)
       cam.lookAt(this.focus.clone().lerp(center, f))
     }
+    if (!menu && !sea && !watching) fallView(this, game, s, cam, dt)
     const sight = !menu && game.view
     gaze(this, cam, sight, sight && landHeight(s.port, sight.X, sight.Z), dt)
     if (!menu) stageView(this, cam, game, dt)
+    clearView(
+      cam,
+      s,
+      !sea && !menu && !watching && strolling(game)
+        ? [...this.locals, ...this.sellers, this.monk].map((a) => a.actor).concat(idleRoots(this))
+        : [],
+    )
     if (watching) {
-      const f = game.watch,
-        a = s.heading + 0.94 + 0.93 * f,
-        r = cam.aspect < 0.89 ? 19 : 14.3
-      cam.position.set(s.x - r * Math.sin(a), 3.45 + 2.3 * Math.sin(f * Math.PI), s.z + r * Math.cos(a))
-      cam.lookAt(s.x, 3.9, s.z)
-      cam.fov = 44
-      if (cam.aspect > 1.25)
-        cam.setViewOffset(innerWidth, innerHeight, innerWidth * 0.212, 0, innerWidth, innerHeight)
-      cam.updateProjectionMatrix()
+      passageCamera(cam, s, game)
     }
     if (game.kites) this.kiteArt ??= kiteArt(this.scene)
     this.kiteArt?.(game.kites, s, cam, t)

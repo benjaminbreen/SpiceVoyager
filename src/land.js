@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { ground } from './ground'
 import { district, facade } from './districts'
 import * as T from 'three'
@@ -199,7 +200,7 @@ export function makeLand(scene) {
     pan,
     chests = []
   ports.forEach((p, i) => {
-    let base = group(scene, p.x, 0, p.z),
+    let base = stands(group(scene, p.x, 0, p.z)),
       g = group(base),
       r = p.r
     bases.push(base)

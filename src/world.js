@@ -196,6 +196,14 @@ export const pearls = [
   pt(-35, 916),
   pt(-34, -36),
 ]
+// A goods name inside a sentence. Places and peoples keep their capitals.
+const proper =
+  /^(Mannar|Goa|Thatta|Kirimba|Martaban|Mocha|Muscat|Broach|Gujarat|Gujarati|Sumatran?|Perak|Banda|Surat|Madras|Aceh|Melaka|Batavia|Ceylon|Kandy|Malabar|Coromandel|Bengal|Persian|Chinese|Japanese|Javanese|Dutch|Basra|Hormuz|Zanzibar|Swahili|Yemeni|Omani|Deccan|Burma|Pegu|Siam|Siamese|Timor|Moluccan|Tamil)\b/
+export const inline = (name) => (proper.test(name) ? name : name[0].toLowerCase() + name.slice(1))
+export const towards = (a) =>
+  ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][
+    ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8
+  ]
 export const bearing = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
 export const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
 export function newRun(id, seed) {
@@ -273,6 +281,11 @@ export function target(s) {
   if (s.port < 0 && s.company?.jobs.length) {
     const b = s.waters?.ships.find((b) => b.job && b.hp && s.company.jobs.some((j) => j.id === b.job))
     if (b) return { x: b.x, z: b.z, label: 'Drive off ' + b.name, goal: 'guard' }
+  }
+  // People in the water come before any errand.
+  if (s.port < 0 && !s.skiff) {
+    const b = s.waters?.salvage?.find((b) => s.time - b.at > 1.2 && Math.hypot(b.x - s.x, b.z - s.z) < 70)
+    if (b) return { x: b.x, z: b.z, label: 'Survivors in the water', goal: 'flotsam' }
   }
   const watch = quayMark(s)
   if (watch) return watch

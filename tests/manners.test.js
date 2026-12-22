@@ -9,6 +9,7 @@ import { streetRoute } from '../src/portWalk.js'
 import { credit, standing } from '../src/shipping.js'
 import { visit, vouch, smudge, regard } from '../src/goodname.js'
 import { lead, follow, leadMark } from '../src/leads.js'
+import { stations, quayDeal } from '../src/quay.js'
 import {
   manner,
   caller,
@@ -240,6 +241,37 @@ test('Rest heals, brings one rumour in a call, and ends when you move', () => {
   wait(g, 2)
   assert.ok(g.sitting)
 })
+test('Another seal never takes the marker off a job already started', () => {
+  const g = start(8),
+    s = g.s
+  const { clerk } = stations(s)
+  Object.assign(s, { x: clerk.x, z: clerk.z, y: 1.36 })
+  assert.ok(quayDeal(s, 'roof'))
+  vouch(s, 'roof')
+  follow(s)
+  assert.equal(s.goal, 'quay')
+  assert.equal(lead(s).label, 'Find the sorter on the roof')
+  s.quay.job.roof = true
+  s.quay.job.track = 'clerk'
+  assert.equal(lead(s).label, 'Report to the clerk')
+})
+for (const { id, name } of entries)
+  test(name + ' · one press climbs the ladder to the sorter', () => {
+    const g = start(id),
+      s = g.s,
+      { climb, roof, clerk } = stations(s)
+    Object.assign(s, { x: clerk.x, z: clerk.z, y: clerk.y })
+    quayDeal(s, 'roof')
+    Object.assign(s, { x: climb.x + 0.9, z: climb.z, y: climb.y, yaw: 1 })
+    assert.equal(g.action?.[1], 'ladder')
+    g.press('e')
+    wait(g, 3)
+    assert.ok(
+      s.y > 3 && Math.hypot(s.x - roof.x, s.z - roof.z) < 1.4,
+      [s.x - roof.x, s.y, s.z - roof.z].join(),
+    )
+    assert.equal(g.action?.[1], 'quay')
+  })
 test('Nothing ashore reaches a ship at sea, and other modes have no callers', () => {
   const g = start(8)
   Object.assign(g.s, { port: -1, x: 0, z: 40, y: 0 })

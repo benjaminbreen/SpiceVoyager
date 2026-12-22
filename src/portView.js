@@ -1,10 +1,15 @@
-import { gaze } from './gaze.js'
-import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage } from './townActs.js'
+import { ahead } from './shipping.js'
+import { gaze, clearView } from './gaze.js'
+import { surveyor, solidsAt } from './solids.js'
+import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage, atStall, strolling, idleRoots } from './townActs.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { impactArt } from './impactArt.js'
+import { footSpray } from './splash.js'
+import { fallView } from './fallView.js'
 import { workingPort } from './workingPort.js'
 import { surfaceAt } from './parkour.js'
+import { plantSun } from './sunShadow.js'
 import { shoreBoats } from './boatArt.js'
 import { carriers } from './carriers.js'
 import { neighbour } from './neighbours.js'
@@ -27,14 +32,30 @@ import { sway } from './impact.js'
 import { seaSpray } from './spray.js'
 import { handheld } from './mesh.js'
 import { approachMark } from './trade.js'
+import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
+import { lamplight } from './lamplight.js'
+import { underway, passageCamera } from './passageView.js'
 const { cos, sin, PI, hypot } = Math
 const V = T.Vector3
+const tones = Object.fromEntries(
+    Object.entries({
+      duskAir: '#e9a07c',
+      nightAir: '#2b3a5c',
+      duskSun: '#ff9b4f',
+      moon: '#a9bcff',
+      duskSky: '#dba6b4',
+      nightSky: '#8d9be0',
+      duskGround: '#8a5a56',
+      nightGround: '#3f3a5c',
+    }).map(([k, c]) => [k, new T.Color(c)]),
+  ),
+  ray = new V()
 function harbour() {
   const scene = new T.Scene()
   scene.fog = new T.FogExp2('#f7dcc3', 0.006)
   scene.background = new T.Color('#b8e1da')
   const sun = new T.DirectionalLight(0xffe3bc, 3.12)
-  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.mapSize.setScalar(handheld ? 1536 : 2048)
   Object.assign(sun.shadow.camera, { left: -32, right: 32, bottom: -32, top: 32, near: 0.3, far: 134 })
   sun.castShadow = true
   sun.shadow.normalBias = 0.034
@@ -66,6 +87,7 @@ function harbour() {
   return {
     scene,
     effects: impactArt(scene),
+    splashes: footSpray(scene),
     sun,
     sky,
     rim,
@@ -96,6 +118,8 @@ function enter(view, i, country, seed) {
     a.carriers = country ? carriers(a.scene, i, seed) : null
     a.root = portArt(a.plan)
     a.scene.add(a.root)
+    a.lamps?.dispose()
+    a.lamps = lamplight(a.scene, a.root.userData.lamps)
     a.i = i
   }
   if (!a.active || a.last !== a.plan) {
@@ -127,11 +151,11 @@ export function drawPort(view, game, s, settings, t, dt) {
   if (hero.actor.parent !== scene) scene.add(hero.actor)
   for (const h of view.people) h.actor.visible = h === hero && !game.dialog
   const speed = s.renderSpeed ?? game.speed
-  const time = s.time + (game.watch ?? 0) * 6
-  const cycle = sea ? Math.cos(s.ship.day * PI * 2) : 1,
-    night = settings.style === 'Moon indigo' ? 1 : T.MathUtils.smoothstep(-cycle, 0.41, 0.79)
-  const storm = squall(s),
-    gold = T.MathUtils.smoothstep(-cycle, -0.12, 0.45)
+  const time = s.time + (game.seaTime ?? 0) * 1.3
+  const crossing = underway(s)
+  const sun0 = lightAt(settings.style === 'Moon indigo' ? 23 : crossing ? passageHour(game) : hourOf(s)),
+    { night, gold } = sun0
+  const storm = crossing ? (game.gale ?? 0) : squall(s)
   const dry = i === 5 || i === 6
   const wide = (view.overview = T.MathUtils.damp(
     view.overview,
@@ -141,23 +165,31 @@ export function drawPort(view, game, s, settings, t, dt) {
   ))
   const pos = new V(s.x, s.y, s.z)
   const [haze, daylight, thick] = air[i]
-  scene.fog.color.set(night > 0.65 ? '#293652' : haze)
-  scene.fog.density = ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick) / (1 + wide * 1.84)
-  sun.position.copy(pos).add(new V(36, 39, -23))
-  sun.target.position.copy(pos)
-  sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.81)
-  sun.color.set(night > 0.6 ? 0x9aafff : gold > 0.35 ? 0xffb45e : daylight)
-  sky.color.set(night > 0.6 ? '#848ed7' : '#e4f2fa')
-  sky.intensity = 1.46 + storm * 0.17 - night * 0.81
-  rim.intensity = 0.73 - night * 0.52
+  // Dusk warms the air first, then the hills, and the lamps come on as it goes.
+  const warm = gold * (1 - night)
+  scene.fog.color.set(haze).lerp(tones.duskAir, warm * 0.82).lerp(tones.nightAir, night)
+  scene.fog.density = ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick * (1 + warm * 0.12)) / (1 + wide * 1.84)
+  plantSun(sun, pos, ray.set(sun0.x, sun0.y, sun0.z).normalize().multiplyScalar(58))
+  sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.72) * sun0.direct
+  sun.color
+    .set(daylight)
+    .lerp(tones.duskSun, warm * 0.9)
+    .lerp(tones.moon, night)
+  sky.color.set('#e4f2fa').lerp(tones.duskSky, warm * 0.75).lerp(tones.nightSky, night)
+  sky.groundColor.set(0xad8680).lerp(tones.duskGround, warm * 0.6).lerp(tones.nightGround, night)
+  sky.intensity = 1.46 + storm * 0.17 - night * 0.52
+  rim.intensity = 0.73 - night * 0.46
   rainFilm.value = storm
   breeze.value = t
   view.sky.contacts(game, s)
-  view.sky(time, cam, settings, storm, gold, night)
-  view.sky.squalls(s)
+  ;(view.surveyPort ??= surveyor())(scene, s)
+  view.sky(time, cam, settings, storm, gold, night, sun0.x)
+  a.lamps.update(time, s, sun0, view.r.domElement.height)
+  view.sky.squalls(s, !!crossing, game.view ? 1 : wide)
   sky.intensity +=
     2.2 *
     view.squallArt(scene, s, time, cam, {
+      off: !!crossing,
       dusk: gold,
       darkness: night,
       sun: view.sky.sun,
@@ -240,7 +272,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     actor.rotation.y = d < 4.2 ? Math.atan2(s.x - q.x - 0.91, s.z - q.z - 4.28) : PI
     actor.visible = d < 84
     // The buyer comes round to the front of the stall to bargain.
-    const dealing = j === 0 && game.haggle && stage(i).buyer
+    const dealing = j === 0 && atStall(game) && stage(i).buyer
     if (dealing) {
       actor.position.set(dealing.x, 1.395, dealing.z)
       actor.rotation.y = dealing.yaw
@@ -374,7 +406,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   a.spray(s, time, sea ? speed : 0, pos, false, light, night, view.r.domElement.height, storm, plan.distance)
   a.rain(t, s, storm)
   cam.far = 1350
-  cam.near = 0.062 + wide * 0.54
+  cam.near = 0.12 + wide * 0.5
   const snap = view.wasMenu || a.port !== s.port || !!game.yard
   a.port = s.port
   const atWall = !!game.motion?.edge
@@ -406,7 +438,9 @@ export function drawPort(view, game, s, settings, t, dt) {
   look.x += sin(s.heading) * a.lead
   look.z -= cos(s.heading) * a.lead
   const carrying = s.holding || game.castAt > s.time - 0.34
-  a.shoulder = T.MathUtils.damp(a.shoulder || 0, carrying ? 0.85 : 0, 12, dt)
+  // Your own sail hides what lies ahead, so the view moves over for a fight or a rescue.
+  const aside = carrying ? 0.85 : sea && !launch && !crossing && ahead(s) ? (cam.aspect < 0.74 ? 1.5 : 3.1) : 0
+  a.shoulder = T.MathUtils.damp(a.shoulder || 0, aside, sea ? 2.4 : 12, dt)
   look.x += cos(yaw) * a.shoulder
   look.z += sin(yaw) * a.shoulder
   const eye = look.clone()
@@ -422,7 +456,10 @@ export function drawPort(view, game, s, settings, t, dt) {
         break
       }
     }
-  eye.addScaledVector(new V(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)), dist)
+  const boom = new V(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+  const rock = !sea && !game.yard && wide < 0.02 && solidsAt(s)
+  if (rock) dist = Math.max(1.1, rock.reach(look.x, look.y, look.z, boom.x, boom.y, boom.z, dist, 0.24))
+  eye.addScaledVector(boom, dist)
   const overview = new V(s.x - Math.sin(yaw + 0.47) * 166, 190, s.z + Math.cos(yaw + 0.47) * 166)
   eye.lerp(overview, wide)
   look.lerp(new V(0, 2, plan.depth * 0.36), wide)
@@ -461,12 +498,23 @@ export function drawPort(view, game, s, settings, t, dt) {
       innerHeight,
     )
   }
+  if (crossing) passageCamera(cam, s, game)
+  if (!sea && !crossing && !game.yard) fallView(view, game, s, cam, dt)
   gaze(view, cam, game.view, 1.34, dt, 0.46)
   stageView(view, cam, game, dt)
+  clearView(
+    cam,
+    s,
+    !sea && !crossing && !game.yard && strolling(game)
+      ? [...a.traffic.map((p) => p.root), ...a.locals.map((v) => v.npc.actor), ...idleRoots(view)]
+      : [],
+  )
   view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()
-  view.wasMenu = !!game.dialog || !!game.yard
-  if (!s.country) view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
+  view.wasMenu = !!game.dialog || !!game.yard || !!crossing
+  if (s.country) view.sky.inland(cam, settings)
+  else view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
   a.effects(game, s, cam)
+  a.splashes(game, s, settings.quality === 'Light', cam)
   view.paint(scene, cam, speaker ? 0.66 : 1)
 }

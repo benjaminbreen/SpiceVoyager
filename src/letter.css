@@ -399,6 +399,12 @@ body #overlay .haggleMoves button.move {
   border: 1px solid #7a4b2f66;
   color: #2c2019;
 }
+body #overlay .haggleMoves.closing {
+  grid-template-columns: 1fr 1.9fr 0.8fr;
+}
+body #overlay .haggleMoves .press {
+  border-color: #b4532f;
+}
 body #overlay .haggleMoves button.move:hover:enabled {
   background: #f3dfb4;
 }
@@ -514,4 +520,311 @@ body #hud #parcelSlip i {
 }
 body #hud #parcelSlip i.on {
   background: #97271d;
+}
+
+/* A star sight at sea. The page steps aside and the horizon is the page. */
+body.sighting #overlay.underway {
+  visibility: hidden;
+}
+#starSight {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#starSight[hidden] {
+  display: none;
+}
+#starSight > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sightWords {
+  position: absolute;
+  left: max(1.4em, env(safe-area-inset-left));
+  top: max(1.2em, env(safe-area-inset-top));
+  max-width: min(25em, 40vw);
+  color: #fff3d6;
+  text-shadow: 0 1px 8px #050a1c;
+}
+.sightWords b {
+  font: 600 1.5em/1.15 var(--title, Newsreader, Georgia, serif);
+}
+.sightWords p {
+  margin: 0.4em 0 0.3em;
+  font-size: 1.06em;
+}
+.sightWords[data-grade='true'] p {
+  color: #ffdc86;
+}
+.sightTries {
+  font-size: 0.84em;
+  opacity: 0.8;
+}
+#starSight button {
+  position: absolute;
+  right: max(1.4em, env(safe-area-inset-right));
+  font: 600 1em/1.2 var(--ui, Archivo, sans-serif);
+  border: 0;
+  cursor: pointer;
+}
+#starSight .sightHold {
+  bottom: max(1.5em, env(safe-area-inset-bottom));
+  padding: 1em 1.3em;
+  min-width: 15em;
+  background: #f6ead0;
+  color: #17282a;
+  touch-action: none;
+}
+#starSight .sightHold:active {
+  background: #ffd98a;
+}
+#starSight .sightHold:disabled {
+  opacity: 0;
+}
+#starSight .sightHold kbd {
+  margin-left: 0.8em;
+  font-size: 0.8em;
+  padding: 0.2em 0.5em;
+  background: #17282a;
+  color: #f6ead0;
+}
+#starSight .sightSkip {
+  top: max(1.2em, env(safe-area-inset-top));
+  padding: 0.7em 1em;
+  background: #0b1530b0;
+  color: #fff3d6;
+}
+@media (pointer: coarse) {
+  #starSight kbd {
+    display: none;
+  }
+}
+@media (orientation: portrait) {
+  .sightWords {
+    top: 4.6em;
+    max-width: calc(100vw - 2.8em);
+  }
+  #starSight .sightHold {
+    left: 1.4em;
+  }
+}
+
+/* Under way, the page is a slip beside the ship. */
+body #overlay.underway .panel {
+  width: min(19.5em, 36vw) !important;
+  margin: 0 2.2vw 2.2vw auto !important;
+  height: auto;
+  max-height: calc(100dvh - 3em);
+  padding: 1.1em 1.3em 0.9em !important;
+  align-self: end;
+}
+body #overlay.underway .panel::before,
+body #overlay.underway .panel::after {
+  display: none;
+}
+body #overlay.underway .panel h2 {
+  font-size: 1.5em !important;
+}
+body #overlay.underway .leafBody {
+  padding-bottom: 0;
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  body #overlay.underway .panel {
+    width: auto !important;
+    margin: 0 0.8em 0.8em !important;
+  }
+}
+
+/* The market and the clerk's page leave room for the people you deal with. */
+body[data-layout='windrose']
+  #overlay:is([data-panel='market'], [data-panel='quay']):has(.scenePage)
+  .panel.scenePage {
+  background: linear-gradient(90deg, transparent, var(--ws) 9%);
+  padding-left: 6.5vw;
+  width: 51vw;
+  & .quay {
+    display: block;
+  }
+  & .frontTitle {
+    margin-block: 0.2em 0.7em;
+  }
+  & .frontTitle h2 {
+    font-size: clamp(1.7em, 2.6vw, 2.7em);
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  body[data-layout='windrose']
+    #overlay:is([data-panel='market'], [data-panel='quay']):has(.scenePage)
+    .panel.scenePage {
+    width: 100%;
+    height: 60dvh;
+    margin-top: 40dvh;
+    padding: 3.4dvh 5vw 0;
+    background: linear-gradient(transparent, var(--ws) 9%);
+  }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  body[data-layout='windrose']
+    #overlay:is([data-panel='market'], [data-panel='quay'], [data-panel='host'])
+    .panel.scenePage {
+    & .pageCrown {
+      left: auto;
+      right: 4vw;
+      top: 2.4dvh;
+      gap: 1.2em;
+      border: 0;
+    }
+    & .pageCrown::after,
+    & .pageCrown::before {
+      display: none;
+    }
+    & .frontTitle {
+      padding-right: 7em;
+    }
+  }
+}
+
+/* Looking out from a landmark. */
+.outlookRing {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 7.4em;
+  height: 7.4em;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.outlookRing svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 1px 3px #0009);
+}
+.outlookRing circle {
+  fill: none;
+  stroke: #fff6df;
+  stroke-width: 2;
+  opacity: 0.75;
+}
+.outlookRing #outlookArc {
+  stroke: #ffcf5c;
+  stroke-width: 6;
+  opacity: 1;
+}
+.outlookRing b {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 0.5em);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 0.35em 0.8em;
+  background: #17282ae0;
+  color: #fff3d6;
+  font: 600 1.05em/1.2 var(--ui, Archivo, sans-serif);
+}
+.outlookRing b:empty {
+  display: none;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) {
+  background: none;
+  backdrop-filter: none;
+  touch-action: none;
+  cursor: grab;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) .panel {
+  position: absolute;
+  inset: auto auto max(1.6em, env(safe-area-inset-bottom)) max(1.6em, env(safe-area-inset-left));
+  width: min(24em, 62vw);
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 1em 1.3em;
+  animation: none;
+  transform: none;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) .panel :is(.pageCrown, .frontTitle svg) {
+  display: none;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) .panel :is(h2, .frontTitle, p) {
+  margin: 0 0 0.35em;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) .panel h2 {
+  font-size: 1.5em;
+}
+body #overlay[data-panel='sight']:has(.outlookRing) .panel::before,
+body #overlay[data-panel='sight']:has(.outlookRing) .panel::after {
+  display: none;
+}
+
+/* On a short screen the ship card sits below the crew button. */
+@media (max-height: 500px) {
+  body.underSail #hud:has(#papersCall:not([hidden])) #hazards {
+    top: calc(18% + 3.4em);
+  }
+}
+
+/* The title gives the voyage the room and lists the shorter games in one row. */
+body[data-layout='windrose'] #start footer {
+  gap: 0.2em 0.9em;
+  & .legend {
+    flex: none;
+    white-space: nowrap;
+  }
+  & button {
+    padding-inline: 0.45em;
+  }
+}
+body[data-layout='windrose'] #start .routes button.first {
+  font-size: clamp(2.2em, 3.9vw, 4.4em);
+  white-space: nowrap;
+  & small {
+    font-size: clamp(11px, 0.3em, 15px);
+    margin-top: 0.7em;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body[data-layout='windrose'] #start {
+    & footer .legend {
+      width: 100%;
+      text-align: center;
+    }
+    & .routes {
+      top: auto;
+      bottom: 11.4em;
+      left: 0;
+      right: 0;
+      width: auto;
+      align-items: center;
+      gap: 0;
+    }
+    & .routes button {
+      justify-content: center;
+      text-align: center;
+      padding: 0.35em 0;
+    }
+    & .routes button::after,
+    & .routes .nib {
+      display: none;
+    }
+    & .routes button.first {
+      font-size: 2.7em;
+    }
+    & .routes:has(button:nth-child(2)) {
+      bottom: 7.6em;
+      & button.first {
+        font-size: 2.2em;
+      }
+    }
+  }
+}
+
+/* The chart's ship marks itself visible, so it has to be put away by name. */
+body.sighting #pinShip {
+  display: none;
 }

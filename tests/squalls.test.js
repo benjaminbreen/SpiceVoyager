@@ -42,7 +42,7 @@ test('The same seed and clock give the same sky, and cells keep their track', ()
 
 test('Rain falls under the cloud, the front runs ahead of it and the lee is slack', () => {
   const s = newRun(0, 41)
-  Object.assign(s, { port: -1, time: 90 })
+  Object.assign(s, { port: -1, time: 210 })
   const c = underSquall(s)
   assert.equal(squall(s), 1)
   // One and a half radii ahead: dry, with the strongest wind of the squall.

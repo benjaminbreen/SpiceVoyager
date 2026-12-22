@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { industry } from './quays.js'
 import * as T from 'three'
 import { group, box, rod, oval, cloth, bake, cyl, ring, wood, cream, surface } from './mesh.js'
@@ -129,7 +130,7 @@ function racks(root, q) {
 }
 function makeStop(scene, q) {
   const y = landHeight(q.i, q.x, q.z)
-  const hub = group(scene, q.x, y, q.z)
+  const hub = stands(group(scene, q.x, y, q.z))
   racks(hub, q)
   const spots = markers(q).map(({ x, z }, j) => {
     const g = group(scene, x, landHeight(q.i, x, z), z)

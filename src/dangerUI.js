@@ -1,3 +1,4 @@
+import { inline } from './world.js'
 import { button } from './journal.js'
 import { dist } from './world.js'
 import { effort } from './survival.js'
@@ -54,7 +55,7 @@ export function dangerPage(s, k) {
       '<p>' +
         prize.crew +
         ' crew are clinging to a spar beside the drifting ' +
-        consignments[prize.cargo].name.toLowerCase() +
+        inline(consignments[prize.cargo].name) +
         '. There is room for one load.</p>' +
         '<div class="flex">' +
         button('sea-aidCrew', 'Rescue crew · +2 standing', true) +
@@ -162,7 +163,7 @@ export function dangerHUD(g, handheld) {
     l = s.life
   if (g.fight || g.dive || g.kites || s.room || s.trial || s.below || !l) return ''
   let out = ''
-  if (l.health < 100 || s.alarm) out += bar('Health', l.health)
+  if (l.health < 100 || s.alarm) out += bar('Health', l.health, l.limp > 0 ? '· limping' : '')
   if (g.swimming) {
     // After a capsize, say how long the swimmer can keep this up.
     const left = l.wreck?.capsized ? '· ' + Math.ceil(l.breath / effort(g)) + ' s left · ' : ''

@@ -1,3 +1,4 @@
+import { inline } from './world.js'
 import { batch } from './piecework.js'
 import { entries } from './gazetteer.js'
 import { button } from './journal.js'
@@ -35,11 +36,11 @@ export function workbench(s, k) {
   const recorded = s.notes.includes(a.key)
   const intro =
     k === 'folio' ? `<div class="tag">Recorded · ${a.place}</div><p>${a.detail}</p>` : `<p>“${a.line}”</p>`
-  const offer = `<p>A broker at the quay offers ${b.name.toLowerCase()} at ${b.cost} silver for one lot. ${recorded ? 'Includes the sample discount.' : 'Examine the book on the right to save another 4 silver.'}</p>`
+  const offer = `<p>A broker at the quay offers ${inline(b.name)} at ${b.cost} silver for one lot. ${recorded ? 'Includes the sample discount.' : 'Examine the book on the right to save another 4 silver.'}</p>`
   const content = b.done
     ? `<h3>Batch complete · ${b.wage} silver earned</h3>${b.record.purchased ? '<p>' + b.name + ' loaded. Return another day.</p>' : offer + (b.canBuy ? work('buy', 'Load ' + b.name, true) : '<p>Free a cargo slot and bring enough silver.</p>')}`
     : `<h3>${b.label} · ${b.wage} silver</h3>${b.mode === 'scale' ? scale(b) : swatches(b)}
- ${b.ready ? `<div class="flex">${work('collect', 'Collect wages', true)}${s.errand ? '' : work('send', 'Collect and carry a receipt to ' + b.to.name + ' · +' + b.pay)}</div>` : `<p class="caption">Finish the batch for wages and a chance to buy ${b.name.toLowerCase()} below quay price.</p>`}`
+ ${b.ready ? `<div class="flex">${work('collect', 'Collect wages', true)}${s.errand ? '' : work('send', 'Collect and carry a receipt to ' + b.to.name + ' · +' + b.pay)}</div>` : `<p class="caption">Finish the batch for wages and a chance to buy ${inline(b.name)} below quay price.</p>`}`
   return [
     k === 'folio' ? a.object : a.place,
     a.name + ' · ' + a.craft + ' · ' + s.coins + ' silver',

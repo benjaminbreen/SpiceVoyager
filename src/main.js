@@ -1,3 +1,8 @@
+import { tickOutlook, sighted, clue } from './outlook.js'
+import { trade, placeAt } from './townActs.js'
+import { daylight, hourOf } from './daylight.js'
+import { canSight, newSight, tickSight, keepSight } from './starSight.js'
+import { underway, passagePose, tickGale, drawSight, holdButton } from './passageView.js'
 import { book, bookAction, captainTalk, marketCall } from './companyBook.js'
 import { appearance, passerby } from './appearance.js'
 import { pedestrian, advanceFleet } from './company.js'
@@ -9,10 +14,20 @@ import { sandbarPage, pilotCall } from './freightBook.js'
 import { dangerHUD, dangerPage } from './dangerUI.js'
 import { trusted } from './goodname.js'
 import { mountLetter, mountBundle, namePage, namePanel, sightPage } from './letterUI.js'
-import { openHaggle, haggleTick, reply, shake, showing, stage as places } from './haggle.js'
+import {
+  openHaggle,
+  haggleTick,
+  reply,
+  shake,
+  press as pressDeal,
+  handFreight,
+  showing,
+  stage as places,
+} from './haggle.js'
 import { hagglePage, drawHaggle, drawPatience } from './haggleUI.js'
-import { follow, sightsIn } from './leads.js'
+import { follow, sightsIn, offered } from './leads.js'
 import { recover } from './survival.js'
+import { prospect, midair } from './drop.js'
 import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
 import { landingLink, quayBook } from './quayBook.js'
 import { quayDeal, stations, quayMark } from './quay.js'
@@ -234,7 +249,18 @@ function adapt(dt) {
   if (old !== resolution) view.resize(0.62 * resolution)
   elapsedFrames = totalTime = 0
 }
+// Pale instruments glare after dark, so they change to the night tone by themselves.
+// Pages keep the tone chosen in Settings.
+let nightTone = false
+function shadeTone() {
+  const dark =
+    !!game && playing && !panel && (!!game.s.room || daylight(hourOf(game.s)).night > (nightTone ? 0.35 : 0.6))
+  if (dark === nightTone) return
+  nightTone = dark
+  document.body.dataset.tone = dark ? 'dark' : config.tone
+}
 function applyTone() {
+  nightTone = false
   document.body.dataset.tone = config.tone
   document.body.classList.toggle('localMap', !!config.localMap)
   document
@@ -321,6 +347,7 @@ function startInPort(s, i) {
     coins: 96,
     network: true,
     openVoyage: true,
+    novice: true,
   })
 }
 function start(useSave, scenario) {
@@ -465,11 +492,14 @@ function event(k, v) {
   if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
   if (k === 'host' && game.s.errand?.to === game.s.port + '-' + game.s.room?.id) return open(k)
+  // Someone who sent for you about an order shows you the order first.
+  if (k === 'host' && offered(game.s)) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
   if (k === 'sight') {
     // Close the card facing the landmark.
     game.s.yaw = bearing(game.s, { x: v.X, z: v.Z })
-    game.view = v
+    game.view = { ...v, look: game.outlook }
+    game.outlook = null
     return open(k)
   }
   if (k === 'portVisit' || k === 'quay') return open(k)
@@ -610,6 +640,7 @@ function close() {
   }
   endTalk()
   endHaggle()
+  game.counter = game.desk = null
   if (game.s.ship.trade.crossing) return
   if (panel === 'passages' && game.s.port < 0 && offshore(game.s)) {
     game.s.ship.trade.declined = true
@@ -664,23 +695,38 @@ function close() {
   playing = !menu
   touch()
 }
+// The market keeps the merchant in view wherever the page leaves room for it.
+const counterOpen = (s) =>
+  s.openVoyage && config.layout !== 'classic' && config.layout !== 'calico' && s.port >= 0 && !s.room && !s.country && dist(s, places(s.port).mid) < 9
+// The clerk's page is set at the ledger table, with both of you in view.
+const atDesk = (s) => {
+  if (!s.openVoyage || config.layout === 'classic' || config.layout === 'calico') return false
+  return s.port >= 0 && !s.room && !s.country && dist(s, stations(s).clerk) < 4
+}
 // Porters clear away whatever was sold, once the page is closed.
 function haulAway(before) {
   const kept = new Set(game.s.ship.trade.lots),
     keys = before.filter((l) => !kept.has(l)).map((l) => l.key)
   if (!keys.length) return
-  if (game.haul?.port !== game.s.port) game.haul = null
+  trade(game, keys[0], false)
+  if (game.haul?.port !== game.s.port || game.haul.out) game.haul = null
   game.haul = { port: game.s.port, keys: [...(game.haul?.keys ?? []), ...keys] }
 }
 function beginHaggle() {
   const s = game.s,
+    before = [...s.ship.trade.lots],
+    freight = handFreight(s),
     h = openHaggle(s)
+  if (freight) {
+    sound.fire('silver')
+    saveGame()
+  }
   if (!h) return open('market')
   const mark = places(s.port).hero
   Object.assign(s, { x: mark.x, z: mark.z, heading: Math.PI - mark.yaw, yaw: s.port < 3 ? 0 : Math.PI })
   game.speed = game.vx = game.vz = 0
   game.sitting = game.emotion = null
-  h.before = [...s.ship.trade.lots]
+  Object.assign(h, { before, freight })
   // Reduced motion also means no clock, and the gestures in words.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) h.learning = true
   game.haggle = h
@@ -691,7 +737,7 @@ function endHaggle() {
   const h = game.haggle
   if (!h) return
   game.haggle = null
-  if (h.sold) haulAway(h.before)
+  if (h.sold || h.freight) haulAway(h.before)
 }
 function dealt(h, right) {
   sound.fire(right ? 'pluck' : 'miss', h.won + 1)
@@ -706,7 +752,7 @@ function runHaggle(dt) {
   if (change === 'stop') return open('market')
   if (change === 'late') return dealt(h, false)
   if (change === 'clasp') saveGame()
-  if (change) sound.fire({ tell: 'click', clasp: 'cloth', count: 'silver', done: h.sold?.over ? 'chime' : 'paper' }[change])
+  if (change) sound.fire({ tell: 'click', close: 'click', clasp: 'cloth', count: 'silver', done: h.sold?.over ? 'chime' : 'paper' }[change])
   if (change || before !== showing(h)) drawHaggle(game.s, h, !change)
 }
 let watch = 0
@@ -722,7 +768,13 @@ function open(k) {
   if (game.s.ship.trade.crossing && k !== 'crossing') return
   if (game.s.skiff && ['orders', 'yard', 'passages'].includes(k))
     return flash('Return to your ship for ocean passages')
-  if (k === 'crossing') watch = 0
+  if (k === 'crossing') {
+    watch = 0
+    const q = game.s.ship.trade.crossing
+    // Something on the way is met at night, half way across.
+    game.watch = q.fast && q.phase !== 'out' ? 0.5 : 0
+    if (q.phase === 'out') game.seaTime = game.gale = 0
+  }
   mouse.cancel()
   if (game.fight) k = game.fight.finished ? 'fightResult' : 'fightPause'
   if (game.kites && k !== 'kiteResult') k = game.kites.finished ? 'kiteResult' : 'kitePause'
@@ -738,6 +790,13 @@ function open(k) {
   if (k !== 'yard') game.yard = null
   if (k !== 'sight') game.view = null
   if (k !== 'haggle') endHaggle()
+  if (k !== 'market') game.counter = null
+  else if (counterOpen(game.s)) game.counter ??= { clock: 0 }
+  if (k !== 'quay') game.desk = null
+  else if (atDesk(game.s) && !game.desk) {
+    game.desk = { clock: 0 }
+    game.s.yaw = game.s.heading = bearing(game.s, stations(game.s).clerk)
+  }
   if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
@@ -1067,12 +1126,13 @@ function open(k) {
   } else if (k === 'help') {
     name = 'How to play'
     sub = 'Field guide'
-    body = `<p>Use the ship button or V to take a charter, fit out your boat or provision. F changes trim. Reef when the rain comes, press on for speed, and watch your stores. If a squall’s gust lays her over, hold Space to let the sheet fly, or bear away. Left alone she will capsize. Hunger and thirst can kill you. If your ship sinks, face land with Q and swim before your strength runs out. The keepers beyond each lookout offer a free berth and repairs.</p><p>At sea the wind arrow shows where the wind is going. When rain sets in, face downwind and press Space to surf the squall. The first successful gust adds 20 silver to a delivery.</p><p>Press E at any house door. Work with your host on the left or examine a keepsake on the right. R returns to the street. J opens your house book.</p>${s.botica ? '<p>Talk at a shop or market. In Record, choose someone to visit. Shipboard time and days spent waiting in Trade count against your pledges. Examine a case with someone to show them what you find.</p>' : '<p>Follow the gold diamond. Use F to slide the weight until the scales are level, press E to lock them, swing up to the chest and sell the cinnamon at the striped canopy. On the swing, jump in the green band for a bonus pearl. You can change course on the chart.</p>'}
+    body = `<p>Use the ship button or V to take a charter, fit out your boat or provision. F changes trim. Reef when the rain comes, press on for speed, and watch your stores. If a squall’s gust lays her over, hold Space to let the sheet fly, or bear away. Left alone she will capsize. Hunger and thirst can kill you. If your ship sinks, face land with Q and swim before your strength runs out. The keepers beyond each lookout offer a free berth and repairs.</p><p>At sea the wind arrow shows where the wind is going. When rain sets in, face downwind and press Space to surf the squall. The first successful gust adds 20 silver to a delivery.</p><p>Press E at any house door. Work with your host on the left or examine a keepsake on the right. R returns to the street. J opens your house book.</p>${s.botica ? '<p>Talk at a shop or market. In Record, choose someone to visit. Shipboard time and days spent waiting in Trade count against your pledges. Examine a case with someone to show them what you find.</p>' : '<p>Follow the diamond on the compass. Use F to slide the weight until the scales are level, press E to lock them, swing up to the chest and sell the cinnamon at the striped canopy. On the swing, jump in the green band for a bonus pearl. You can change course on the chart.</p>'}
  ${[
    ['G', 'Outfit · try on or equip gear'],
    ['Space', 'Face a wall or rock to climb or vault'],
    ['A D · W', 'Traverse a ledge · pull up'],
    ['X', 'Drop from a ledge · tap before landing to roll'],
+   ['Space · X', 'Jump toward deep water to dive. X tucks into a somersault, X again opens out.'],
    ['Q · Space', 'Aim and leap between nearby roofs. Hold Shift for longer jumps.'],
    ['A D · W', 'Shimmy around eaves, then climb. S + Space kicks away. X drops.'],
    ['E · W S', 'Steal a moored boat and row. E lands near a beach.'],
@@ -1170,7 +1230,7 @@ function open(k) {
        `<button ${has(s, a) ? 'disabled' : ''} data-a="track-${a}" class="${s.goal === a ? 'on' : ''}">${b}${has(s, a) ? ' ✓' : ''}</button>`,
    )
    .join('')}</div>
- <p class="caption">${s.botica ? 'Choose a house in the house book to find a trading partner.' : 'Pearl run best · ' + (s.bestRun ? s.bestRun.toFixed(2) + ' s' : 'untried') + '.'} The pale arrow shows your bearing, the gold diamond your next action. Land anywhere along a coast. Board again at its wooden pier.</p>`
+ <p class="caption">${s.botica ? 'Choose a house in the house book to find a trading partner.' : 'Pearl run best · ' + (s.bestRun ? s.bestRun.toFixed(2) + ' s' : 'untried') + '.'} The pale arrow shows your bearing, the diamond on the compass your next stop. Land anywhere along a coast. Board again at its wooden pier.</p>`
   } else if (k === 'talk') {
     name = 'Father Bento'
     sub = 'Goa · the college garden'
@@ -1227,7 +1287,7 @@ function open(k) {
   if (useWheel) wheelKey = connectWheel(root, click)
   $('overlay').hidden = false
   $('overlay').dataset.panel = k
-  $('overlay').classList.toggle('underway', k === 'crossing' && s.ship.trade.crossing.phase !== 'decision')
+  $('overlay').classList.toggle('underway', k === 'crossing')
   if (k === 'overboard' || k === 'rendezvous' || k === 'crossing')
     $('overlay').querySelector('[data-a=close]').remove()
   $('overlay').querySelector('.panel').scrollTop = scrolling
@@ -1463,6 +1523,11 @@ function click(a) {
       sound.fire('cloth')
       return drawHaggle(s, h)
     }
+    if (a === 'deal-press') {
+      if (!pressDeal(s, h)) return
+      sound.fire('click')
+      return drawHaggle(s, h)
+    }
     const right = reply(s, h, a.slice(5))
     return right === null ? undefined : dealt(h, right)
   }
@@ -1482,6 +1547,7 @@ function click(a) {
       saveGame()
       sound.fire(op === 'sell' ? 'silver' : 'paper')
       if (op === 'sell') haulAway(before)
+      if (op === 'carry') trade(game, t.lots.at(-1).key, true)
     } else flash('The terms have changed')
     return open('market')
   }
@@ -1502,6 +1568,7 @@ function click(a) {
   if (a === 'trader' && menu) return startTrader()
   if (a.startsWith('load-') && panel === 'market') {
     if (buy(s, Number(a.slice(5)))) {
+      trade(game, Number(a.slice(5)), true)
       sound.fire('silver')
       saveGame()
     }
@@ -1957,6 +2024,8 @@ function click(a) {
 document.addEventListener('click', (e) => {
   let a = e.target.closest('[data-a]')?.dataset.a
   if (a) click(a)
+  // A drag that ends outside the card turns the view, so it does not close the page.
+  else if (e.target === $('overlay') && looking()) return
   else if (e.target === $('overlay') && (panel !== 'haggle' || game.haggle?.phase === 'done')) click('close')
 })
 $('compass').onclick = () => {
@@ -2099,12 +2168,17 @@ function press(k) {
   }
   if (panel === 'haggle') {
     const h = game.haggle
+    if (h.phase === 'close') {
+      if (k === '1') return click('deal-press')
+      if (k === 'e' || k === 'enter') return click('deal-shake')
+    }
     if (/^[1-3]$/.test(k)) return click('deal-' + ['hold', 'show', 'treat'][Number(k) - 1])
     if (k === 'escape') return close()
     if (k === 'e') return h.phase === 'done' ? close() : h.won > 0 ? click('deal-shake') : undefined
     return
   }
   if (panel === 'crossing') {
+    if (game.sight) return k === ' ' || k === 'enter' ? holdSight(true) : k === 'escape' ? endSight() : undefined
     if (k === ' ' || k === 'enter') click('skipsea')
     return
   }
@@ -2275,11 +2349,13 @@ document.addEventListener('pointermove', (e) => {
   wheelKey('aim', e)
 })
 window.addEventListener('blur', () => {
+  holdSight(false)
   game.leadStart = null
   heldDial = null
 })
 document.addEventListener('keyup', (e) => {
   keys.delete(e.key.toLowerCase())
+  if (e.key === ' ' || e.key === 'Enter') holdSight(false)
   if (e.key.toLowerCase() === 'r' && game.leadStart != null) {
     if (!menu && !panel) castLead(game, Math.min(1, 0.45 + game.s.time - game.leadStart))
     game.leadStart = null
@@ -2695,6 +2771,17 @@ function tick(dt) {
     // Held at sea, Space lets the sheet fly to spill a gust.
     ease: !!(key(' ') || pad.ease || easePointer !== null),
   })
+}
+let dropAt = 0,
+  dropText = ''
+function drop() {
+  // Looking ahead over an edge is a small simulation. A few times a second will do.
+  const now = performance.now()
+  if (now > dropAt) {
+    dropAt = now + 150
+    dropText = prospect(game.s)
+  }
+  return dropText
 }
 function set(id, markup) {
   let el = $(id)
@@ -3132,7 +3219,8 @@ function hud(pose = game.s) {
     prompt = handheld
       ? '<span>Find a household · tap Act at the door</span>'
       : '<span><kbd>J</kbd> Find a household · E at the door</span>'
-  if (!sea && !s.trial && !game.reel && !game.street?.held && !s.holding) {
+  if (game.fallen || game.landed?.dur > 1) prompt = ''
+  else if (!sea && !s.trial && !game.reel && !game.street?.held && !s.holding) {
     const m = game.motion
     const edge = approach(s)
     const fast = game.sprint > 0.42 || game.dash > 0 || game.roofAim > s.time
@@ -3145,15 +3233,17 @@ function hud(pose = game.s) {
         m.kind === 'hang' && (m.back || Math.cos(s.yaw - m.yaw) < -0.2)
           ? '<span><kbd>Space</kbd> Jump away · <kbd>X</kbd> Drop</span>'
           : m.kind === 'hang'
-            ? '<span><kbd>A D</kbd> Shimmy · <kbd>W</kbd> Up · <kbd>S Space</kbd> Kick off · <kbd>X</kbd> Drop</span>'
+            ? '<span class="moves"><b><kbd>A D</kbd> Shimmy</b><b><kbd>W</kbd> Up</b><b><kbd>S Space</kbd> Kick off</b><b><kbd>X</kbd> Drop</b></span>'
             : (m.kind === 'leap' || m.kind === 'vault') && m.f > 0.48 && game.cool <= 0
               ? '<span><kbd>X</kbd> Roll on landing</span>'
               : ''
-    } else if (game.jumpCount && game.vertical < -6 && game.cool <= 0.15)
+    } else if (midair(game)) prompt = '<span>' + midair(game) + '</span>'
+    else if (game.jumpCount && game.vertical < -6 && !game.air?.style && game.cool <= 0.15)
       prompt = '<span><kbd>X</kbd> Roll on landing</span>'
     else if (a?.[1] === 'quay') prompt = '<span>' + (handheld ? 'Act · ' : '<kbd>E</kbd> ') + a[0] + '</span>'
     else if (next) prompt = '<span><kbd>Space</kbd> Leap to next roof</span>'
     else if (edge && !game.jumpCount) prompt += '<span><kbd>Space</kbd> Climb</span>'
+    else if (!a && !game.jumpCount && !game.swimming && drop()) prompt = '<span>' + drop() + '</span>'
     else if (overhead && s.goal === 'quay')
       prompt = '<span>Move to the edge to drop back to the street</span>'
     else if (overhead)
@@ -3270,8 +3360,11 @@ let last,
   saveTime = 0
 const display = new Presentation()
 function nextWatch() {
+  game.sight = null
+  drawSight()
   if (!advancePassage(game)) return
   game.watch = null
+  if (!game.s.ship.trade.crossing) game.seaTime = 0
   if (game.s.ship.trade.crossing) return open('crossing')
   game.nextPort = null
   game.s.destination = null
@@ -3287,9 +3380,24 @@ function nextWatch() {
 }
 function sailWatch(dt) {
   const q = game.s.ship.trade.crossing
-  if (!q || q.phase === 'decision') return
+  if (!q) return
+  const span = q.fast ? 3.6 : 9.5
+  game.seaTime = (game.seaTime ?? 0) + dt
+  tickGale(game, q, dt)
+  if (q.phase === 'decision') return
+  if (game.sight) {
+    if (tickSight(game.sight, dt, !!game.sight.hold)) endSight()
+    drawSight(game.sight)
+    return
+  }
+  // Midnight, clear of the land. The pilot calls you up to take the star.
+  if (watch / span >= 0.42 && canSight(q)) {
+    game.steady = config.shake === 'Off'
+    game.sight = newSight(q, game.steady)
+    return drawSight(game.sight)
+  }
   watch += dt
-  const u = Math.min(1, watch / (q.fast ? 3.25 : 5.8))
+  const u = Math.min(1, watch / span)
   const f = q.fast ? u * 0.5 + (q.phase === 'in' ? 0.5 : 0) : u
   game.watch = f
   const line = $('sailed')
@@ -3298,15 +3406,86 @@ function sailWatch(dt) {
   $('pinShip').setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')')
   $('watchDay').textContent = 'Day ' + Math.max(1, Math.ceil(q.days * f)) + ' / ' + q.days
   $('logline').textContent =
-    f < 0.32
+    f < 0.26
       ? 'The last fishing boats turn back.'
-      : f < 0.7
-        ? q.following
-          ? 'The wind holds through both watches.'
-          : 'We tack against the wind through the night.'
-        : 'The pilot takes soundings. Land ahead.'
+      : f < 0.42
+        ? 'The lamps of ' + ports[q.from].name + ' go under the horizon.'
+        : f < 0.6 && q.sight?.grade === 'true'
+          ? q.sight.saved
+            ? 'We hold the star. ' + (q.sight.saved > 1 ? 'Two days' : 'A day') + ' saved.'
+            : 'We hold the star and lose no time.'
+          : f < 0.74
+            ? q.following
+              ? 'The wind holds through both watches.'
+              : 'We tack against the wind through the night.'
+            : q.sight?.lead
+              ? 'The pilot takes soundings. ' + ports[q.to].name + ' lies dead ahead.'
+              : 'The pilot takes soundings. Land ahead.'
   if (u >= 1) nextWatch()
 }
+// Up on a landmark. Hold what you came to find in the middle of the view.
+function lookOut(v, dt) {
+  const o = v.look
+  if (o.done) return
+  const turn = key('d') + key('arrowright') - key('a') - key('arrowleft')
+  if (tickOutlook(o, dt, clamp(turn, -1, 1))) {
+    sound.fire('chime')
+    sighted(game, v)
+  }
+  const arc = $('outlookArc')
+  if (!arc) return
+  $('outlookName').textContent = o.found ? o.target.name[0].toUpperCase() + o.target.name.slice(1) : ''
+  $('outlookClue').textContent = o.found ? 'There. You could find it again in the dark.' : clue(o)
+  arc.setAttribute('stroke-dasharray', (o.found ? 100 : clamp(o.held * 200, 0, 100)) + ' 100')
+  arc.parentNode.parentNode.classList.toggle('found', o.found)
+  if (o.found && (o.after = (o.after ?? 0) + dt) > 1.5) {
+    o.done = true
+    open('sight')
+  }
+}
+let lookX = null
+function looking() {
+  return panel === 'sight' && !!game.view?.look && !game.view.look.done
+}
+$('overlay').addEventListener('pointerdown', (e) => {
+  if (!looking() || e.target.closest('button')) return
+  lookX = { id: e.pointerId, x: e.clientX, y: e.clientY }
+  $('overlay').setPointerCapture(e.pointerId)
+})
+$('overlay').addEventListener('pointermove', (e) => {
+  const o = game.view?.look
+  if (!lookX || lookX.id !== e.pointerId || !o || o.found) return
+  const k = (e.pointerType === 'touch' ? 0.0062 : 0.004) * (config.sense / 100)
+  o.yaw = wrap(o.yaw - (e.clientX - lookX.x) * k)
+  o.pitch = clamp(o.pitch - (e.clientY - lookX.y) * k * 0.6, -0.12, 0.62)
+  lookX.x = e.clientX
+  lookX.y = e.clientY
+})
+for (const kind of ['pointerup', 'pointercancel']) $('overlay').addEventListener(kind, () => (lookX = null))
+function endSight() {
+  const q = game.s.ship.trade.crossing
+  if (q) keepSight(q, game.sight)
+  if (q?.sight.grade === 'true') sound.fire('silver')
+  const heading = $('overlay').querySelector('.frontTitle small, .frontTitle .legend')
+  if (q && heading?.textContent.startsWith('At sea')) heading.textContent = 'At sea · ' + q.days + ' days'
+  game.sight = null
+  drawSight()
+  saveGame()
+}
+function holdSight(on) {
+  if (!game?.sight || game.sight.hold === on) return
+  game.sight.hold = on
+  if (on) sound.fire('cloth')
+}
+holdButton().addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.currentTarget.setPointerCapture?.(e.pointerId)
+  sound.start()
+  holdSight(true)
+})
+for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  holdButton().addEventListener(kind, () => holdSight(false))
+document.querySelector('.sightSkip').addEventListener('click', endSight)
 function frame(now) {
   // The first RAF timestamp can predate the end of scene construction.
   const elapsed = now - (last ?? now)
@@ -3337,9 +3516,16 @@ function frame(now) {
     display.owner = null
     acc = 0
   }
-  const pose = playing ? display.state(game, acc) : game.s
+  let pose = playing ? display.state(game, acc) : game.s
   if (panel === 'crossing') sailWatch(dt)
+  if (panel === 'crossing' && underway(game.s)) pose = passagePose(game.s, game)
+  if (game.counter && panel === 'market') {
+    game.counter.clock += dt
+    game.idle = (game.idle || 0) + dt
+    pose = placeAt(game.s)
+  }
   if (panel === 'haggle') runHaggle(dt)
+  if (panel === 'sight' && game.view?.look) lookOut(game.view, dt)
   mouse.draw(game)
   // Retain a static background while reading. The controller, CSS transitions
   // and sound keep running. Animated scenes still render normally.
@@ -3354,12 +3540,15 @@ function frame(now) {
     !game.onDeck &&
     panel &&
     !['crossing', 'sight', 'haggle'].includes(panel) &&
+    !(game.counter && panel === 'market') &&
+    !(game.desk && panel === 'quay') &&
     !game.dialog &&
     !game.fitting &&
     !game.yard
   if (!frozen || stillPanel !== panel) view.render(game, frozen ? 0 : dt, menu, config, pose)
   stillPanel = frozen ? panel : null
   identify(now)
+  shadeTone()
   if (playing) hud(pose)
   if (lab) lab.report(now, elapsed, game)
   requestAnimationFrame(frame)

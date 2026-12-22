@@ -1,4 +1,7 @@
-import { vouch, regard, the } from './goodname.js'
+import { slowSky } from './squalls.js'
+import { climbUp, unseen } from './outlook.js'
+import { shoreDay } from './daylight.js'
+import { vouch, regard, landmark } from './goodname.js'
 import { nearSight } from './leads.js'
 import {
   callAction,
@@ -21,8 +24,11 @@ import {
   tenderPapers,
   damagePlayer,
 } from './shipping.js'
-import { vitality, breath, fall, swimWreck, plunge } from './survival.js'
-import { quayAction, hitsLighter, quayObstacle, workBoat } from './quay.js'
+import { vitality, breath, swimWreck, plunge } from './survival.js'
+import { airborne, tuck, fall, enter, collapse, recovery, floored, waterAt } from './drop.js'
+import { skidding, balance, pickup, ROLL } from './footwork.js'
+import { stepLength } from './gait.js'
+import { wayUp, toRoof, quayAction, hitsLighter, quayObstacle, workBoat } from './quay.js'
 import { tenderAction, tenderPress, takeTender, driveTender } from './smallboats.js'
 import { neighbour } from './neighbours.js'
 import { foreign, localId } from './gazetteer.js'
@@ -68,6 +74,7 @@ import {
   controlMove,
   advance,
   canStep,
+  clearOf,
   ground,
   surfaceAt,
 } from './parkour.js'
@@ -107,6 +114,7 @@ import {
   has,
   target,
   bearing,
+  towards,
   wrap,
 } from './world.js'
 export class Game {
@@ -281,6 +289,7 @@ export class Game {
     ) {
       const work = quayAction(this.s)
       if (work) return work
+      if (toRoof(this.s)) return ['Climb to the roofs', 'ladder']
     }
     // Both hands are on the bundle.
     const burden = parcelOf(this.s)
@@ -319,8 +328,9 @@ export class Game {
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
         if (call) return call
+        if (wayUp(s) && !burden) return ['Climb to the roofs', 'ladder']
         const view = nearSight(s)
-        return view ? ['Look over ' + the(view.name), 'sight', view] : (load ?? null)
+        return view ? ['Look over ' + landmark(view.name), 'sight', view] : (load ?? null)
       }
       if (q.n === 4) return [i === 8 ? 'Take the surf boat' : 'Board your boat', 'launch']
       if (q.n === 3) return ['Visit ' + p.landmark, 'portVisit']
@@ -384,15 +394,17 @@ export class Game {
         return [this.sneak < 0.65 ? 'Stay still…' : 'Complete the hunt', 'hunt']
     }
     const other = call || (burden ? null : this.street?.prompt(this)) || load
+    if (!other && wayUp(s)) return ['Climb to the roofs', 'ladder']
     const view = !other && nearSight(s)
-    return view ? ['Look over ' + the(view.name), 'sight', view] : (other ?? null)
+    return view ? ['Look over ' + landmark(view.name), 'sight', view] : (other ?? null)
   }
   act() {
     if (this.s.room) return indoorPress(this, 'e')
     let s = this.s,
       a = this.action
     if (!a) {
-      this.notice(target(s).label + ' · follow the gold diamond')
+      const to = target(s)
+      this.notice(to.label + ' · ' + Math.round(dist(s, to)) + ' paces ' + towards(bearing(s, to)))
       return
     }
     let [, what, i] = a
@@ -402,11 +414,21 @@ export class Game {
     if (what === 'castLoad' || what === 'pickLoad') return handleCargo(this, a)
     if (what === 'hailShip' || what === 'flotsam') return this.emit(what)
     if (what === 'quay') return this.emit('quay')
+    if (what === 'ladder') {
+      const { x, z, yaw } = wayUp(s)
+      Object.assign(s, { x, z, yaw, heading: yaw })
+      // One press goes all the way. The motion still reads the stick.
+      if (startMove(this) && this.motion.kind === 'climb') this.motion.pull = true
+      return
+    }
     if (what === 'caller') return answerCall(this)
     if (what === 'parcel') return handOver(this)
     if (what === 'sight' || what === 'portVisit') {
       const r = regard(s),
         key = i?.key ?? s.port + '-home'
+      // The first climb in each visit has something to find before the seal.
+      this.outlook = what === 'sight' && unseen(s, key) ? climbUp(s, i) : null
+      if (this.outlook) return this.emit(what, i)
       if (!r.seen.includes(key)) r.seen.push(key)
       vouch(s, 'sight')
       if (s.goal === i?.goal || (what === 'portVisit' && s.goal === 'landmark')) s.goal = 'auto'
@@ -798,6 +820,7 @@ export class Game {
       }
       return
     }
+    if (floored(this) && !this.swimming) return
     if (key === ' ' && startMove(this)) return
     if (key === ' ' && this.grace > 0 && !s.trial) this.jumpCount = 0
     if (key === ' ' && this.jumpCount >= (s.id === 0 ? 2 : 1) && this.vertical < 0 && !s.trial) {
@@ -813,16 +836,25 @@ export class Game {
             ? 1
             : -1
           : 0
-      this.vertical = this.bound ? 9.28 : 8.65
+      this.vertical = this.bound ? 9.28 : s.life.limp > 0 ? 6.7 : 8.65
+      this.leapt = {
+        kind: this.jumpCount > 1 ? 'flip' : this.bound ? 'bound' : this.speed > 2.6 ? 'run' : 'stand',
+        t: s.time,
+        n: (this.leapt?.n ?? 0) + 1,
+      }
+      this.skid = null
       this.emit('jump')
     }
+    if (key === 'shift' && tuck(this)) return
     if (key === 'shift' && this.jumpCount && this.vertical < 0 && !s.trial) {
       this.rollBuffer = 0.32
       return
     }
     if (key === 'shift' && this.cool <= 0) {
       this.rollAim = 1
-      this.roll = 0.36
+      this.roll = ROLL
+      this.rolled = { kind: this.sprint > 0.5 && this.speed > 7 ? 'dive' : 'tuck', side: Math.sin(this.stride) > 0 ? 1 : -1 }
+      this.skid = this.landed = null
       this.cool = s.kit.feet === 'soft' ? 0.47 : 0.78
       this.emit('roll')
     }
@@ -933,6 +965,10 @@ export class Game {
   }
   tick(dt, input) {
     if (this.s.life.over) return
+    if (this.fallen) {
+      if (this.s.life.health > 0) this.fallen = null
+      else return collapse(this, dt)
+    }
     if (this.s.holding && this.s.port < 0) dropCargo(this)
     if (this.s.life.wreck) {
       swimWreck(this, dt, input)
@@ -949,6 +985,8 @@ export class Game {
     watchTick(this, dt)
     restTick(this, dt, input)
     parcelTick(this)
+    // The day goes on ashore, and quickly while you sit and watch it.
+    if (s.openVoyage && s.port >= 0 && !s.trial) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
     if (
       s.life.over ||
@@ -1027,13 +1065,15 @@ export class Game {
     }
     this.jumpBuffer = 0
     this.rollBuffer = this.landing = 0
-    this.roll = 0.36
-    this.cool = 0.62
+    this.roll = ROLL
+    this.rolled = { kind: 'land', side: Math.sin(this.stride) > 0 ? 1 : -1 }
+    this.cool = 0.72
     this.emit('roll')
   }
   travel(dt, input) {
     let s = this.s
     s.time += dt
+    slowSky(s, dt)
     if (s.openVoyage && s.ship.trade.arrival?.rival) quayWatch(this, dt)
     if (s.room || this.dive) return stepInside(this, dt, input)
     this.releaseWall = Math.max(0, (this.releaseWall || 0) - dt)
@@ -1129,8 +1169,13 @@ export class Game {
         }
       }
     } else {
+      const legs = recovery(this, dt)
+      if (legs < 0.05) mag = 0
+      const limping = s.life.limp > 0 && !this.swimming
       let a = s.yaw + Math.atan2(x, z)
-      if (s.holding || (this.local?.carried && this.local.carried !== this.local.ball))
+      const slipping = skidding(this, dt, mag, a)
+      if (slipping) a = s.heading
+      else if (s.holding || (this.local?.carried && this.local.carried !== this.local.ball))
         s.heading += wrap(s.yaw - s.heading) * (1 - Math.exp(-dt * 22))
       else if (
         mag &&
@@ -1151,7 +1196,7 @@ export class Game {
       }
       this.creep = !!slow
       const fast =
-        !slow && !s.trial && !this.kites && !this.roll && (this.bound || (input.sprint && mag > 0.27))
+        !slow && !s.trial && !this.kites && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
       const pace = slow
         ? 2.35
@@ -1159,9 +1204,9 @@ export class Game {
           (s.kit.feet === 'runner' && !s.trial ? 1.18 : 1)
       this.speed = this.roll
         ? s.kit.head === 'scarf' && !s.trial
-          ? 17.01
-          : 12.6
-        : mag * pace * (1 - 0.5 * this.hit) * (this.swing > 0.24 ? 0.4 : 1)
+          ? 12.6
+          : 9.3
+        : mag * (limping ? Math.min(pace, 3.1) : pace) * legs * (1 - 0.5 * this.hit) * (this.swing > 0.24 ? 0.4 : 1)
       if (s.holding) {
         this.speed *= s.holding === 'keg' ? 0.72 : 0.92
         if (this.roll) dropCargo(this)
@@ -1179,14 +1224,30 @@ export class Game {
         oz = s.z
       // Catch the first input quickly. Keep a little of the takeoff velocity in the air.
       const direct = this.roll || this.kickoff || s.trial
+      const desired = this.speed * (direct ? 1 : 1 + 0.38 * this.dash)
       const pull = this.swimming
         ? 1 - Math.exp(-dt * (mag || this.kick ? 9 : 4.7))
         : direct
           ? 1
-          : 1 - Math.exp(-dt * (this.jumpCount ? (this.bound ? (mag ? 8 : 2) : mag ? 15 : 6) : mag ? 50 : 43))
-      const desired = this.speed * (direct ? 1 : 1 + 0.38 * this.dash)
-      this.vx += (Math.sin(a) * desired - this.vx) * pull
-      this.vz += (-Math.cos(a) * desired - this.vz) * pull
+          : 1 -
+            Math.exp(
+              -dt *
+                (this.jumpCount
+                  ? this.air?.style
+                    ? 0.6
+                    : this.bound
+                      ? mag
+                        ? 8
+                        : 2
+                      : mag
+                        ? 15
+                        : 6
+                  : pickup(this, desired)),
+            )
+      if (!slipping) {
+        this.vx += (Math.sin(a) * desired - this.vx) * pull
+        this.vz += (-Math.cos(a) * desired - this.vz) * pull
+      }
       if (!mag && !direct && Math.hypot(this.vx, this.vz) < 0.055) this.vx = this.vz = 0
       let nx = s.x + this.vx * dt,
         nz = s.z + this.vz * dt
@@ -1198,11 +1259,20 @@ export class Game {
         s.trial.elapsed += dt
       } else if (s.port >= 3) {
         const step = (x, z) =>
-          canStep(s, x, z) || (this.jumpCount && !s.country && portPlan(s.port).distance(x, z) < 1.1)
+          canStep(s, x, z) ||
+          (!s.country &&
+            (portPlan(s.port).strand(x, z) != null || (this.jumpCount && portPlan(s.port).distance(x, z) < 1.1)))
         if (step(nx, s.z)) s.x = nx
         if (step(s.x, nz)) s.z = nz
       } else if (canStep(s, nx, s.z) || waterStep(this, nx, s.z)) s.x = nx
       if (s.port < 3 && !s.trial && (canStep(s, s.x, nz) || waterStep(this, s.x, nz))) s.z = nz
+      const wall = !s.trial && !this.swimming && clearOf(s, ox, oz)
+      if (wall) {
+        // Keep the part of the stride that runs along the face.
+        const into = Math.min(0, this.vx * wall.x + this.vz * wall.z)
+        this.vx -= wall.x * into
+        this.vz -= wall.z * into
+      }
       const moved = Math.hypot(s.x - ox, s.z - oz)
       const attempted = Math.hypot(this.vx, this.vz)
       const blocked = !s.trial && attempted > 1 && moved < attempted * dt * 0.61 && !this.jumpCount
@@ -1245,11 +1315,24 @@ export class Game {
         portPlan(s.port).distance(s.x, s.z) < 1.1
       ) {
         y = -4
-        if (s.y < -0.98) return plunge(this)
+        if (s.y < -0.45) {
+          const speed = -this.vertical
+          const depth = waterAt(s)
+          plunge(this)
+          this.struck = null
+          if (speed > 4.6) enter(this, speed, depth)
+          return
+        }
       }
       if (!s.trial && !this.swimming && !this.jumpCount && this.vertical <= 0 && y < 1.25 && s.y - y < 0.22)
         s.y = y
       const floating = s.port < 3 && immersion(this, dt, y)
+      if (this.struck) {
+        const { speed, depth } = this.struck
+        this.struck = null
+        if (depth > 0.94) enter(this, speed, depth)
+        if (this.fallen) return
+      }
       if (!floating) {
         if (s.trial) {
           const q = stepAt(s.x, s.z, Math.max(s.y, s.y - this.vertical * dt))
@@ -1284,8 +1367,9 @@ export class Game {
             this.emit('land')
           }
           const buffered = this.rollBuffer > 0 && this.vertical < -6 && this.cool <= 0
+          s.y = y
           fall(this, -this.vertical, buffered)
-          if (s.life.over) return
+          if (s.life.over || this.fallen) return
           if (buffered) this.landRoll()
           this.vertical = 0
           s.y = y
@@ -1299,6 +1383,7 @@ export class Game {
             this.bound = this.sprint > 0.5 && this.speed > 6.45 ? (Math.sin(this.stride) > 0 ? 1 : -1) : 0
             this.vertical = this.bound ? 9.28 : 8.65
             this.jumpCount = 1
+            this.leapt = { kind: this.bound ? 'bound' : 'run', t: s.time, n: (this.leapt?.n ?? 0) + 1 }
             this.emit('jump')
           }
         } else if (this.vertical < 0) {
@@ -1307,13 +1392,15 @@ export class Game {
         }
         if (!this.jumpCount && !this.roll && this.speed > 0) {
           const oldStep = Math.floor(this.stride / Math.PI)
-          this.stride += (Math.PI * moved) / (0.69 + 0.117 * Math.min(10, this.speed))
+          this.stride += (Math.PI * moved) / stepLength(this.speed)
           if (Math.floor(this.stride / Math.PI) !== oldStep) {
             if (s.port >= 3) this.emit('step')
             else strideContact(this)
           }
         }
       }
+      airborne(this, dt, mag)
+      balance(this, dt)
       if (s.port === 2 && s.hunt === 3 && !has(s, 'bezoar')) {
         let d = dist(s, goat)
         if (d < 4 && this.speed > 3 && !this.fear) {

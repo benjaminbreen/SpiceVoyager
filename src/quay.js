@@ -109,18 +109,18 @@ export function account(s) {
 export function quayMark(s) {
   if (s.goal !== 'quay' || s.port < 0 || s.country || s.room || s.below || s.trial) return
   const loc = stations(s)
-  const { job, settled, deadline } = account(s)
+  const { job, settled, deadline, rush } = account(s)
   const current = job?.track || 'clerk'
   const point = current === 'roof' && s.y < 3.3 ? loc.climb : loc[current]
   let label = {
-    roof: point === loc.climb ? 'Climb to the sorter' : 'Rooftop sorter',
-    boat: 'Boat tally',
+    roof: point === loc.climb ? 'Climb to the roof' : 'Inspect the cargo',
+    boat: 'Count the cargo',
     clerk: 'Quay clerk',
   }[current]
   if (job && !settled) {
     const t = Math.ceil(job.start + deadline - s.time)
-    if (t > 0 && !job.bonus) label += ' · ' + t + 's'
-    else if (job.bonus) label += ' · rush earned'
+    if (job.bonus) label += ' · bonus earned'
+    else if (t > 0 && current === rush) label += ' · ' + t + 's left for the bonus'
   }
   return { ...point, label, goal: 'quay', point }
 }
@@ -136,13 +136,23 @@ export function atQuay(s) {
   if (distance(s, loc.clerk) < 2.35) return 'clerk'
   if (distance(s, loc.boat) < 2.15) return 'boat'
 }
+// The ladder to the roofs, for the sorter's errand or a run across town.
+export function wayUp(s) {
+  if (s.port < 0 || s.room || s.country || s.below || s.trial || s.skiff || !s.openVoyage) return
+  const { climb } = stations(s)
+  if (s.y > climb.y + 1.2 || distance(s, climb) > 2) return
+  return climb
+}
+// On the way to a roof the ladder comes before anything else beside it.
+export const toRoof = (s) =>
+  (s.goal === 'roofrun' || (s.goal === 'quay' && s.quay?.job?.track === 'roof')) && wayUp(s)
 export function quayAction(s) {
   const at = atQuay(s)
   if (!at) return
   const { job, settled } = account(s)
-  if (at === 'clerk') return [job && !settled ? 'Report to the clerk' : 'Quay trade & work', 'quay']
+  if (at === 'clerk') return [job && !settled ? 'Report to the clerk' : 'Talk to the quay clerk', 'quay']
   if (!job || job[at] || settled) return
-  return [at === 'roof' ? 'Talk to the sorter' : 'Check the boat tally', 'quay']
+  return [at === 'roof' ? 'Inspect the cargo' : 'Count the cargo', 'quay']
 }
 export function quayDeal(s, action) {
   if (s.port < 0 || s.room || s.below || s.country || s.trial || s.skiff) return false
@@ -156,7 +166,7 @@ export function quayDeal(s, action) {
     s.coins -= price
     q.lot = { id, paid: price }
     ;(q.sold ??= {})[id] = roll
-    return 'Loaded ' + good.name + ' · −' + price + ' silver'
+    return 'Bought ' + good.name + ' · −' + price + ' silver'
   }
   if (action === 'sell' && atDesk && carried(s)) {
     const value = quoteDeck(s, id)
@@ -164,12 +174,12 @@ export function quayDeal(s, action) {
     if (s.openVoyage) s.ship.trade.profit += value - q.lot.paid
     s.earned += Math.max(0, value - q.lot.paid)
     delete q.lot
-    return 'Consignment sold · +' + value + ' silver'
+    return 'Cargo sold · +' + value + ' silver'
   }
   if (action === 'find' || (job && action === 'return')) {
     if (job) job.track = 'clerk'
     s.goal = 'quay'
-    return 'Quay clerk · beside the landing'
+    return 'The clerk is marked on the quay'
   }
   if (settled) return false
   if (action === 'boat' || action === 'roof') {
@@ -177,14 +187,17 @@ export function quayDeal(s, action) {
     q.job = job ?? { watch: roll, start: s.time }
     q.job.track = action
     s.goal = 'quay'
-    return action === 'boat' ? 'Meet the crew at the hoist' : 'Face the marked wall · Jump, then move up'
+    return action === 'boat' ? 'Follow the marker to the boat' : 'The ladder is by the marked house'
   }
   if (job && (at === 'boat' || at === 'roof') && action === 'check' && !job[at]) {
     job[at] = true
     if (at === rush && s.time <= job.start + deadline) job.bonus = 4
     job.track = 'clerk'
     s.goal = 'quay'
-    return at === 'boat' ? 'Counted ' + n + ' packages' : 'Set aside ' + loss + ' damaged packages'
+    return (
+      (at === 'boat' ? 'Counted ' + n + ' packages' : 'Set aside ' + loss + ' damaged') +
+      ' · go back to the clerk for your pay'
+    )
   }
   if (job && atDesk && wages && (action === 'collect' || action === 'bond')) {
     const full = job.boat && job.roof
@@ -205,8 +218,8 @@ export function quayDeal(s, action) {
     vouch(s, 'quay')
     if (s.goal === 'quay') s.goal = 'market'
     return action === 'bond'
-      ? 'Sealed for the next crossing · +' + pay + ' wages'
-      : 'Wages · +' + pay + ' silver' + (picked ? '' : ' · 4 off local cargo')
+      ? 'Sealed cargo bought · −' + (good.cost + 4) + ' silver · +' + (pay + 8) + ' pay'
+      : 'Paid ' + pay + ' silver' + (picked ? '' : ' · the cargo here now costs 4 less')
   }
   return false
 }

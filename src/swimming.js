@@ -35,6 +35,7 @@ export function waterStep(g, x, z) {
 export function resetWater(g) {
   g.swimming = false
   g.wading = g.stroke = g.kick = g.kickWait = g.splashWait = g.glide = 0
+  g.sink = g.struck = null
   g.splashes = []
   g.prints = []
 }
@@ -96,6 +97,22 @@ export function swimSpeed(g, mag, input) {
   if (!g.swimming) return 0
   return mag * (input.slow ? 1.6 : input.sprint ? 4.45 : 3.22) + 5.6 * Math.sin((PI * g.kick) / 0.42)
 }
+// Depth below the resting level, with drag on the way down and buoyancy.
+function under(g, dt, room) {
+  const q = g.sink
+  q.v += dt * (q.d < 0 ? 9 : -7.2 - 0.95 * q.v * Math.abs(q.v))
+  q.d += q.v * dt
+  if (q.d > room) {
+    q.d = room
+    q.v = Math.min(0, q.v)
+  }
+  if (q.v < 0 && q.d < 0.02) {
+    g.sink = null
+    if (g.s.time - (g.plunged?.t ?? -9) > 0.5 && !g.splashWait) splash(g, 'entry', 0.6)
+    return 0
+  }
+  return q.d
+}
 export function immersion(g, dt, bottom) {
   const s = g.s
   if (s.trial || g.kites) return false
@@ -106,6 +123,8 @@ export function immersion(g, dt, bottom) {
   const level = bottom < 0.65 ? waveHeight(s.x, s.z, s.time, squall(s)) : 0
   const depth = level - Math.max(s.y, bottom)
   const plunge = g.vertical < -4.6 && depth > 0 && !g.wading
+  // The first touch, with the speed it was met at.
+  if (plunge) g.struck ??= { speed: -g.vertical, depth: level - bottom }
   const entering = depth > 0.012 && g.wading <= 0.012 && (g.speed > 0.21 || plunge)
   if ((entering || plunge) && !g.splashWait)
     splash(
@@ -127,6 +146,8 @@ export function immersion(g, dt, bottom) {
     : bottom <= -0.94 && s.y <= Math.max(bottom, level - 0.68) + 0.001 && g.vertical <= 0
   if (was !== g.swimming) {
     g.emit('swimMode')
+    // Carry on down, then rise. A faster entry goes deeper.
+    if (g.vertical < -3) g.sink = { d: level - 1.28 - s.y, v: -0.86 * g.vertical }
     g.kick = g.roll = g.landing = g.jumpBuffer = g.rollBuffer = g.jumpCount = g.bound = g.grace = g.sprint = 0
     g.attack = null
     g.swing = 0
@@ -145,6 +166,7 @@ export function immersion(g, dt, bottom) {
   g.stroke += dt * (2.9 + 0.99 * Math.min(g.speed, 5))
   // A head-up crawl has a higher pelvis than a vertical tread.
   s.y = level - 1.28 + 0.23 * g.glide + 0.032 * sin(2 * g.stroke) + 0.065 * Math.sin((PI * g.kick) / 0.42)
+  if (g.sink) s.y -= under(g, dt, Math.max(0, level - 1.1 - bottom))
   if (Math.floor(prev / PI) !== Math.floor(g.stroke / PI) && !g.splashWait)
     splash(g, 'stroke', 0.17 + 0.14 * Math.min(g.speed, 5), Math.floor(g.stroke / PI) % 2 ? 1 : -1)
   return true

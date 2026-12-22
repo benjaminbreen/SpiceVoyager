@@ -2,9 +2,10 @@ import * as T from 'three'
 import { sweep } from './action.js'
 import { nearby } from './wildlife.js'
 import { handheld } from './mesh'
+import { dustArt } from './dustArt.js'
 import { floor } from './world.js'
 
-// Batch all nearby chips, clay fragments, dust and flashes in one draw.
+// Batch all nearby chips, clay fragments, grit and flashes in one draw.
 export function impactArt(scene) {
   const max = handheld ? 94 : 205
   const bits = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshLambertMaterial(), max)
@@ -30,11 +31,13 @@ export function impactArt(scene) {
     health.add(pip)
   }
   scene.add(trail, bits, health)
+  const dust = dustArt(scene)
   const rand = (n) => {
     const a = Math.sin(n * 819.91) * 7121.57
     return a - Math.floor(a)
   }
   return (g, s, cam) => {
+    dust(g, s, cam)
     const a = g.attack
     trail.visible = !!(a && g.swing && a.phase > 0.25 && a.phase < 0.86)
     if (trail.visible) {
@@ -76,22 +79,22 @@ export function impactArt(scene) {
     for (const hit of g.impacts) {
       if (hit.port !== s.port || s.port < 0) continue
       const age = Math.max(0, s.time - hit.t),
-        dust = hit.kind === 'dust',
+        grit = hit.kind === 'dust',
         parry = hit.kind === 'deflect',
         spark = parry || hit.kind === 'spark'
-      const f = age / (dust ? 0.38 : parry ? 0.3 : spark ? 0.17 : 1.14)
+      const f = age / (grit ? 0.38 : parry ? 0.3 : spark ? 0.17 : 1.14)
       if (f >= 1) continue
-      const ground = dust || spark ? hit.y : floor(s.port, hit.x, hit.z)
-      const total = dust ? 12 : parry ? 21 : spark ? 9 : 21
+      const ground = grit || spark ? hit.y : floor(s.port, hit.x, hit.z)
+      const total = grit ? 5 : parry ? 21 : spark ? 9 : 21
       for (let j = 0; j < total && count < max; j++) {
         const n = j + Math.floor(hit.t * 971),
           a = rand(n) * 6.28,
           b = rand(n + 37)
-        const rad = spark ? f * (parry ? 1.26 : 0.58) : (dust ? 0.22 : 0) + age * (0.51 + 1.78 * b)
+        const rad = spark ? f * (parry ? 1.26 : 0.58) : (grit ? 0.22 : 0) + age * (0.51 + 1.78 * b)
         const x = hit.x + rad * Math.cos(a) + age * hit.dx,
           z = hit.z + rad * Math.sin(a) + age * hit.dz
         const h = hit.y + age * (1 + rand(n + 15) * 3.9 - 8.7 * age)
-        const y = dust
+        const y = grit
           ? hit.y + 0.31 * f * b
           : spark
             ? hit.y + 0.55 * f * Math.sin(n * 12)
@@ -104,7 +107,7 @@ export function impactArt(scene) {
           o.rotation.set(0, -a + 1.57, 0)
         } else {
           color.set(
-            dust
+            grit
               ? j % 2
                 ? 0xdcba83
                 : 0xffdbab
@@ -116,7 +119,7 @@ export function impactArt(scene) {
                   ? 0x884020
                   : 0xd59353,
           )
-          if (dust) o.scale.setScalar(size * 0.87 * (1 - f))
+          if (grit) o.scale.setScalar(size * 0.24 * (1 - f))
           else o.scale.set(size * 0.46, size * 0.23, size * 1.57)
           o.rotation.set(13 * Math.min(age, 0.58) + n, a, age * 7)
         }

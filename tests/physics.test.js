@@ -64,7 +64,7 @@ test('Pedestrians react and return to walking, indoor jars roll', () => {
   const a = st.walkers[1]
   s.x = a.x + 0.07
   s.z = a.z + 1.4
-  step(10, 0, 1)
+  step(12, 0, 1)
   assert.ok(a.shock > 0 && st.bump > 0)
   assert.ok(dist(s, a.body.position) > 0.54)
   step(14, 0, -1)

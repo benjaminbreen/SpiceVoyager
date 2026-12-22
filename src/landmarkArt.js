@@ -4,6 +4,7 @@
 // sights.js. Heights are raised a little so a tower clears the roofs.
 import * as T from 'three'
 import { handheld } from './mesh.js'
+import { proud } from './proud.js'
 import { rng } from './world.js'
 const { cos, sin, PI, max, min, hypot, floor, abs } = Math
 const TAU = PI * 2
@@ -25,6 +26,13 @@ export function kit(m, ox, oy, oz, turn = 0) {
     m.face(c, at(...a), at(...b), at(...d), e && at(...e), mat, u, v)
   // A box whose top can be smaller than its foot.
   function box(c, x, y, z, w, h, l, mat = '', tw = w, tl = l) {
+    const [px, py, pz] = proud(w, h, l, x + y * 3 + z * 7)
+    w += 2 * px
+    tw += 2 * px
+    l += 2 * pz
+    tl += 2 * pz
+    y -= py
+    h += 2 * py
     const a = [x - w / 2, y, z - l / 2],
       b = [x + w / 2, y, z - l / 2],
       d = [x + w / 2, y, z + l / 2],

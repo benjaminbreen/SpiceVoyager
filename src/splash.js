@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { rng } from './world.js'
+import { rng, squall } from './world.js'
+import { waveHeight } from './tide.js'
+import { handheld } from './mesh'
+import { softPuffs } from './dustArt.js'
 
 // Use one instance pool for all contacts, including falling droplets from earlier strokes.
 export function footSpray(scene) {
@@ -26,8 +29,60 @@ export function footSpray(scene) {
   const tint = ['#fffdf1', '#eaffff', '#abf1f1', '#b1e6ea'].map((c) => new T.Color(c))
   for (let j = 0; j < 8 * 60; j++) drops.setColorAt(j, tint[j % 4])
   const sheet = makeSheet(scene)
-  return (game, s, light) => {
+  // A body going in throws up froth, and leaves a white patch where it went under.
+  const froth = softPuffs(scene, 'Froth', handheld ? 40 : 90)
+  const white = new T.Color('#f4ffff'),
+    pale = new T.Color('#c9eeee')
+  const heave = (e, light) => {
+    const k = Math.sqrt(e.power),
+      wide = e.wide ?? 1
+    for (let i = 0; i < (light || handheld ? 14 : 34); i++) {
+      const a = R() * 6.283,
+        out = R() ** 0.7,
+        up = (1.6 + 3.5 * (1 - out) + R() * 1.4) * k * (e.tall ?? 1)
+      froth.add({
+        t: e.t + R() * 0.05,
+        life: 0.75 + R() * 0.45,
+        x: e.x + Math.cos(a) * 0.2 * wide,
+        y: e.y,
+        z: e.z + Math.sin(a) * 0.2 * wide,
+        vx: Math.cos(a) * out * 1.5 * k * wide + e.vx * 0.5,
+        vz: Math.sin(a) * out * 1.5 * k * wide + e.vz * 0.5,
+        up,
+        size: (0.24 + 0.3 * R()) * k,
+        seed: R(),
+        thick: 0.9,
+        c: i % 3 ? white : pale,
+      })
+    }
+    for (let i = 0; i < (handheld ? 4 : 9); i++) {
+      const a = i * 2.4,
+        r = 0.32 * Math.sqrt(i) * wide
+      froth.add({
+        t: e.t + 0.1 + 0.04 * i,
+        life: 1.9 + R() * 1.1,
+        flat: true,
+        x: e.x + Math.cos(a) * r,
+        y: e.y,
+        z: e.z + Math.sin(a) * r,
+        vx: Math.cos(a) * 0.7,
+        vz: Math.sin(a) * 0.7,
+        size: (0.7 + 0.5 * R()) * k,
+        seed: R(),
+        thick: 0.5,
+        c: white,
+      })
+    }
+  }
+  return (game, s, light, cam) => {
     sheet(game.splashes, s)
+    for (const e of game.splashes)
+      if (e.kind === 'plunge' && !e.frothed && e.port === s.port) {
+        e.frothed = true
+        if (s.time - e.t < 0.3) heave(e, light)
+      }
+    if (s.port < 0) froth.clear()
+    froth.draw(s, cam, (p, x, z) => waveHeight(x, z, s.time, squall(s)))
     let n = 0
     for (const e of game.splashes) {
       const life = s.time - e.t
@@ -37,17 +92,18 @@ export function footSpray(scene) {
       for (let j = 0; j < count; j++) {
         const d = seed[j],
           t = life - d.lag
-        const froth = j % 4 === 0
-        const v = d.up * k * (froth ? 0.6 : 1),
+        const blob = j % 4 === 0
+        const v = d.up * k * (e.tall ?? 1) * (blob ? 0.6 : 1),
           h = t * (v - 6.8 * t)
         if (t < 0 || h < 0) continue
         const a = e.a + d.angle + e.t * 1.46
-        const dx = Math.sin(a) * d.speed * k + e.vx
-        const dz = Math.cos(a) * d.speed * k + e.vz
+        const dx = Math.sin(a) * d.speed * k * (e.wide ?? 1) + e.vx
+        const dz = Math.cos(a) * d.speed * k * (e.wide ?? 1) + e.vz
         dummy.position.set(e.x + dx * t, e.y + 0.022 + h, e.z + dz * t)
         axis.set(dx, v - 13.6 * t, dz).normalize()
         dummy.quaternion.setFromUnitVectors(up, axis)
-        const size = d.r * k * (froth ? 2.57 : 1) * Math.min(1, t * 54) * (1 - (0.72 * t * 6.8) / v)
+        const size =
+          d.r * Math.min(1.12, k) * (blob ? 2.2 : 1) * Math.min(1, t * 54) * (1 - (0.72 * t * 6.8) / v)
         dummy.scale.set(size, size * (1.13 + Math.abs(v - 13.6 * t) * 0.39), size)
         dummy.updateMatrix()
         drops.setMatrixAt(n++, dummy.matrix)
@@ -92,9 +148,10 @@ function makeSheet(scene) {
       const t = s.time - e.t
       const k = Math.sqrt(e.power)
       if (e.port !== s.port || t < 0 || t > 0.4 * k || e.power < 0.26) continue
-      const h = t * (3.32 * k - 8.3 * t)
-      const opacity = Math.min(1, h * 14)
-      const r = (0.092 + 1.24 * t) * k
+      const h = t * (3.32 * k * (e.tall ?? 1) - 8.3 * t)
+      // A big entry breaks up into froth, so its sheet stays thin.
+      const opacity = Math.min(1, h * 14) * (e.kind === 'plunge' ? 0.26 * Math.max(0, 1 - t / 0.3) : 1)
+      const r = (0.092 + 1.24 * t) * k * (e.wide ?? 1)
       for (let j = 0; j < N; j++) {
         const i = n * N * 2 + 2 * j
         const a = (j * 2 * Math.PI) / N + e.a

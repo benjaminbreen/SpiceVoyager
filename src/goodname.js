@@ -16,6 +16,7 @@ export const kinds = {
   captain: 'Captain',
   sea: 'Landfall',
   wild: 'Country',
+  dive: 'High dive',
 }
 export const ranks = [
   { at: -99, name: 'Watched', gain: 'People turn away, and the watch asks more to let you go.' },
@@ -119,4 +120,9 @@ export function spendLetter(s) {
 }
 // Names read inside a sentence.
 export const the = (n) => n.replace(/^The /, 'the ')
+// Landmarks take an article unless they are named for a saint or a town.
+const bare = /^(The |the |your |St |Bom Jesus|Our Lady|Mannar )/
+const proper = /^(Viceroys|Sé |College|Oxinden|Santiago|Church|Mosque of|Temple of the Green)/
+export const landmark = (n) =>
+  bare.test(n) ? the(n) : 'the ' + (proper.test(n) ? n : n[0].toLowerCase() + n.slice(1))
 export const letterFrom = (s) => s.regard?.open?.from ?? s.regard?.letter?.from

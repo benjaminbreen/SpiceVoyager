@@ -280,12 +280,14 @@ function make(view, scene, s) {
       const { parent: h, show } = vessels[j]
       const v = dist(b, s),
         age = b.hp ? 0 : s.time - b.lost
-      h.visible = !g.yard && !s.country && age < 4.2 && (v < (light ? 85 : 184) || wide > 0.36)
+      h.visible = !g.yard && !s.country && age < 9 && (v < (light ? 85 : 184) || wide > 0.36)
       if (!h.visible) continue
       h.position.set(b.x, 0, b.z)
       floatHull(h, t, PI - b.heading, 0, storm, coast)
-      h.rotation.z += age * 0.42 + min(0.11, b.flash ?? 0) * sin(48 * t)
-      h.position.y -= age * age * 0.51
+      // She rolls as the water comes in, then goes down by the stern.
+      h.rotation.z += min(1.05, age * age * 0.07) + min(0.11, b.flash ?? 0) * sin(48 * t)
+      h.rotation.x -= T.MathUtils.smoothstep(age, 2.2, 7.5) * 0.62
+      h.position.y -= max(0, age - 1.1) ** 1.8 * 0.21
       show(v, light, t, wide)
     }
     const m = s.alarm
@@ -348,6 +350,39 @@ function make(view, scene, s) {
           0.12 * (1 - f),
           j % 3 ? '#fffaec' : '#78d7dc',
           1.65,
+        )
+      }
+    }
+    for (const b of w.ships) {
+      const age = b.hp ? 0 : s.time - b.lost
+      if (!age || age > 9 || s.country || g.yard || dist(b, s) > (light ? 85 : 184)) continue
+      // Air and foam come up where she went, and the lighter cargo stays.
+      for (let j = 0; j < 34; j++) {
+        const k = (age * (0.7 + 0.3 * abs(sin(j * 7))) + j * 0.37) % 1.3,
+          r = (0.6 + 2.6 * abs(sin(j * 2.3))) * min(1, 0.35 + age * 0.12)
+        bit(
+          b.x + r * sin(j * 2.4),
+          0.1 + 0.55 * k * (1.3 - k),
+          b.z + r * cos(j * 2.4),
+          0.17 * (1 - k * 0.7) * min(1, (9 - age) * 0.7),
+          j % 4 ? '#fffaec' : '#9fe0e0',
+          0.6,
+        )
+      }
+    }
+    for (const b of w.salvage) {
+      const age = s.time - b.at
+      if (age < 1.6 || s.country || dist(b, s) > (light ? 48 : 90)) continue
+      for (let j = 0; j < 7; j++) {
+        const r = min(2.4 + (j % 3) * 0.9, 0.5 + age * 0.5),
+          a = j * 0.9 + 0.12 * sin(t * 0.3 + j)
+        bit(
+          b.x + r * sin(a),
+          0.1 + 0.09 * sin(t * 1.7 + j * 2),
+          b.z + r * cos(a),
+          0.17 + 0.05 * (j % 3),
+          j % 3 ? '#8a5636' : '#c9a066',
+          j % 2 ? 0.55 : 1.15,
         )
       }
     }

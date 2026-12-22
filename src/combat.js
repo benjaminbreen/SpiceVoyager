@@ -1,3 +1,4 @@
+import { slowSky } from './squalls.js'
 import { harm } from './survival.js'
 import { bearing, clamp, dist, floor, wrap, rng } from './world.js'
 import { clearings, location, progress } from './field.js'
@@ -578,6 +579,7 @@ export function fightTick(g, dt, input) {
     }
   }
   s.time += dt
+  slowSky(s, dt)
   c.clock += dt
   c.flash = dec(c.flash, dt)
   c.shake = dec(c.shake, dt * 4)

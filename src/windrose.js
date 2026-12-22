@@ -160,11 +160,27 @@ export function connectWheel(el, click) {
 export function titleStage(id, save, btn, ongoing) {
   const h = people[id]
   const entries = [
-    ...(save ? [['continue', 'Continue · ' + people[save.id].name]] : []),
-    ['atlas', 'Twelve ports', 'Trade, crew, rooftops and shores'],
-    ['new', save ? 'New voyage' : 'Begin voyage'],
-    ['botica', ongoing ? 'Resume private trade' : 'Private trade'],
+    ...(save
+      ? [
+          [
+            'continue',
+            'Continue',
+            people[save.id].name + (save.openVoyage ? ' · ' + (ports[save.port]?.name ?? 'at sea') : ''),
+          ],
+        ]
+      : []),
+    ['atlas', save ? 'New captain' : 'Set sail', 'Twelve ports, a boat and a name to make'],
+  ]
+  // The shorter games stay close by without competing with the voyage.
+  const shorter = [
+    ['new', 'Original story'],
     ['trader', 'Merchant voyage'],
+    ['botica', ongoing ? 'Resume private trade' : 'Private trade'],
+    ['trails', 'Explore'],
+    ['regatta', 'Sailing'],
+    ['caves', 'Expeditions'],
+    ['bandits', 'Bandit road'],
+    ...(save ? [] : [['visit', 'Diving']]),
   ]
   return `<div class="arrival">
  <header>${eyebrow('Indian Ocean &nbsp; / &nbsp; 1679')}<nav>${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav></header>
@@ -173,7 +189,7 @@ export function titleStage(id, save, btn, ongoing) {
  <div>${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}</div>
  <i>${h.origin}</i><p>${h.story}</p><small>${h.perk}</small></section>
  <nav class="routes" aria-label="Voyages">${entries.map(([action, title, note], i) => button(action, arrow + '<span>' + title + (note ? '<small>' + note + '</small>' : '') + '</span>', i ? '' : 'first')).join('')}</nav>
- <footer>${button('trails', 'Explore') + button('regatta', 'Sailing') + button('caves', 'Expeditions') + button('bandits', 'Bandit road') + (!save ? button('visit', 'Diving') : '')}</footer>
+ <footer>${eyebrow('Shorter games') + shorter.map(([action, title]) => button(action, title)).join('')}</footer>
  </div>`
 }
 
@@ -212,8 +228,8 @@ export function page(k, name, sub, body, g, menu, close) {
         .map((key) => button(key, sign(key) + labelFor(key), key === k ? 'selected' : ''))
         .join('')}</nav>`
     : ''
-  const pic = portrait.includes(k)
-  const center = k === 'crossing' && s.ship.trade.crossing.phase !== 'decision'
+  const pic = portrait.includes(k) || (k === 'market' && !!g.counter) || (k === 'quay' && !!g.desk)
+  const center = k === 'crossing'
   return `<section class="panel windPage ${pic ? 'scenePage' : center ? 'watchPage' : full ? 'fullPage' : 'minorPage'}" role="dialog" aria-label="${name}">
  <header class="pageCrown">${k === 'crossing' || k === 'rendezvous' ? '' : nightKey()}${browse}${close}</header>
  <div class="frontTitle">${eyebrow(sub)}<h2>${name}</h2>${pic || center ? '' : (horizon[s.port < 0 ? 3 : s.port] ?? horizon[3])}</div>
@@ -260,7 +276,7 @@ export function mountBridge(hud) {
       title.textContent = s.country
         ? province(s.port).name
         : s.port < 0
-          ? ports[region].sub
+          ? ports[region].sub.split(' · ')[0]
           : ports[region].name
       sun.textContent = 'Day ' + day
       coin.innerHTML = coins + ' ' + s.coins + ' silver'

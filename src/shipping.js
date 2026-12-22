@@ -290,6 +290,16 @@ export function attitude(s, b) {
   const trust = standing(s, b.home) + b.mood + bond
   return trust <= -3 ? 'Hostile' : trust < 0 ? 'Wary' : trust > 0 ? 'Friendly' : 'Neutral'
 }
+// Survivors, or a ship that means you harm, close ahead of the bow.
+export function ahead(s) {
+  const w = s.waters
+  if (s.port >= 0 || !w) return
+  const near = (b, far) => dist(b, s) < far && cos(bearing(s, b) - s.yaw) > 0.62
+  return (
+    w.salvage.find((b) => near(b, 45)) ??
+    w.ships.find((b) => near(b, 62) && (b.hp ? attitude(s, b) === 'Hostile' : s.time - b.lost < 9))
+  )
+}
 export function nearestShip(s, limit = 45) {
   let best
   for (const b of seaTraffic(s)) {
@@ -440,7 +450,7 @@ export function damageShip(g, b, n, blame = true) {
     })
     spray(s, b.x, b.z, true)
     g.emit('splash', { kind: 'plunge', side: 0, power: 2.1 })
-    g.notice(b.name + ' sank · survivors in the water')
+    g.notice(b.name + ' is going down · survivors in the water')
   } else g.emit('thud', 4)
 }
 export function weapon(s) {
@@ -684,9 +694,16 @@ export function trafficTick(g, dt) {
         if (impact > 6.5 && (g.boost > 0 || hostile || b.anchored) && !w.impact) {
           w.impact = 2
           const ram = impact * (g.boost > 0 ? 2.2 : 1.4)
-          damageShip(g, b, Math.ceil(ram))
+          // One collision is an accident. The second is an attack.
+          const pardon = !hostile && !b.knocked && b.hp > ram
+          b.knocked = true
+          damageShip(g, b, Math.ceil(ram), !pardon)
           damagePlayer(g, Math.ceil(ram * 0.62), 'Rammed another ship')
           if (s.life.wreck) return
+          if (pardon) {
+            credit(s, b.home, -1)
+            g.notice(homeFlag(b.home) + ' shout across · keep clear, or they will fight')
+          }
         }
         if (impact > 0) g.speed *= impact > 6.5 && (hostile || g.boost || b.anchored) ? -0.24 : 0.83
       }

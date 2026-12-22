@@ -14,6 +14,8 @@ import {
   haggleTick,
   reply,
   shake,
+  press,
+  handFreight,
   offered,
   showing,
   limit,
@@ -66,7 +68,7 @@ for (const { id, name } of entries)
     assert.equal(h.phase, 'clasp')
     assert.equal(h.won, 3)
     assert.equal(h.sold.cash, asked + h.sold.over)
-    assert.ok(h.sold.over >= asked * 0.12 && h.sold.over <= asked * 0.26, h.sold.over + ' on ' + asked)
+    assert.ok(h.sold.over >= asked * 0.18 && h.sold.over <= asked * 0.34, h.sold.over + ' on ' + asked)
     assert.equal(s.coins, coins + h.sold.cash)
     assert.equal(s.ship.trade.lots.length, 0)
     assert.ok(visit(s).seals.some((q) => q.kind === 'trade'))
@@ -169,4 +171,60 @@ test('A tip brought to the right port starts the price higher, once', () => {
   run(s, h, 'tell')
   assert.ok(shake(s, h))
   assert.equal(regard(s).tip, null)
+})
+// Win every round, then stop with the hand held out.
+function won(s) {
+  s.bargains = 2
+  const h = openHaggle(s)
+  while (h.phase !== 'close') {
+    if (h.phase === 'tell') reply(s, h, right(h))
+    haggleTick(s, h, 1 / 60)
+  }
+  return h
+}
+test('After a good talk you can take the hand or press for more', () => {
+  const s = stall(8),
+    h = won(s),
+    price = offered(s, h)
+  assert.ok(!h.sold)
+  assert.ok(press(s, h))
+  assert.equal(press(s, h), false)
+  assert.ok(h.rounds[h.n].feint)
+  reply(s, h, right(h))
+  assert.ok(offered(s, h) > price)
+  assert.ok(run(s, h, 'close'))
+  press(s, h)
+  reply(s, h, right(h))
+  // Two presses is the most a buyer will stand.
+  assert.ok(run(s, h, 'clasp'))
+})
+test('Pressing too far costs half the gain and closes the deal', () => {
+  const s = stall(8),
+    h = won(s),
+    gain = offered(s, h) - h.asked
+  press(s, h)
+  reply(s, h, wrong(h))
+  assert.ok(run(s, h, 'clasp'))
+  assert.ok(Math.abs(h.sold.over - gain / 2) <= 2, h.sold.over + ' of ' + gain)
+})
+test('A damaged lot still pays at least 2 silver for each right answer', () => {
+  const s = stall(8)
+  s.ship.trade.lots = [lot(1, localKeys(7)[0], 7, { cost: 4, wet: true })]
+  assert.ok(play(s, right).sold.over >= 6)
+})
+test('Freight is signed for before the price is discussed', () => {
+  const s = stall(8),
+    coins = s.coins
+  s.ship.trade.lots.push(
+    lot(3, 0, 0, { hire: 15, to: 8, cost: 0, owner: 'Venkata' }),
+    lot(4, 0, 0, { hire: 15, to: 5, cost: 0 }),
+  )
+  assert.deepEqual(handFreight(s), { owner: 'Venkata', cash: 15 })
+  assert.equal(s.coins, coins + 15)
+  assert.deepEqual(
+    s.ship.trade.lots.map((l) => l.id),
+    [1, 2, 4],
+  )
+  assert.equal(handFreight(s), null)
+  assert.ok(mayHaggle(s))
 })

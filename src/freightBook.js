@@ -1,3 +1,4 @@
+import { inline } from './world.js'
 import { button } from './journal.js'
 import { mayHaggle } from './haggle.js'
 import { actors } from './factors.js'
@@ -121,9 +122,7 @@ export function manifestPage(s, canBuy) {
     capacityOf(t) +
     ' spaces · ' +
     draft(s) +
-    ' ft draught · ' +
-    s.coins +
-    ' silver</div>'
+    ' ft draught</div>'
   if (t.arrival?.rival && t.arrival.to === i) {
     const a = t.arrival
     body += note(
@@ -131,7 +130,7 @@ export function manifestPage(s, canBuy) {
         ? 'Red Kite was lost.'
         : a.rival.sold
           ? 'Aminah sold two lots of ' +
-            label(a.rival.key).toLowerCase() +
+            inline(label(a.rival.key)) +
             (a.won ? ' after your first sale.' : ' before you. Signed bids stand.')
           : 'You beat Red Kite to the scales.',
     )
@@ -147,7 +146,7 @@ export function manifestPage(s, canBuy) {
     body +=
       '<div class="haggleCall">' +
       button('haggle', 'Bargain with ' + actors[i + '-m'].name, true) +
-      note('Sells everything of yours. Watch their hands and finish up to a fifth higher.') +
+      note('Sells everything of yours. Watch their hands and finish up to a third higher.') +
       '</div>'
   const privateDeal = t.lots.some((l) => l.reserved)
   for (const l of t.lots) {
@@ -358,7 +357,7 @@ export function barReport(s, q) {
     const l = s.ship.trade.lots.find((l) => l.key === q.rival && !l.reserved && !l.hire)
     message +=
       ' Red Kite carries ' +
-      label(q.rival).toLowerCase() +
+      inline(label(q.rival)) +
       (l ? ' · if she sells first, expect ' + priceAt(s, l.key, 9, l.cost, 2) + ' for your first lot.' : '.')
   }
   return message
@@ -384,7 +383,7 @@ export function sandbarPage(s) {
         ? note(
             r.sold
               ? 'Aminah has delivered two bales.'
-              : 'Aminah brings ' + label(r.key).toLowerCase() + '. Waiting gives her the first sale.',
+              : 'Aminah brings ' + inline(label(r.key)) + '. Waiting gives her the first sale.',
           )
         : '') +
       (o.possible

@@ -1,3 +1,4 @@
+import { inline } from './world.js'
 import { mapSheet } from './mapSheet.js'
 import { barZ, cutWidth } from './landfall.js'
 import { province, neighbour } from './neighbours.js'
@@ -76,7 +77,7 @@ export function harbourBook(s, k) {
     ${receipt(s)}
     ${s.country ? '' : namePanel(s, i)}
     <p>${s.country ? district.note : p.note}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 3 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
-    ${s.country ? '' : `<p>${order.buyer} seeks ${order.item.toLowerCase()} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the quay.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`}
+    ${s.country ? '' : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the quay.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`}
     <small>${s.port < 0 ? 'Land to visit the district.' : 'Select a stop. Q or Look faces the next turn. Use E at a striped doorway or travel arch.'}</small></section>
     <section class="directory"><div class="flex">${button('passages', 'Ocean chart')} ${button('track-outward', 'To the pier')}</div>
     <h3>${s.country ? 'Along the road' : 'By the water'}</h3>

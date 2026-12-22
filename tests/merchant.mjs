@@ -111,7 +111,11 @@ try {
     }
     if (i && !phone)
       await p.evaluate(() => {
-        for (let j = 0; j < 59; j++) draw((window.clock += 100))
+        // The middle watch stops for the star until you take it or leave it to the pilot.
+        for (let j = 0; j < 160 && preview.panel === 'crossing'; j++) {
+          draw((window.clock += 100))
+          if (preview.game.sight) document.querySelector('.sightSkip').click()
+        }
       })
     else await click('skipsea')
     await shot('landfall' + i)

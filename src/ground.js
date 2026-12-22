@@ -128,7 +128,7 @@ export function ground(base, p, i) {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const geo = new T.CircleGeometry(r, 96).rotateX(-Math.PI / 2)
-  const m = mesh(base, geo, new T.MeshStandardMaterial({ map, roughness: 1 }), 0, 1.239, 0)
+  const m = mesh(base, geo, new T.MeshStandardMaterial({ map, roughness: 1 }), 0, 1.231, 0)
   // Blend the street mask with fine painted detail at two different scales.
   m.material.onBeforeCompile = (shader) => {
     shader.uniforms.turf = { value: swatch('grass') }

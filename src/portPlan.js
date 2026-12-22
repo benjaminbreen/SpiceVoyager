@@ -1,6 +1,7 @@
 import { countryPlan, townLife, walkPosition } from './country.js'
 import { foreign } from './gazetteer.js'
 import { sitesOf } from './sights.js'
+import { sandBank, strandHeight } from './tide.js'
 // x runs along the quay. Positive z points inland. Centres, waters and
 // traffic share these coordinates with the local chart and collision mesh.
 const { sin, cos, hypot, abs, min, max, PI } = Math
@@ -256,6 +257,14 @@ export function portPlan(i, country = false) {
     if (distance(x, z) < 1.1 && !onBridge(x, z)) return false
     return !obstacle(x, z) && !trunks.get(cell(x, z))?.some(([u, v]) => hypot(x - u, z - v) < 0.52)
   }
+  // The sloping sand between the level ground and the water, or null anywhere else.
+  function strand(x, z) {
+    if (abs(x) > width + 3 || (abs(x) < 2.1 && z >= -21 && z < 0)) return null
+    const d = distance(x, z)
+    if (d >= 1.1 || d < -2.6 || onBridge(x, z) || obstacle(x, z)) return null
+    const y = strandHeight(sandBank(d, x, z))
+    return y > -0.3 ? y : null
+  }
   const trees = []
   for (let j = 0; j < 2200; j++) {
     const x = (random() * 2 - 1) * (width + 80),
@@ -398,6 +407,7 @@ export function portPlan(i, country = false) {
     edge,
     distance,
     free,
+    strand,
     trees: vegetation,
     riverShift,
     inTown,

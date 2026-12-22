@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import * as T from 'three'
 import { handheld, swatch } from './mesh.js'
 import { rng, clearOfBuildings } from './world.js'
@@ -142,7 +143,7 @@ function crags(root, i, faces, R) {
 
 export function margins(i) {
   const R = rng(23441 + i),
-    root = new T.Group(),
+    root = stands(new T.Group()),
     spots = [],
     faces = []
   const dry = i === 2

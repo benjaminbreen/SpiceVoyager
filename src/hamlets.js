@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { Vector3 } from 'three'
 import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path } from './mesh'
 import { height, site, lanes, lodge } from './coasts'
@@ -382,7 +383,7 @@ function roadside(g, i, R) {
   }
 }
 function village(scene, i) {
-  const g = group(scene),
+  const g = stands(group(scene)),
     p = site(i, 0, 0)
   g.position.set(p.x, height(i, 174, 6), p.z)
   if (i === 1) g.scale.x = -1
@@ -426,7 +427,8 @@ function village(scene, i) {
         if(depth<.94){
           float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
           float cover=length(delta-depth*ray);
-          if(noise>smoothstep(.8,1.7,length(delta))*smoothstep(.68,1.44,cover))discard;
+          float keep=1.-smoothstep(.16,.62,brush.y-follow.y+1.1);
+          if(noise>max(keep,smoothstep(.8,1.7,length(delta))*smoothstep(.68,1.44,cover)))discard;
         }
         #include <color_fragment>`,
         )

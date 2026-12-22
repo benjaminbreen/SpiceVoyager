@@ -18,14 +18,33 @@ export function contact(root, r) {
     shadeMap = new T.CanvasTexture(c)
     shadeMap.colorSpace = T.SRGBColorSpace
   }
-  const m = mesh(
-    root,
-    new T.PlaneGeometry(r * 2, r * 2),
-    new T.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false, opacity: 0.74 }),
-  )
+  const soft = new T.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false, opacity: 0.74 })
+  // Drawn as though a hand nearer to the eye, so a rise in the ground or a
+  // plank's edge cannot cut in and out of it.
+  soft.customProgramCacheKey = () => 'contact'
+  soft.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n mvPosition.xyz*=1.-.11/max(.5,length(mvPosition.xyz));\n gl_Position=projectionMatrix*mvPosition;',
+    )
+  }
+  const m = mesh(root, new T.PlaneGeometry(r * 2, r * 2), soft)
   m.rotation.x = -Math.PI / 2
   m.castShadow = m.receiveShadow = false
   return m
+}
+// Lay a contact shadow along the ground, which may slope.
+const lie = new T.Vector3(),
+  face = new T.Vector3(0, 0, 1)
+export function lay(shade, x, y, z, height) {
+  shade.position.set(x, y, z)
+  if (!height) return shade.quaternion.setFromAxisAngle(lie.set(1, 0, 0), -Math.PI / 2)
+  const r = 0.36,
+    u = (height(x + r, z) - height(x - r, z)) / (2 * r),
+    v = (height(x, z + r) - height(x, z - r)) / (2 * r)
+  // A wall or a drop beside the foot is not a slope.
+  const flat = Math.hypot(u, v) > 1.4 ? 0 : 1
+  shade.quaternion.setFromUnitVectors(face, lie.set(-u * flat, 1, -v * flat).normalize())
 }
 const templates = new Map()
 function model(kind) {

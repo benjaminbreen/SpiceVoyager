@@ -24,7 +24,8 @@ export function sailingTerms(s, i, to, fast, days) {
     merchant: true,
     fee,
     sponsored: job,
-    tide: to === 9 ? (rotation + (fast ? 1 : 0)) % 3 : null,
+    // A new captain's first landfall comes in on high water.
+    tide: to === 9 ? (s.novice ? 2 : (rotation + (fast ? 1 : 0)) % 3) : null,
     cut: to === 9 ? (rotation % 2 ? 1 : -1) * (13 + (rotation % 6)) : null,
     rival:
       to === 9 && i === 8 && !t.lostSail && !s.company?.captains[29].retired
@@ -90,7 +91,11 @@ export function arriveAtBar(s, q) {
     surveyed: !q.fast || q.pass,
   })
   if (q.rival && !t.lostSail) {
-    a.rival = { key: q.rival, eta: q.late ? 0 : q.aided ? 34 : q.racing ? 48 : 46, quantity: 2 }
+    a.rival = {
+      key: q.rival,
+      eta: q.late ? 0 : (q.aided ? 34 : q.racing ? 48 : 46) + (s.novice ? 60 : 0) + (q.sight?.lead || 0),
+      quantity: 2,
+    }
     if (t.sailHp === 0) t.lostSail = true
   }
   if (q.racing && q.risk === 2) wetBale(s)
@@ -211,7 +216,11 @@ export function portWatch(g, i, dt) {
   if (i === 8 && !a && t.surf && s.z < -51) {
     const quiet = surfStrength(s.time) < 0.5 || s.ship.mode === 1 || t.night === 'witness'
     t.surf = null
-    if (quiet) {
+    if (s.novice && !quiet) {
+      g.speed *= 0.7
+      g.emit('splash', { kind: 'plunge', power: 1.4, side: -1 })
+      g.notice('A breaker over the bow · next time reef, or wait for a lull')
+    } else if (quiet) {
       g.boost = 1.6
       g.notice('Clear of the breakers · fair start')
     } else {
@@ -247,6 +256,7 @@ export function portWatch(g, i, dt) {
 export function finishLanding(g, a) {
   const s = g.s,
     t = s.ship.trade
+  delete s.novice
   t.arrival = {
     ...a,
     landedDay: s.ship.day,

@@ -37,13 +37,16 @@ export const moves = (i) => ({
 })
 // Cloth is felt between the fingers. Everything else goes on the hand balance.
 const woven = (k) => /cloth|cotton|chintz|yarn|silk|calico|muslin|sash/i.test(goodsForSale[k][0])
-const steps = [0.05, 0.06, 0.07, 0.07]
+const steps = [0.07, 0.08, 0.09, 0.09],
+  more = 0.1,
+  presses = 2
 const yours = (lot) => !lot.hire && !lot.reserved
 export const lots = (s) => s.ship.trade.lots.filter((l) => yours(l) && l.from !== s.port)
 const bill = (s) => invoice(s, s.port, yours)
-const priced = (s, v, rate) => {
+// Even a cheap lot is worth reading. Each right answer keeps at least 2 silver.
+const priced = (s, v, rate, won = 0) => {
   const own = v.rows.reduce((n, r) => n + r.amount, 0)
-  const extra = rate > 0 ? max(1, round(own * rate)) : 0
+  const extra = rate > 0 ? max(1, 2 * won, round(own * rate)) : 0
   return { ...v, premium: v.premium + extra, cash: v.cash + extra, profit: v.profit + extra, bargain: extra }
 }
 export function canHaggle(s) {
@@ -63,12 +66,14 @@ export function openHaggle(s) {
   const kinds = Object.keys(tells),
     rounds = []
   const count = rank >= 3 ? 4 : 3
-  for (let n = 0; n < count; n++) {
+  // The last two are only used if you press for more after the talk is over.
+  for (let n = 0; n < count + presses; n++) {
     let kind
     do kind = kinds[floor(roll() * 3)]
     while (n > 1 && kind === rounds[n - 1].kind && kind === rounds[n - 2].kind)
     // Later on, a good buyer starts one gesture and settles into another.
-    const feint = n > 1 && roll() < 0.6 ? kinds.filter((k) => k !== kind)[floor(roll() * 2)] : null
+    const feint =
+      n >= count || (n > 1 && roll() < 0.6) ? kinds.filter((k) => k !== kind)[floor(roll() * 2)] : null
     rounds.push({ kind, feint, line: floor(roll() * 3) })
   }
   return {
@@ -76,12 +81,14 @@ export function openHaggle(s) {
     who: actors[s.port + '-m'].name,
     woven: woven(lots(s)[0].key),
     keys: lots(s).map((l) => l.key),
-    rounds,
+    rounds: rounds.slice(0, count),
+    spare: rounds.slice(count),
+    kept: 0,
     n: 0,
     won: 0,
     misses: 0,
     patience: rank === 0 ? 1 : 2,
-    rate: known ? 0.05 : 0,
+    rate: known ? 0.06 : 0,
     known,
     rank,
     learning: (s.bargains || 0) < 2,
@@ -92,11 +99,11 @@ export function openHaggle(s) {
     gate: r.key,
   }
 }
-export const offered = (s, h) => (h.sold ? h.sold.cash : priced(s, bill(s), h.rate).cash)
+export const offered = (s, h) => (h.sold ? h.sold.cash : priced(s, bill(s), h.rate, h.kept).cash)
 const lengths = { greet: 2.9, answer: 1.35, clasp: 1.7, count: 1.9 }
 // A learner sees the gesture until they answer.
 export const tellTime = (h) =>
-  h.learning ? Infinity : [2.6, 2.3, 2, 1.8][h.n] + (h.rounds[h.n]?.feint ? 0.7 : 0)
+  h.learning ? Infinity : ([2.6, 2.3, 2, 1.8][h.n] ?? 1.7) + (h.rounds[h.n]?.feint ? 0.7 : 0)
 export const limit = (h) => (h.learning ? Infinity : 8)
 const enter = (h, phase) => {
   h.phase = phase
@@ -116,21 +123,47 @@ export function reply(s, h, move) {
   h.last = { move, right }
   ;(h.marks ??= []).push(right)
   if (right) {
-    h.rate = min(0.24, h.rate + steps[h.won++])
+    h.rate += h.pressing ? more : steps[h.won]
+    h.won++
+    h.kept++
+  } else if (h.pressing) {
+    // Pressed too far. Half of what you had won goes, and the talk is over.
+    h.misses = h.patience
+    h.rate /= 2
+    h.kept = floor(h.kept / 2)
   } else {
     h.misses++
     h.rate = max(0, h.rate - 0.03)
+    h.kept = max(0, h.kept - 1)
   }
   h.n++
   enter(h, 'answer')
   return right
 }
+// After a good talk the buyer holds out a hand. Take it, or ask for one more step.
+export const mayPress = (s, h) =>
+  h.won > 0 && h.misses < h.patience && h.spare.length > 0 && (s.bargains || 0) > 0
+export function press(s, h) {
+  if (h.phase !== 'close' || !mayPress(s, h)) return false
+  h.rounds.push(h.spare.shift())
+  h.pressing = true
+  enter(h, 'tell')
+  return true
+}
+// Freight for this port is signed for before anyone talks about a price.
+export function handFreight(s) {
+  if (!station(s)) return null
+  const v = invoice(s, s.port, (l) => l.hire && l.to === s.port)
+  if (!v.count || s.coins + v.cash < 0) return null
+  const owner = v.rows[0].lot.owner
+  return settle(s, v, null) ? { owner, cash: v.cash } : null
+}
 export function shake(s, h) {
-  if (!['tell', 'greet', 'answer'].includes(h.phase) || h.sold) return false
+  if (!['tell', 'greet', 'answer', 'close'].includes(h.phase) || h.sold) return false
   if (visit(s).key !== h.gate || !canHaggle(s)) return false
-  const v = priced(s, bill(s), h.rate)
+  const v = priced(s, bill(s), h.rate, h.kept)
   if (!settle(s, v, requestFor(s, s.port))) return false
-  h.sold = { cash: v.cash, over: v.bargain, count: v.count }
+  h.sold = { cash: v.cash, over: v.bargain, count: v.count, voyage: s.ship.trade.cleared?.legProfit }
   s.bargains = (s.bargains || 0) + 1
   if (h.known) regard(s).tip = null
   enter(h, 'clasp')
@@ -148,7 +181,12 @@ export function haggleTick(s, h, dt) {
     return 'late'
   }
   if (h.phase === 'answer' && h.t > lengths.answer) {
-    if (h.n >= h.rounds.length || h.misses >= h.patience) return shake(s, h) ? 'clasp' : 'stop'
+    const over = h.misses >= h.patience
+    if (!over && h.n >= h.rounds.length && mayPress(s, h)) {
+      enter(h, 'close')
+      return 'close'
+    }
+    if (over || h.n >= h.rounds.length) return shake(s, h) ? 'clasp' : 'stop'
     enter(h, 'tell')
     return 'tell'
   }
@@ -194,6 +232,7 @@ export function buyerActs(h) {
     return k ? [{ name: k }] : [{ name: 'ponder' }]
   }
   if (h.phase === 'answer') return [{ name: h.last.right ? reaction.keen : 'recoil' }]
+  if (h.phase === 'close') return [{ name: 'palm' }]
   if (h.phase === 'clasp') return [{ name: 'clasp' }]
   if (h.phase === 'count') return [{ name: 'count' }]
   return [{ name: 'salaam' }]
@@ -204,6 +243,7 @@ function heroMoves(h) {
   if (h.phase === 'greet') return [{ name: h.t < 0.95 ? 'salaam' : 'wares' }]
   if (h.phase === 'answer')
     return [{ name: { hold: 'hold', show: 'show', treat: 'treat' }[h.last.move] ?? 'ponder' }]
+  if (h.phase === 'close') return [{ name: 'ponder' }]
   if (h.phase === 'clasp') return [{ name: 'clasp' }]
   if (h.phase === 'count') return [{ name: 'palm' }]
   if (h.phase === 'done') return [{ name: h.sold?.over > 0 ? 'pleased' : 'salaam' }]

@@ -1,7 +1,7 @@
 // The letter of introduction on screen: three seals, the next lead, and the
 // pages for a landmark and for your name in a port.
 import { localId, entries } from './gazetteer.js'
-import { kinds, ranks, nameIn, rankIn, visit, regard } from './goodname.js'
+import { kinds, ranks, nameIn, rankIn, visit, regard, landmark } from './goodname.js'
 import { lead, sightsIn } from './leads.js'
 import { button } from './journal.js'
 import { parcelOf, parcelTime, parcelPay } from './manners.js'
@@ -17,6 +17,7 @@ const glyphs = {
   captain: 'M4 15h16l-3 4H7zM12 15V4l6 8h-6',
   sea: 'M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0M12 12V4l5 6',
   wild: 'M12 20V11M12 12C7 12 5 9 5 5c5 0 7 3 7 7zM12 11c0-3 2-6 7-6 0 4-2 6-7 6z',
+  dive: 'M5 4l8 3 5 7M13 7l-6 5M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
 }
 const seal = (q, fresh) =>
   q
@@ -146,7 +147,17 @@ function tally(s) {
   return keys.filter((k) => regard(s).seen.includes(k)).length + ' of ' + keys.length + ' landmarks seen'
 }
 
+// The view from the top is the page until you find what you came up for.
+export function findPage(s, view) {
+  const { target } = view.look
+  return [
+    'Find ' + landmark(target.name),
+    'From the top of ' + landmark(view.name),
+    `<p id="outlookClue"></p><p class="caption">${matchMedia('(pointer: coarse)').matches ? 'Drag to look round.' : 'Drag, or hold A or D, to look round.'}</p>${button('close', 'Climb down')}<div class="outlookRing" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle id="outlookArc" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="0 100"/></svg><b id="outlookName"></b></div>`,
+  ]
+}
 export function sightPage(s, view) {
+  if (view.look && !view.look.done) return findPage(s, view)
   const next = lead(s)
   return [
     view.name,

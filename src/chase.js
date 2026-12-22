@@ -65,6 +65,9 @@ export class Chase {
                 vec3 gap=delta-target*depth;
                 float radius=length(gap*vec3(1.,.69,1.));
                 float aperture=smoothstep(.77,1.47,radius)*smoothstep(1.05,2.22,length(delta));
+                // The ground underfoot is never in the way. Leave it whole.
+                float high=(inverse(viewMatrix)*vec4(-vViewPosition,1.)).y-sightTarget.y+1.06;
+                aperture=mix(1.,aperture,smoothstep(.16,.62,high));
                 float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
                 if(aperture<=grain)discard;
               }

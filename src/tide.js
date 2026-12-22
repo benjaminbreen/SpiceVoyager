@@ -11,6 +11,10 @@ export function sandBank(distance, x, z) {
     0.09 * Math.sin(0.22 * x + 1.14 * z)
   return distance + drift * (1 - smooth(-1, 1.1, distance)) * smooth(-6, -2, distance)
 }
+// Height of the sand itself, on the same scale. It meets the still water near -1.
+export function strandHeight(h) {
+  return 1.34 + (0.32 * h - 1.03) * (1 - smooth(-1.05, 1.1, h))
+}
 // Distance is positive out to sea. The last crest steepens, spills and runs up the sand.
 // Keep the matching shader below in world coordinates, independent of the camera grid.
 export function tide(x, z, t, d, offshore) {

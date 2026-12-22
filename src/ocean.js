@@ -8,8 +8,9 @@ import { ripples, grid, surf } from './surf.js'
 import { coastMask, seaBounds } from './coasts.js'
 import * as T from 'three'
 import { asset } from './assets.js'
-import { skyFragment } from './sky.js'
-import { seaCells } from './squallArt.js'
+import { skyFragment, puffs, SKY_CELLS } from './sky.js'
+import { seaCells, skyCells } from './squallArt.js'
+import { handheld } from './mesh.js'
 // Stamp the same hazard radii the pilot uses. Foam can then wrap the
 // outcrops without a mesh or a fragment loop for every rock.
 function reefMask(groups = reefs.slice(0, 3)) {
@@ -64,10 +65,18 @@ export function ocean(scene) {
     grade = { value: 0 },
     storm = { value: 0 },
     time = { value: 0 },
+    squallSky = {
+      puff: { value: puffs() },
+      skyCells: { value: Array.from({ length: SKY_CELLS }, () => new T.Vector4(0, 0, 1, 0)) },
+      skyWays: { value: Array.from({ length: SKY_CELLS }, () => new T.Vector4(0, 1, 0, 0)) },
+      squallClear: { value: 1 },
+      cloudSteps: { value: 12 },
+    },
     sky = new T.Mesh(
       new T.SphereGeometry(405, 40, 24),
       new PaintedMaterial({
-        uniforms: { mandovi, grade, time, storm, chop, dusk, darkness, clouds, sunDir },
+        uniforms: { mandovi, grade, time, storm, chop, dusk, darkness, clouds, sunDir, ...squallSky },
+        defines: { CLOUD_STEPS: handheld ? 12 : 30 },
         side: T.BackSide,
         depthWrite: false,
         vertexShader:
@@ -168,13 +177,28 @@ export function ocean(scene) {
   sea.frustumCulled = false
   sea.renderOrder = -2
   scene.add(sea)
+  // The sky and the sea go wherever the eye goes.
+  const follow = (camera, settings) => {
+    sky.position.copy(camera.position)
+    sky.scale.setScalar(camera.far > 600 ? 2.85 : 1)
+    sea.position.set(camera.position.x, 0, camera.position.z)
+    sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 65))
+    squallSky.cloudSteps.value = { Light: 11, Fine: 30 }[settings.quality] ?? 22
+  }
+  // Inland there is no hull or mirror to draw, only the water beyond the fields.
+  const inlandView = (camera, settings) => {
+    follow(camera, settings)
+    uniforms.anchor.value.set(0, 0)
+    uniforms.reflectOn.value = 0
+    sea.geometry = compact
+    sea.material = lite
+  }
   const reflect = (renderer, camera, settings, b, speed) => {
     const h = b.rotation.y
     uniforms.sizeHull.value.set((b.userData.beam ?? 2.1) / 2.1, (b.userData.length ?? 7) / 7)
     uniforms.hull.value.set(b.position.x, b.position.z, Math.sin(h), Math.cos(h))
     uniforms.velocity.value = Math.abs(speed)
     path.update(b.position.x, b.position.z, Math.sin(h), Math.cos(h), time.value, speed > 0.4)
-    sea.position.set(camera.position.x, 0, camera.position.z)
     // Concentrate the fine part of the grid beneath the hull, even during
     // an orbit. Let it drift back under the eye as the camera pulls away.
     const delta = uniforms.anchor.value.set(
@@ -185,9 +209,7 @@ export function ocean(scene) {
       (ashore || !speed ? 0 : 1 - T.MathUtils.smoothstep(delta.length(), 18, 38)) *
         T.MathUtils.smoothstep(speed, 0, 2),
     )
-    sky.position.copy(camera.position)
-    sky.scale.setScalar(camera.far > 600 ? 2.85 : 1)
-    sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 65))
+    follow(camera, settings)
     uniforms.reflectOn.value = settings.quality === 'Light' || camera.position.y > 67 ? 0 : 1
     sea.geometry = uniforms.reflectOn.value
       ? water
@@ -212,6 +234,10 @@ export function ocean(scene) {
     renderer.getClearColor(clear)
     renderer.setClearColor(0, 0)
     scene.background = null
+    // Rain and lightning have no place in the alpha mask.
+    const squall = scene.userData.squalls,
+      falling = squall?.visible
+    if (squall) squall.visible = false
     sea.visible = sky.visible = false
     let prev = renderer.getRenderTarget(),
       auto = renderer.shadowMap.autoUpdate
@@ -225,17 +251,21 @@ export function ocean(scene) {
       scene.background = background
       renderer.setClearColor(clear, alpha)
       sea.visible = sky.visible = true
+      if (squall) squall.visible = falling
     }
   }
 
-  const update = (t, camera, settings, intensity, orange = 0, night = 0) => {
+  const update = (t, camera, settings, intensity, orange = 0, night = 0, east = 0.6) => {
     dusk.value = orange
     darkness.value = night
     storm.value = intensity
     grade.value = settings.style === 'Moon indigo' ? 1 : settings.style === 'Painted silk' ? 2 : 0
     const moon = grade.value === 1 ? 1 : darkness.value
     if (mandovi.value) sunDir.value.set(-14, 29 - 23 * orange + 3 * moon, 31).normalize()
-    else sunDir.value.set(0.6, 0.345 - 0.252 * orange + 0.18 * moon, -0.8).normalize()
+    else
+      sunDir.value
+        .set(Math.max(-0.75, Math.min(0.75, east)), 0.345 - 0.252 * orange + 0.18 * moon, -0.8)
+        .normalize()
     time.value = t
     update.day = 1 - moon
   }
@@ -306,7 +336,13 @@ export function ocean(scene) {
   }
   update.tenders = uniforms.tenders.value
   // Dark, ruffled water under and ahead of each squall in sight.
-  update.squalls = (s, off) => seaCells(s, uniforms.squallCells.value, uniforms.squallDirs.value, off)
+  update.squalls = (s, off, wide = 0) => {
+    seaCells(s, uniforms.squallCells.value, uniforms.squallDirs.value, off)
+    skyCells(s, squallSky.skyCells.value, squallSky.skyWays.value, off)
+    // The lookout is above the cloud base. Clear the air so the town shows.
+    squallSky.squallClear.value = 1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)
+  }
   update.reflect = reflect
+  update.inland = inlandView
   return update
 }

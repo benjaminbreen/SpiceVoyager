@@ -196,6 +196,19 @@ export class Foley {
       line.tone(0.093, 3408, 0.39, 0.051)
       line.tone(0.132, 192, 0.405, 0.071, 295)
       line.rustle(0.173, 1040, 0.73, 0.339, 228, 0.24, 1.62)
+    } else if (kind === 'skid') {
+      // Soles dragging over grit, or hissing over wet stone.
+      const power = Math.min(1.3, Math.max(0.6, value?.power ?? 1))
+      const drag = new Gesture(this, 0.1, power, 0.3)
+      if (value?.wet) {
+        drag.rustle(0, 2600, 0.46, 0.2, 900, 0.03, 0.5)
+        drag.rustle(0.05, 1300, 0.36, 0.14, 420, 0.04, 0.8)
+      } else {
+        drag.rustle(0, 1500, 0.36, 0.24, 420, 0.02, 0.7)
+        drag.rustle(0.02, 3300, 0.26, 0.09, 1700, 0.02)
+        drag.tone(0, 104, 0.12, 0.05, 72)
+      }
+      this.nextStep = this.ctx.currentTime + 0.25
     } else if (kind === 'roll') {
       this.nextStep = this.ctx.currentTime + 0.35
       const roll = new Gesture(this, -0.18, 1, 0.36)

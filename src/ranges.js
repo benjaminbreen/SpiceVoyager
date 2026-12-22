@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { citizen } from './citizen.js'
 import { mouth } from './caves'
 import { animal, pastures } from './wildlife.js'
@@ -405,7 +406,7 @@ export function ranges(scene) {
 
 function outskirts(scene, i) {
   const center = location(i, [31, -5]),
-    g = group(scene, center.x, center.y, center.z)
+    g = stands(group(scene, center.x, center.y, center.z))
   // A covered drying platform set on long piles, with a winch and a hand cart.
   const rack = group(g)
   const teak = surface('teak', '#c58c61'),

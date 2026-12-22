@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { ripples } from './surf.js'
 import { receiveSun } from './goaLight.js'
 import { PaintedMaterial } from './finish.js'
@@ -36,6 +37,7 @@ import {
   cream,
   wood,
   rand,
+  brokenRock,
 } from './mesh'
 import { rng, TAU, dist, clearOfBuildings } from './world'
 import { lanes, bounds, site, inland, height, shore, trail, smooth, ports, cave, falls, camp } from './coasts'
@@ -58,6 +60,7 @@ function soil(i) {
       )
     s.fragmentShader =
       tideShader +
+      brokenRock +
       'uniform float tideTime; uniform vec4 prints[14]; uniform sampler2D sand,rock,clay,grass; varying float shade; varying vec3 place;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
@@ -69,7 +72,7 @@ function soil(i) {
    vec3 greens=texture2D(grass,uv*1.45).rgb;
    vec3 weights=abs(normalize(cross(dFdx(place),dFdy(place))));
    weights=pow(weights,vec3(3.));
-   vec3 rockTint=(texture2D(rock,place.zy*.19).rgb*weights.x+texture2D(rock,uv).rgb*weights.y+texture2D(rock,place.xy*.19).rgb*weights.z)/dot(weights,vec3(1.));
+   vec3 rockTint=(brokenRock(rock,place.zy*.19)*weights.x+brokenRock(rock,uv)*weights.y+brokenRock(rock,place.xy*.19)*weights.z)/dot(weights,vec3(1.));
    vec3 path=mix(grit,earth,${[0.18, 0.53, 0.48][i]});
    vec3 bank=mix(path,${i === 2 ? 'earth*vec3(1.05,1.28,1.45)' : 'greens*vec3(.82,1.06,1.15)'},smoothstep(.07,1.,vColor.r+grit.g*.19));
    vec3 stone=rockTint*${['vec3(1.43,1.31,1.06)', 'vec3(.88,.87,.84)', 'vec3(1.86,1.08,.76)'][i]};
@@ -538,7 +541,7 @@ function brush(scene, i) {
 function passage(scene, i) {
   const [u, v] = cave[i]
   const centre = location(i, [u, v]),
-    g = group(scene, centre.x, centre.y, centre.z)
+    g = stands(group(scene, centre.x, centre.y, centre.z))
   g.rotation.y = i === 1 ? Math.PI : -Math.PI / 2
   const stone = surface('rock', i === 1 ? '#848787' : '#cf8c67', 1.3, 1.1)
   const roof = group(g)
@@ -593,7 +596,7 @@ function cataract(scene, u, v, noise) {
     p = site(i, u, v),
     base = u === 77 ? 2.15 : 14.98,
     top = base + (u === 77 ? 14 : 10)
-  const g = group(scene, p.x, base, p.z),
+  const g = stands(group(scene, p.x, base, p.z)),
     h = top - base
   const R = rng(u)
   // Mesh ribbons curl out from the lip. Fine mist catches the light below.

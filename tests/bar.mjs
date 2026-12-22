@@ -108,6 +108,8 @@ try {
     }
     await p.waitForTimeout(355)
   }
+  // A first voyage gets a kind tide at Aceh. This one needs the bar in the way.
+  await p.evaluate(() => delete preview.game.s.novice)
   await key('e')
   await shot('01-market')
   await press('book-carry-9')

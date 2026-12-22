@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
 import { box, group, mesh, bake, cyl, rod, ring, cloth, oval, surface, wood, cream, brass } from './mesh'
@@ -6,7 +7,7 @@ import { rng, dist, TAU } from './world'
 const { sin, cos, PI, abs } = Math
 function local(scene, i) {
   const p = site(i, 0, 0)
-  const root = group(scene, p.x, 0, p.z)
+  const root = stands(group(scene, p.x, 0, p.z))
   if (i === 1) root.scale.x = -1
   if (i === 2) root.rotation.y = PI / 2
   return root

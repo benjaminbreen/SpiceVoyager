@@ -2,12 +2,27 @@ import { fullHold, occupied, capacityOf } from './hold.js'
 import { entries } from './gazetteer.js'
 import { button } from './journal.js'
 import { account, atQuay } from './quay.js'
-import { allowance, carried, rate, quoteDeck } from './consignments.js'
+import { carried, rate, quoteDeck } from './consignments.js'
 import { station } from './trade.js'
 import { cargoCut } from './prints.js'
+import { trusted } from './goodname.js'
 
 const act = (action, label, primary = false) => button('quay-' + action, label, primary)
 const tab = (title, body) => '<div class="tag">' + title + '</div>' + body
+// Anything a player does not need in order to choose goes behind one of these.
+const more = (title, body) => '<details class="more"><summary>' + title + '</summary>' + body + '</details>'
+const note = (text) => '<p class="caption">' + text + '</p>'
+const packs = (k) => k + (k === 1 ? ' package' : ' packages')
+// A positive number is extra stores the passage needs with this cargo aboard.
+const stores = (c) =>
+  'Carrying it takes ' +
+  [
+    ['water', c.water],
+    ['food', c.food],
+  ]
+    .map(([k, v]) => Math.abs(v) + (v > 0 ? ' more ' : ' less ') + k)
+    .join(' and ') +
+  ' on the passage.'
 function mark(c) {
   const drawings = [0, null, 4, 2, null, 13, 16, 2, 17, 22, 23, null]
   if (drawings[c.id] != null) return cargoCut(drawings[c.id])
@@ -42,164 +57,191 @@ function headline(c, copy) {
 export function landingLink(s) {
   const c = carried(s)
   if (s.port < 0 || s.country || s.room || s.below || s.trial || s.skiff)
-    return c ? headline(c, 'Passage use · ' + allowance(c)) : ''
+    return c ? headline(c, stores(c)) : ''
   const a = account(s)
-  const item = c ?? a.good
-  return button(
-    'quay',
-    (a.job ? 'Report · ' : 'Quay · ') + item.name + ' · ' + (c ? quoteDeck(s, s.port) : a.price) + ' silver',
-  )
+  const offers = []
+  if (c)
+    offers.push(c.id === s.port ? 'cargo aboard' : 'sell your cargo for ' + quoteDeck(s, s.port) + ' silver')
+  if (!a.settled) offers.push(a.job ? 'job under way' : '2 jobs')
+  if (!c && !a.picked) offers.push('cargo for ' + a.price + ' silver')
+  return button('quay', ['Quay clerk', ...offers].join(' · '))
 }
-export function quayBook(s, page) {
+export function quayBook(s) {
   const full = s.openVoyage && fullHold(s)
   const { job, rush, good, price, settled, picked, seller, buyer, bond, deadline, wages, n, loss, inbound } =
     account(s)
   const at = atQuay(s)
   const desk = at === 'clerk' || (station(s) && s.y < 3)
-  const boat = at === 'boat',
-    roof = at === 'roof'
   const lot = carried(s)
-  const left = job ? Math.ceil(job.start + deadline - s.time) : deadline
-  const cash = s.coins + ' silver'
-  if ((boat || roof) && job && !job[at])
+  const place = entries[s.port].name + ' quay'
+  if ((at === 'boat' || at === 'roof') && job && !job[at]) {
+    const boat = at === 'boat'
     return [
-      boat ? 'The boat tally' : 'Above the street',
-      entries[s.port].name + ' · ' + good.name,
-      headline(good, boat ? (inbound ? 'Coming ashore' : 'Going aboard') : 'Sorting sample') +
+      boat ? 'Count the cargo' : 'Inspect the cargo',
+      place + ' · job',
+      headline(good, boat ? (inbound ? 'Coming ashore' : 'Going aboard') : 'Laid out on the roof') +
         '<p>“' +
         (boat
-          ? 'Stand here where you can see the sling. ' +
-            n +
-            ' packages crossed the rail. Give the clerk my count.'
-          : 'Help me ' +
-            good.work +
-            '. See the ' +
+          ? packs(n) + (inbound ? ' came ashore' : ' went aboard') + '. Take my count to the clerk.'
+          : packs(loss) +
+            (loss === 1 ? ' has ' : ' have ') +
             good.flaw +
-            '? Set ' +
-            loss +
-            ' packages aside before the clerk pays for them.') +
-        '”</p>' +
-        '<div class="flex">' +
-        act('check', boat ? 'Sign for ' + n : 'Set aside ' + loss, true) +
+            '. Set ' +
+            (loss === 1 ? 'it' : 'them') +
+            ' aside and tell the clerk.') +
+        '”</p><div class="flex">' +
+        act('check', boat ? 'Take the count' : 'Set ' + loss + ' aside', true) +
         button('close', 'Leave') +
         '</div>',
     ]
+  }
   const done = job?.roof && job?.boat
   const pay = wages + (job?.bonus ?? 0) + (done ? 4 : 0)
+  const owed = pay && !settled
+
   let work = ''
   if (!settled) {
-    const rushName = rush === 'roof' ? 'roof' : 'boat'
-    const time = job?.bonus
-      ? 'Rush bonus · +4 on return'
-      : left > 0
-        ? 'Rush · reach the ' + rushName + ' in ' + left + 's for +4'
-        : 'Rush ended · full basic wages'
-    const line = job?.roof
-      ? 'Set aside ' + loss + ' for ' + good.flaw + '.'
-      : 'Help the rooftop sorter ' + good.work + '.'
+    const left = job ? Math.ceil(job.start + deadline - s.time) : deadline
+    const extras = [done ? 'Both jobs done: 4 more silver, earned.' : 'Do both jobs: 4 more silver.']
+    if (job?.bonus) extras.push('Quick start: 4 more silver, earned.')
+    else if (!job)
+      extras.push('Reach the ' + rush + ' within ' + left + ' seconds of starting: 4 more silver.')
+    else if (!job[rush] && left > 0)
+      extras.push('Reach the ' + rush + ' in the next ' + left + ' seconds: 4 more silver.')
+    if (trusted(s, s.port, 3)) extras.push('Your good name here: 3 more silver.')
+    if (!picked) extras.push('Once you are paid, the cargo for sale here costs 4 less.')
+    extras.push('Unpaid work is lost when you sail.')
+    const status = !job
+      ? 'Two jobs. Do one or both, then see the clerk to be paid.'
+      : done
+        ? '✓ Both jobs done.'
+        : job.boat
+          ? '✓ Cargo counted. The roof job is still open until you collect.'
+          : job.roof
+            ? '✓ Cargo inspected. The boat job is still open until you collect.'
+            : 'Follow the marker to the job, then see the clerk to be paid.'
     work = tab(
-      'Landing work · ' + (inbound ? 'Unloading' : 'Loading'),
+      'Paid work' + (job ? '' : ' · 2 jobs'),
       '<p>' +
-        (job?.boat ? n + ' packages counted. ' : 'Take the count at the hoist. ') +
-        line +
-        (done
-          ? ' ' + (n - loss) + ' sound. Both reports earn 4 extra.'
-          : ' Bring back either report or both for 4 extra.') +
-        '</p>' +
-        '<p class="caption">' +
-        time +
-        ' · Finish before sailing. Wages include a 4 silver discount on unsold stock.</p><div class="flex">' +
-        (!job?.boat ? act('boat', 'Boat tally · 6', !job && rush === 'boat') : '') +
-        (!job?.roof ? act('roof', 'Roof sample · 9', !job && rush === 'roof') : '') +
-        (pay
-          ? desk
-            ? act('collect', 'Settle for ' + pay + ' silver', true)
-            : act('return', 'Return for ' + pay + ' silver', true)
-          : '') +
-        '</div>',
+        status +
+        '</p><div class="flex">' +
+        (owed && desk ? act('collect', 'Collect ' + pay + ' silver', true) : '') +
+        (job?.boat ? '' : act('boat', 'Count cargo at the boat · 6 silver')) +
+        (job?.roof ? '' : act('roof', 'Inspect cargo on the roof · 9 silver')) +
+        '</div>' +
+        more('Ways to earn more', note(extras.join('<br>'))),
     )
   }
   if (done && desk && !lot && !picked && !full) {
-    const at = entries[bond.to].name
+    const to = entries[bond.to].name
     const total = rate(s, s.port, bond.to) + bond.extra
-    const cost = good.cost - 4
+    const plain = good.cost - 4
+    const cost = plain + 8
     work += tab(
-      'Alternative · sealed through to ' + at,
-      headline(good, buyer + ' offers ' + total + ' silver') +
-        '<p>“I can seal the ' +
-        (n - loss) +
-        ' sound packages for ' +
+      'Or deliver to ' + to,
+      '<p>' +
         buyer +
-        '. Put 8 of your wages down. Stop anywhere else first and you lose the ' +
-        bond.extra +
-        ' silver premium.”</p>' +
-        '<p class="caption">Load for ' +
+        ' in ' +
+        to +
+        ' pays ' +
+        total +
+        ' silver for this cargo if you sail straight there. Sealed for ' +
+        buyer +
+        ', it costs ' +
         cost +
-        ' · collect ' +
-        (pay - 8) +
-        ' wages · passage use ' +
-        allowance(good) +
-        '</p>' +
-        (s.coins + pay >= cost + 8
-          ? act('bond', 'Seal for ' + at)
-          : '<p>Short by ' + (cost + 8 - pay - s.coins) + ' silver.</p>'),
+        ' silver. Your pay is settled at the same time.</p>' +
+        (s.coins + pay >= cost
+          ? '<div class="flex">' + act('bond', 'Buy sealed for ' + to + ' · ' + cost + ' silver') + '</div>'
+          : '<p><b>You need ' + (cost - pay - s.coins) + ' more silver.</b></p>') +
+        more(
+          'The terms',
+          note(
+            'Call at any other port first and ' +
+              buyer +
+              ' pays ' +
+              (total - bond.extra) +
+              '.<br>Without the seal the cargo costs ' +
+              plain +
+              ' once you are paid.<br>' +
+              stores(good),
+          ),
+        ),
     )
   }
+
   let cargo = ''
   if (lot) {
+    const held = s.quay.lot
     const quote = quoteDeck(s, s.port)
-    cargo =
-      headline(lot, 'On deck · paid ' + s.quay.lot.paid + ' · local offer ' + quote + ' silver') +
-      '<p class="caption">' +
-      lot.terms +
-      ' Passage use ' +
-      allowance(lot) +
-      '.</p>' +
-      (s.quay.lot.due === s.ship.trade.legs + 1
-        ? '<p>Sealed for ' +
-          entries[s.quay.lot.to].name +
-          ' · +' +
-          s.quay.lot.extra +
-          ' silver for a direct crossing.</p>'
-        : '') +
-      (desk ? act('sell', (lot.id === s.port ? 'Return' : 'Sell') + ' for ' + quote + ' silver', true) : '')
+    const sealed = held.due === s.ship.trade.legs + 1
+    const local = lot.id === s.port
+    cargo += tab(
+      'Your cargo',
+      headline(
+        lot,
+        'Bought for ' +
+          held.paid +
+          ' · ' +
+          (local
+            ? 'sells for ' + lot.buyers.map((i) => rate(s, s.port, i) + ' in ' + entries[i].name).join(' · ')
+            : 'sells here for ' + quote + ' silver'),
+      ) +
+        (sealed
+          ? '<p>Sealed for ' +
+            entries[held.to].name +
+            ': ' +
+            quoteDeck(s, held.to, true) +
+            ' silver there if you sail straight to it.</p>'
+          : '') +
+        (desk
+          ? '<div class="flex">' +
+            act('sell', (local ? 'Sell back' : 'Sell') + ' for ' + quote + ' silver', !owed && !local) +
+            '</div>'
+          : '') +
+        more('About this cargo', note(lot.terms + ' ' + stores(lot))),
+    )
   }
+  let sale = ''
   if (!picked) {
-    cargo +=
-      headline(good, seller + ' · one lot · ' + price + ' silver') +
-      '<p>' +
-      good.note +
-      '</p><p class="caption">' +
-      good.terms +
-      ' Passage use ' +
-      allowance(good) +
-      '.</p>' +
-      '<p class="caption">Buyers · ' +
-      good.buyers.map((i) => entries[i].name + ' ' + rate(s, s.port, i)).join(' / ') +
-      '</p>' +
-      (lot
-        ? ''
-        : full
-          ? '<b>The hold is full.</b>'
-          : desk
-            ? s.coins >= price
-              ? act('buy', 'Load for ' + price + ' silver', true)
-              : '<b>Short by ' + (price - s.coins) + ' silver</b>'
-            : '')
-  }
-  cargo = tab(
-    s.openVoyage
-      ? 'Hold · ' + occupied(s) + ' / ' + capacityOf(s.ship.trade)
-      : 'Deck space · ' + (lot ? '1' : '0') + ' / 1',
-    cargo || '<p>The last lot has gone aboard.</p>',
-  )
-  if (!desk) cargo = act('find', 'Find the quay clerk', true) + cargo
-  const report = work && (page === 'quayWork' || (page === 'quay' && (job || at === 'clerk')))
-  const nav = work
-    ? '<div class="flex">' +
-      button('quayWork', job ? 'My tally' : 'Landing work', !!report) +
-      button('quayTrade', lot ? 'On deck' : 'Specialty lot', !report) +
+    const space = s.openVoyage
+      ? 'Hold: ' + occupied(s) + ' of ' + capacityOf(s.ship.trade) + ' full.'
+      : 'Deck space: ' + (lot ? 1 : 0) + ' of 1 used.'
+    sale = tab(
+      'For sale',
+      headline(
+        good,
+        price +
+          ' silver here · ' +
+          good.buyers.map((i) => rate(s, s.port, i) + ' in ' + entries[i].name).join(' · '),
+      ) +
+        (lot
+          ? note('You can carry one cargo like this at a time. Sell yours first.')
+          : full
+            ? '<p><b>Your hold is full.</b></p>'
+            : !desk
+              ? ''
+              : s.coins >= price
+                ? '<div class="flex">' +
+                  act('buy', 'Buy for ' + price + ' silver', !owed) +
+                  '</div>' +
+                  (owed ? note('Collect your pay first and it costs ' + (price - 4) + '.') : '')
+                : '<p><b>You need ' + (price - s.coins) + ' more silver.</b></p>') +
+        more(
+          'About this cargo',
+          '<p>' +
+            good.note +
+            '</p>' +
+            note('Sold by ' + seller + '. ' + good.terms + ' ' + stores(good) + ' ' + space),
+        ),
+    )
+  } else if (!lot) sale = tab('For sale', '<p>Nothing more for sale on this visit.</p>')
+
+  const way = desk
+    ? ''
+    : '<div class="flex">' +
+      (owed
+        ? act('return', 'Go to the clerk · collect ' + pay + ' silver', true)
+        : act('find', 'Show the way to the clerk', true)) +
       '</div>'
-    : ''
-  return [entries[s.port].name + ' landing', seller + '’s account · ' + cash, nav + (report ? work : cargo)]
+  return [place, 'You have ' + s.coins + ' silver', way + cargo + work + sale]
 }

@@ -1,3 +1,4 @@
+import { stands } from './solids.js'
 import { windLines } from './windLines.js'
 import * as T from 'three'
 import {
@@ -62,7 +63,7 @@ function college(g) {
 }
 // A brass compass face beneath each vane keeps the puzzle readable from every camera.
 export function places(scene) {
-  let g = group(scene)
+  let g = stands(group(scene))
   college(g)
 
   for (let i = 0; i < 3; i++) {

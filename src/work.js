@@ -1,3 +1,4 @@
+import { portPlan } from './portPlan.js'
 import { vouch } from './goodname.js'
 import { dist, rng, clamp, wrap, doors, ports, walkable } from './world.js'
 import { indoors, freeSpace, resident, address, households } from './households.js'
@@ -15,8 +16,10 @@ export function welcome(g, id) {
 export function leave(g) {
   if (g.s.port >= 3) {
     const s = g.s
+    const house = !s.country && portPlan(s.port).places.find((q) => q.id === s.room.id)?.house
     s.room = null
-    s.yaw = s.heading = (s.yaw + Math.PI) % (2 * Math.PI)
+    // Out of the door and facing the street.
+    s.yaw = s.heading = house ? (house.side > 0 ? Math.PI : 0) : (s.yaw + Math.PI) % (2 * Math.PI)
     g.speed = g.vx = g.vz = 0
     g.emit('travel')
     g.emit('save')

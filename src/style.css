@@ -628,6 +628,24 @@ h1 {
 .panel .entry button {
   white-space: nowrap;
 }
+.panel details.more {
+  margin: 0.6em 0 1.5em;
+}
+.panel details.more summary {
+  cursor: pointer;
+  width: fit-content;
+  font:
+    600 0.84em/1.5 'Avenir Next',
+    sans-serif;
+  opacity: 0.78;
+}
+.panel details.more summary:hover,
+.panel details.more[open] summary {
+  opacity: 1;
+}
+.panel details.more p {
+  margin: 0.35em 0 0;
+}
 #map {
   display: block;
   width: 100%;
@@ -1082,6 +1100,17 @@ body[data-theme='imprint'] {
   max-width: 94vw;
   text-align: center;
   white-space: normal;
+}
+#hud #hint .moves {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4em 1.1em;
+  max-width: none;
+}
+#hint .moves b {
+  font-weight: inherit;
+  white-space: nowrap;
 }
 @media (max-width: 680px) and (orientation: portrait) {
   body[data-theme] h1 {

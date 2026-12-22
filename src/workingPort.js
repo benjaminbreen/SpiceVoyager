@@ -72,6 +72,50 @@ function sortingBoard(g, c, lip, lines) {
   return { x: places[1].x, y, z: places[1].z, yaw: Math.atan2(nx - 0.65 * dx, nz - 0.65 * dz) }
 }
 
+// A bamboo ladder with a strip of the house cloth marks the way up.
+function wayUp(g, c, lip, ground) {
+  const { edge, nx, nz, r } = lip
+  const pad = r.pad ?? (r.i === 2 ? 0.17 : 0.57)
+  const at = (u, out, y) => [edge.x + nx * out + nz * u, y, edge.z + nz * out - nx * u]
+  const foot = 0.3 - pad,
+    head = 0.1,
+    top = edge.y + 0.74,
+    rise = top - ground
+  for (const u of [-0.29, 0.29])
+    rod(g, '#d9ac5f', at(u, foot, ground - 0.08), at(u * 0.86, head, top), 0.05, 0.037)
+  const steps = Math.round(rise / 0.37)
+  for (let j = 1; j < steps; j++) {
+    const f = j / steps,
+      w = 0.38 - 0.05 * f
+    rod(
+      g,
+      '#b47f3c',
+      at(-w, mix(foot, head, f) + 0.035, ground + f * rise),
+      at(w, mix(foot, head, f) + 0.035, ground + f * rise),
+      0.027,
+    )
+    if (j % 2)
+      for (const u of [-1, 1])
+        box(g, rope, ...at(u * 0.28, mix(foot, head, f) + 0.03, ground + f * rise), 0.1, 0.075, 0.1)
+  }
+  cloth(
+    g,
+    c.dye,
+    [
+      at(0.3, head + 0.05, top - 0.06),
+      at(0.62, head + 0.09, top - 0.1),
+      at(0.33, head + 0.05, top - 0.86),
+      at(0.56, head + 0.16, top - 0.98),
+    ],
+    [
+      [0, 1, 2],
+      [1, 3, 2],
+      [0, 2, 1],
+      [1, 2, 3],
+    ],
+  )
+}
+
 function shade(g, c, x, z, y) {
   const tent = group(g, x, y, z)
   for (const v of [-1.32, 1.32]) {
@@ -211,13 +255,14 @@ function make(scene, s, i, coast) {
     }
   }
   const sorter = sortingBoard(town, c, loc.lip, lines)
+  wayUp(town, c, loc.lip, loc.climb.y)
   bake(town)
   const cloths = lines.finish()
   // The ledger desk faces the central lane, set back from the boarding stop.
   const rear = p.x - (i < 3 ? 2.26 : 1.97)
   shade(fixed, c, rear, loc.clerk.z, y)
   table(fixed, c, rear + 0.52, y, loc.clerk.z)
-  box(fixed, dark, rear, y - 0.18, loc.clerk.z, 2.16, 0.358, 3.25)
+  box(fixed, timber, rear, y - 0.158, loc.clerk.z, 2.16, 0.358, 3.25)
   for (const v of [-1.38, 1.38])
     for (const u of [-0.86, 0.86])
       cyl(fixed, dark, rear + u, y - 1.22, loc.clerk.z + v, 0.104, 0.109, 2.26, 6)

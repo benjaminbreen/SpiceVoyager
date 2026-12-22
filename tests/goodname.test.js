@@ -6,6 +6,7 @@ import { allPorts } from '../src/coasts.js'
 import { entries } from '../src/gazetteer.js'
 import { vouch, smudge, visit, present, letterGain, spendLetter, nameIn, trusted } from '../src/goodname.js'
 import { sightsIn, lead, follow, nearSight } from '../src/leads.js'
+import { climbUp, tickOutlook, sighted, thingsFrom, idlers, unseen } from '../src/outlook.js'
 import { stations, account, quayDeal } from '../src/quay.js'
 
 const start = (port, more = {}) =>
@@ -137,7 +138,7 @@ test('A lead leaves an errand under way alone', () => {
   follow(s)
   assert.notEqual(s.goal, 'door-7-1')
 })
-test('Pressing E by a landmark opens its card and adds a seal', () => {
+test('Pressing E by a landmark takes you up it, and finding what you look for adds the seal', () => {
   const g = start(4),
     s = g.s
   const calls = []
@@ -150,8 +151,45 @@ test('Pressing E by a landmark opens its card and adds a seal', () => {
   assert.ok(q)
   g.press('e')
   assert.ok(calls.some(([k]) => k === 'sight'))
+  assert.equal(visit(s).seals.length, 0)
+  const o = g.outlook
+  assert.ok(o.target.name)
+  let time = 0
+  while (!tickOutlook(o, 1 / 60, Math.sign(o.off ?? 0)) && time < 12) time += 1 / 60
+  assert.ok(time > 1.5 && time < 6, 'found after ' + time.toFixed(1) + ' s')
+  sighted(g, q)
   assert.ok(s.regard.seen.length === 1 && s.regard.seen[0].startsWith('4-'))
   assert.equal(visit(s).seals[0].kind, 'sight')
+})
+test('Every landmark has something to look for and room for people beside it', () => {
+  let peopled = 0,
+    total = 0
+  for (const { id } of entries) {
+    const { s } = start(id)
+    for (const q of sightsIn(id)) {
+      const list = thingsFrom(s, q)
+      assert.ok(list.length, q.name)
+      assert.ok(!list.some((o) => o.name === q.name && o.gap < 13))
+      assert.ok(climbUp(s, q).target, q.name)
+      total++
+      const pair = idlers(id, q)
+      if (!pair) continue
+      peopled++
+      for (const p of pair) assert.ok(dist(p, q.point) > 1.6, q.name)
+    }
+  }
+  assert.ok(peopled > total * 0.8, peopled + ' of ' + total)
+})
+test('Standing still finds nothing, and each new visit has something to look for again', () => {
+  const g = start(7),
+    { s } = g
+  const q = sightsIn(7)[0]
+  const o = climbUp(s, q)
+  for (let k = 0; k < 900; k++) assert.ok(!tickOutlook(o, 1 / 60))
+  sighted(g, q)
+  assert.ok(!unseen(s, q.key))
+  s.ship.trade.legs++
+  assert.ok(unseen(s, q.key))
 })
 test('Quay wages earn a seal', () => {
   const { s } = start(6)
@@ -163,4 +201,19 @@ test('Quay wages earn a seal', () => {
   assert.ok(quayDeal(s, 'collect'))
   assert.ok(account(s).settled)
   assert.equal(visit(s).seals[0].kind, 'quay')
+})
+
+test('landmark names read well inside a sentence', async () => {
+  const { landmark } = await import('../src/goodname.js')
+  for (const [name, said] of [
+    ['Temple of the brokers', 'the temple of the brokers'],
+    ['Mosque of Khudawand Khan', 'the Mosque of Khudawand Khan'],
+    ['The Gunongan', 'the Gunongan'],
+    ['Porters’ banyan', 'the porters’ banyan'],
+    ['Sé Cathedral', 'the Sé Cathedral'],
+    ['St Cajetan', 'St Cajetan'],
+    ['Mannar fort', 'Mannar fort'],
+    ['your boat', 'your boat'],
+  ])
+    assert.equal(landmark(name), said)
 })
