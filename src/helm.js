@@ -197,10 +197,8 @@ const calls = [
     /^Running before the squall · (\d+) s/,
     (m) => ['Squall run', m[1] + ' s before the gust', Math.min(5, 1 + Math.floor(m[1] / 3))],
   ],
-  [/^Clean pass\b/, () => ['Clean pass', '+3 silver · gust ready', 2]],
   [/^Roof run ×(\d+)/, (m) => ['Roof run ×' + m[1], '', Math.min(5, +m[1])]],
   [/^Clean landing\b/, () => ['Clean landing', 'quick stride', 1]],
-  [/^Three in a row · (.+)/, (m) => ['Three in a row', m[1], 3]],
 ]
 const lowText = {
   water: 'Water is low · reef in rain or make port',

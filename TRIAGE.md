@@ -10,7 +10,7 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 |---|---|---|---|
 | Twelve ports | Keep. This is the game | | done. It is the only way to start |
 | Original story (Kit's fare, the whale, the mirrors, the goat) | Cut as a mode | A separate short game with its own goods and rules | done. The whale off Mannar and the camp and cave ground stay as scenery |
-| Merchant voyage | Cut | An older version of the same trade loop | done |
+| Merchant voyage | Cut | An older version of the same trade loop | done. Its price rules, its racing marks on the way in and the flag that told the two games apart are gone from the code |
 | Private trade | Merge | Examining and selling single pieces already works inside the campaign. It needs no separate entry or save | done |
 | Explore, Old Goa, Diving, roof, beach and kite outings | Cut as title entries | The places stay where the campaign reaches them | done |
 | Sailing (charter practice) | Cut | See flag charters below | done |
@@ -89,7 +89,6 @@ Two things were added, both to give kept action a cause. `DESIGN.md` has the rul
 
 Found during the work and not done.
 
-- One flag, `openVoyage`, still marks a campaign game in about 90 places, because the rule tests build games without it. Every game is now a campaign game, so the flag and the branches it guards can go.
 - The three older ports (Mannar, Goa, Lahari Bandar) run on the first street engine: no inland workshops, a different house page, towers with a hoist, a free well and a supply boat.
 - Calico and Classic have their own versions of several screens.
 - Sound and music code still has branches for the ending, the dive, the caves and the trial.
