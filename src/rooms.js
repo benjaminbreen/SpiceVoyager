@@ -95,7 +95,8 @@ function window(g, x, w, port) {
   for (let j of [0, 1]) box(h, wood, 0, j ? 4.11 : 0.503, 0, w, j ? 1.26 : 1, 0.24)
 }
 function interior(s) {
-  const artisan = household(s),
+  // The older ports' rooms are furnished by port and door, the newer ones by the resident's trade.
+  const artisan = s.port >= 3 ? household(s) : null,
     style = artisan?.kind
   const p = !artisan
       ? s.port

@@ -1,5 +1,5 @@
 import { inline } from './world.js'
-import { button } from './parts.js'
+import { button, fold } from './parts.js'
 import { dist } from './world.js'
 import { effort } from './survival.js'
 import { regionOf } from './coasts.js'
@@ -102,7 +102,7 @@ export function dangerPage(s, k) {
           : state === 'Hostile'
             ? buy('sea-peace', 'Buy safe conduct', 22)
             : b.id === 'kite'
-              ? notice('Aminah has orders for two bales at the Aceh scales.') +
+              ? notice('Aminah is carrying two bales of cloth to sell at Aceh.') +
                 (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
                   ? button('sea-share', 'Share 12 water for a boat at the bar', true)
                   : '')
@@ -120,33 +120,34 @@ export function dangerPage(s, k) {
         button('close', 'Cast off'),
     ]
   }
-  let body = '<div class="flex">'
-  if (s.port >= 0 && l.health < 100 && !s.alarm) body += button('treat', 'Rest at the inn · 1 day')
-  body +=
-    '</div>' +
-    notice(
-      'Push loose casks or strike with the staff. Carry smaller loads with E. Press E again to throw or F to put one down. Tap Roll just before landing. When the watch winds up, tap R to parry, roll away or pay the fine.',
-    ) +
-    '<h3>Coastal traffic</h3>' +
-    notice(
-      'Hail within 16 paces. Aim the camera and use C to fire. Hostile colours may open fire. Look for the survivor waving from a spar. Swim steadily to conserve strength.',
-    )
-  for (const b of seaTraffic(s))
+  let body = ''
+  if (s.port >= 0 && l.health < 100 && !s.alarm)
+    body +=
+      '<p>You are hurt. A day at the inn mends it.</p><div class="flex">' +
+      button('treat', 'Rest at the inn · 1 day') +
+      '</div>'
+  const ships = seaTraffic(s)
+  if (!ships.length) body += '<p>No ship is in sight.</p>'
+  for (const b of ships)
     body +=
       '<div class="entry"><div class="grow"><b>' +
       flag(b.home) +
       '</b> · ' +
       (b.hp ? attitude(s, b) : 'Sunk') +
-      '<div class="caption">' +
+      ' <div class="caption">' +
       b.kind +
-      ' · ' +
-      consignments[b.cargo].name +
-      ' → ' +
+      ', bound for ' +
       entries[b.to].name +
-      ' · ' +
-      arms[b.arm].name +
+      ' with ' +
+      inline(consignments[b.cargo].name) +
+      ' · armed with ' +
+      arms[b.arm].name.toLowerCase() +
       '</div></div></div>'
-  return ['Harbour watch', entries[i].name + ' · ' + l.health + ' health · ' + l.ammo + ' shot', body]
+  body += fold(
+    'Hailing or fighting a ship',
+    '<p class="caption">Sail within 16 paces of a ship and press E to hail her. To fire, turn the camera on her and press C. A hostile ship may fire first. If someone is waving from a spar in the water, sail close to take them aboard.</p>',
+  )
+  return ['Ships in sight', entries[i].name + ' · your health ' + l.health + ' · ' + l.ammo + ' shot', body]
 }
 const bar = (name, n, other = '', capacity = 100) =>
   '<span>' +

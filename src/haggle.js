@@ -1,7 +1,8 @@
 // Bargaining at the scales. The buyer says nothing useful. Their hands do.
-// Read the gesture, answer it, then close the price by touch under a cloth.
-// Jean-Baptiste Tavernier describes the covered handshake for goods of every kind
-// (Travels in India, Ball's translation, book 2, chapter 15).
+// Read the gesture, answer it, then close the price by touch under the seller's
+// sash. Jean-Baptiste Tavernier describes the covered handshake for goods of
+// every kind (Travels in India, Ball's translation, book 2, chapter 15, vol. 2,
+// pp. 67-68). Ball has "waistband", the English of 1678 "girdle".
 import { allPorts as ports } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { actors } from './factors.js'

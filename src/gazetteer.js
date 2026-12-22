@@ -182,14 +182,14 @@ const ports = [
     [
       ['Rashid', 'Omani shipowner', 'Dates and provisions', 'pearl', 'paper'],
       ['Maryam', 'incense merchant', 'Frankincense scales', 'ambergris', 'weight'],
-      ['Shivji', 'Banyan broker', 'Gujarati counting room', 'bezoar', 'case'],
+      ['Shivji', 'Gujarati broker', 'Gujarati counting room', 'bezoar', 'case'],
     ],
   ],
   [
     ['ae5239', 'f5d694', '315d66', 'bf9767', '768538', 'a46b4a'],
     ['Gujarat calico', 44, 'Gum lac', 24],
     [
-      ['Bhima', 'Gujarati cloth broker', 'Cloth godown', 'cinnamon', 'paper'],
+      ['Bhima', 'Gujarati cloth broker', 'Cloth warehouse', 'cinnamon', 'paper'],
       ['Khadija', 'shipowner’s agent', 'Pilgrims’ stores', 'ambergris', 'weight'],
       ['Petros', 'Armenian jewel dealer', 'Stone cutters’ lane', 'bezoar', 'case'],
     ],
@@ -225,7 +225,7 @@ const ports = [
     ['b74027', 'f6e0bc', '175650', 'bd9264', '407f42', '836b58'],
     ['Banda nutmeg', 62, 'Cane sugar', 26],
     [
-      ['Tan', 'Chinese sugar trader', 'Sugar godown', 'cinnamon', 'weight'],
+      ['Tan', 'Chinese sugar trader', 'Sugar warehouse', 'cinnamon', 'weight'],
       ['Ratna', 'Javanese market seller', 'Canal market', 'bark', 'core'],
       ['Pieter', 'Company clerk', 'Spice warehouse', 'bezoar', 'paper'],
     ],

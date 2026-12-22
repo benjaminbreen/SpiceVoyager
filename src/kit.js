@@ -17,7 +17,7 @@ export const goods = {
     'Reach two different roofs',
   ],
   none: ['item', 'Light pack', 'Carry your staff and satchel.'],
-  coil: ['item', 'Coir climbing line', 'Reach rings four paces farther.', 0, 'Ask a host about rope'],
+  coil: ['item', 'Coir climbing line', 'Reach rings four paces farther.', 14],
   lamp: ['item', 'Pierced lantern', 'Light the road and nearby stonework.'],
 }
 export function unlocked(s, key) {
@@ -35,15 +35,4 @@ export function equip(s, key) {
   }
   s.kit[slot] = key
   return true
-}
-export function learn(g) {
-  const s = g.s
-  if (!s.room) return
-  s.owned ??= []
-  if (!s.owned.includes('coil')) {
-    s.owned.push('coil')
-    s.kit.item = 'coil'
-    g.emit('chime')
-    g.emit('save')
-  }
 }

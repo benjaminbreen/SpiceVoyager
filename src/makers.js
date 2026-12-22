@@ -1,5 +1,6 @@
-// A workshop sells one lot a day of what it makes, for a little less than
-// the merchant asks at the market.
+// A person who makes or deals in one of the port's goods sells one lot a day
+// at the door, for a little less than the merchant asks at the market. Who
+// that is comes from each person's entry in neighbours.js.
 import { trusted } from './goodname.js'
 import { household } from './neighbours.js'
 import { localKeys } from './gazetteer.js'
@@ -8,22 +9,10 @@ import { goodsForSale } from './trade.js'
 import { fullHold } from './hold.js'
 import { carryInland } from './road.js'
 
-// Which of the port's two goods each workshop makes, by port and house.
-const makes = [
-  [0, 0, 1, 1, 1],
-  [1, 0, 1, 0, 1],
-  [0, 1, 0, 0, 0],
-  [1, 0, 1, 1, 1],
-  [0, 1, 1, 0, 0],
-  [0, 1, 1, 1, 0],
-  [0, 0, 1, 0, 1],
-  [0, 1, 1, 1, 0],
-  [1, 0, 1, 1, 1],
-]
 export function makerLot(s) {
   const a = household(s)
-  if (!a || a.mobile) return null
-  const key = localKeys(a.port)[makes[a.port - 3][a.id - 2]]
+  if (a?.makes == null) return null
+  const key = localKeys(a.port)[a.makes]
   const [name, price] = goodsForSale[key]
   const cost = Math.max(1, price - 4 - (trusted(s, a.port, 2) ? 2 : 0))
   const bought = s.makers?.[a.key] === dayOf(s)

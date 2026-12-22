@@ -325,7 +325,7 @@ export function schedule(s, to, fast) {
       : 0
   const bonus = !terms && fast && v.count ? 10 + 6 * v.count : 0
   const risk = (s.seed + Math.floor(t.legs / 2) + to) % 3
-  const riskName = ['Sail astern', 'Fever aboard', 'Squall line'][risk]
+  const riskName = ['A patrol', 'Fever aboard', 'Squalls'][risk]
   const pass = !!t.guide[i]
   const pay = wages(s)
   const ok =

@@ -79,7 +79,7 @@ export function ledger(s) {
   const w = exchange(s)
   const outstanding = Object.entries(w.people).filter(([, p]) => p.offer?.signed)
   return (
-    '<div class="paperTrail"><div class="tag">Private trade · Day ' +
+    '<div class="paperTrail"><div class="tag">Rare goods you carry · Day ' +
     w.day +
     '</div>' +
     '<p>' +
@@ -440,7 +440,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
           : source === 'market'
             ? btn('normal', 'Market')
             : btn('normal', 'Other business')) +
-        btn('journal', 'House book') +
+        btn('journal', 'Port map') +
         btn('settings', 'Settings') +
         '<i>' +
         esc(ports[s.port].name) +

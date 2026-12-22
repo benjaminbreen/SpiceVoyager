@@ -1,5 +1,7 @@
 // The townspeople are fictional. The first three doors are on the waterfront,
 // two are in the hinterland. The last three people walk public routes.
+// The last field of a house, where there is one, is which of the port's two
+// goods that person makes or deals in. Only they sell a lot at the door.
 export const districts = [
   [
     'Mossuril Bay',
@@ -52,6 +54,7 @@ export const districts = [
       'Try the short end between your fingers. That is where I catch a bad twist.',
       'A coil of coir',
       'A coconut husk yields fibre for cordage. Soaking and beating loosen the strands.',
+      1,
     ],
     [
       'Well house',
@@ -105,6 +108,7 @@ export const districts = [
       'They want a scent that outlasts the smoke of a kitchen fire. You see my difficulty.',
       'A pierced incense cup',
       'Heat releases the scent of resin. Aromatics moved in both directions across the western ocean.',
+      1,
     ],
     [
       'Sail loft',
@@ -141,6 +145,7 @@ export const districts = [
       'Straight poles go first. I keep the crooked ones for the boatmen.',
       'A timber tally',
       'Mangrove poles supported roofs and floors in Swahili stone towns.',
+      0,
     ],
     [
       'Millet granary',
@@ -199,6 +204,7 @@ export const districts = [
       'The gums are wrapped separately. Otherwise the myrrh is all anyone smells.',
       'A packet of aloes',
       'Dried aloe juice was traded as a drug. It travelled much better than fresh leaves.',
+      1,
     ],
     [
       'Caravan accounts',
@@ -223,6 +229,7 @@ export const districts = [
       'A pair of sacks the same size can rub a mule raw. Match the weight.',
       'A pair of panniers',
       'Coffee from the western highlands reached the coastal plain by pack transport.',
+      0,
     ],
     [
       'Roadside cistern',
@@ -288,6 +295,7 @@ export const districts = [
       'These tears came up the coast. Do you want the large pale ones or the sweepings?',
       'A piece of frankincense',
       'Incense trees grow far to the south in Dhofar. The resin came north by trade.',
+      0,
     ],
     [
       'Rigging house',
@@ -312,6 +320,7 @@ export const districts = [
       'Pack too loosely and the fruit shifts. Pack too hard and I lose the syrup.',
       'A pressed date basket',
       'Dried dates provided a compact food for journeys on sea and land.',
+      1,
     ],
     [
       'Water shares',
@@ -389,6 +398,7 @@ export const districts = [
       'The best red sticks to my fingers. The customer wants it all on the bangle.',
       'A stick of lac',
       'Lac insects leave a resin on twigs. Processed lac was used in coloured finishes and ornaments.',
+      1,
     ],
     [
       'Warp room',
@@ -401,6 +411,7 @@ export const districts = [
       'I was promised enough thread for two pieces. Tell the broker to count the ends himself.',
       'A reed from the loom',
       'Many weavers in the towns and villages supplying Surat worked at home.',
+      0,
     ],
     [
       'Wash house',
@@ -454,6 +465,7 @@ export const districts = [
       'A drop in the wrong place and I shall have to give this flower another leaf.',
       'A split bamboo pen',
       'Painters could draw a design in a mordant. Colour appeared later in a dye bath.',
+      0,
     ],
     [
       'Surf boat shed',
@@ -490,6 +502,7 @@ export const districts = [
       'Listen for the shuttle. If it stops twice my brother is out of yarn.',
       'A shuttle with a worn tip',
       'Plain woven longcloth and painted cotton served different markets.',
+      1,
     ],
     [
       'Dye house',
@@ -555,6 +568,7 @@ export const districts = [
       'I hear the little stones when the basket tips. Pay for pepper, friend.',
       'A pierced tray',
       'Pepper arrived at the capital from producing districts along the Sumatran coast.',
+      0,
     ],
     [
       'Camphor scales',
@@ -567,6 +581,7 @@ export const districts = [
       'Do not breathe into the scale. A breath is enough to move this little crystal.',
       'A camphor box',
       'Traders sought camphor from forests farther down Sumatra. Small quantities could be valuable.',
+      1,
     ],
     [
       'Rice barn',
@@ -625,6 +640,7 @@ export const districts = [
       'The mould is clean. If there is grit in this batch it came up the river.',
       'A cast cake of tin',
       'Tin from the peninsula travelled through several river ports. The Dutch tried to control its sale.',
+      0,
     ],
     [
       'Remedy jars',
@@ -661,6 +677,7 @@ export const districts = [
       'Coil this one for me. If it splits at the joint it stays here.',
       'A strip of rattan',
       'Climbing palms yield the long, flexible stems used for basket work and lashings.',
+      1,
     ],
     [
       'River weigh house',
@@ -673,6 +690,7 @@ export const districts = [
       'If the boat grounds twice I have to pay a second crew. Let us weigh it here.',
       'A tally of ingots',
       'The Linggi connected inland tin districts to coastal shipping. This landing stands for a longer journey.',
+      0,
     ],
     [
       'Paulo',
@@ -714,6 +732,7 @@ export const districts = [
       'The bottom of the basket tells you how long it sat on a wet floor.',
       'A dark sugar loaf',
       'The cane fields outside Batavia supplied mills and boiling houses. Refined and coarse sugars fetched different prices.',
+      1,
     ],
     [
       'Malay dispensary',
@@ -792,7 +811,7 @@ export const districts = [
   const port = j + 3
   const people = entries.map((v, k) => {
     const mobile = k >= 5
-    const [place, who, craft, goods, eye, kind, model, line, object, detail] = mobile
+    const [place, who, craft, goods, eye, kind, model, line, object, detail, makes] = mobile
       ? [
           k === 7 ? name : k === 5 ? 'Landing road' : 'Market lanes',
           ...v.slice(0, 4),
@@ -815,12 +834,186 @@ export const districts = [
       line,
       object,
       detail,
+      makes,
       mobile,
       country: [5, 6, 9].includes(id),
     }
   })
   return { port, name, pass, note, people }
 })
+// The three older ports. Every house is in the town, and there are no
+// walkers and no country district.
+const older = [
+  [
+    [
+      'The diving family',
+      'Mari',
+      'diver',
+      'pearl',
+      'weight',
+      'The line ran slack and I thought I’d lost my brother. Then up came the basket with a crab hanging on to the rim. He still swears he meant to catch it.',
+      'A diver’s stone',
+      'A stone could carry a diver down quickly. The rope connected a worker on the bottom to the crew who hauled the load back up.',
+      0,
+    ],
+    [
+      'House of the pilot',
+      'Arul',
+      'pilot',
+      'ambergris',
+      'case',
+      'See that dark line out past the boats? That’s a bank. You can sail over it in the rains. Try that now and you’ll spend the night pushing.',
+      'A patch of dark water',
+      'The pearl grounds lay on scattered beds in the Gulf of Mannar. Finding a productive bed took local knowledge.',
+    ],
+    [
+      'Net mender’s house',
+      'Ravi',
+      'net mender',
+      'pearl',
+      'case',
+      'My daughter can mend a net faster than I can find a hole. She wants my place in the boat next season.',
+      'A knot of coir',
+      'Coconut husk fibre went into rope. A coast full of boats also needed people who could make, inspect and mend lines.',
+      1,
+    ],
+    [
+      'The shell court',
+      'Meena',
+      'shell worker',
+      'pearl',
+      'weight',
+      'There’s money in that empty shell too. My cousin wants a whole sack of them for inlay.',
+      'Mother of pearl',
+      'The lustrous inner shell of a pearl oyster was itself a valuable material, cut into pieces for decorative work.',
+    ],
+    [
+      'House of the bookkeeper',
+      'Sofia',
+      'bookkeeper',
+      'cinnamon',
+      'paper',
+      'The Company clerk has room for boats and baskets in his book. Ask him where he writes the names of the men who dive.',
+      'A folded tally',
+      'The Dutch East India Company sought control of the Gulf fisheries. Its records of boats and revenue give only a partial view of coastal labour.',
+    ],
+    [
+      'Boatman’s house',
+      'Selvan',
+      'boat owner',
+      'ambergris',
+      'weight',
+      'Last season we waited weeks. One look at the oysters and the men sent us home. This time I’ve brought work for the idle days.',
+      'An empty season',
+      'The fishery was seasonal. A profitable harvest depended on the age and abundance of oysters.',
+    ],
+  ],
+  [
+    [
+      'The goldsmith’s house',
+      'Isabel',
+      'goldsmith',
+      'pearl',
+      'case',
+      'Look through the lid at the light. One slip of the file and the whole vine breaks.',
+      'A pierced case',
+      'Some surviving cases for Goa stones are elaborate works of filigree or pierced metal. The container could be a treasure in its own right.',
+    ],
+    [
+      'College dispensary',
+      'Tomás',
+      'Jesuit apothecary',
+      'bark',
+      'core',
+      'The stone in the case came from a workshop. The one in the drawer came from an animal. I’d rather you knew before we settled a price.',
+      'Two kinds of stone',
+      'In late seventeenth-century Goa, Jesuits made compound stones to imitate natural bezoars. Buyers attributed protective powers to both.',
+      1,
+    ],
+    [
+      'House of the printer',
+      'Luzia',
+      'printer',
+      'cinnamon',
+      'paper',
+      'The binder sent these pages back out of order. Listen to the two doctors talking and you can tell which leaf follows which.',
+      'A page from 1563',
+      'Garcia da Orta’s book on drugs was printed in Goa in 1563. It sets out much of its argument through conversations with a visitor named Ruano.',
+    ],
+    [
+      'The river warehouse',
+      'Manuel',
+      'warehouse keeper',
+      'ambergris',
+      'weight',
+      'When I was a boy I could tell the sound of a chest of silver from a chest of glass. This one has been packed much too well.',
+      'A cargo of belief',
+      'Goa stones circulated far from their workshops. Elaborate cases and their contents entered European collections.',
+    ],
+    [
+      'House of the letter writer',
+      'Filipa',
+      'letter writer',
+      'bark',
+      'paper',
+      'Bento won’t let me break his sister’s seal. He will let me practise reading the address. I can spell Bahia with my eyes shut.',
+      'A packet of bark',
+      'Cinchona is Andean. The name Jesuit’s bark reflects one network through which knowledge and specimens circulated. This particular shipment is imagined.',
+    ],
+  ],
+  [
+    [
+      'The dyer’s courtyard',
+      'Yusuf',
+      'dyer',
+      'cinnamon',
+      'core',
+      'The river took my drying line this morning. Now somewhere downstream a fisherman has a very fine set of curtains.',
+      'A strip of blue',
+      'Cotton goods and indigo drew overseas merchants to Sindh. Thatta was a major centre of the textile trade.',
+      0,
+    ],
+    [
+      'House of the block cutter',
+      'Rehmat',
+      'block cutter',
+      'pearl',
+      'case',
+      'Each edge of the block must meet the last impression. My mother could spot a crooked join from the doorway.',
+      'A repeat in red',
+      'A hand-carved printing block can repeat across a single length of cloth.',
+    ],
+    [
+      'The boat broker’s house',
+      'Amina',
+      'boat broker',
+      'bezoar',
+      'paper',
+      'Your sea boat stays here. My nephew can get the bales up to Thatta in a smaller craft. You may trust him with the cloth. Count the change yourself.',
+      'From ship to riverboat',
+      'At Lahari Bandar, merchandise could pass from ocean-going ships to small boats or pack animals for the onward journey to Thatta.',
+    ],
+  ],
+].map((rows, port) =>
+  rows.map(([place, name, craft, goods, eye, line, object, detail, makes], id) => ({
+    id,
+    port,
+    key: port + '-' + id,
+    place,
+    name,
+    craft,
+    goods,
+    eye,
+    line,
+    object,
+    detail,
+    makes,
+    mobile: false,
+    country: false,
+  })),
+)
 export const province = (i) => districts[i - 3]
-export const neighbour = (i, id) => province(i)?.people[id - 2]
+export const neighbour = (i, id) => (i < 3 ? older[i]?.[id] : province(i)?.people[id - 2])
+// Everyone with a door in the port, town and country.
+export const housesOf = (i) => (i < 3 ? older[i] : province(i).people.filter((a) => !a.mobile))
 export const household = (s) => neighbour(s.port, s.room?.id)

@@ -169,7 +169,7 @@ export function manual(k) {
       `<p>The twelve ports are real places and the year is 1679. The three travelers, the merchants and captains, their names, the prices and the voyages are invented. The chart uses approximate positions, and each port is compressed into a few streets you can walk.</p><p>Each port’s harbour officer has a title and a customs rate that have not been checked against a source. The fine for landing a cargo unseen, the odds of being seen, and the robbers on the inland roads are invented for play.</p>` +
         fold(
           'Squalls',
-          `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,
+          `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699), writing of thunder squalls on the coast of Jamaica, has the wind come “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,
         ) +
         fold(
           'Orders to the crew',
@@ -181,7 +181,7 @@ export function manual(k) {
         ) +
         fold(
           'Closing a sale by touch',
-          `<p class="caption">Closing a sale by touch, with both hands hidden under a cloth, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>`,
+          `<p class="caption">Closing a sale by touch, with the two hands hidden under the seller’s sash, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>`,
         ) +
         button('close', 'Return'),
     ]
@@ -195,9 +195,9 @@ export function manual(k) {
       ['Shift / C', 'Run / creep'],
       ['Q', 'Face where you are going'],
       ['T', 'Sit down and rest · move to stand'],
-      ['M / B / Esc', 'Chart / cargo / pause'],
+      ['M / B / Esc', 'Port map / cargo / pause'],
       ['N / V', 'Captains and crew / the ship'],
-      ['G / J', 'Clothes / house book'],
+      ['G', 'Clothes and equipment'],
     ]) +
     fold(
       'At sea',
@@ -217,8 +217,8 @@ export function manual(k) {
         '<p class="caption">Walk into the sea to swim. Shift swims faster. Press E beside your boat to climb aboard. None of this is needed to trade, and none of it pays.</p>',
     ) +
     fold(
-      'If robbers stop you',
-      '<p class="caption">F strikes. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p>',
+      'If robbers or the watch stop you',
+      '<p class="caption">Robbers: F strikes. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p><p class="caption">The watch are the port’s guards. They come for a cargo landed unseen, a stolen boat, or a blow struck in the street. Get out of their sight, or walk up to the guard and press E to pay the fine.</p>',
     ) +
     fold(
       'Controller',

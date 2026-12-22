@@ -138,3 +138,23 @@ test('the merchant’s screen names the officer and the share, and offers the ot
   assert.ok(after.includes('came ashore unseen'))
   assert.ok(!after.includes('data-a="land-unseen"'))
 })
+test('paying duty raises standing, and a cargo landed unseen earns only the sale', () => {
+  const paid = landed(8, 9).s
+  const before = standing(paid, 9)
+  assert.ok(sellLots(paid))
+  assert.equal(standing(paid, 9), before + 2)
+
+  const unseen = landed(8, 9).s
+  while (seenLanding(unseen)) unseen.ship.trade.legs++
+  assert.equal(landUnseen(unseen, dutiable(unseen)), 0)
+  assert.ok(sellLots(unseen))
+  assert.equal(standing(unseen, 9), before + 1)
+})
+test('freight delivered to the person it was for raises standing', () => {
+  const { s } = landed(8, 9)
+  for (const l of s.ship.trade.lots) Object.assign(l, { hire: 14, to: 9, owner: 'Nur' })
+  const before = standing(s, 9)
+  assert.ok(sellLots(s))
+  // Freight pays no duty, so it is the sale and the delivery that count.
+  assert.equal(standing(s, 9), before + 2)
+})

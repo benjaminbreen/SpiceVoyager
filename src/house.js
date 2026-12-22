@@ -5,6 +5,7 @@ import { fullHold } from './hold.js'
 import { watchSeed } from './quay.js'
 import { consignments, carried, quoteDeck } from './consignments.js'
 import { dutyOn } from './customs.js'
+import { vouch } from './goodname.js'
 
 // Sealing costs this much more than the plain price.
 export const sealFee = 4
@@ -36,6 +37,10 @@ export function houseDeal(s, action) {
   if (action === 'sell') {
     if (!carried(s)) return false
     const { cash, duty } = ownSale(s, i)
+    vouch(s, 'trade')
+    if (duty > 0) vouch(s, 'duty')
+    // A sealed cargo brought straight to the person it was sealed for.
+    if (q.lot.to === i && q.lot.due === s.ship.trade.legs) vouch(s, 'freight')
     s.coins += cash
     if (s.ship.trade.profit != null) s.ship.trade.profit += cash - q.lot.paid
     s.earned += Math.max(0, cash - q.lot.paid)

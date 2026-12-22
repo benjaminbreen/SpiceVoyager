@@ -44,13 +44,6 @@ export function oceanChart(i, to, f = 0) {
    .join('')}
  <g id="pinShip" visibility="${i === to ? 'hidden' : 'visible'}" transform="translate(${pin(lane(i, to).path[0])})" fill="#561c1a" stroke="#fff9d6" stroke-width="1.6"><path d="M-13 -2L13 -2L8 5H-8Z M-2 -23V-4H-11Z M1 -19L12 -4H1Z"/></g></svg>`
 }
-// The three ways off the local chart.
-export const stopsPage = () =>
-  '<div class="flex">' +
-  button('track-outward', 'Open sea', true) +
-  button('track-market', 'Home pier') +
-  button('passages', 'Ocean chart') +
-  '</div>'
 export function routePage(g, k) {
   const s = g.s,
     h = s.ship,
@@ -75,7 +68,7 @@ export function routePage(g, k) {
       : '<h3 id="watchDay">Under way</h3><p class="caption" id="logline"></p>' +
         button('skipsea', 'Skip ahead')
     return [
-      choice ? q.riskName : ports[q.to].name + ' bound',
+      choice ? (q.rival ? 'A ship in distress' : q.riskName) : 'Bound for ' + ports[q.to].name,
       'At sea · ' + q.days + ' days',
       '<div class="bookspread">' +
         oceanChart(from, q.to, choice || q.phase === 'in' ? 0.5 : 0) +
@@ -91,65 +84,69 @@ export function routePage(g, k) {
     can = s.port < 0 && offshore(s) && !t.approach
   const order = requestFor(s, to)
   const localOrder = order
-    ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${inline(order.item)} from ${order.source}. Show a sample before selling for ${order.bonus} extra silver.${order.aboard ? ' You have it aboard.' : ''}</p>`
+    ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${inline(order.item)} from ${order.source}. Show a sample there before you sell and it fetches ${order.bonus} more.${order.aboard ? ' You have it aboard.' : ''}</p>`
     : ''
   const destinations = entries
     .map((p, j) => (j === i ? '' : button('destination-' + j, p.name, j === to)))
     .join('')
-  const modes = button('mode-0', 'Convoy', !fast) + button('mode-1', 'Express', fast)
+  const modes = button('mode-0', 'With the convoy', !fast) + button('mode-1', 'Alone', fast)
+  const lots = v.count + ' lot' + (v.count > 1 ? 's' : '')
   return [
-    'Outward from ' + ports[i].name,
-    'Sea chart · Day ' + (1 + Math.floor(h.day)) + ' · 1679',
+    'Sail from ' + ports[i].name,
+    'Day ' + (1 + Math.floor(h.day)) + ' · ' + q.season,
     '<div class="laneBook"><div>' +
       oceanChart(i, to) +
       '<div class="portChoices">' +
       destinations +
-      `</div></div><div><div class="tag">${entries[to].sub} · ${q.miles.toLocaleString('en')} nm</div><h3>${entries[to].name}</h3>
-      <p class="caption">${entries[to].rule} · ${entries[to].note}</p><p><b>${localKeys(to)
+      `</div></div><div><div class="tag">${entries[to].sub} · ${q.miles.toLocaleString('en')} nautical miles</div><h3>${entries[to].name}</h3>
+      <p class="caption">${entries[to].rule} · ${entries[to].note}</p><p>Sold there: <b>${localKeys(to)
         .map((k) => goodsForSale[k][0])
         .join(' · ')}</b></p>
-      ${localOrder}${q.calls ? '<p class="caption">Includes ' + q.calls + ' watering stop' + (q.calls > 1 ? 's' : '') + ' en route.</p>' : ''}<div class="flex">` +
+      ${localOrder}<div class="flex">` +
       modes +
-      '</div><div class="tag">' +
+      '</div><p><b>' +
       q.days +
-      ' days · ' +
-      (q.season ? q.season + ' · ' : '') +
-      (q.following ? 'Fair wind' : 'Headwind') +
-      (q.known ? ' · Charted' : '') +
-      '</div>' +
+      ' days</b>, ' +
+      (q.following ? 'with the wind behind you' : 'against the wind') +
+      (q.known ? ', on a route you have sailed' : '') +
+      (q.calls ? ', with ' + q.calls + ' stop' + (q.calls > 1 ? 's' : '') + ' for water' : '') +
+      '. ' +
+      (fast
+        ? 'You sail alone, four days sooner. One thing will go wrong on the way and you choose how to meet it.'
+        : 'You sail in company with other ships. Slower, and nothing troubles you on the way.') +
+      '</p>' +
       (q.wages
         ? row(
-            s.coins < q.wages ? 'Short of crew wages' : 'Crew wages at departure',
-            '−' + q.wages + ' silver',
+            s.coins < q.wages ? 'Crew’s pay, which you cannot cover' : 'Crew’s pay, on leaving',
+            q.wages + ' silver',
           )
         : '') +
       carriageNote(s, to) +
-      row('Water · ' + Math.floor(h.water) + ' aboard', '−' + q.water) +
-      row('Food · ' + Math.floor(h.food) + ' aboard', '−' + q.food) +
+      row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
+      row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed') +
+      (q.fee ? row('Cost of the passage', q.fee + ' silver, taken from your sale there') : '') +
       (v.count
-        ? row('Estimate for ' + v.count + ' lots', v.gross) +
-          row('Net after costs', signed(q.profit) + ' silver')
+        ? row('Your ' + lots + ' there', 'about ' + v.gross + ' silver') +
+          row('Left after what you paid and the costs above', signed(q.profit) + ' silver')
         : '<p class="caption">You have no cargo for this port.</p>') +
-      '<p class="caption">' +
-      (fast
-        ? 'Express · ' + q.fee + ' silver · ' + (q.rival ? 'distress signal' : q.riskName)
-        : 'Convoy · ' + q.fee + ' silver') +
-      (q.sponsored ? ' · stores assured' : '') +
-      (q.cut != null ? '<br>' + barReport(s, q) : '') +
-      '</p>' +
+      (q.sponsored ? '<p class="caption">The freight you carry pays for your stores.</p>' : '') +
+      (q.cut != null ? '<p class="caption">' + barReport(s, q) + '</p>' : '') +
       (!q.ok
-        ? '<p class="caption">Keep ' +
+        ? '<p class="caption">You need ' +
           (fast ? '12 water and 8 food' : '6 water and 4 food') +
-          ' in reserve and at least 12 hull.</p>'
+          ' to spare beyond the passage, and a hull of at least 12.</p>'
         : '') +
+      (can || t.approach
+        ? ''
+        : '<p class="caption">Board at the pier and sail out of the harbour. The passage begins in open water.</p>') +
       '<div class="flex">' +
       (can && q.ok
         ? button('ocean-go', 'Set sail for ' + ports[to].name, true)
         : !can && !t.approach
-          ? button('track-outward', 'Mark departure', true)
+          ? button('track-outward', 'Show the way to the pier', true)
           : '') +
-      button('close', s.port < 0 ? 'Stay local' : 'Back') +
-      (station(s) ? button('market', 'Return to market') : '') +
+      button('close', s.port < 0 ? 'Stay here' : 'Back') +
+      (station(s) ? button('market', 'Return to the merchant') : '') +
       '</div></div></div>',
   ]
 }

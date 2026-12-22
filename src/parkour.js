@@ -234,7 +234,7 @@ export function visitRoof(g, r) {
   const tag = s.port + '-' + r.id
   if (!s.roofs.includes(tag)) {
     s.roofs.push(tag)
-    if (s.roofs.length === 2) g.notice('Runner’s shoes unlocked · G to wear')
+    if (s.roofs.length === 2) g.notice('Runner’s shoes are in your outfit now · press G to wear them')
   }
   g.emit('save')
 }

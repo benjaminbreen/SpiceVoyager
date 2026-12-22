@@ -6,10 +6,14 @@ import { portPlan } from './portPlan.js'
 import { startFight } from './combat.js'
 import { goodsForSale } from './trade.js'
 import { inline } from './world.js'
+import { housesOf } from './neighbours.js'
 
 const { hypot, atan2, sin, cos, PI } = Math
+// Someone in the country who sells a lot at the door. Without one there is
+// nothing to carry on the road and nobody waits on it.
+export const inlandMaker = (i) => housesOf(i).find((a) => a.country && a.makes != null)
 // Robbers are out on about one call in two. The roll is fixed for the call.
-export const robbersOut = (s, i = s.port) => i >= 3 && (watchSeed(s, i) >>> 11) % 2 === 0
+export const robbersOut = (s, i = s.port) => !!inlandMaker(i) && (watchSeed(s, i) >>> 11) % 2 === 0
 // True until the robbers of this call have been met.
 export const roadWatched = (s, i = s.port) => robbersOut(s, i) && s.road?.met !== watchSeed(s, i)
 // Mark a lot as carried on the inland road during this call.

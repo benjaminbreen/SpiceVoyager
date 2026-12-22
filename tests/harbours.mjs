@@ -180,6 +180,8 @@ try {
       await click('close')
       if (await p.evaluate(() => preview.panel !== 'market')) await p.evaluate(() => preview.game.press('e'))
     }
+    // The pilot and stores at each port cost a fee, so the purse is topped up for the next lot.
+    await p.evaluate(() => (preview.game.s.coins = 200))
     await click('load-' + (9 + (id - 3) * 2))
     assert.equal(await p.evaluate(() => preview.game.s.ship.trade.lots.length), 1)
     await click('unpack')
@@ -195,7 +197,7 @@ try {
     assert.ok(await p.evaluate(() => preview.game.s.ship.trade.guide[preview.game.s.port]))
     await click('close')
     if (id === 10) {
-      for (const k of ['bag', 'journal', 'orders', 'yard', 'pause']) {
+      for (const k of ['bag', 'map', 'orders', 'yard', 'pause']) {
         await click(k)
         await p.evaluate(() => advance(2))
         assert.equal(await p.evaluate(() => preview.panel), k)

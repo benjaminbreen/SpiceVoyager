@@ -273,7 +273,8 @@ export function takeTender(g, b) {
     yaw: b.heading,
   })
   transfer(g)
-  if (watch) g.notice('The harbour watch saw you · lose them or pay 8 silver')
+  if (watch)
+    g.notice('The guard boat saw you take her · outrow them, or they take her back and fine you 8 silver')
 }
 function leave(g, q, reason) {
   const s = g.s,
@@ -297,7 +298,7 @@ function leave(g, q, reason) {
       heading: yaw + PI,
       taken: !b.watch,
     }
-    if (b.watch) notice = 'You slipped ashore · the watch is guarding the boat'
+    if (b.watch) notice = 'You slipped ashore · the guard boat has her back'
   }
   Object.assign(s, { ...q, port: b.port, foreignSea: null, heading: yaw, yaw, skiff: null })
   transfer(g)
@@ -315,10 +316,10 @@ export function tenderPress(g, key) {
     return
   }
   if (key === 'r') {
-    if (b.watch) return g.notice('Lose the watch before returning')
+    if (b.watch) return g.notice('Lose the guard boat first')
     if (b.confirm > s.time) return leave(g, b.home, 'tow')
     b.confirm = s.time + 3
-    return g.notice('R again to return the boat for a tow · 8 silver')
+    return g.notice('Press R again to be towed back to her mooring · 8 silver')
   }
   if ((key === ' ' || key === 'shift') && g.cool <= 0) {
     const gap = s.time - b.last
@@ -398,7 +399,7 @@ export function driveTender(g, dt, input) {
   if (b.remaining === 0 || d > 45) {
     b.watch = null
     g.emit('chime')
-    g.notice('Watch evaded · leave the boat on any open shore')
+    g.notice('You lost the guard boat · land on any open shore')
     g.emit('save')
   } else if (b.elapsed > 2.25) {
     // Lead a straight course. A hard pivot can send the watch past the stern.

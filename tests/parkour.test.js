@@ -4,7 +4,7 @@ import { Game } from '../src/game.js'
 import { roofs, link, surfaceAt } from '../src/parkour.js'
 import { scatter } from '../src/field.js'
 import { newRun, bearing, doors, dist, floor, price } from '../src/world.js'
-import { equip, learn, unlocked } from '../src/kit.js'
+import { equip, unlocked } from '../src/kit.js'
 import { welcome } from '../src/work.js'
 
 function step(g, n, x = 0, z = 0) {
@@ -100,13 +100,12 @@ test('Money, wear, a host’s gift and trade carry through a save', () => {
   assert.ok(equip(s, 'home'))
   assert.ok(equip(s, 'broker'))
   assert.equal(s.coins, 32)
-  learn(g)
   assert.ok(!unlocked(s, 'coil'))
-  welcome(g, 0)
-  learn(g)
+  assert.ok(equip(s, 'coil'))
+  assert.equal(s.coins, 18)
   assert.equal(g.range, reach + 4)
   const loaded = new Game(structuredClone(s))
-  assert.equal(loaded.s.coins, 32)
+  assert.equal(loaded.s.coins, 18)
   assert.ok(unlocked(loaded.s, 'coil'))
 })
 

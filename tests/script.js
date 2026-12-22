@@ -13,7 +13,13 @@ import { homePage } from '../src/homes.js'
 import { ledger as shipPage, manual } from '../src/ledger.js'
 import { houseDeal } from '../src/house.js'
 import { takeLetter, mayIntroduce, vouch } from '../src/goodname.js'
-import { districts } from '../src/neighbours.js'
+import { housesOf } from '../src/neighbours.js'
+import { harbourBook, beginnings } from '../src/portBook.js'
+import { routePage } from '../src/routeUI.js'
+import { dangerPage } from '../src/dangerUI.js'
+import { castOff, advancePassage, gate, buy } from '../src/trade.js'
+import { defaultBuyer } from '../src/commerce.js'
+import { localKeys } from '../src/gazetteer.js'
 
 // HTML to the words a reader sees. Buttons are in square brackets, the main
 // one in double brackets. A fold is marked with a triangle.
@@ -98,9 +104,31 @@ export function script() {
     add(port, 'ship', 'in port', page(shipPage('orders', g.s)))
     add(port, 'shipwright', 'in port', page(shipPage('yard', g.s)))
     if (!port) for (const k of ['help', 'sources']) add(port, k, 'from the pause menu', page(manual(k)))
-    const homes = districts.find((d) => d.port === port)
-    for (const a of homes?.people ?? []) {
-      if (a.mobile) continue
+    add(port, 'district', 'in port', page(harbourBook(g.s, 'map')))
+    add(port, 'ships in sight', 'in port', page(dangerPage(g.s, 'harbour')))
+    if (port >= 3) add(port, 'officer', 'in port', page(harbourBook(g.s, 'portVisit')))
+    add(port, 'chart', 'choosing where to begin', page(beginnings(0, port, false)))
+    // The sailing page and what happens on the way, with a lot of the port's own goods aboard.
+    for (const fast of [false, true]) {
+      const v = start(port)
+      buy(v.s, localKeys(port)[0])
+      const to = defaultBuyer(v.s, port)
+      v.nextPort = to
+      v.express = fast
+      add(port, 'sailing', fast ? 'alone' : 'with the convoy', page(routePage(v, 'passages')))
+      Object.assign(v.s, gate(port), { port: -1, foreignSea: port < 3 ? null : port })
+      if (!castOff(v, to, fast)) continue
+      add(
+        port,
+        'at sea',
+        (fast ? 'alone' : 'with the convoy') + ', under way',
+        page(routePage(v, 'crossing')),
+      )
+      advancePassage(v)
+      if (v.s.ship.trade.crossing?.phase === 'decision')
+        add(port, 'at sea', 'alone, a choice on the way', page(routePage(v, 'crossing')))
+    }
+    for (const a of housesOf(port)) {
       const h = start(port)
       h.s.room = { id: a.id, x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
       h.s.country = a.country

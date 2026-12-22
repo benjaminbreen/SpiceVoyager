@@ -3,7 +3,7 @@ import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
 import { outpost, trunk } from './field.js'
 import { ports, landHeight, solid, inland } from './coasts.js'
-import { households } from './households.js'
+import { neighbour } from './neighbours.js'
 import { weather } from './squalls.js'
 export const TAU = Math.PI * 2,
   clamp = (x, a, b) => Math.min(b, Math.max(a, x))
@@ -127,8 +127,8 @@ export const doors = homes.map((row, p) =>
     z: ports[p].z + z + Math.cos(a) * (d / 2 + 0.64),
     a,
     id: i,
-    title: households[p][i][0],
-    name: households[p][i][1],
+    title: neighbour(p, i).place,
+    name: neighbour(p, i).name,
   })),
 )
 export function nearestDoor(s) {

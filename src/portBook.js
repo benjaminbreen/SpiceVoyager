@@ -1,7 +1,7 @@
 import { inline } from './world.js'
 import { mapSheet } from './mapSheet.js'
 import { barZ, cutWidth } from './landfall.js'
-import { province, neighbour } from './neighbours.js'
+import { province, neighbour, housesOf } from './neighbours.js'
 import { homePage } from './homes.js'
 import { localLead } from './exchange.js'
 import { oceanChart } from './routeUI.js'
@@ -10,13 +10,14 @@ import { entries, localId, localKeys } from './gazetteer.js'
 import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
-import { button } from './parts.js'
+import { button, note, group, row, fold } from './parts.js'
+import { merchantOf, officerOf } from './cast.js'
 import { trusted } from './goodname.js'
 
 const details = [
   'The stone bastions command the channel. Beyond the ramparts, a small chapel faces the sea. Cloth comes ashore in bales bound with cord.',
   'The fort looks down onto a creek. The town’s merchants depend on coastwise dhow traffic as well as ships crossing the ocean. Pole timber is worth carrying where sound beams are scarce.',
-  'The landing clerk checks the weight. The price is settled elsewhere, over coffee in an upper room. The same building serves as residence, office and warehouse.',
+  'The weight is checked at the landing. The price is settled elsewhere, over coffee in an upper room. The same building serves as residence, office and warehouse.',
   'A lookout on either headland can see a vessel entering this bay. Pack animals carry dates down through the pass. Frankincense comes north along the coast.',
   'A river pilot carries the manifests ashore. Much of the work of exporting cotton takes place outside these walls, in weaving and finishing villages.',
   'A surf boat flexes at the seams as its crew pulls through the breakers. The open beach leaves few places to shelter a large ship. Cloth can be spoiled in the last few yards.',
@@ -26,67 +27,117 @@ const details = [
 ]
 export function harbourBook(s, k) {
   const i = localId(s),
-    plan = portPlan(i, s.country),
-    { p } = plan,
-    district = province(i)
+    p = entries[i]
   if ((k === 'folio' || k === 'host') && s.room) return homePage(s, k)
-  const t = s.ship.trade
-  const order = requestFor(s, i)
-  if (k === 'portVisit') {
-    const done = t.calls['pilot-' + i] === t.legs
-    return [
-      p.landmark,
-      p.name + ' · ' + p.rule,
-      '<p>' +
-        details[i - 3] +
-        '</p><p>' +
-        p.note +
-        '</p><div class="flex">' +
-        (done
-          ? '<span>Stores loaded · pilot aboard</span>'
-          : button(
-              'port-aid',
-              trusted(s, i, 3)
-                ? 'Pilot and full stores · as a friend'
-                : 'Work a watch · pilot and full stores',
-              true,
-            )) +
-        button('map', 'See the district') +
-        button('close', 'Return') +
-        '</div>',
-    ]
-  }
-  const row = (q, j) => {
-    const a = neighbour(i, q.id)
+  if (k === 'portVisit') return officerPage(s, i)
+  // One row of the directory: a place, who is there, and a button that marks the way.
+  const trek = (goal, title, subtitle, a) => {
     const known = a && s.notes.includes(a.key)
-    const subtitle = a
-      ? a.mobile
-        ? a.craft
-        : a.name + ' · ' + a.craft
-      : q.kind === 'pass'
-        ? s.country
-          ? p.name
-          : district.name
-        : j < 3
-          ? p.contacts[j][0] + ' · ' + p.contacts[j][1]
-          : 'Pilot and provisions'
-    return `<button class="trek" data-a="track-${s.port < 0 ? 'market' : q.goal}"><b>${j != null ? j + 1 + ' · ' : ''}${q.label}${known ? ' ✓' : ''}</b><span>${subtitle}</span></button>${known && k === 'journal' ? '<p class="caption">' + a.object + ' · ' + a.detail + '</p>' : ''}`
+    return `<button class="trek" data-a="track-${s.port < 0 ? 'market' : goal}"><b>${title}${known ? ' ✓' : ''}</b><span>${subtitle}</span></button>${known ? '<p class="caption">' + a.object + ' · ' + a.detail + '</p>' : ''}`
   }
+  const who = (a) => (a.mobile ? a.craft : a.name + ' · ' + a.craft)
   const lead = localLead(s, i)
-  const local = points(plan)
-  const other = portPlan(i, !s.country).places.filter((q) => q.id)
+  const order = requestFor(s, i)
+  const wanted =
+    i < 3 || s.country
+      ? ''
+      : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the market.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`
+  let title = p.name,
+    about = p.note,
+    directory
+  if (i < 3) {
+    const m = merchantOf(i)
+    directory =
+      '<h3>By the water</h3>' +
+      trek('market', m.place, m.name + ' · ' + m.craft) +
+      '<h3>Houses</h3>' +
+      housesOf(i)
+        .map((a) => trek('door-' + a.key, a.place, who(a), a))
+        .join('')
+  } else {
+    const plan = portPlan(i, s.country),
+      district = province(i),
+      q = plan.p
+    if (s.country) {
+      title = district.name
+      about = district.note
+    }
+    const row = (stop, j) => {
+      const a = neighbour(i, stop.id)
+      const subtitle = a
+        ? who(a)
+        : stop.kind === 'pass'
+          ? s.country
+            ? p.name
+            : district.name
+          : j < 3
+            ? q.contacts[j][0] + ' · ' + q.contacts[j][1]
+            : officerOf(i).name + ' · ' + officerOf(i).craft
+      return trek(stop.goal, (j != null ? j + 1 + ' · ' : '') + stop.label, subtitle, a)
+    }
+    directory =
+      `<h3>${s.country ? 'Along the road' : 'By the water'}</h3>` +
+      points(plan)
+        .map((stop, j) => (j === 4 && !s.country ? '<h3>Workshops and neighbours</h3>' : '') + row(stop, j))
+        .join('') +
+      `<h3>${s.country ? p.name : district.name}</h3><small>${s.country ? 'Return through the arch' : district.pass} · the route includes the crossing</small>` +
+      portPlan(i, !s.country)
+        .places.filter((stop) => stop.id)
+        .map((stop) => row(stop))
+        .join('')
+  }
   return [
-    s.country ? district.name : p.name,
+    title,
     p.sub + ' · ' + p.rule,
     `<div class="portGuide"><section><canvas id="map" width="600" height="424"></canvas>
-    <p>${s.country ? district.note : p.note}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 3 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
-    ${s.country ? '' : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the quay.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`}
-    <small>${s.port < 0 ? 'Land to visit the district.' : 'Select a stop. Q or Look faces the next turn. Use E at a striped doorway or travel arch.'}</small></section>
+    <p>${about}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 0 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
+    ${wanted}
+    <p class="caption">${s.port < 0 ? 'Land to visit the port.' : 'Choose a stop on the right to mark the way to it.'}</p></section>
     <section class="directory"><div class="flex">${button('passages', 'Ocean chart')} ${button('track-outward', 'To the pier')}</div>
-    <h3>${s.country ? 'Along the road' : 'By the water'}</h3>
-    ${local.map((q, j) => (j === 4 && !s.country ? '<h3>Workshops and neighbours</h3>' : '') + row(q, j)).join('')}
-    <h3>${s.country ? p.name : district.name}</h3><small>${s.country ? 'Return through the arch' : district.pass} · the route includes the crossing</small>
-    ${other.map((q) => row(q)).join('')}</section></div>`,
+    ${directory}</section></div>`,
+  ]
+}
+// The landmark is where the port's officer sits. The page says who he is,
+// what he takes, and sells a pilot and stores for the way out.
+export const pilotFee = 18
+function officerPage(s, i) {
+  const p = entries[i],
+    o = officerOf(i),
+    t = s.ship.trade
+  const done = t.calls['pilot-' + i] === t.legs
+  const fee = trusted(s, i, 3) ? 12 : pilotFee
+  return [
+    o.name,
+    o.craft + ' · ' + p.name + ' · you have ' + s.coins + ' silver',
+    '<div class="freight bills"><p>' +
+      o.name +
+      ' is the ' +
+      o.craft +
+      ' of ' +
+      p.name +
+      ', ' +
+      o.gloss +
+      '. He takes ' +
+      o.duty +
+      ' in every hundred of what you sell here.</p>' +
+      group(
+        'For the way out',
+        done
+          ? note('A pilot is aboard and your stores are full.')
+          : row(
+              'A pilot and full stores',
+              'Water and food to the brim, and a pilot who knows the way out.' +
+                (fee < pilotFee
+                  ? ' You are trusted here, so it costs ' + fee + ' and not ' + pilotFee + '.'
+                  : ''),
+              s.coins >= fee ? button('port-aid', 'Pay · ' + fee, true) : '<small>Costs ' + fee + '</small>',
+            ),
+      ) +
+      fold('About ' + p.landmark, '<p>' + details[i - 3] + '</p><p>' + p.note + '</p>') +
+      '</div><div class="flex">' +
+      button('map', 'Port map') +
+      button('close', 'Step back') +
+      '</div>',
   ]
 }
 const points = (plan) => [...plan.stops.slice(0, 4), ...plan.places]
@@ -223,7 +274,7 @@ export function beginnings(id, chosen, replace) {
     'Indian Ocean · 1679',
     `<div class="laneBook"><div>${oceanChart(chosen, chosen).replaceAll('destination-', 'embark-')}<div class="portChoices">${entries.map((q) => button('embark-' + q.id, q.name, q.id === chosen)).join('')}</div></div><div>
  <div class="tag">${p.rule}</div><h3>${p.name}</h3><p>${p.note}</p>
- <p class="caption">At the quay · ${localKeys(chosen)
+ <p class="caption">Sold here · ${localKeys(chosen)
    .map((j) => goodsForSale[j][0])
    .join(' · ')}</p>
  <div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button><b>${people[id].name}</b><button data-a="traveller-next" aria-label="Next traveler">›</button></div>

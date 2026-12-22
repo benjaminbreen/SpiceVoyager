@@ -15,12 +15,11 @@ const cash = (n) => `<span class="coinMark">${coins} ${n} silver</span>`
 const nightKey = () =>
   `<button class="tideKey" type="button" data-a="flip-tone" aria-label="Switch light and dark modes" title="Switch light and dark modes">${eclipse}</button>`
 const actions = [
-  ['map', 'Chart', 'M', 'Choose a destination'],
+  ['map', 'Port map', 'M', 'Find a person or a place'],
   ['survey', 'Lookout', 'Z', 'See the coast from above'],
   ['bag', 'Cargo', 'B', 'Inspect your cabinet and hold'],
   ['kit', 'Outfit', 'G', 'Change clothes and equipment'],
   ['orders', 'Ship', 'V', 'Sails, provisions and charters'],
-  ['journal', 'Houses', 'J', 'Find a person or a trade'],
   ['help', 'Controls', 'H', 'Movement and field guide'],
   ['settings', 'Settings', '', 'Display, sound and interface'],
 ]
@@ -185,7 +184,6 @@ export function tones(cfg) {
 const transit = [
   'atlas',
   'map',
-  'journal',
   'bag',
   'settings',
   'help',
@@ -198,13 +196,13 @@ const transit = [
   'crossing',
   'receipt',
 ]
-const portrait = ['host', 'wages', 'delivered', 'line', 'talk', 'kit', 'yard']
+const portrait = ['host', 'talk', 'kit', 'yard']
 export function page(k, name, sub, body, g, menu, close) {
   const s = g.s
   const full = transit.includes(k)
-  const canBrowse = !menu && !g.fight && ['map', 'journal', 'bag', 'orders'].includes(k)
+  const canBrowse = !menu && !g.fight && ['map', 'bag', 'orders'].includes(k)
   const browse = canBrowse
-    ? `<nav class="pageLinks">${['map', 'journal', 'bag', 'orders']
+    ? `<nav class="pageLinks">${['map', 'bag', 'orders']
         .filter((key) => !disabledAt(key, s, g))
         .map((key) => button(key, sign(key) + labelFor(key), key === k ? 'selected' : ''))
         .join('')}</nav>`
@@ -391,7 +389,7 @@ export function exchangeStage({
         ? specimen(item, a, blade, cases, scene)
         : mode === 'stock'
           ? stock
-          : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>House book</h3>${op('journal', 'All households ' + arrow)}</div><div>${record()}</div></div>`
+          : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>Port map</h3>${op('journal', 'Everyone in the port ' + arrow)}</div><div>${record()}</div></div>`
   return `<section class="panel counter stage" role="dialog" aria-label="Private trade with ${esc(a.name)}" data-leaf="${mode}" aria-busy="${busy}">
  <header class="stageHead">${op('leave', cut('back') + ' Leave')}${eyebrow(ports[s.port].name + ' · ' + a.place + ' · Day ' + w.day)}${cash(s.coins)}${nightKey()}
  <button title="Settings" aria-label="Settings" data-p="settings">${sign('settings')}</button></header>
@@ -399,5 +397,5 @@ export function exchangeStage({
  <div class="scroll" tabindex="0">${body}</div>
  <div class="counterNotice" role="status">${esc(message)}</div>
  <nav class="tabs" aria-label="Actions">${tabList.map(([key, label], i) => `<button data-p="${key}" aria-pressed="${key === mode}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${label}</button>`).join('')}
- ${other ? op('normal', other + arrow, 'otherWork') : ''}${mode !== 'book' ? op('journal', cut('book') + ' House book', 'houseLink') : ''}</nav></section>`
+ ${other ? op('normal', other + arrow, 'otherWork') : ''}${mode !== 'book' ? op('journal', cut('book') + ' Port map', 'houseLink') : ''}</nav></section>`
 }

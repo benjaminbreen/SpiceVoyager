@@ -1,38 +1,12 @@
-import { districts } from './neighbours.js'
+import { districts, housesOf } from './neighbours.js'
 import { overseas } from './gazetteer.js'
 // Stable addresses connect people to the occupants of playable rooms.
 // Their immediate needs, correspondents and stock belong to the save.
-import { households } from './households.js'
 import { label, trials } from './lots.js'
-const trades = [
-  [
-    ['diver', 'pearl', 'weight'],
-    ['pilot', 'ambergris', 'case'],
-    ['net mender', 'pearl', 'case'],
-    ['shell worker', 'pearl', 'weight'],
-    ['bookkeeper', 'cinnamon', 'paper'],
-    ['boat owner', 'ambergris', 'weight'],
-  ],
-  [
-    ['goldsmith', 'pearl', 'case'],
-    ['Jesuit apothecary', 'bark', 'core'],
-    ['printer', 'cinnamon', 'paper'],
-    ['warehouse keeper', 'ambergris', 'weight'],
-    ['letter writer', 'bark', 'paper'],
-  ],
-  [
-    ['dyer', 'cinnamon', 'core'],
-    ['block cutter', 'pearl', 'case'],
-    ['boat broker', 'bezoar', 'paper'],
-  ],
-]
 export const actors = {}
 function register(key, name, place, [craft, goods, eye]) {
   actors[key] = { key, name, place, craft, goods, eye, port: Number(key.split('-')[0]) }
 }
-households.forEach((row, i) =>
-  row.forEach(([place, name], j) => register(i + '-' + j, name, place, trades[i][j])),
-)
 register('1-b', 'Bento', 'College garden', ['Jesuit with family in Bahia', 'bark', 'paper'])
 register('0-m', 'Ana', 'Mannar landing', ['broker for a boat syndicate', 'pearl', 'weight'])
 register('1-m', 'Rosa', 'Rua Direita', ['independent apothecary', 'ambergris', 'core'])
@@ -45,6 +19,7 @@ for (const d of districts)
   for (const person of d.people) {
     actors[person.key] = person
   }
+for (const port of [0, 1, 2]) for (const person of housesOf(port)) actors[person.key] = person
 export const commodities = {
   pearl: 'Gulf pearl',
   cinnamon: 'Cinnamon',

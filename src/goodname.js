@@ -1,5 +1,7 @@
 // Your standing in a port. It rises once for each kind of dealing in a call:
-// a sale, an order kept for a captain, a crew brought in from the sea. The
+// a sale, duty paid to the port's officer, freight or a sealed cargo delivered
+// to the person it was for, an order kept for a captain, and landing a cargo
+// ahead of a rival. The
 // crews of that port deal with you by the same standing when you meet them
 // at sea. A merchant who knows you will write to a correspondent elsewhere.
 import { standing, credit } from './shipping.js'
@@ -13,7 +15,11 @@ export const ranks = [
     name: 'Known',
     gain: 'People pass on news of prices. The merchant will write you a letter of introduction.',
   },
-  { at: 4, name: 'Trusted', gain: 'A pilot and full stores cost no day. Buyers bargain for a fourth round.' },
+  {
+    at: 4,
+    name: 'Trusted',
+    gain: 'A pilot and full stores cost 12 silver, not 18. Buyers bargain for a fourth round.',
+  },
   { at: 6, name: 'One of their own', gain: 'The shipwright mends your hull when you land.' },
 ]
 export const nameIn = (s, i) => standing(s, i)

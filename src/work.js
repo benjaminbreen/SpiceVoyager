@@ -70,7 +70,7 @@ export function indoorPress(g, key) {
       return
     }
     default:
-      g.notice('Walk to your host or the open book')
+      g.notice('Walk up to ' + resident(s)[1] + ' or to ' + resident(s)[3].toLowerCase())
   }
 }
 export function stepInside(g, dt, { x, z }) {

@@ -32,7 +32,6 @@ export function manifest(s) {
     losses: 0,
     runs: 0,
     best: {},
-    courts: [],
     chain: 0,
     log: [],
   }

@@ -51,7 +51,7 @@ function line(h) {
           ? `${who} waited long enough.`
           : `${who} did not want that. ${meant(h)}`
   if (h.phase === 'close') return `${who} holds out a hand. Take it, or press for more.`
-  if (h.phase === 'clasp') return 'Hands under the cloth. Nobody else hears the price.'
+  if (h.phase === 'clasp') return 'Hands under the sash. Nobody else hears the price.'
   if (h.phase === 'count') return `${who} counts it out.`
   const over = h.sold?.over ?? 0
   const made = h.sold?.voyage

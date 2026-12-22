@@ -15,7 +15,11 @@ const pick = (r, list) => list[Math.floor(r() * list.length)]
 // by Tavernier's table of chegos, below, and silver is the price of a chego.
 // floor and tail shape how weights are drawn. cap is the heaviest piece the
 // game will make: Tavernier's bezoar of four and a half ounces and the Prince
-// of Muscat's pearl of twelve carats. Ambergris stops at the catty of twenty
+// of Muscat's pearl of a little over twelve carats (12 1/16). The bezoar's
+// weight follows the English translation of 1678, part 2, book 2, chapter 22,
+// which the other bezoar quotations here also follow. Ball's translation
+// (1889, vol. 2, p. 148) and the Paris quarto print four and a quarter.
+// Ambergris stops at the catty of twenty
 // ounces that Orta prices, though he and Tavernier report far larger masses.
 // keep: a find this heavy is kept apart from the common run. Tavernier says
 // a pearl of Manar rarely passes three or four carats.
@@ -71,8 +75,9 @@ const carriers = [
 
 // A trial marked own alters the piece, so only its owner may try it.
 // own: only the owner may do it, because it changes the piece. day: it takes
-// the rest of the day. Water is sure and costs time. The iron is quick and
-// leaves a scorch. Tavernier gives the two as the ways the cheat is found.
+// the rest of the day. Water is sure and costs time. The iron is quick.
+// Tavernier gives the two as the ways the cheat is found. The scorch on a
+// sound stone is the game's own.
 export const trials = {
   weigh: { name: 'Weigh', mark: 'stock' },
   blow: { name: 'Squeeze and blow', mark: 'breath' },
@@ -109,7 +114,7 @@ export function draw(r, kind, floor = kinds[kind].floor) {
   return clamp(Math.round(floor * (1 - r()) ** (-1 / k.tail)), floor, k.cap)
 }
 
-// Tavernier: there is more deceit in the large bezoar.
+// Tavernier, in the English of 1678: there is more deceit in the large bezoar.
 const padded = (weight) => clamp(0.18 + 0.035 * weight, 0.2, 0.6)
 function odds(lot) {
   if (lot.kind === 'bezoar') return { padded: padded(lot.weight), paste: 0.14 }
@@ -389,7 +394,7 @@ export function measure(lot) {
           : 'Tavernier: when five or six bezoars weigh an ounce, the ounce is worth 15 to 18 francs.'
   if (lot.kind === 'pearl')
     return w >= 48
-      ? 'The Prince of Muscat’s pearl weighs twelve carats. Tavernier calls it the most beautiful in the world for its clearness. The prince refused 40,000 écus for it.'
+      ? 'The Prince of Muscat’s pearl weighs a little over twelve carats. Tavernier calls it the most beautiful in the world for its clearness. The prince refused 40,000 écus for it.'
       : w > 16 && /Mann?ar/.test(lot.place)
         ? 'Tavernier: the pearls of Manar are the finest for water and roundness, but one rarely passes three or four carats.'
         : w >= 28
@@ -401,5 +406,5 @@ export function measure(lot) {
       ? 'Orta: the black ambergris is very bad.'
       : lot.colour === 'veined'
         ? 'Orta: the best ambergris is greyish, or veined white and grey, and light in weight.'
-        : 'Orta: the nearer ambergris comes to white the better, but one as white as an egg must be mixed with gypsum.'
+        : 'Orta: the nearer ambergris comes to white the better, but one as white as an ostrich’s egg must be mixed with gypsum.'
 }

@@ -33,7 +33,7 @@ import { callWatch } from './watch.js'
 import { officerOf } from './cast.js'
 import { buyFromMaker } from './makers.js'
 import { province } from './neighbours.js'
-import { harbourBook, beginnings } from './portBook.js'
+import { harbourBook, beginnings, pilotFee } from './portBook.js'
 import {
   windActive,
   titleStage,
@@ -57,7 +57,7 @@ import { merchantPage, cargoPage, dutiable } from './merchantBook.js'
 import { dealsPage } from './dealsBook.js'
 import { exchange } from './exchange.js'
 import { landmarks as oldGoaSites } from './velha.js'
-import { routePage, stopsPage } from './routeUI.js'
+import { routePage } from './routeUI.js'
 import {
   buy,
   returnLot,
@@ -81,11 +81,10 @@ import { stock, refit, swell } from './passage.js'
 import { height, bank } from './coasts.js'
 import { handheld } from './mesh.js'
 import { fitting } from './fitting.js'
-import { equip, learn, goods as wardrobe } from './kit.js'
+import { equip, goods as wardrobe } from './kit.js'
 import { besideBoat, hulls } from './smallboats.js'
 import { vaultAt, approach, link, underfoot, roofStart } from './parkour.js'
-import { pageFor } from './journal.js'
-import { crafts, resident } from './households.js'
+import { resident } from './households.js'
 import { leave } from './work.js'
 import { windAngle } from './world.js'
 import { asset } from './assets.js'
@@ -618,6 +617,8 @@ let watch = 0
 let wheelKey = null,
   heldDial = null
 function open(k) {
+  // The houses list and the port map are one page.
+  if (k === 'journal') k = 'map'
   if (game.s.life.over) k = 'overboard'
   if (game.s.life.wreck && !game.s.life.over && !['pause', 'settings', 'help'].includes(k))
     return flash('Swim for shore · Q to face land')
@@ -648,7 +649,7 @@ function open(k) {
   if (k === 'orders' && (game.motion || game.reel || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
-  if (k === 'journal' || k === 'folio' || k === 'map') sound.fire('paper')
+  if (k === 'folio' || k === 'map') sound.fire('paper')
   playing = false
   keys.clear()
   stillPanel = null
@@ -724,30 +725,18 @@ function open(k) {
         '<div class="flex">' +
         (s.company ? button('co:offers', 'Captains & crew · N') : '') +
         button('passages', 'Ocean chart', true) +
-        button('map', 'Local waters') +
-        button('harbour', 'Harbour watch & ships') +
+        button('map', 'Port map') +
+        button('harbour', 'Ships in sight') +
         button(station(s) ? 'market' : 'track-market', station(s) ? 'Trade' : 'Find the market') +
         '</div>' +
         body
-  } else if (['host', 'folio', 'journal'].includes(k)) {
-    ;[name, sub, body] = localId(s) >= 3 ? harbourBook(s, k) : pageFor(k, game)
+  } else if (['host', 'folio'].includes(k)) {
+    ;[name, sub, body] = harbourBook(s, k)
   } else if (k === 'kit') {
     game.fitting ??= { selected: s.kit.coat, turn: -0.27, detail: false }
     name = 'Outfit'
     sub = h.name + ' · ' + s.coins + ' silver'
     body = fitting(s, game.fitting)
-  } else if (k === 'line') {
-    name = resident(s)[1]
-    sub = p.name + ' · A longer line'
-    body =
-      '<p>“' +
-      [
-        'That short line of yours would scarcely reach the bottom of my boat. Here, take the coil off the peg.”',
-        'My cousin unloads pepper downriver. He swears by this line. You’ll find a use for it on those cliffs.”',
-        'I kept this coil for the next cargo of cotton. Take it, and tell the boatman who sent you.”',
-      ][s.port] +
-      '</p><p class="caption">Coir line equipped · four more paces of reach</p>' +
-      button('host', 'Back', true)
   } else if (k === 'settings') {
     name = 'Settings'
     sub = 'Appearance & sound'
@@ -800,8 +789,7 @@ function open(k) {
       body = pausePage(
         [
           ['close', 'Resume'],
-          ['map', 'Sea chart'],
-          ['journal', 'House book'],
+          ['map', 'Port map'],
           ['bag', 'Cargo'],
           ['kit', 'Outfit'],
           ['help', 'Controls'],
@@ -817,8 +805,7 @@ function open(k) {
         '</p>' +
         `<div class="grid">${buttons([
           ['close', 'Resume'],
-          ['map', 'Sea chart'],
-          ['journal', 'House book'],
+          ['map', 'Port map'],
           ['bag', 'Cargo'],
           ['kit', 'Outfit · G'],
           ['help', 'Controls'],
@@ -837,7 +824,7 @@ function open(k) {
       (s.company ? marketCall(s) : '') +
       button('deals', deals ? 'Your deals · ' + deals : 'Your deals') +
       buttons([
-        ['map', 'Chart'],
+        ['map', 'Port map'],
         ['sources', 'History'],
         ['close', 'Leave'],
       ]) +
@@ -863,21 +850,12 @@ function open(k) {
     name = game.view.name
     sub = p.name
     body = '<p>' + game.view.about + '</p><div class="flex">' + button('close', 'Walk on', true) + '</div>'
-  } else if (localId(s) >= 3 && ['map', 'portVisit', 'journal'].includes(k)) {
+  } else if (k === 'map' || (k === 'portVisit' && localId(s) >= 3)) {
     ;[name, sub, body] = harbourBook(s, k)
-  } else if (k === 'map') {
-    name = ports[regionOf(s)].name + ' · Local waters'
-    sub = 'Voyage ' + s.seed + ' · star marks high demand'
-    body = `<canvas id="map" width="600" height="424"></canvas>${button('journal', 'Houses & trades')}${stopsPage(s)}
- <p class="caption">The pale arrow shows your bearing, the diamond on the compass your next stop. Land anywhere along a coast. Board again at its wooden pier.</p>`
   }
   if (k === 'host') body = parleyLink(s, k) + body
-  if (k === 'journal') body = privateLedger(s) + body
-  if (k === 'host' && s.port < 3 && !s.owned?.includes('coil'))
-    body += button('line', 'Ask about a longer line')
-  if (['host', 'line'].includes(k)) {
-    const emotion =
-      k === 'line' ? 'pride' : k === 'host' ? ['worry', 'pride', 'relief'][s.room.id % 3] : 'relief'
+  if (k === 'host') {
+    const emotion = ['worry', 'pride', 'relief'][s.room.id % 3]
     game.dialog = { emotion, time: 0, length: Math.min(13, Math.max(2.6, body.split('</p>')[0].length / 16)) }
   }
   const oldPanel = $('overlay').querySelector('.panel')
@@ -925,7 +903,7 @@ function open(k) {
       }[el.classList[1]]
       if (name) el.style.setProperty('--swatch', 'url("' + asset(name + '.webp') + '")')
     }
-  if (k === 'map' || (k === 'journal' && localId(s) >= 3)) drawChart($('map'), s, true)
+  if (k === 'map') drawChart($('map'), s, true)
 }
 document.addEventListener('input', (e) => {
   let k = e.target.dataset.field
@@ -1104,7 +1082,7 @@ function click(a) {
     open('market')
     return
   }
-  if (a === 'maker-buy' && s.room && s.port >= 3 && ['host', 'folio'].includes(panel)) {
+  if (a === 'maker-buy' && s.room && panel === 'host') {
     if (buyFromMaker(s)) {
       sound.fire('silver')
       saveGame()
@@ -1113,15 +1091,14 @@ function click(a) {
   }
   if (a === 'port-aid' && s.port >= 3 && panel === 'portVisit' && game.action?.[1] === 'portVisit') {
     const key = 'pilot-' + s.port
-    if (t.calls[key] !== t.legs) {
+    const fee = trusted(s, s.port, 3) ? 12 : pilotFee
+    if (t.calls[key] !== t.legs && s.coins >= fee) {
+      s.coins -= fee
       t.calls[key] = t.legs
       t.guide[s.port] = true
-      // A trusted name saves the day's work.
-      if (!trusted(s, s.port, 3)) h.day++
       stock(h)
-      if (s.bourse) exchange(s)
       saveGame()
-      sound.fire('paper')
+      sound.fire('silver')
     }
     return open('portVisit')
   }
@@ -1281,10 +1258,6 @@ function click(a) {
       return open('orders')
     }
   }
-  if (a === 'line' && panel === 'host') {
-    learn(game)
-    return open('line')
-  }
   if (panel === 'kit' && a !== 'close') {
     const fit = game.fitting
     if (a.startsWith('try-')) {
@@ -1376,8 +1349,7 @@ $('compass').onclick = () => {
 }
 $('bar').innerHTML =
   btn('orders', 'Sailing orders (V)', 'sail') +
-  btn('journal', 'House book (J)', 'book') +
-  btn('map', 'Sea chart (M)') +
+  btn('map', 'Port map (M)') +
   btn('survey', 'Wide view (Z)') +
   btn('bag', 'Cabinet (B)') +
   btn('settings', 'Settings') +
@@ -1510,12 +1482,6 @@ function press(k) {
   if (!menu && !panel && k === 'v') return open('orders')
   if (!menu && k === 'g' && (!panel || panel === 'kit')) return panel ? close() : open('kit')
   if (panel === 'kit' && k.startsWith('arrow')) return click(k === 'arrowleft' ? 'left' : 'right')
-  if (panel === 'line' && k === 'e') return open('host')
-  if (!menu && k === 'j') {
-    if (panel === 'journal') close()
-    else open('journal')
-    return
-  }
   if (k === 'escape') {
     if (panel) close()
     else if (!menu) open('pause')
@@ -2135,14 +2101,16 @@ function hud(pose = game.s) {
         ' · ' +
         resident(s)[1] +
         '</div><div id="objective" class="strip">' +
-        (crafts[s.port] ?? resident(s)[0]) +
+        resident(s)[0] +
         '</div>',
     )
     set(
       'hint',
-      a ? '<span><kbd>E</kbd>' + a[0] + '</span>' : '<span>Host on the left · Open book on the right</span>',
+      a
+        ? '<span><kbd>E</kbd>' + a[0] + '</span>'
+        : '<span>' + resident(s)[1] + ' is on the left · ' + resident(s)[3] + ' on the right</span>',
     )
-    set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>J</kbd> House book</span>')
+    set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>M</kbd> Port map</span>')
     return
   }
   let desc = g.label
@@ -2232,8 +2200,8 @@ function hud(pose = game.s) {
   if (a?.[1] === 'door') prompt = '<span><kbd>E</kbd> ' + a[0].replace('Enter The ', 'Enter the ') + '</span>'
   else if (!prompt && !sea && !s.goal?.startsWith('outer') && s.port < 3 && !s.visits.length && s.time < 17)
     prompt = handheld
-      ? '<span>Find a household · tap Act at the door</span>'
-      : '<span><kbd>J</kbd> Find a household · E at the door</span>'
+      ? '<span>The port map lists who lives where · tap Act at a door</span>'
+      : '<span><kbd>M</kbd> Port map · <kbd>E</kbd> at a door</span>'
   if (game.fallen || game.landed?.dur > 1) prompt = ''
   else if (!sea && !game.reel && !game.street?.held && !s.holding) {
     const m = game.motion

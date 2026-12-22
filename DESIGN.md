@@ -24,7 +24,7 @@ Everything in the game is one of these. Each has one definition in the code.
 | Noun | What it is | Where it lives |
 |---|---|---|
 | Port | A real place with a ruler, an authority over shipping, its trading communities and its goods | `src/gazetteer.js`, `PORTS.md` |
-| Person | A named individual with a role that existed in that port. The role decides what they offer | `src/cast.js` |
+| Person | A named individual with a role that existed in that port. The role decides what they offer | `src/cast.js` for merchants and officers, `src/neighbours.js` for everyone with a door or a pitch in the twelve ports |
 | Good | Bulk cargo by the lot, and rare things by the single piece, which can be examined and warranted | `src/trade.js`, `src/lots.js` |
 | Deal | Anything agreed with a person: buy, sell, carry, deliver, pledge, introduce | `src/deals.js` |
 | Passage | A crossing between two ports in a season | `src/trade.js`, `src/passage.js` |
@@ -46,7 +46,8 @@ Everything in the game is one of these. Each has one definition in the code.
 | The merchant's screen: sell, buy, carry, what is in the hold, sail | `src/merchantBook.js` | `tests/voice.test.js` |
 | What the player has agreed to | `src/deals.js`, shown by `src/dealsBook.js` | `tests/deals.test.js` |
 | The merchant's own cargo, plain or sealed | `src/house.js` | `tests/house.test.js` |
-| A workshop's one lot a day at the maker's price | `src/makers.js`, shown by `src/homes.js` | `tests/workshops.test.js` |
+| A maker's one lot a day at the maker's price. Only a person whose trade is one of the port's goods sells one (`makes` in `src/neighbours.js`) | `src/makers.js`, shown by `src/homes.js` | `tests/workshops.test.js` |
+| The port map: who lives where, and the officer's page with a pilot and stores for a fee | `src/portBook.js` | `tests/voice.test.js` |
 | Standing in a port and the letter of introduction | `src/goodname.js` | `tests/goodname.test.js` |
 | Customs | `src/customs.js` | `tests/customs.test.js` |
 | Robbers on the road | `src/road.js`, fought in `src/combat.js` | `tests/road.test.js` |
@@ -55,7 +56,7 @@ Everything in the game is one of these. Each has one definition in the code.
 
 ## Standing
 
-Standing in a port rises once in a call for each kind of dealing: a sale, an order kept for a captain, a crew brought in from the sea. Nothing else raises it. A merchant who knows the player will write a letter of introduction to a named merchant in another port, and the first sale there pays a tenth more.
+Standing in a port rises once in a call for each kind of dealing there: a sale, duty paid to the port's officer, freight or a sealed cargo delivered to the person it was for, an order kept for a captain, and landing a cargo ahead of a rival ship. So a cargo landed unseen earns less standing than one that paid its duty. Rescuing a crew at sea, or giving a ship water, raises standing with that ship's home port. A blow struck in the street, a boat seen landing cargo unseen, a stolen boat and cargo taken from a wreck lower it. Nothing else changes it. A merchant who knows the player will write a letter of introduction to a named merchant in another port, and the first sale there pays a tenth more.
 
 ## Customs
 
@@ -67,11 +68,11 @@ The officers' names are invented. Their titles and the rates of 4, 5 and 6 in th
 
 ## Robbers on the road
 
-A lot bought at a workshop in the country has to be walked back to the town gate. On about one call in two, robbers wait on the main road for it, and the workshop's page says so before the player buys. They stop only a merchant carrying goods bought inland on that call, once, on the first stretch of road with clear ground. Goods that have passed the gate are safe.
+A lot bought from a maker in the country has to be walked back to the town gate. On about one call in two, robbers wait on the main road for it, and the maker's page says so before the player buys. They stop only a merchant carrying goods bought inland on that call, once, on the first stretch of road with clear ground. Goods that have passed the gate are safe.
 
 The player can fight with the staff, or hand the goods over from the pause page. Driving the robbers off keeps the goods and pays nothing. Losing the fight loses the goods and costs health. Handing them over costs only the goods.
 
-This is the only cause of a staff fight. The three older ports (Mannar, Goa, Lahari Bandar) have no inland workshops, so there is none there. No source was read for robbery near any of these ports. The odds and the outcome are the game's own.
+This is the only cause of a staff fight. Robbers wait only where someone in the country sells a lot. The three older ports (Mannar, Goa, Lahari Bandar) have no country scene. At Aceh the people inland are a rice grower and a raft builder, and at Batavia a mill carpenter and a sugar worker, none of whom has pepper or sugar of their own to sell. So there are no robbers in those five ports. No source was read for robbery near any of these ports. The odds and the outcome are the game's own.
 
 ## Words
 
@@ -86,7 +87,7 @@ Player-facing text uses plain modern English. A period or foreign term appears o
 | warranted | sold with the seller answerable if it proves false | pieces |
 | duty | the share of a cargo's value owed to the port | customs |
 | shahbandar | the officer in charge of a harbour and its foreign merchants | Aceh, Melaka, Batavia, Lahari Bandar, Surat |
-| broker | a go-between who finds buyers and sellers for a commission | Gujarati and Banyan brokers |
+| broker | a go-between who finds buyers and sellers for a commission | Gujarati brokers |
 | shroff | a money-changer and banker | Surat and Gujarati communities |
 | nakhuda | a ship's master or owner | captains |
 
@@ -117,6 +118,8 @@ These are Ben's calls. Until he decides, they stay as they are.
 3. The four interfaces. Windrose and Helm share their menus. Calico and Classic have their own versions of several screens, which multiplies the work of every change.
 4. Whether the three travelers should each be given a merchant's footing in 1679 (who would an English sailor, a Makassar pilot and a Goan apothecary be trading for or with).
 5. The titles and customs rates of each port's officers in `src/cast.js`. All twelve are marked unchecked. So are the fine, the odds of being seen, and the odds of robbers on the road.
-6. The three older ports (Mannar, Goa, Lahari Bandar) still run on the first street engine. They have no inland workshops, a different house page, and towers with a hoist. Bringing them onto the newer ports' model is the largest piece of merging left.
+6. The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns, drawn by the first street engine, with towers and a hoist and no country scene. Their people, house pages, port map and makers now come from the same tables and pages as the other nine. Rebuilding the towns themselves on the newer engine would lose scenes that look good, so it has not been done.
 7. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper.
 8. The well that fills the water jars for nothing and the supply boat that sells stores for 6 silver, both only in the older ports.
+9. The cost of a passage (5 silver alone, 8 with the convoy, more on long routes, less with a purser), taken from the sale at the far end. No screen says what it pays for. It could be named, as convoy money and port charges, or cut.
+10. The weight of Tavernier's great bezoar. The game says four and a half ounces, which is the reading of the 1678 English translation and of the small French reprints. Ball's translation (1889, vol. 2, p. 148) and the Paris quarto print four and a quarter. The game's price rule, the square of the weight at 100 francs for a stone of one ounce, gives 2,025 for four and a half ounces against Tavernier's 2,000 livres.

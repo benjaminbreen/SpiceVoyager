@@ -2,13 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { newRun } from '../src/world.js'
-import { districts, neighbour } from '../src/neighbours.js'
+import { districts, neighbour, housesOf } from '../src/neighbours.js'
 import { portPlan } from '../src/portPlan.js'
 import { streetRoute } from '../src/portWalk.js'
 import { exchange, brief, mentioned, localLead } from '../src/exchange.js'
 import { walkTo } from './tradePilot.js'
 import { makerLot, buyFromMaker } from '../src/makers.js'
-import { navigation, station } from '../src/trade.js'
+import { homePage } from '../src/homes.js'
+import { localKeys } from '../src/gazetteer.js'
+import { navigation, station, goodsForSale } from '../src/trade.js'
 
 function start(port) {
   const g = new Game({
@@ -76,7 +78,7 @@ for (const { port, name, people } of districts) {
     g.press('e')
     assert.equal(s.foreignSea, port)
   })
-  test(name + ' · each workshop sells one lot a day below the market price, and a save keeps it', () => {
+  test(name + ' · a maker sells one lot a day below the market price, and a save keeps it', () => {
     for (const a of people) {
       const g = start(port),
         s = g.s
@@ -92,7 +94,15 @@ for (const { port, name, people } of districts) {
       if (a.mobile) continue
       g.press('e')
       assert.equal(s.room?.id, a.id)
+      // Only someone whose trade is one of the port's goods has a lot to sell.
+      if (a.makes == null) {
+        assert.equal(makerLot(s), null)
+        assert.ok(!buyFromMaker(s))
+        assert.doesNotMatch(homePage(s, 'host')[2], /Buy/)
+        continue
+      }
       const { cost, price, key } = makerLot(s)
+      assert.equal(key, localKeys(port)[a.makes])
       assert.ok(cost < price)
       const coins = s.coins
       assert.ok(buyFromMaker(s))
@@ -137,4 +147,40 @@ test('A referral can only direct the player to a known name. Local leads reflect
   )
   assert.deepEqual(mentioned(s, '7-5', 'Mohana mentioned a man from elsewhere.'), [])
   assert.deepEqual(mentioned(s, '7-5', '<button data-a="track-door-7-3">Go</button>'), [])
+})
+// The words in a maker's trade or address that fit each good. A new maker, or
+// a new good, needs a line here: an embroiderer does not sell pepper.
+const trades = {
+  'Seed pearls': /div/,
+  'Coir rope': /net mender/,
+  'Bottled cordials': /apothecary/,
+  'Indigo cakes': /dyer/,
+  'Coir hawsers': /cord maker/,
+  'Mangrove poles': /mangrove/,
+  'Copal resin': /perfumer/,
+  'Yemeni coffee': /muleteer/,
+  Myrrh: /gum seller/,
+  Frankincense: /resin sorter/,
+  'Dried dates': /date packer/,
+  'Gujarat calico': /weaver/,
+  'Gum lac': /lac worker/,
+  'Painted chintz': /cloth painter/,
+  'Indigo-blue cloth': /weaver/,
+  'Sumatran pepper': /pepper/,
+  'Benzoin resin': /aromatics/,
+  'Tin ingots': /tin/,
+  Rattan: /rattan/,
+  'Cane sugar': /sugar broker/,
+}
+test('a lot is sold at the door only by someone whose trade is that good', () => {
+  let makers = 0
+  for (let port = 0; port < 12; port++)
+    for (const a of housesOf(port)) {
+      if (a.makes == null) continue
+      makers++
+      const [good] = goodsForSale[localKeys(port)[a.makes]]
+      assert.ok(trades[good], 'no trade listed for ' + good)
+      assert.match(a.craft, trades[good], a.name + ' at ' + a.place + ' sells ' + good)
+    }
+  assert.equal(makers, 21)
 })

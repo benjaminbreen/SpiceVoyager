@@ -5,7 +5,7 @@ import { start } from './script.js'
 import { fightPilot } from './fightPilot.js'
 import { province } from '../src/neighbours.js'
 import { buyFromMaker } from '../src/makers.js'
-import { robbersOut, ambush } from '../src/road.js'
+import { robbersOut, ambush, inlandMaker } from '../src/road.js'
 
 const calls = Number(process.argv[2] || 4)
 const still = { x: 0, z: 0 }
@@ -16,7 +16,7 @@ function robbed(port, call) {
   while (!robbersOut(s)) s.ship.trade.legs++
   s.country = true
   s.room = {
-    id: province(port).people.findIndex((a) => a.country && !a.mobile) + 2,
+    id: inlandMaker(port).id,
     x: 0,
     z: 1.85,
     yaw: 0,
@@ -35,7 +35,7 @@ for (const style of ['still', 'hold', 'mash', 'dodge', 'read']) {
     runs = 0,
     hp = 0,
     time = 0
-  for (let port = 3; port < 12; port++)
+  for (const port of [3, 4, 5, 6, 7, 8, 10])
     for (let call = 0; call < calls; call++) {
       const g = robbed(port, call)
       const c = g.fight

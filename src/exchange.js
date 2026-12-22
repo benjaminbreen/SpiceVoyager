@@ -1,6 +1,6 @@
 import { freightTerms, validFreight, bindReservation } from './bargains.js'
 import { carried, consignments } from './consignments.js'
-import { province } from './neighbours.js'
+import { province, housesOf } from './neighbours.js'
 import { allPorts as ports } from './coasts.js'
 import { lane } from './seaLanes.js'
 import { entries } from './gazetteer.js'
@@ -647,11 +647,10 @@ export function conclude(s, id, action) {
 // Reports follow visible demand and receipts. A change in stock can change
 // who has the most urgent shortage even on the same day.
 export function localLead(s, i) {
-  const d = province(i)
   const day = dayOf(s)
   const r = rng((s.seed + i * 883 + Math.floor(day / 2) * 911) >>> 0)
   const w = exchange(s)
-  const options = d.people.map((a) => {
+  const options = (i < 3 ? housesOf(i) : province(i).people).map((a) => {
     const p = w.people[a.key]
     const own = amount(s, 'you', p.need) > 0
     const urgency = Math.max(0, 8 - (p.deadline - day))

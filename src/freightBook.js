@@ -70,7 +70,9 @@ export function noteOfSale(t) {
   if (!v) return ''
   const bonus = v.premium ? ' · extras ' + plus(v.premium) : ''
   return order(
-    (v.back ? 'Round trip ' + plus(v.trip) : 'At the scales ' + plus(v.legProfit ?? v.profit)) + ' silver',
+    (v.back
+      ? 'Made on the round trip ' + plus(v.trip)
+      : 'Made on this sale ' + plus(v.legProfit ?? v.profit)) + ' silver',
     note(
       (v.lines || [])
         .map(
@@ -105,27 +107,29 @@ export function barReport(s, q) {
   const d = draft(s),
     n = Math.max(0, Math.ceil((d - feet[q.tide]) / 1.5))
   let message =
-    tideNames[q.tide] +
-    ' water · ' +
+    'The river bar at Aceh: ' +
+    tideNames[q.tide].toLowerCase() +
+    ' water, ' +
     feet[q.tide] +
-    ' ft in the cut · draw ' +
+    ' feet in the channel. Your ship draws ' +
     d +
-    ' ft. ' +
+    ' feet. ' +
     (n
-      ? 'Wait or transfer ' +
+      ? 'Wait for the tide, or move ' +
         n +
         ' lot' +
         (n > 1 ? 's' : '') +
-        ' for ' +
+        ' into boats for ' +
         transferPrice(s.ship.trade, q.tide, n) +
         ' silver.'
       : 'You can cross.')
   if (q.rival) {
     const l = s.ship.trade.lots.find((l) => l.key === q.rival && !l.reserved && !l.hire)
     message +=
-      ' Red Kite carries ' +
+      ' The Red Kite is carrying ' +
       inline(label(q.rival)) +
-      (l ? ' · if she sells first, expect ' + priceAt(s, l.key, 9, l.cost, 2) + ' for your first lot.' : '.')
+      ' there too' +
+      (l ? '. If she sells first, expect ' + priceAt(s, l.key, 9, l.cost, 2) + ' for your first lot.' : '.')
   }
   return message
 }
@@ -211,24 +215,26 @@ export function pilotCall(s, touch = false) {
 }
 export function seaDecision(q) {
   const reason = q.rival
-    ? 'Aminah signals from Red Kite. Her spar has split. She offers a boat at the Aceh bar for a tow.'
+    ? 'Aminah, master of the Red Kite, signals you. Her spar has split. Tow her to Aceh and she will lend you one of her boats at the river bar.'
     : [
-        'The patrol wants to inspect the hold. Press through and risk seven points of hull damage.',
-        'Two hands are feverish. Press on with a smaller crew at landfall.',
-        'Squalls ahead. The first exposed cloth wrapper could take water.',
+        'A patrol ship signals you to stop and be searched. If you press on she fires as you pull away.',
+        'Two of the crew have a fever. If you press on, the ship will be slow to handle when you make land.',
+        'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
       ][q.risk]
+  const cost = ['7 hull damage', 'short-handed at landfall', 'one wet wrapper'][q.risk]
   return (
     '<p>' +
     reason +
     '</p><div class="nextWatch">' +
-    (q.pass ? button('risk-pilot', 'Use your pilot', true) : '') +
-    (q.rival ? button('risk-tow', 'Tow Red Kite · +1 day, one boat free') : '') +
+    (q.pass ? button('risk-pilot', 'Let your pilot find a way round · no loss', true) : '') +
+    (q.rival ? button('risk-tow', 'Tow her · 1 day more, and a boat at the bar') : '') +
+    button('risk-race', (q.rival ? 'Leave her · ' : 'Press on · ') + cost, true) +
     button(
-      'risk-race',
-      q.rival ? 'Leave her astern · ' + ['−7 hull', 'short crew', 'risk wet cloth'][q.risk] : 'Press on',
-      true,
+      'risk-wait',
+      ['Stop for the search', 'Rest the crew at anchor', 'Wait for it to pass'][q.risk] +
+        ' · 2 days more' +
+        (q.cut != null ? ', and high water at the bar' : ''),
     ) +
-    button('risk-wait', 'Shelter · +2 days' + (q.cut != null ? ' · high water' : '')) +
     '</div>'
   )
 }

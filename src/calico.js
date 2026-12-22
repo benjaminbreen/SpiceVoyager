@@ -213,6 +213,6 @@ export function parleyPage({
  <div class="scroll" tabindex="0" aria-label="${names[leaves.indexOf(mode)]}">${content}</div>
  <div class="counterNotice" role="status">${escape(message)}</div>
  ${mode === 'talk' ? compose() : ''}
- <div class="counterFoot">${business}${act('journal', 'House book', 'textAction', 'book')}<button type="button" data-p="settings" title="Settings" aria-label="Settings" class="textAction petalSettings">${rosette}<span>Settings</span></button></div>
+ <div class="counterFoot">${business}${act('journal', 'Port map', 'textAction', 'book')}<button type="button" data-p="settings" title="Settings" aria-label="Settings" class="textAction petalSettings">${rosette}<span>Settings</span></button></div>
  </section>`
 }

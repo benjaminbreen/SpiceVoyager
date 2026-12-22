@@ -223,6 +223,8 @@ export function settle(s, v, order) {
   }
   if (v.letter) spendLetter(s)
   vouch(s, 'trade')
+  if (v.duty > 0) vouch(s, 'duty')
+  if (rows.some(({ lot }) => lot.hire)) vouch(s, 'freight')
   s.coins += v.cash
   s.earned += Math.max(0, v.profit)
   t.profit += v.profit

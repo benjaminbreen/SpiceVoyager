@@ -7,11 +7,10 @@ import { province } from '../src/neighbours.js'
 import { portPlan } from '../src/portPlan.js'
 import { buyFromMaker } from '../src/makers.js'
 import { homePage } from '../src/homes.js'
-import { robbersOut, roadWatched, ambush, roadTick, passGate } from '../src/road.js'
+import { robbersOut, roadWatched, ambush, roadTick, passGate, inlandMaker } from '../src/road.js'
 import { leaveFight } from '../src/combat.js'
 
 const still = { x: 0, z: 0 }
-const inlandMaker = (i) => province(i).people.findIndex((a) => a.country && !a.mobile) + 2
 // In the country at `port`, having just bought a workshop's lot, on a call
 // when robbers are out or not as asked.
 function bought(port, out = true) {
@@ -19,7 +18,7 @@ function bought(port, out = true) {
   const s = g.s
   while (robbersOut(s) !== out) s.ship.trade.legs++
   s.country = true
-  s.room = { id: inlandMaker(port), x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
+  s.room = { id: inlandMaker(port).id, x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
   const page = homePage(s, 'host')[2]
   assert.equal(page.includes('Robbers have been seen on the road'), out)
   assert.ok(buyFromMaker(s))
@@ -28,7 +27,19 @@ function bought(port, out = true) {
 }
 const onRoad = (g) => Object.assign(g.s, ambush(g.s.port), { y: 1.36 })
 
-for (let port = 3; port < 12; port++)
+test('robbers wait only where someone in the country sells a lot', () => {
+  for (let port = 0; port < 12; port++) {
+    const s = start(port).s
+    for (let call = 0; call < 12; call++, s.ship.trade.legs++)
+      if (!inlandMaker(port)) assert.ok(!robbersOut(s), 'robbers at port ' + port)
+  }
+  // Aceh's valley grows rice and Batavia's mills belong to others: no lot is sold at the door there.
+  assert.deepEqual(
+    [...Array(12).keys()].filter((i) => inlandMaker(i)),
+    [3, 4, 5, 6, 7, 8, 10],
+  )
+})
+for (const port of [3, 4, 5, 6, 7, 8, 10])
   test(province(port).name + ' · robbers wait on clear ground on the road to the gate', () => {
     const at = ambush(port)
     assert.ok(at)

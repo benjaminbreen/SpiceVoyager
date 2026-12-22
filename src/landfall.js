@@ -196,7 +196,7 @@ export function quayWatch(g, dt) {
   if (a.elapsed < a.rival.eta && s.ship.day < (a.landedDay ?? s.ship.day) + 1) return
   if (unloadRival(s, a.rival)) {
     a.won = s.ship.trade.settledLeg === s.ship.trade.legs
-    if (!a.won) g.notice('Red Kite reached the scales · open bids have fallen')
+    if (!a.won) g.notice('The Red Kite sold her cloth first · the price here has dropped')
   }
 }
 function wetBale(s) {
@@ -230,7 +230,7 @@ export function portWatch(g, i, dt) {
   if (!a) return
   a.elapsed += dt
   if (a.rival && a.elapsed >= a.rival.eta && unloadRival(s))
-    g.notice('Red Kite unloaded · open bids have fallen')
+    g.notice('The Red Kite sold her cloth first · the price here has dropped')
   if (a.cut == null || a.past) return
   if (s.z > barZ + 10) {
     a.past = true
@@ -263,9 +263,13 @@ export function finishLanding(g, a) {
   }
   t.approach = null
   t.cleared = null
-  let news = 'At the scales'
+  let news = 'Landed'
   if (a.rival)
-    news = t.lostSail ? 'Red Kite lost' : a.rival.sold ? 'Red Kite sold first' : 'Ahead of Red Kite'
+    news = t.lostSail
+      ? 'The Red Kite was lost'
+      : a.rival.sold
+        ? 'The Red Kite sold first'
+        : 'Landed ahead of the Red Kite'
   if (t.letter?.to === s.port) {
     const witness = t.letter.witness,
       pay = t.letter.pay ?? (witness ? 16 : 6)

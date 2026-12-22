@@ -329,7 +329,7 @@ function sailing(s, i, to) {
     '<div class="flex">' +
     button('depart', 'Go to the pier', true) +
     (!q.ok || short || h.water < 50 || h.food < 40 || h.hull < 50
-      ? button('provision', 'Refill stores · ' + (h.courts.length === 3 ? 0 : 12))
+      ? button('provision', 'Refill stores · 12')
       : '') +
     button('yard', 'Refit the ship') +
     '</div>'
@@ -398,7 +398,7 @@ function arrival(s, i) {
           ? 'Aminah of the Red Kite sold two lots of ' +
             inline(label(a.rival.key)) +
             (a.won ? ' after your first sale.' : ' before you. Prices already fixed still hold.')
-          : 'You reached the scales before the Red Kite.',
+          : 'You reached the market before the Red Kite.',
     ) + (a.expense ? note('The boat crews were paid ' + a.expense + ' silver.') : '')
   )
 }

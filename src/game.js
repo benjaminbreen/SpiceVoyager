@@ -26,8 +26,8 @@ import { portPlan, spotAt } from './portPlan.js'
 import { showSample } from './trade.js'
 import { advanceStores } from './commerce.js'
 import { castLead, lighterOffer, quayWatch } from './landfall.js'
+import { officerOf } from './cast.js'
 import { ensureTrade, landed, offshore, roadstead, traffic, outposts } from './trade.js'
-import { regionOf } from './coasts.js'
 import {
   bed,
   inBay,
@@ -44,7 +44,6 @@ import { fightPress, fightTick } from './combat.js'
 import { roadTick, passGate } from './road.js'
 import { actionStep, beginSwing, burst } from './action.js'
 import { capacity, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
-import { site } from './coasts.js'
 import {
   visitRoof,
   catchLedge,
@@ -58,7 +57,7 @@ import {
   ground,
   surfaceAt,
 } from './parkour.js'
-import { bank, pushToSea, landHeight } from './coasts.js'
+import { bank, pushToSea, landHeight, regionOf, site } from './coasts.js'
 import { grapple, landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
@@ -234,7 +233,7 @@ export class Game {
         return view ? ['Look over ' + landmark(view.name), 'sight', view] : (load ?? null)
       }
       if (q.n === 4) return [i === 8 ? 'Take the surf boat' : 'Board your boat', 'launch']
-      if (q.n === 3) return ['Visit ' + p.landmark, 'portVisit']
+      if (q.n === 3) return ['See ' + officerOf(i).name + ', the ' + officerOf(i).craft, 'portVisit']
       if (q.n === 0) return [q.label + ' · trade', 'market']
       return ['Speak with ' + p.contacts[q.n][0], 'factor', q.n]
     }
@@ -510,7 +509,7 @@ export class Game {
       }
       if (key === 'r') {
         s.goal = 'outward'
-        this.notice('Return route to the pier marked')
+        this.notice('The way back to the pier is marked')
       }
       return
     }
@@ -574,7 +573,7 @@ export class Game {
         return
       }
       if (!this.canHook) {
-        this.notice('Move within ' + Math.floor(this.range) + ' paces of a hoist')
+        this.notice('No hoist within ' + Math.floor(this.range) + ' paces to throw the line to')
         return
       }
       this.speed = 0

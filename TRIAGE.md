@@ -33,19 +33,23 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | 9 | Private exchange and pledges | Keep | Deals in the ledger | done |
 | 10 | Sale of a great piece through an agent | Keep | A deal in the ledger | done |
 | 11 | Household work puzzles and timed deliveries | Cut | Piecework and a 55-second parcel run. Houses, residents and their notes stay | done |
-| 12 | Bench work and receipt errands | Cut | The same in the newer ports. Buying a lot at the workshop stays | done |
+| 12 | Bench work and receipt errands | Cut | The same in the newer ports. Buying a lot from a maker stays, and only a person whose trade is one of the port's goods sells one | done |
 | 13 | Bundle errand | Cut | News and price tips from named people stay | done |
 | 14 | Flag charters and drifting casks | Cut | A race course at sea. The ship, stores, trim, gusts, squalls and shipwright stay | done |
 | 15 | Inn panniers | Cut | | done |
 | 16 | Work at outposts ("keepers") | Cut | | done |
 | 17 | Expeditions: commissions, assignments, requests | Cut | Three ports only, built on mini-games | done |
 | 18 | Cabinet curios from the original story | Cut with the story | | done |
+| 19 | House book in the older ports: a collection of fourteen households to visit, with headings from the cut mini-games | Cut | The older ports' households moved into the shared people table. One house page serves all twelve ports | done |
+| 20 | "A longer line" given by a host after visits | Merge | The coir climbing line is bought with the rest of the outfit | done |
+| 21 | "Work a watch" at the landmark for a pilot and stores | Merge | The landmark is where the port's officer sits. His page says who he is and what duty he takes, and sells a pilot and full stores for a fee | done |
+| 22 | "Sea chart" and "House book" menu entries | Merge | Both opened the same page. It is one entry, "Port map", on M | done |
 
 ## Standing
 
 | System | Decision | What it becomes | Status |
 |---|---|---|---|
-| "Your name in port": seals for eleven kinds of help | Cut | Standing comes from dealings: a sale, an order kept for a captain, a crew brought in from the sea | done. Duty paid and freight delivered do not yet count |
+| "Your name in port": seals for eleven kinds of help | Cut | Standing comes from dealings: a sale, duty paid, freight delivered, an order kept for a captain, a cargo landed ahead of a rival | done |
 | Letter of introduction earned from three seals | Merge | A merchant who trusts the player writes to a named correspondent in another port. It is a deal in the ledger | done |
 | Suggested next job ("leads") | Cut | The ledger shows what is agreed. People say what is wanted | done |
 | Landmark search for a seal | Cut | Landmarks and the lookout view stay | done |
@@ -58,8 +62,8 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | Surf at Madras, the bar at Aceh | Keep | Landfall | done |
 | Sea fights, patrols, rescues | Keep | Pirates and patrols | done |
 | The harbour watch | Keep | It comes for a merchant whose cargo was seen landing without paying duty. Caught, they are fined or lose a lot | done |
-| Small boats | Keep | | partly. Taking a moored boat still starts a chase of its own, with no cargo or customs involved |
-| Staff fighting | Keep | Robbery on an inland road, for goods bought at a workshop | done, in the nine ports that have inland workshops |
+| Small boats | Keep | A moored boat belongs to someone. The prompt says "Steal", it costs standing with the owner's port, and the harbour guard boat gives chase | done |
+| Staff fighting | Keep | Robbery on an inland road, for goods bought from a maker in the country | done, in the seven ports where someone inland sells a lot |
 | Climbing, rooftops, jumps, falls, dives, swimming | Keep as movement | No pay, no seal, never required | done |
 | Kite chase, pot throw, pillar run, tower-swing pearl | Cut | Stunts for rewards | done |
 | Silver for smashing jars, pearls for shells | Cut | The same | done |
@@ -89,7 +93,7 @@ Two things were added, both to give kept action a cause. `DESIGN.md` has the rul
 
 Found during the work and not done.
 
-- The three older ports (Mannar, Goa, Lahari Bandar) run on the first street engine: no inland workshops, a different house page, towers with a hoist, a free well and a supply boat.
+- The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns on the first street engine, with towers and a hoist, a free well and a supply boat. Their people, house pages, port map and makers are now shared with the other nine.
 - Calico and Classic have their own versions of several screens.
 - Sound and music code still has branches for the ending, the dive, the caves and the trial.
 - The travelers on the title have a one-line description each and no merchant's footing.
