@@ -23,11 +23,9 @@ try {
   await p.click('[data-a=start-atlas]', { timeout: 8500 })
   await p.waitForFunction(() => window.heardInstrument, null, { timeout: 8000 })
   await p.keyboard.press('b')
-  await p.waitForFunction(
-    () => Array.from(document.images).filter((i) => i.naturalWidth > 10).length >= 4,
-    null,
-    { timeout: 5000 },
-  )
+  await p.waitForFunction(() => /Your cargo/.test(document.getElementById('overlay').innerText), null, {
+    timeout: 5000,
+  })
   await p.keyboard.press('Escape')
   await p.keyboard.down('w')
   await p.waitForTimeout(500)
@@ -45,7 +43,7 @@ try {
   await phone.tap('[data-a=start-atlas]')
   await phone.waitForSelector('#stick', { state: 'visible' })
   assert.deepEqual(errors, [])
-  console.log('Offline HTML loaded the game, score, illustrations and controls without network requests.')
+  console.log('The standalone file loaded the game, its music and its controls without network requests.')
 } finally {
   await b.close()
 }

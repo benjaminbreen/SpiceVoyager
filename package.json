@@ -11,6 +11,7 @@
     "test:campaign": "node tests/campaign.mjs && node tests/campaign.mjs --phone",
     "test:browser": "node scripts/browser-tests.mjs",
     "test:build": "vite build && node tests/production.mjs",
+    "test:portable": "node scripts/portable.mjs && node tests/portable.mjs",
     "test:live": "node tests/live-trade.mjs",
     "script": "node tests/script.mjs",
     "portable": "node scripts/portable.mjs"

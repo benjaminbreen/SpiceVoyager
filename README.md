@@ -36,6 +36,7 @@ Roles, offices, goods and practices are meant to come from sources. Prices, rate
 | `npm run test:campaign` | One pass of the game in a real browser at desktop and phone size. Pictures go to `playtests/` |
 | `npm run test:browser` | Every browser suite in turn. Give names to run some: `npm run test:browser -- bar helm` |
 | `npm run test:build` | Builds the game and checks the built copy |
+| `npm run test:portable` | Writes the standalone file and checks that it runs with no network |
 | `npm run script` | Prints the words of every screen. `npm run script -- aceh --screen merchant` prints one |
 
 `?port=aceh` in the address starts an unsaved game in that port. Add `&stall=0` to stand at the merchant's stall, `&visit=5` to stand at an inland workshop's door, or `&lookout` for the view from above.
