@@ -1,8 +1,9 @@
 import { countryPlan, townLife, walkPosition } from './country.js'
 import { foreign } from './gazetteer.js'
+import { sitesOf } from './sights.js'
 // x runs along the quay. Positive z points inland. Centres, waters and
 // traffic share these coordinates with the local chart and collision mesh.
-const { sin, cos, hypot, abs, min, max } = Math
+const { sin, cos, hypot, abs, min, max, PI } = Math
 const plans = [
   // breadth, depth, street intervals, bend, density, landmark footprint, second and third counters
   [124, 273, 31, 34, 2, 0.76, [76, 49, 52, 63], [-30, 34], [0, 102]],
@@ -41,8 +42,8 @@ export function portPlan(i, country = false) {
     p.landmark,
   )
   if (i === 3) feature('chapel', 111, 25, 12, 20, 'Nossa Senhora do Baluarte')
-  if (i === 4) feature('minaret', -78, 95, 21, 23, 'Mosque court')
-  if (i === 5) feature('minaret', 61, 81, 31, 29, 'Friday mosque')
+  if (i === 4) feature('mandhry', -78, 95, 21, 23, 'Mandhry mosque')
+  if (i === 5) feature('shadhili', 61, 81, 31, 29, 'Mosque of al-Shadhili')
   if (i === 6) {
     feature('mirani', -87, -2, 43, 44, 'Al Mirani')
     feature('gate', 0, 115, 32, 10, 'Pass gate')
@@ -280,6 +281,15 @@ export function portPlan(i, country = false) {
   function Rough(j) {
     return sin(j * 7.3 + 0.61)
   }
+  // Landmarks take their ground after the town is laid out and planted, so
+  // the houses and trees that remain keep their places.
+  const sights = sitesOf(i)
+  for (const q of sights) {
+    for (let k = blocks.length - 1; k >= 0; k--) if (overlap(q, blocks[k], 1.6)) blocks.splice(k, 1)
+    for (let k = trees.length - 1; k >= 0; k--)
+      if (inside(trees[k][0], trees[k][1], q, 2.4)) trees.splice(k, 1)
+    features.push(q)
+  }
   // Only render trees which clear the shoreline. Keep every reachable trunk
   // on both graphics levels so collisions agree after a settings change.
   const vegetation = trees.filter(([x, z]) => z > edge(x) + 4)
@@ -343,6 +353,34 @@ export function portPlan(i, country = false) {
       if (free(x, to) && to - from > 5) walks.push([x, from, x, to, sign])
     }
   }
+  // Street sellers take ground beside the counters that nobody walks across.
+  const pitches = []
+  const crossed = (x, z) =>
+    walks.some(([ax, az, bx, bz]) => {
+      const l = (bx - ax) ** 2 + (bz - az) ** 2
+      const t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l))
+      return hypot(ax + t * (bx - ax) - x, az + t * (bz - az) - z) < 2.3
+    })
+  for (const q of stops.slice(0, 3))
+    for (const [dx, dz] of [
+      [-7.4, 1.2],
+      [7.6, 1.6],
+      [-7, -4.6],
+      [7.2, -4.4],
+      [-10.4, 3],
+      [10.6, 2.6],
+      [-8.6, 6.4],
+      [8.8, 6.6],
+      [0, -8.4],
+    ]) {
+      if (pitches.filter((v) => v.n === q.n).length === 2) break
+      const x = q.x + dx,
+        z = q.z + dz
+      if (abs(x) < 4.2 || z < 2 || distance(x, z) < 4 || crossed(x, z)) continue
+      if (pitches.some((v) => hypot(v.x - x, v.z - z) < 6)) continue
+      if (![-1.9, 0, 1.9].every((u) => [-1.5, 0, 1.5].every((v) => free(x + u, z + v)))) continue
+      pitches.push({ n: q.n, x, z, turn: dz < -2 ? PI : 0, w: 2.7, d: 1.4 })
+    }
   const out = {
     i,
     p,
@@ -353,7 +391,9 @@ export function portPlan(i, country = false) {
     water,
     bridges,
     strandGoods,
+    pitches,
     features,
+    sights,
     stops,
     edge,
     distance,
@@ -364,6 +404,11 @@ export function portPlan(i, country = false) {
     walks,
   }
   cache.set(i, townLife(out))
+  // Doors and neighbours were chosen on the open street. Give way to them.
+  out.pitches = pitches.filter((q) =>
+    out.places.every((v) => hypot(v.x - q.x, v.z - q.z) > (v.kind === 'walker' ? 6.4 : 5)),
+  )
+  goods.push(...out.pitches)
   return out
 }
 export function spotAt(i, x, z, country, t = 0) {

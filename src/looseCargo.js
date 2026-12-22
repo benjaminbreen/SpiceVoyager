@@ -1,3 +1,4 @@
+import { onSight } from './sights.js'
 import { habitat, surfaceHeight, postAt } from './habitat.js'
 import { districtRoofs } from './roofline.js'
 import { tile, surfaceAt, roofs } from './parkour.js'
@@ -54,6 +55,11 @@ export function loose(s) {
       roof = top != null
     if (!roof) {
       const free = (x, z) => (p ? p.free(x, z) : walkable(i, x, z, 99) && !stoneAt(i, x, z, 0.12))
+      // A landmark takes the place of a stone. Draw for it anyway, so the rest stay put.
+      if (i < 3 && onSight(i, x - allPorts[i].x, z - allPorts[i].z, r + 0.4)) {
+        R()
+        return
+      }
       if (
         !free(x, z) ||
         !free(x + r, z) ||
@@ -161,7 +167,7 @@ export function loose(s) {
     }
   } else {
     // Loose fragments at the foot of actual outcrops, never an imposed line of obstacles.
-    const outcrops = scatter(i).rocks.filter((q) => q.w > 0.76)
+    const outcrops = scatter(i).outcrops.filter((q) => q.w > 0.76)
     for (let j = 0; j < min(88, outcrops.length); j++) {
       const b = outcrops[Math.floor(((j + R()) * outcrops.length) / min(88, outcrops.length))]
       const a = R() * 6.28,

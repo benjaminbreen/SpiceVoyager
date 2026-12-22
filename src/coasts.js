@@ -1,6 +1,7 @@
 import { overseas } from './gazetteer.js'
 import { building } from './velha.js'
 import { extra, banks } from './banks.js'
+import { onSight } from './sights.js'
 const pt = (x, z) => ({ x, z })
 export const ports = [
   {
@@ -336,6 +337,7 @@ export function solid(i, u, v) {
       return true
   }
   if (!i && abs(u - 173.75) < 8.1 && abs(v - 10.1) < 0.39) return true
+  if (i === 0 ? onSight(0, u, v, 0.4) : i === 2 && onSight(2, v, -u, 0.4)) return true
   if (
     abs(u - 174) < 17 &&
     lanes.some(([x, z, w, d]) => abs(x - u) < w * 0.5 + 0.24 && abs(z - v) < d * 0.5 + 0.24)

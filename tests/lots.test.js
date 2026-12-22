@@ -1,0 +1,404 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/game.js'
+import { newRun, rng } from '../src/world.js'
+import { stoneIds, titleOf } from '../src/factors.js'
+import { exchange, strike, inventory } from '../src/exchange.js'
+import {
+  kinds,
+  trials,
+  weightOf,
+  draw,
+  mint,
+  worth,
+  appraise,
+  chegos,
+  claims,
+  doubtful,
+  free,
+  measure,
+  trialsFor,
+  attempt,
+  finding,
+  label,
+  provenance,
+  state,
+  sworn,
+} from '../src/lots.js'
+import { pieceCut, pieceView, trialScene } from '../src/pieceArt.js'
+
+// A spread of seeds. The game's generator gives near-equal first draws for
+// neighbouring seeds, so the tests step widely.
+const each = (n, f) => {
+  for (let i = 1; i <= n; i++) f(rng(i * 7919 + 13), i)
+}
+const bezoar = (over = {}) => ({
+  ...mint(rng(5), { owner: 'you', kind: 'bezoar', own: true, weight: 8, place: 'Goa', by: 'your own find' }),
+  ...over,
+})
+
+test('Weights are named in the units the trade used', () => {
+  assert.equal(weightOf('bezoar', 36), '4 ounces 4 drams')
+  assert.equal(weightOf('bezoar', 8), '1 ounce')
+  assert.equal(weightOf('bezoar', 5), '5 drams')
+  assert.equal(weightOf('pearl', 14), '3½ carats')
+  assert.equal(weightOf('pearl', 4), '1 carat')
+  assert.equal(weightOf('pearl', 3), '¾ carat')
+  assert.equal(weightOf('ambergris', 40), '20 ounces')
+  assert.equal(weightOf('ambergris', 3), '1½ ounces')
+})
+
+test('Price outruns weight as Tavernier gives it', () => {
+  // A one-ounce bezoar about 100 francs, one of four and a half ounces 2,000 livres.
+  const at = (kind, weight) => worth(mint(rng(3), { owner: 'you', kind, own: true, weight }))
+  assert.equal(at('bezoar', 36) / at('bezoar', 8), 4.5 ** 2)
+  assert.ok(Math.abs((at('bezoar', 36) / at('bezoar', 8)) * 100 - 2000) < 30)
+  // Ambergris rises with size too, but less steeply. The figure is the game's.
+  const ratio = at('ambergris', 40) / at('ambergris', 2)
+  assert.ok(ratio > 20 && ratio < 400)
+  // Two halves are worth less than the whole.
+  assert.ok(2 * at('bezoar', 4) < at('bezoar', 8))
+})
+
+test('Pearls go by the Portuguese table of chegos that Tavernier prints', () => {
+  for (const [carats, count] of [
+    [1, 5],
+    [2, 8],
+    [3, 11],
+    [4, 16],
+    [5, 21],
+    [6, 27],
+    [7, 34],
+    [8, 44],
+    [10, 69],
+    [12, 100],
+    [18, 225],
+    [24, 400],
+    [30, 625],
+    [36, 900],
+  ])
+    assert.equal(Math.floor(chegos(carats)), count, carats + ' carats')
+  // Quarter carats are read between the rows, and the table never steps back.
+  for (let q = 1; q <= 48; q++) assert.ok(chegos(q / 4) > chegos((q - 1) / 4))
+  assert.equal(chegos(0.5), 2.5)
+  const pearl = (weight, over) => ({
+    ...mint(rng(3), { owner: 'you', kind: 'pearl', own: true, weight }),
+    water: 'white',
+    shape: 'round',
+    ...over,
+  })
+  assert.equal(worth(pearl(48)), 100 * kinds.pearl.silver)
+  assert.equal(worth(pearl(8)), 8 * kinds.pearl.silver)
+  assert.ok(worth(pearl(8, { water: 'yellowish' })) < worth(pearl(8)))
+  assert.ok(worth(pearl(8, { shape: 'baroque' })) < worth(pearl(8, { shape: 'off-round' })))
+})
+
+test('Most pieces are small, a few are great, none exceeds what the sources report', () => {
+  for (const kind of Object.keys(kinds)) {
+    const k = kinds[kind]
+    let kept = 0,
+      top = 0
+    const n = 6000
+    each(n, (r) => {
+      const w = draw(r, kind)
+      assert.ok(Number.isInteger(w) && w >= k.floor && w <= k.cap)
+      if (w >= k.keep) kept++
+      top = Math.max(top, w)
+    })
+    assert.ok(kept > n / 400 && kept < n / 6, kind + ' ' + kept)
+    assert.ok(top > k.keep)
+  }
+  assert.equal(draw(rng(77), 'pearl'), draw(rng(77), 'pearl'))
+})
+
+test('The traveler’s own find is what it seems. A dealer’s large bezoar is more often padded', () => {
+  each(300, (r) => {
+    const lot = mint(r, { owner: 'you', kind: 'bezoar', own: true })
+    assert.equal(lot.flaw, 'none')
+    assert.equal(lot.said, lot.weight)
+    assert.equal(lot.core, lot.weight)
+  })
+  const share = (weight) => {
+    let padded = 0,
+      short = 0
+    each(4000, (r) => {
+      const lot = mint(r, { owner: '1-0', kind: 'bezoar', weight })
+      if (lot.flaw === 'padded') {
+        padded++
+        assert.ok(lot.core >= 1 && lot.core < lot.weight)
+      }
+      if (lot.flaw === 'paste') assert.equal(lot.core, 0)
+      if (lot.said > lot.weight) short++
+      assert.ok(lot.said >= lot.weight)
+    })
+    return [padded / 4000, short / 4000]
+  }
+  const [small, shortSmall] = share(4),
+    [large] = share(12)
+  assert.ok(large > small + 0.15, small + ' ' + large)
+  assert.ok(shortSmall > 0.2 && shortSmall < 0.4)
+  // Pearls cannot be padded. Only pale, heavy ambergris is ever mixed with gypsum.
+  each(600, (r) => {
+    assert.equal(mint(r, { owner: '1-0', kind: 'pearl' }).flaw, 'none')
+    const amber = mint(r, { owner: '1-0', kind: 'ambergris' })
+    if (amber.flaw === 'gypsum') assert.deepEqual([amber.colour, amber.heft], ['pale grey', 'heavy'])
+  })
+})
+
+test('Warm water strips the paste for good and proves what is left', () => {
+  const lot = bezoar({ weight: 8, said: 9, flaw: 'padded', core: 5 })
+  const all = free('bezoar')
+  assert.deepEqual(all, ['weigh', 'blow'])
+  assert.equal(label(lot), 'Bezoar of 1 ounce 1 dram')
+  assert.deepEqual(trialsFor(lot), ['weigh', 'blow', 'steep', 'iron'])
+  assert.ok(doubtful(lot))
+  const before = appraise(lot, all)
+  assert.ok(before < worth(lot))
+  assert.equal(attempt(lot, 'pin'), false)
+  assert.equal(attempt(lot, 'steep'), true)
+  lot.found.push('steep')
+  assert.deepEqual([lot.weight, lot.said, lot.shed, lot.flaw], [5, 5, 3, 'none'])
+  assert.equal(appraise(lot, all), worth(lot))
+  assert.equal(doubtful(lot), false)
+  assert.equal(state(lot), 'steeped')
+  assert.match(finding(lot, 'steep'), /coats came away.*weighs 5 drams/)
+  assert.equal(label(lot), 'Bezoar of 5 drams')
+  // Neither water nor iron has more to say.
+  assert.deepEqual(trialsFor(lot), ['weigh', 'blow'])
+  assert.equal(attempt(lot, 'steep'), false)
+  assert.equal(attempt(lot, 'iron'), false)
+
+  const sound = bezoar()
+  const doubted = appraise(sound, all)
+  attempt(sound, 'steep')
+  assert.deepEqual([sound.weight, sound.shed], [8, 0])
+  assert.match(finding(sound, 'steep'), /weight is the same/)
+  // Proof roughly triples what a stranger will give for a sound ounce.
+  assert.ok(appraise(sound, all) > doubted * 2.5)
+
+  const fake = bezoar({ flaw: 'paste', core: 0 })
+  attempt(fake, 'steep')
+  assert.equal(fake.weight, 0)
+  assert.equal(label(fake), 'Lump of paste')
+  assert.equal(state(fake), 'spoiled')
+  assert.deepEqual(trialsFor(fake), [])
+  assert.match(finding(fake, 'steep'), /went to paste/)
+})
+
+test('The hot bodkin is quick, marks a sound stone and condemns a mixed one', () => {
+  const all = free('bezoar')
+  const sound = bezoar()
+  const whole = worth(sound)
+  assert.ok(attempt(sound, 'iron'))
+  assert.deepEqual([sound.marked, sound.fried], [true, false])
+  assert.equal(worth(sound), whole * 0.9)
+  assert.equal(appraise(sound, all), whole * 0.9)
+  assert.equal(attempt(sound, 'iron'), false)
+  assert.match(finding(sound, 'iron'), /would not enter/)
+
+  const mixed = bezoar({ flaw: 'padded', core: 4 })
+  attempt(mixed, 'iron')
+  assert.equal(mixed.fried, true)
+  assert.equal(mixed.weight, 8)
+  assert.equal(appraise(mixed, all), whole * 0.9 * 0.2)
+  assert.equal(appraise(mixed, all, { expert: true, trust: 4, warranted: true }), whole * 0.9 * 0.2)
+  assert.match(finding(mixed, 'iron'), /fried.*mixture/)
+  // Water still recovers the sound part.
+  assert.ok(attempt(mixed, 'steep'))
+  assert.equal(appraise(mixed, all), worth(mixed))
+  assert.equal(state(mixed), 'steeped, scorched')
+  // Only water takes the day, and only the owner may use either.
+  assert.deepEqual(
+    Object.keys(trials).filter((k) => trials[k].own),
+    ['steep', 'iron'],
+  )
+  assert.deepEqual(
+    Object.keys(trials).filter((k) => trials[k].day),
+    ['steep'],
+  )
+})
+
+test('A piece is taken at the seller’s word until it is checked', () => {
+  // Short weight, and a stone that is paste throughout.
+  const short = bezoar({ weight: 7, said: 8, steeped: true })
+  assert.ok(appraise(short) > appraise(short, ['weigh']))
+  assert.equal(appraise(short, ['weigh']), worth(short))
+  const fake = bezoar({ flaw: 'paste', core: 0 }),
+    sound = bezoar()
+  assert.equal(appraise(fake), appraise(sound))
+  assert.ok(appraise(fake, ['blow']) < appraise(sound, ['blow']) / 10)
+  assert.equal(appraise(sound, ['blow']), appraise(sound))
+  assert.match(finding(fake, 'blow'), /air comes through/)
+  assert.match(finding(sound, 'blow'), /no air/)
+  // Padding cannot be seen. A buyer pays less for the doubt, least for the largest stones.
+  const share = (weight, view) =>
+    appraise(bezoar({ weight, said: weight, core: weight }), free('bezoar'), view) / worth(bezoar({ weight }))
+  assert.ok(share(4) > share(8) && share(8) > share(16))
+  assert.ok(share(4) < 0.75 && share(16) > 0.15)
+  assert.ok(share(8, { trust: 3 }) > share(8))
+  assert.ok(share(8, { trust: -3 }) < share(8))
+  // A practised hand comes half way to the truth, and a warranty covers the rest.
+  const padded = bezoar({ flaw: 'padded', core: 4 })
+  assert.ok(appraise(sound, [], { expert: true }) > appraise(sound))
+  assert.ok(appraise(padded, [], { expert: true }) < appraise(sound, [], { expert: true }))
+  assert.equal(appraise(sound, [], { warranted: true }), worth(sound))
+  assert.equal(appraise(fake, ['blow'], { warranted: true }), appraise(fake, ['blow']))
+  assert.deepEqual(claims(sound), [])
+  assert.deepEqual(claims({ ...sound, by: 'a dealer upriver' }), ['the weight', 'stone throughout'])
+  assert.deepEqual(claims({ ...sound, by: 'a dealer upriver', found: ['weigh', 'blow'] }), [])
+
+  const pearl = {
+    ...mint(rng(9), { owner: '1-0', kind: 'pearl', weight: 12 }),
+    water: 'yellowish',
+    shape: 'baroque',
+  }
+  assert.deepEqual(trialsFor(pearl), ['weigh', 'light'])
+  assert.equal(doubtful(pearl), false)
+  assert.ok(appraise(pearl, ['weigh', 'light']) < appraise(pearl, ['weigh']) / 4)
+  assert.equal(appraise(pearl, free('pearl')), worth(pearl))
+  assert.match(finding(pearl, 'light'), /yellowish/)
+  assert.ok(claims(pearl).includes('a white water and a round shape'))
+
+  const base = {
+    ...mint(rng(9), { owner: '1-0', kind: 'ambergris', weight: 6 }),
+    said: 6,
+    colour: 'pale grey',
+    flaw: 'none',
+  }
+  const mixed = { ...base, heft: 'heavy', flaw: 'gypsum' }
+  assert.equal(appraise(mixed, ['weigh']), appraise(base, ['weigh']))
+  assert.equal(appraise(mixed, ['weigh', 'pin']), appraise(base, ['weigh']) * 0.12)
+  assert.match(finding(base, 'pin'), /oil/i)
+  assert.match(finding(mixed, 'pin'), /dry/)
+  assert.deepEqual(claims(base), ['the weight', 'nothing mixed in'])
+  // Dark ambergris is poor stuff, and anyone can see that it is dark.
+  assert.ok(appraise({ ...base, colour: 'black' }) < appraise(base) / 2)
+  assert.deepEqual(claims({ ...base, colour: 'black', found: ['weigh'] }), [])
+})
+
+test('The balance shows a piece sold above its weight, and the books give a measure', () => {
+  const lot = bezoar({ weight: 7, said: 8, core: 7 })
+  assert.equal(label(lot), 'Bezoar of 1 ounce')
+  lot.found.push('weigh')
+  assert.equal(label(lot), 'Bezoar of 7 drams')
+  assert.match(finding(lot, 'weigh'), /7 drams on the balance.*sold as 1 ounce/)
+  assert.equal(
+    provenance(
+      mint(rng(4), { owner: 'you', kind: 'pearl', own: true, place: 'Mannar', by: 'your own find' }),
+    ),
+    'Your own find at Mannar',
+  )
+  assert.match(provenance(mint(rng(4), { owner: '1-0', kind: 'pearl' })), /^Said to be from .+, by /)
+  const of = (kind, weight, over) =>
+    measure({ ...mint(rng(4), { owner: 'you', kind, own: true, weight }), ...over })
+  assert.match(of('bezoar', 36), /four and a half ounces for 2,000 livres/)
+  assert.match(of('bezoar', 8), /fully 100 francs/)
+  assert.match(of('bezoar', 5), /Orta.*32,000 réis/)
+  assert.match(of('pearl', 48), /Prince of Muscat.*twelve carats.*40,000 écus/)
+  assert.match(of('pearl', 20, { place: 'Mannar' }), /rarely passes three or four carats/)
+  assert.match(of('pearl', 6), /chegos/)
+  assert.match(of('ambergris', 40), /catty.*1,500 cruzados/)
+  assert.match(of('ambergris', 6, { colour: 'black' }), /black ambergris is very bad/)
+})
+
+test('A find is now and then heavy enough to keep apart, and waits for the ledger', () => {
+  const game = new Game({ ...newRun(1, 13), port: 1, coins: 115, bag: {}, botica: true })
+  const s = game.s
+  assert.equal(strike(s, 'cinnamon', 'Goa'), null)
+  let found = []
+  for (let i = 0; i < 400; i++) {
+    const lot = strike(s, ['bezoar', 'pearl', 'ambergris'][i % 3], 'Goa')
+    if (lot) found.push(lot)
+  }
+  assert.ok(found.length > 4 && found.length < 80, String(found.length))
+  for (const lot of found) {
+    assert.ok(lot.weight >= kinds[lot.kind].keep)
+    assert.deepEqual([lot.owner, lot.flaw, lot.by, lot.place], ['you', 'none', 'your own find', 'Goa'])
+  }
+  assert.equal(s.bourse, undefined)
+  assert.equal(s.kept.length, found.length)
+  // The ledger has nine places for finds. Those that fit go on the shelf, the rest wait.
+  const w = exchange(s)
+  const mine = stoneIds.slice(7).filter((k) => w.stones[k])
+  assert.equal(mine.length, Math.min(9, found.length))
+  for (const k of mine) {
+    assert.equal(w.stones[k].id, k)
+    assert.equal(inventory(s, 'you')[k], 1)
+    assert.match(titleOf(k, w), /^(Bezoar|Pearl|Ambergris) of /)
+  }
+  assert.equal(s.kept.length, found.length - mine.length)
+  // The same traveler makes the same finds.
+  const again = new Game({ ...newRun(1, 13), port: 1, coins: 115, bag: {}, botica: true }).s
+  for (let i = 0; i < 400; i++) strike(again, ['bezoar', 'pearl', 'ambergris'][i % 3], 'Goa')
+  assert.deepEqual(again.kept.concat(), found)
+})
+
+test('The page says what still rests on the seller’s word', () => {
+  const lot = mint(rng(5), { id: 'A', owner: '1-0', kind: 'bezoar', weight: 6 })
+  assert.match(sworn(lot), /^On the seller’s word: the weight, stone throughout\. No buyer can tell paste/)
+  lot.found.push('weigh', 'blow')
+  assert.match(sworn(lot), /^No buyer can tell paste under the outer coats/)
+  Object.assign(lot, { flaw: 'none', core: lot.weight })
+  attempt(lot, 'steep')
+  assert.equal(sworn(lot), '')
+  const pearl = mint(rng(5), { id: 'B', owner: '1-0', kind: 'pearl', weight: 12 })
+  assert.equal(sworn(pearl), 'On the seller’s word: the weight, a white water and a round shape.')
+  pearl.found.push('weigh', 'light')
+  assert.equal(sworn(pearl), '')
+  // Nothing in a traveler's own find rests on anyone's word but a bezoar's coats.
+  assert.equal(
+    sworn(
+      mint(rng(5), { owner: 'you', kind: 'pearl', own: true, weight: 12, place: 'Goa', by: 'your own find' }),
+    ),
+    '',
+  )
+})
+
+test('Every piece has its own portrait and every trial its scene, and neither gives away what is hidden', () => {
+  // The drawings number their gradients as they go. The numbers are not part of the picture.
+  const bare = (svg) => svg.replace(/pc\d+/g, 'pc')
+  const seen = new Set()
+  each(60, (r, i) => {
+    for (const kind of Object.keys(kinds)) {
+      const lot = mint(r, { id: stoneIds[i % stoneIds.length], owner: '1-0', kind })
+      const art = pieceCut(lot)
+      assert.match(art, /^<svg[^>]*class="jewel piece"/)
+      assert.doesNotMatch(art, /NaN|undefined|Infinity/)
+      // The same piece is drawn the same way each time it is shown.
+      assert.equal(bare(pieceCut(lot)), bare(art))
+      // Round white pearls of one size are alike, as they should be. Stones and lumps are not.
+      if (kind !== 'pearl') seen.add(bare(art))
+      for (const trial of kinds[kind].trials) {
+        const tried = { ...lot, found: [...lot.found, trial] }
+        attempt(tried, trial)
+        const scene = trialScene(tried, trial, 'locket')
+        assert.match(scene, new RegExp('class="locket piece trial pc-' + trial + '"'))
+        assert.doesNotMatch(scene, /NaN|undefined|Infinity/)
+      }
+    }
+  })
+  assert.ok(seen.size > 112, 'portraits differ from piece to piece: ' + seen.size + ' of 120')
+  // A pearl not yet held to the light is drawn in shade, white and round, whatever it is.
+  const pearl = (over) => ({
+    ...mint(rng(5), { id: 'A', owner: '1-0', kind: 'pearl', weight: 12 }),
+    core: 12,
+    ...over,
+  })
+  const poor = pearl({ water: 'yellowish', shape: 'baroque' }),
+    fine = pearl({ water: 'white', shape: 'round' })
+  assert.equal(bare(pieceCut(poor)), bare(pieceCut(fine)))
+  assert.notEqual(
+    bare(pieceCut({ ...poor, found: ['light'] })),
+    bare(pieceCut({ ...fine, found: ['light'] })),
+  )
+  // A stone sold above its weight is drawn at the weight named until it is on the balance.
+  const short = mint(rng(5), { id: 'A', owner: '1-0', kind: 'bezoar', weight: 6 })
+  const honest = { ...short, said: 9 }
+  assert.notEqual(bare(pieceCut(honest)), bare(pieceCut({ ...honest, found: ['weigh'] })))
+  assert.match(trialScene({ ...honest, found: ['weigh'] }, 'weigh'), /--tilt:7deg/)
+  assert.match(trialScene({ ...short, said: 6, found: ['weigh'] }, 'weigh'), /--tilt:0deg/)
+  // A scene plays once. Shown again, it rests at its end.
+  assert.match(pieceView(short, { trial: 'blow', fresh: true }), /class="jewel piece trial pc-blow"/)
+  assert.match(pieceView(short, { trial: 'blow', fresh: false }), /class="jewel still piece trial pc-blow"/)
+  assert.equal(bare(pieceView(short, null)), bare(pieceCut(short)))
+})

@@ -10,6 +10,8 @@ import { swatch, handheld } from './mesh.js'
 import { trees } from './groves.js'
 import { rng } from './world.js'
 import { reefs } from './trade.js'
+import { skin, dress, acrossLanes, pier, soil, pitch } from './streetArt.js'
+import { landmarkArt, kit, church1679, drawbridge, volcano, watchtower, townwall } from './landmarkArt.js'
 const { cos, sin, PI, abs, min, max, hypot } = Math
 const linen = '#fff1cd',
   teak = '#603323',
@@ -22,7 +24,11 @@ const materials = new Map()
 // across the whole port. Recesses and overhanging roofs cast real shadows.
 function paint(key) {
   if (materials.has(key)) return materials.get(key)
-  const map = ['lattice', 'panels', 'blinds'].includes(key) ? shutters(key) : key ? swatch(key) : null
+  const map = ['lattice', 'panels', 'blinds'].includes(key)
+    ? shutters(key)
+    : key && key !== 'wash'
+      ? swatch(key)
+      : null
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
   if (key === 'rock') {
     m.onBeforeCompile = (s) => {
@@ -60,6 +66,33 @@ function paint(key) {
       )
     }
   }
+  if (key === 'wash') {
+    // Limewash: cloudy coats, rain streaks and a splashed foot.
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'varying vec3 facade;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfacade=position;')
+      shader.fragmentShader =
+        `varying vec3 facade;
+        float dab(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+        float coat(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(dab(i),dab(i+vec2(1.,0.)),f.x),mix(dab(i+vec2(0.,1.)),dab(i+vec2(1.,1.)),f.x),f.y);}
+        ` +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        vec2 xy=vec2(facade.x*1.03+facade.z,facade.y-1.34);
+        float cloud=.62*coat(xy*vec2(.62,.48))+.38*coat(xy*vec2(2.3,1.7)+7.);
+        float grain=coat(xy*vec2(21.,16.));
+        float run=coat(vec2(xy.x*3.7,xy.y*.16))*smoothstep(.4,3.2,xy.y);
+        float foot=1.-smoothstep(.04,.62+.8*cloud,xy.y);
+        diffuseColor.rgb*=.9+.15*cloud+.05*(grain-.5);
+        diffuseColor.rgb*=1.-.17*smoothstep(.62,.95,run);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.62,.5),.72*foot);
+      `,
+        )
+    }
+  }
   if (key === 'plaster' || key === 'teak' || key === 'masonry' || key === 'tile') {
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -94,7 +127,7 @@ function paint(key) {
   materials.set(key, m)
   return m
 }
-function mason(root) {
+export function mason(root) {
   const bins = new Map()
   let cell = ''
   function face(c, a, b, d, e, mat = '', u = 1, v = 1) {
@@ -243,14 +276,12 @@ function street(m, plan, b) {
     dutch = i >= 10,
     carved = i === 7
   const raised = timber ? 1.42 : 0
-  const wall = tint(
-    [lime, lime, '#ffe4af', lime, i === 5 ? '#dca581' : stone, i >= 9 ? '#efbb77' : lime][type],
-    0.73 + shade * 0.45,
-  )
+  const [coat, grain] = skin(i, type)
+  const wall = tint(coat, (i === 4 && grain === 'masonry' ? 1.45 : 0.88) + shade * 0.2)
   const top = shape.base
   const base = 1.33 + raised
   m.cell(x, z)
-  if (timber && (!handheld || hypot(x, z) < 72)) {
+  if (timber && (!handheld || hypot(x, z) < 62)) {
     for (const end of [-1, 1]) {
       const v = z + end * (d * 0.5 - 0.39)
       for (let j = 1; j < 4; j++) {
@@ -276,11 +307,11 @@ function street(m, plan, b) {
   if (timber)
     for (let a of [-1, 1])
       for (let b of [-1, 1]) box(teak, x + a * (w / 2 - 0.45), 1.31, z + b * (d / 2 - 0.39), 0.29, 1.65, 0.29)
-  box(wall, x, base, z, w, top - base, d, timber ? 'teak' : 'plaster')
+  box(wall, x, base, z, w, top - base, d, timber ? 'teak' : grain)
   box(stone, x, base, z, w + 0.16, 0.45, d + 0.16, 'masonry')
   const color = type % 3 === 1 ? teak : paint
   const g = z + side * (d / 2 + 0.045)
-  const simplified = handheld && (Math.hypot(x, z) > 88 || (plan.i === 7 && z > 42))
+  const simplified = handheld && (Math.hypot(x, z) > 74 || (plan.i === 7 && z > 42))
   const close =
     plan.country || plan.stops.some((q) => q.n < 3 && hypot(x - q.x, z - q.z) < (handheld ? 24 : 47))
   const opening = (cx, h, t, wide, high, front = true) => {
@@ -387,7 +418,7 @@ function street(m, plan, b) {
   if (flat) {
     box(tint(stone, 0.85), x, top, z, w + 0.26, 0.18, d + 0.27)
     for (let s of [-1, 1]) box(wall, x, top + 0.17, z + s * (d * 0.5 - 0.15), w, 0.55, 0.31)
-    if (i === 5 || type % 3 === 2) box(lime, x + w * 0.17, top, z, w * 0.46, 1.45, d * 0.55, 'plaster')
+    if (i === 5 || type % 3 === 2) box(lime, x + w * 0.17, top, z, w * 0.46, 1.45, d * 0.55, grain)
     if (!simplified && i === 5) {
       for (let u = -3; u <= 3; u++)
         box(linen, x + u * w * 0.14, top + 0.5, z + (side * d) / 2, 0.36, 0.54, 0.42)
@@ -437,7 +468,12 @@ function street(m, plan, b) {
     box(teak, x, base + 2.89, g + side * 1.27, w + 0.38, 0.19, 2.84, 'cane')
     for (let t of [-1, 0, 1]) box(stone, x + w * t * 0.46, base, g + side * 2.44, 0.25, 2.94, 0.26)
   }
-  if (!simplified && (carved || dutch || type % 2 === 1)) {
+  if (!plan.country && (handheld ? close : hypot(x, z) < 118)) dress(m, plan, b, top)
+  if (
+    !simplified &&
+    (plan.country || ((carved || i === 11) && !close)) &&
+    (carved || dutch || type % 2 === 1)
+  ) {
     const v = base + 2.95
     const accent = type % 3 ? color : red
     box(teak, x, v, g + side * 0.56, w + 0.2, 0.17, 1.59)
@@ -473,7 +509,7 @@ function fortCourt(m, p, f) {
   const y = 1.28,
     h = swahili ? 9.5 : voc ? 7.4 : island ? 8.2 : 5.6
   const wall = swahili ? '#bb704a' : voc ? '#a96a50' : island ? '#c9ac83' : '#eecfa0'
-  const parapet = swahili ? '#edbb81' : voc ? '#b47a5a' : linen
+  const parapet = swahili ? '#edbb81' : voc ? '#b47a5a' : island ? '#e2cfa9' : '#ecd9b2'
   const north = z - d * 0.48
   const rampart = (cx, cz, w, d) => {
     box(wall, cx, y, cz, w, h, d, 'masonry')
@@ -557,8 +593,6 @@ function fortCourt(m, p, f) {
   } else {
     store(x - 4, z, 32, 23, 10.8, true)
     for (let k of [-1, 1]) store(x + k * 16, z + 21, 26, 9, 5.2)
-    for (let j = 0; j < 7; j++) box(teak, x + 20 + j, 1.36, z - 7, 0.21, 8.8, 0.21)
-    for (let j = 0; j < 4; j++) box(teak, x + 23, 2.8 + j * 2, z - 7, 7, 0.2, 0.2)
   }
   const u = x + w * 0.13
   drum(teak, u, 1.45, north + 1, 0.199, h + 13, 0.095, 6)
@@ -613,7 +647,38 @@ function stronghold(m, p, f) {
   arch(linen, x, y, front - 0.3, 4.2, 6, 0.58)
   box(accent, x, y, front - 0.12, 3.3, 3.97, 0.14)
   const rise = y + h
-  box(lime, x, rise, z, w * 0.59, 4.8, d * 0.38, 'plaster')
+  // A sunken court breaks the roof, with guns along the river face.
+  box('#6f4f3a', x, rise + 0.02, z, w * 0.8, 0.56, d * 0.8)
+  box('#c79f72', x, rise + 0.3, z, w * 0.76, 0.32, d * 0.76)
+  for (let j = -3; j <= 3; j++)
+    if (j) {
+      box('#3a3433', x + j * w * 0.1, rise + 0.7, front + 1.7, 0.62, 0.62, 3.4)
+      box(teak, x + j * w * 0.1, rise + 0.5, front + 2.6, 1.05, 0.5, 1.2)
+    }
+  for (const s of [-1, 1]) {
+    box('#e2bd92', x + s * w * 0.33, rise + 0.5, z + d * 0.08, w * 0.09, 3.3, d * 0.5, 'plaster')
+    roof('#a8553c', x + s * w * 0.33, rise + 3.8, z + d * 0.08, w * 0.12, d * 0.54, 1.3, 0.6)
+    drum('#6c7f3d', x + s * w * 0.17, rise + 0.6, z - d * 0.27, 0.18, 1.6, 0.14, 5)
+    drum('#7f9a48', x + s * w * 0.17, rise + 1.8, z - d * 0.27, 1.5, 1.8, 0.5, 7, 'grass')
+  }
+  box(lime, x, rise, z, w * 0.46, 4.8, d * 0.38, 'plaster')
+  for (const s of [-1, 0, 1]) {
+    drum(linen, x + s * w * 0.15, rise + 4.8, z, 2.3, 0.6, 2.2, 12)
+    for (let j = 0; j < 4; j++) {
+      const a = (j / 4) * PI * 0.5,
+        b = ((j + 1) / 4) * PI * 0.5
+      drum(
+        linen,
+        x + s * w * 0.15,
+        rise + 5.4 + 2 * sin(a),
+        z,
+        2.2 * cos(a),
+        2 * (sin(b) - sin(a)),
+        2.2 * cos(b),
+        12,
+      )
+    }
+  }
   if (type === 'castle') {
     for (let n = -4; n <= 4; n++) {
       arch(linen, x + n * 3.65, rise, z - d * 0.195, 2.96, 4.16, 0.5)
@@ -631,13 +696,19 @@ function stronghold(m, p, f) {
     [x, rise + 14, z],
   )
 }
-function landmark(m, p, f) {
+function landmark(m, plan, f) {
+  const { p } = plan
   const { face, box, arch, drum, roof, spire } = m,
     { x, z, w, d, type } = f
   const [tile, lime, accent, , , stone] = p.palette
   m.cell(x, z)
-  if (['bastion', 'jesus', 'george', 'voc'].includes(type)) return fortCourt(m, p, f)
-  if (['castle', 'jalali', 'mirani'].includes(type)) return stronghold(m, p, f)
+  if (landmarkArt(m, plan, f)) return
+  if (['bastion', 'jesus', 'george', 'voc'].includes(type)) {
+    fortCourt(m, p, f)
+    if (type === 'george') church1679(kit(m, x + 25, 1.42, z - 6))
+    return
+  }
+  if (type === 'castle') return stronghold(m, p, f)
   const y = 1.34
   if (type === 'mosque' || type === 'palace') {
     const h = type === 'palace' ? 4 : 7
@@ -744,12 +815,12 @@ function land(root, plan, R) {
   for (let z = -70; z < depth + 38; z += 2) {
     for (let x = -width - 11; x < width + 10; x += 2) {
       if (plan.inTown(x, z) < 0 && z > 5) continue
-      g.fillStyle = i === 9 ? '#95a74d' : i === 10 && x > 0 ? '#b5a95b' : p.palette[3]
+      g.fillStyle = i === 10 && x > 0 ? '#b5a95b' : soil[i][0]
       g.fillRect(x, z, 2.26, 2.26)
     }
   }
   for (const q of blocks) {
-    g.fillStyle = p.palette[3]
+    g.fillStyle = i === 9 ? '#b9a868' : soil[i][0]
     g.fillRect(q.x - q.w * 0.71, q.z - q.d * 0.71, q.w * 1.42, q.d * 1.42)
   }
   if ([9, 10, 11, 7, 8].includes(i)) {
@@ -791,7 +862,7 @@ function land(root, plan, R) {
     for (const [w, c] of [
       [9, '#895c363c'],
       [6, '#bd875b64'],
-      [4, dry ? '#e8b37b' : '#deb788'],
+      [4, soil[i][1]],
       [2, '#fff0c127'],
     ]) {
       g.strokeStyle = c
@@ -841,7 +912,7 @@ function land(root, plan, R) {
     // Keep full sampling along the waterline and over rolling terrain.
     // The town interiors have level streets and need far fewer rows.
     nx = handheld ? 162 : 279,
-    nz = handheld ? (plan.country ? 132 : 102) : 211
+    nz = handheld ? (plan.country ? 132 : 90) : 211
   for (let j = 0; j <= nz; j++)
     for (let k = 0; k <= nx; k++) {
       // Keep rows parallel to the strand. A regular grid cuts the top
@@ -922,9 +993,10 @@ function inlandHorizon(m, plan) {
     }
   }
 }
-function bridge(m, b) {
+function bridge(m, b, i = 8) {
   const { box } = m,
-    { x, z, w, d } = b
+    { x, z, w, d } = b,
+    [boards, rail] = pier[i]
   box('#916143', x, 1.09, z, w, 0.29, d, 'teak')
   const along = d > w
   const length = along ? d : w,
@@ -937,7 +1009,7 @@ function bridge(m, b) {
     const edge = width * 0.5 - 0.012 + 0.028 * cos(j * 1.452)
     const h = 1.392 + 0.004 * cos(j * 3.13)
     m.face(
-      tint('#ffe7b8', 1.82 + 0.25 * sin(j * 11.4)),
+      tint(boards, (i === 9 ? 2.9 : i === 5 || i === 6 ? 2.5 : 1.95) + 0.25 * sin(j * 11.4)),
       point(-edge, a, h),
       point(edge, a, h),
       point(edge, b, h),
@@ -966,7 +1038,7 @@ function bridge(m, b) {
       const v = (j / n - 0.5) * length * 0.966,
         u = sign * width * 0.47
       const [px, , pz] = point(u, v, 0)
-      box(teak, px, -0.68, pz, 0.26, 3.12, 0.26)
+      box(rail, px, -0.68, pz, 0.26, 3.12, 0.26)
       box('#c58c54', px, 2.33, pz, 0.299, 0.115, 0.299)
       if (!handheld || j % 2 === 0) box('#d3a268', px, 2.07, pz, 0.292, 0.096, 0.292)
       if (j === n) continue
@@ -981,7 +1053,7 @@ function bridge(m, b) {
         m.face('#c79963', point(u, a, y), point(u, b, h), point(u, b, h + 0.052), point(u, a, y + 0.052))
       }
     }
-    box('#985439', a, 2.17, c, along ? 0.16 : w, 0.15, along ? d : 0.16)
+    box(tint(rail, 1.25), a, 2.17, c, along ? 0.16 : w, 0.15, along ? d : 0.16)
   }
 }
 // Shared vertices on the ridge slices keep the gullies continuous.
@@ -1013,6 +1085,55 @@ function ridge(m, x, z, height, seed, color, rock) {
     prev = next
   }
 }
+// Marks that lie past the edge of the walkable streets.
+function skyline(m, plan) {
+  const { i, width, depth } = plan
+  const at = (x, z, turn = 0) => {
+    m.cell(x, z)
+    return kit(m, x, 1.34, z, turn)
+  }
+  if (i === 5) {
+    for (let x = -156; x <= 156; x += 78) townwall(at(x, depth + 10), { w: 78, d: 4.4 }, plan)
+    for (const side of [-1, 1])
+      for (const z of [58, 136]) townwall(at(side * (width + 9), z, PI / 2), { w: 78, d: 4.4 }, plan)
+  }
+  if (i === 6)
+    for (const [x, z, h, seed] of [
+      [142, 54, 33, 1.3],
+      [-140, 62, 38, 2.6],
+      [104, 146, 30, 4.1],
+      [-98, 152, 35, 5.2],
+      [36, 176, 27, 0.4],
+    ])
+      watchtower(at(x, z), 0, 0, h, seed)
+  if (i === 9) volcano(at(-190, 640), '#5f7a63')
+  if (i === 11) {
+    volcano(at(120, 660), '#5b7768')
+    for (const [n, b] of plan.bridges.entries()) {
+      if (handheld && n % 2) continue
+      m.cell(b.x, b.z)
+      drawbridge(m, b)
+    }
+  }
+}
+// A banyan spreads by dropping new trunks. Several crowns stand over one seat.
+const shadeTree = ({ x, z }) =>
+  [
+    [0, 0, 1.75],
+    [3.3, 1.4, 1.2],
+    [-2.9, 2.2, 1.25],
+    [1.2, -3.5, 1.15],
+    [-2.4, -2.5, 1.1],
+  ].map(([dx, dz, scale], k) => ({
+    x: x + dx,
+    z: z + dz,
+    y: 1.32,
+    u: x,
+    v: z,
+    type: 'mango',
+    rot: k * 1.9 + x,
+    scale,
+  }))
 export function portArt(plan) {
   const { i, p, features, blocks } = plan
   const root = new T.Group(),
@@ -1023,10 +1144,11 @@ export function portArt(plan) {
   for (const b of blocks) street(m, plan, b)
   for (const q of plan.places) frontage(m, plan, q)
   if (plan.country) landscape(m, plan, R)
-  m.flush()
+  else acrossLanes(m, plan)
   if (!plan.country) {
-    for (const f of features) landmark(m, p, f)
-    for (const b of plan.bridges) bridge(m, b)
+    for (const f of features) landmark(m, plan, f)
+    skyline(m, plan)
+    for (const b of plan.bridges) bridge(m, b, i)
     if (i === 8) {
       // Madras had an open surf landing. A sewn plank lighter is drawn
       // up on the strand beside the path to the cloth merchants.
@@ -1054,19 +1176,20 @@ export function portArt(plan) {
         }
       }
     } else if ([3, 4, 7].includes(i)) {
-      m.box(p.palette[5], 0, -1, -12, 5.8, 2.38, 24, 'masonry')
-      for (let j = 0; j < 4; j++)
-        m.box(p.palette[5], 0, -1, -24.33 - j * 0.74, 5.8, 2.1 - j * 0.35, 0.8, 'masonry')
+      const stone = tint(pier[i][2], i === 7 ? 1.35 : 1.85)
+      m.box(stone, 0, -1, -12, 5.8, 2.38, 24, 'masonry')
+      for (let j = 0; j < 4; j++) m.box(stone, 0, -1, -24.33 - j * 0.74, 5.8, 2.1 - j * 0.35, 0.8, 'masonry')
       for (const sign of [-1, 1])
         for (let j = 0; j < 5; j++) {
-          m.box(p.palette[5], sign * 2.44, 1.35, -3 - j * 4.74, 0.55, 0.73, 0.6)
+          m.box(stone, sign * 2.44, 1.35, -3 - j * 4.74, 0.55, 0.73, 0.6)
           m.box(linen, sign * 2.44, 2.08, -3 - j * 4.74, 0.66, 0.18, 0.71)
         }
-    } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 })
+    } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 }, i)
     for (const [n, q] of plan.stops.slice(0, 3).entries()) {
       m.cell(q.x, q.z)
       stall(m, p, q, n)
     }
+    for (const q of plan.pitches) pitch(m, plan, q)
     foreshore(m, plan)
     highWater(m, plan)
     // Each port has its own working foreshore.
@@ -1093,8 +1216,9 @@ export function portArt(plan) {
       const h = (hill ? 68 : i === 10 || i === 9 ? 46 : 21) * (0.26 + 0.76 * R())
       if (i !== 4) ridge(m, x, z, h, j, hill ? '#a26b4d' : p.palette[4], hill)
     }
-    m.flush()
   }
+  // One pass for the whole port. Houses and landmarks share their batches.
+  m.flush()
   // Low trees on the opposite bank break the level skyline across
   // Mombasa's inlet and the river at Surat. Keep the channel clear.
   const vegetation = plan.trees.filter(
@@ -1114,16 +1238,18 @@ export function portArt(plan) {
     const visible = vegetation.filter(([x, z, k]) => k < (i === 5 ? 0.36 : i === 6 ? 0.87 : 0.52) === palm)
     trees(
       root,
-      visible.map(([x, z, k]) => ({
-        x,
-        z,
-        y: 1.32 + relief(plan, x, z),
-        u: x,
-        v: z,
-        type: palm ? (i === 8 ? 'palmyra' : i === 5 || i === 6 ? 'date' : 'coconut') : 'mango',
-        rot: 21 * k,
-        scale: 0.73 + 0.82 * R(),
-      })),
+      visible
+        .map(([x, z, k]) => ({
+          x,
+          z,
+          y: 1.32 + relief(plan, x, z),
+          u: x,
+          v: z,
+          type: palm ? (i === 8 ? 'palmyra' : i === 5 || i === 6 ? 'date' : 'coconut') : 'mango',
+          rot: 21 * k,
+          scale: 0.73 + 0.82 * R(),
+        }))
+        .concat(palm ? [] : (plan.sights ?? []).filter((q) => q.type === 'banyan').flatMap(shadeTree)),
       palm,
       i === 5 || i === 6 ? 2 : 0,
       true,

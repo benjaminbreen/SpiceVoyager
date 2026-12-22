@@ -1,16 +1,20 @@
 import { quayMark } from './quay.js'
 import { markFor } from './country.js'
+import { leadMark } from './leads.js'
 import { portPlan } from './portPlan.js'
+import { postAt } from './habitat.js'
 
 // Walk a two-metre grid on the same surface used by collision detection.
 // Expand from the shop as needed, so a detour only extends an existing search.
 const { abs, round, hypot } = Math
+// Open-sided stores stand beside the lanes. Walk around their posts.
+const free = (plan, x, z) => plan.free(x, z) && !postAt(plan.i, !!plan.country, x, z)
 function clear(plan, a, b) {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const steps = Math.ceil(hypot(dx, dz) / 0.5)
   for (let j = 1; j <= steps; j++)
-    if (!plan.free(a.x + (dx * j) / steps, a.z + (dz * j) / steps)) return false
+    if (!free(plan, a.x + (dx * j) / steps, a.z + (dz * j) / steps)) return false
   return true
 }
 function nearest(plan, p) {
@@ -46,7 +50,7 @@ function field(plan, goal) {
             z = prev.z + dz,
             id = code(x, z)
           if (seen.has(id)) continue
-          if (!plan.free(x, z)) {
+          if (!free(plan, x, z)) {
             seen.set(id, null)
             continue
           }
@@ -62,7 +66,7 @@ function field(plan, goal) {
 let active
 export function streetRoute(s) {
   const plan = portPlan(s.port, s.country)
-  const goal = quayMark(s)?.point ?? markFor(s, plan)
+  const goal = quayMark(s)?.point ?? leadMark(s)?.point ?? markFor(s, plan)
   if (active?.goal !== goal) active = { goal }
   if (
     active.last &&

@@ -201,7 +201,8 @@ export function manifestPage(s, canBuy) {
         ' · passage −' +
         local.fee +
         (local.debt ? ' · credit −' + local.debt : '') +
-        (local.premium ? ' · extras +' + local.premium : '') +
+        (local.letter ? ' · letter +' + local.letter : '') +
+        (local.premium > (local.letter || 0) ? ' · extras +' + (local.premium - (local.letter || 0)) : '') +
         ' · net ' +
         plus(local.profit - (t.settledLeg !== t.legs ? t.arrival?.expense || 0 : 0)),
       button('unload', 'Collect ' + local.cash, true),

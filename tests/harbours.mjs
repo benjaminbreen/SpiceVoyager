@@ -8,7 +8,7 @@ const phone = process.argv.includes('--phone')
 const out = 'playtests/harbours' + (phone ? '-phone' : '')
 await mkdir(out, { recursive: true })
 const server = await createServer({
-  server: { host: '127.0.0.1', port: 5260, hmr: false },
+  server: { host: '127.0.0.1', port: Number(process.env.PORT ?? 5260), hmr: false },
   logLevel: 'error',
 })
 await server.listen()

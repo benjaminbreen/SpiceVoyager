@@ -7,6 +7,9 @@ import { defaultBuyer } from './commerce.js'
 import { castLead, crossBar } from './landfall.js'
 import { sandbarPage, pilotCall } from './freightBook.js'
 import { dangerHUD, dangerPage } from './dangerUI.js'
+import { trusted } from './goodname.js'
+import { mountLetter, namePage, namePanel, sightPage } from './letterUI.js'
+import { follow, sightsIn } from './leads.js'
 import { recover } from './survival.js'
 import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
 import { landingLink, quayBook } from './quayBook.js'
@@ -51,7 +54,7 @@ import {
   outposts,
   farPort,
 } from './trade.js'
-import { regionOf, allPorts as ports } from './coasts.js'
+import { regionOf, landHeight, allPorts as ports } from './coasts.js'
 import { entries, localId } from './gazetteer.js'
 import { portPlan } from './portPlan.js'
 import { streetRoute } from './portWalk.js'
@@ -461,6 +464,12 @@ function event(k, v) {
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
   if (k === 'host' && game.s.errand?.to === game.s.port + '-' + game.s.room?.id) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
+  if (k === 'sight') {
+    // Close the card facing the landmark.
+    game.s.yaw = bearing(game.s, { x: v.X, z: v.Z })
+    game.view = v
+    return open(k)
+  }
   if (k === 'portVisit' || k === 'quay') return open(k)
   if (game.s.botica && ['host', 'talk', 'market'].includes(k)) return speak(k)
 
@@ -679,6 +688,7 @@ function open(k) {
     game.onDeck = null
   }
   if (k !== 'yard') game.yard = null
+  if (k !== 'sight') game.view = null
   if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
@@ -1081,12 +1091,16 @@ function open(k) {
       ['close', 'Return'],
     ])}</div>`
     if (printed && market) body += '</section></div>'
+  } else if (k === 'sight' && game.view) {
+    ;[name, sub, body] = sightPage(s, game.view)
+  } else if (k === 'myname' && s.openVoyage && s.port >= 0) {
+    ;[name, sub, body] = namePage(s)
   } else if (localId(s) >= 3 && ['map', 'portVisit', 'journal'].includes(k)) {
     ;[name, sub, body] = harbourBook(s, k)
   } else if (k === 'map') {
     name = ports[regionOf(s)].name + ' · Local waters'
     sub = 'Voyage ' + s.seed + ' · star marks high demand'
-    body = `<canvas id="map" width="600" height="424"></canvas>${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')} ${button('trails', 'Explore the wilds')}${stopsPage(s)}${commission(s)}<div class="tag">Choose a destination</div>
+    body = `<canvas id="map" width="600" height="424"></canvas>${namePanel(s)}${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')} ${button('trails', 'Explore the wilds')}${stopsPage(s)}${commission(s)}<div class="tag">Choose a destination</div>
  <div class="grid">${[
    ['auto', s.botica ? 'Local trade' : 'Next discovery'],
    ['cinnamon', 'Mannar · cinnamon'],
@@ -1360,7 +1374,8 @@ function click(a) {
     if (t.calls[key] !== t.legs) {
       t.calls[key] = t.legs
       t.guide[s.port] = true
-      h.day++
+      // A trusted name saves the day's work.
+      if (!trusted(s, s.port, 3)) h.day++
       stock(h)
       if (s.bourse) exchange(s)
       saveGame()
@@ -1834,11 +1849,13 @@ function click(a) {
     apply()
     if (menu) title()
     open('settings')
+  } else if (a === 'myname') {
+    open('myname')
   } else if (a.startsWith('track-')) {
     if (s.room) leave(game)
     game.cancelRun()
     close()
-    if (localId(s) >= 3) view.reach = 0
+    if (localId(s) >= 3 || a.startsWith('track-sight-')) view.reach = 0
     s.goal = a.slice(6)
     const remote = /^(?:door|stall)-(\d+)/.exec(s.goal)
     if (remote && Number(remote[1]) !== regionOf(s)) {
@@ -2627,7 +2644,7 @@ helm = mountHelm($('hud'))
 const orderStrip = mountOrders($('hud'))
 const heelGauge = mountHeel($('hud'), () => (handheld ? padLabels.get(' ') || 'Gust' : 'Space'))
 const surveyBar = document.querySelector('#bar [data-a="survey"]')
-const names = Array.from({ length: Math.max(9, oldGoaSites.length) }, (_, j) => {
+const names = Array.from({ length: Math.max(16, oldGoaSites.length) }, (_, j) => {
   const p = oldGoaSites[j]
   const el = document.createElement('button')
   el.dataset.a = 'monument-' + j
@@ -2665,13 +2682,21 @@ function surveyHUD(s) {
             district.places.find((q) => q.kind === 'pass'),
             ...district.places.filter((q) => q.kind === 'house'),
             district.stops[4],
+            ...sightsIn(district.i).map((q) => ({ x: q.X, z: q.Z, label: q.name, goal: q.goal, top: q.top })),
           ][j]
       if (!q) continue
       const loc = q.n === 3 ? district.features[0] : q
-      projection = view.project(loc.x, q.n === 3 ? 18 : q.n === 4 ? 3 : 7, loc.z)
+      projection = view.project(loc.x, q.top ?? (q.n === 3 ? 18 : q.n === 4 ? 3 : 7), loc.z)
       el.dataset.a = 'track-' + (s.port < 0 ? 'market' : q.goal)
       el.textContent = q.label
       el.title = 'Mark ' + q.label
+    } else if (regionOf(s) !== 1 && s.openVoyage) {
+      const q = sightsIn(regionOf(s))[j]
+      if (!q) continue
+      projection = view.project(q.X, landHeight(regionOf(s), q.X, q.Z) + q.top, q.Z)
+      el.dataset.a = 'track-' + q.goal
+      el.textContent = q.name
+      el.title = 'Mark ' + q.name
     } else {
       if (!p || regionOf(s) !== 1 || j === 3 || j === 4) continue
       el.dataset.a = 'monument-' + j
@@ -2703,6 +2728,10 @@ papers.id = 'papersCall'
 papers.dataset.a = 'co:offers'
 papers.title = 'Captains and crew (N)'
 $('hud').appendChild(papers)
+const letterSlip = mountLetter($('hud'), (k) => {
+  sound.fire(k)
+  follow(game.s)
+})
 let posted = ''
 function hud(pose = game.s) {
   const f = game.s.company
@@ -2730,6 +2759,7 @@ function hud(pose = game.s) {
       papers.dataset.a = f.jobs.length ? 'co:signed' : pose.port < 0 ? 'co:crew' : 'co:offers'
     }
   }
+  letterSlip(game.s, show && !pose.country && pose.port >= 0 && !panel, performance.now())
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
   if (windActive() && (game.s.room || game.dive || game.s.below || game.fight || game.kites))
@@ -3240,7 +3270,14 @@ function frame(now) {
     if (held || (d.goal != null && Math.abs(d.goal - d.z) < 0.05)) d.goal = null
     d.step = held ? Math.sign(held) : d.goal != null ? Math.sign(d.goal - d.z) : 0
   }
-  const frozen = !game.onDeck && panel && panel !== 'crossing' && !game.dialog && !game.fitting && !game.yard
+  if (panel !== 'sight') game.view = null
+  const frozen =
+    !game.onDeck &&
+    panel &&
+    !['crossing', 'sight'].includes(panel) &&
+    !game.dialog &&
+    !game.fitting &&
+    !game.yard
   if (!frozen || stillPanel !== panel) view.render(game, frozen ? 0 : dt, menu, config, pose)
   stillPanel = frozen ? panel : null
   identify(now)

@@ -1,3 +1,5 @@
+import { vouch, regard, the } from './goodname.js'
+import { nearSight } from './leads.js'
 import { reportAssault, watchTick, guardPrompt, payWatch } from './watch.js'
 import { cargoTick, cargoAction, handleCargo, dropCargo } from './looseCargo.js'
 import {
@@ -66,6 +68,8 @@ import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
 import { nearestDoor, surfing } from './world.js'
 import { orderOn, giveOrder } from './orders.js'
+import { strike } from './exchange.js'
+import { label } from './lots.js'
 import {
   steps,
   stepAt,
@@ -213,9 +217,21 @@ export class Game {
       !this.reel
     )
   }
+  // Now and then a find is heavy enough to keep apart from the common run.
+  // The word comes a moment late so the ordinary message for the find is read first.
+  strike(key) {
+    const lot = strike(this.s, key, this.s.port >= 0 ? ports[this.s.port].name : 'sea')
+    if (lot) {
+      const text = 'A great piece · ' + label(lot).toLowerCase() + ' · kept apart · show it to a dealer'
+      setTimeout(() => this.notice(text), 2600).unref?.()
+      this.emit('save')
+    }
+    return lot
+  }
   reward(key) {
     let s = this.s
     s.bag[key] = (s.bag[key] || 0) + 1
+    this.strike(key)
     if (s.goal === key) s.goal = 'auto'
     this.emit('burst', key)
     this.emit('save')
@@ -259,6 +275,8 @@ export class Game {
       load &&
       (this.s.port >= 3 || dist(this.s, site(this.s.port, 174, 11)) > 1.95) &&
       dist(this.s, load[2]) < 1.18 &&
+      // Beside a beached boat, boarding comes before a stone underfoot.
+      !(this.s.moor && dist(this.s, this.s.moor.beach) < 1.6) &&
       Math.cos(bearing(this.s, load[2]) - this.s.heading) > 0.6
     )
       return load
@@ -282,7 +300,10 @@ export class Game {
       if (q?.kind === 'house') return ['Enter ' + q.label, 'workshop', q.id]
       if (q?.kind === 'walker')
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
-      if (!q) return load ?? null
+      if (!q) {
+        const view = nearSight(s)
+        return view ? ['Look over ' + the(view.name), 'sight', view] : (load ?? null)
+      }
       if (q.n === 4) return [i === 8 ? 'Take the surf boat' : 'Board your boat', 'launch']
       if (q.n === 3) return ['Visit ' + p.landmark, 'portVisit']
       if (q.n === 0) return [q.label + ' · trade', 'market']
@@ -344,7 +365,9 @@ export class Game {
       )
         return [this.sneak < 0.65 ? 'Stay still…' : 'Complete the hunt', 'hunt']
     }
-    return this.street?.prompt(this) ?? load ?? null
+    const other = this.street?.prompt(this) ?? load
+    const view = !other && nearSight(s)
+    return view ? ['Look over ' + the(view.name), 'sight', view] : (other ?? null)
   }
   act() {
     if (this.s.room) return indoorPress(this, 'e')
@@ -361,6 +384,15 @@ export class Game {
     if (what === 'castLoad' || what === 'pickLoad') return handleCargo(this, a)
     if (what === 'hailShip' || what === 'flotsam') return this.emit(what)
     if (what === 'quay') return this.emit('quay')
+    if (what === 'sight' || what === 'portVisit') {
+      const r = regard(s),
+        key = i?.key ?? s.port + '-home'
+      if (!r.seen.includes(key)) r.seen.push(key)
+      vouch(s, 'sight')
+      if (s.goal === i?.goal || (what === 'portVisit' && s.goal === 'landmark')) s.goal = 'auto'
+      this.emit('save')
+      return this.emit(what, i)
+    }
     if (what === 'takeTender') return takeTender(this, i)
     if (what === 'beachTender') return tenderPress(this, 'e')
     if (localId(s) >= 3) {
@@ -444,6 +476,7 @@ export class Game {
         s.coins += 18
         s.earned += 18
         s.goal = 'inn' + s.port
+        vouch(s, 'stores')
         this.notice(
           ['Salt fish packed', 'Rice sacks loaded', 'Caravan stores loaded'][s.port] + ' · 18 silver',
         )
@@ -1269,6 +1302,7 @@ export class Game {
         s.found.push(i)
         s.bag.pearl = (s.bag.pearl || 0) + 1
         this.emit('chime')
+        this.strike('pearl')
         this.notice('Gulf pearl · trade it at a striped stall')
       }
     })

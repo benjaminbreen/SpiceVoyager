@@ -191,7 +191,10 @@ test('Carry a jar away from the stall and throw it at a walker without any rende
     const g = init(i),
       s = g.s
     const walker = portPlan(i).places.find((q) => q.kind === 'walker')
-    const jar = loose(s).find((q) => q.kind === 'jar' && q.source === 'market')
+    // Which jars a market sets out depends on the town. Take the one in range.
+    const jar = loose(s)
+      .filter((q) => q.kind === 'jar' && q.source === 'market')
+      .sort((a, b) => dist(a, walker) - dist(b, walker))[0]
     Object.assign(s, { x: jar.x, z: jar.z + 0.93, y: 1.36, yaw: 0, heading: 0 })
     g.press('e')
     assert.equal(s.holding, 'jar')

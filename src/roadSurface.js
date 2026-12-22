@@ -2,6 +2,7 @@ import * as T from 'three'
 import { handheld, swatch } from './mesh.js'
 import { habitat } from './habitat.js'
 import { rng } from './world.js'
+import { paving, soil } from './streetArt.js'
 const { cos, sin, PI } = Math
 
 // A low-frequency plan gives each lane its colour. A second, metre-scale
@@ -117,8 +118,7 @@ export function roadFinish(mat, plan) {
     const q = plan.stops[j]
     return new T.Vector2(q?.x ?? -750, q ? q.z + 1.26 : -750)
   })
-  const hue =
-    plan.i >= 10 ? '#be9178' : plan.i === 8 || plan.i === 7 ? '#cb9470' : dry ? '#d5ae83' : '#d1bb9d'
+  const hue = paving[plan.i]
   mat.onBeforeCompile = (s) => {
     s.uniforms.rainFilm = rainFilm
     s.uniforms.soil = { value: swatch(dry ? 'clay' : 'sand') }
@@ -126,6 +126,7 @@ export function roadFinish(mat, plan) {
     s.uniforms.gravel = { value: gravel() }
     s.uniforms.yards = { value: sites }
     s.uniforms.stone = { value: new T.Color(hue) }
+    s.uniforms.beach = { value: new T.Vector3(...soil[plan.i][2]) }
     s.vertexShader =
       'varying float strandHeight;\n' +
       s.vertexShader.replace(
@@ -136,7 +137,7 @@ export function roadFinish(mat, plan) {
     `,
       )
     s.fragmentShader =
-      'varying float strandHeight;uniform float rainFilm; uniform sampler2D soil,gravel,herb; uniform vec2 yards[3]; uniform vec3 stone;\n' +
+      'varying float strandHeight;uniform float rainFilm; uniform sampler2D soil,gravel,herb; uniform vec2 yards[3]; uniform vec3 stone,beach;\n' +
       s.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -177,7 +178,7 @@ export function roadFinish(mat, plan) {
     diffuseColor.rgb*=1.+fade*((fleck-.65)*(.55+wear*.82)+(bits-.65)*.61);
     float low=1.-smoothstep(.67,1.35,strandHeight);
     float damp=1.-smoothstep(.1,.68,strandHeight+.16*(broad.r-.5)+.085*fleck.g);
-    vec3 sandColour=vec3(.862,.636,.359)*(.69+.29*dust.r+.33*broad.r);
+    vec3 sandColour=beach*(.69+.29*dust.r+.33*broad.r);
     sandColour*=1.+.54*(fleck-.67);
     diffuseColor.rgb=mix(diffuseColor.rgb,sandColour,low);
     diffuseColor.rgb*=1.-damp*vec3(.38,.345,.25);

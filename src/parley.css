@@ -109,6 +109,19 @@
 .counter .finding {
   margin: 0.41em 0;
 }
+.counter .caption.sworn {
+  margin: 0.7em 0 0;
+  padding-left: 0.7em;
+  border-left: 2px solid var(--gold);
+}
+.counter .caption.book {
+  margin: 0.5em 0 0;
+  font-style: italic;
+}
+#overlay .counter .caseStudy .locket.trial {
+  width: 8.4em;
+  height: 8.4em;
+}
 .counter .deed,
 .paperTrail {
   margin: 0.53em 0;

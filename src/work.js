@@ -1,3 +1,4 @@
+import { vouch } from './goodname.js'
 import { dist, rng, clamp, wrap, doors, ports, walkable } from './world.js'
 import { indoors, freeSpace, resident, address, households } from './households.js'
 
@@ -266,6 +267,7 @@ export function complete(g, perfect, report) {
   const pay = perfect ? 32 : 16
   s.coins += pay
   s.work[s.port]++
+  vouch(s, 'craft', resident(s)?.[1])
   const dest = (s.port + 1 + Math.floor(rand() * 2)) % 3
   const options = households[dest].map((_, i) => i).filter((i) => !s.visits.includes(address(dest, i)))
   const id = options.length

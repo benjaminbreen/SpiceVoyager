@@ -1,3 +1,4 @@
+import { gaze } from './gaze.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
 import { localId } from './gazetteer.js'
@@ -27,6 +28,7 @@ import { handheld } from './mesh'
 import { tailor, closeup } from './studio'
 import { ground, surfaceAt } from './parkour.js'
 import { landscape } from './landscape'
+import { coastMarks } from './coastMarks.js'
 import { ranges } from './ranges'
 import { lanes, inland, cave, landHeight } from './coasts'
 import { breeze, walker } from './ground'
@@ -280,6 +282,7 @@ export class View {
     this.squallArt = squallArt()
     Object.assign(this, makeLand(scene), wildlife(scene))
     this.landmarks = places(scene)
+    this.marks = coastMarks(scene)
     this.country = landscape(scene)
     this.hamlets = hamlets(scene)
     this.ranges = ranges(scene)
@@ -480,6 +483,7 @@ export class View {
     if (game.fight) this.rivals ??= fightArt(this.scene)
     this.rivals?.(game, t)
     this.landmarks(s, t)
+    this.marks(s, wide)
     this.sun.target.position.copy(pos)
     this.sun.position.copy(pos).add(goa ? morning : tradeSun)
     const night = settings.style === 'Moon indigo',
@@ -536,6 +540,7 @@ export class View {
         off: menu,
         sun: this.sky.sun,
         day: this.sky.day,
+        wide: game.view ? 1 : wide,
       })
     this.rain(t, s, inside ? 0 : storm)
     if (inside) {
@@ -1166,6 +1171,8 @@ export class View {
       cam.position.lerp(eye, f)
       cam.lookAt(this.focus.clone().lerp(center, f))
     }
+    const sight = !menu && game.view
+    gaze(this, cam, sight, sight && landHeight(s.port, sight.X, sight.Z), dt)
     if (watching) {
       const f = game.watch,
         a = s.heading + 0.94 + 0.93 * f,

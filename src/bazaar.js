@@ -1,5 +1,6 @@
 import { rng } from './world.js'
 import { handheld } from './mesh.js'
+import { canopy } from './streetArt.js'
 const { sin, cos, PI } = Math
 const bone = '#fff1cb',
   bronze = '#e3ae58',
@@ -171,29 +172,14 @@ export function stall(m, p, q, j) {
   const cloth = kind === 'cloth' || kind === 'dye'
   const spice = goods[kind]
   const dye = [p.palette[2], ['#235952', '#903924', '#a63827'][i % 3], '#a05329'][j]
-  const sea = i === 5 || i === 6,
-    thatch = i === 9 || i === 10
+  const sea = i === 5
   const pitch = sea ? 4.94 : 5.01
   if (sea) {
-    box(bone, x, pitch, z + 4.14, 7.48, 0.56, 5.97, 'plaster')
-    for (let s of [-1, 1]) box(bone, x + s * 3.18, 1.28, z + 4, 0.62, 3.75, 5.66, 'plaster')
+    box(bone, x, pitch, z + 4.14, 7.48, 0.56, 5.97, 'wash')
+    for (let s of [-1, 1]) box(bone, x + s * 3.18, 1.28, z + 4, 0.62, 3.75, 5.66, 'wash')
     m.arch('#e7b875', x, 1.35, z + 1.25, 5.69, 4.34, 0.55)
     for (let n = -5; n <= 5; n++) box(bone, x + n * 0.636, 5.49, z + 1.3, 0.3, 0.32, 0.3)
-  } else if (i !== 8) {
-    m.roof(
-      thatch ? '#d6ae71' : p.palette[0],
-      x,
-      pitch,
-      z + 3.96,
-      7.4,
-      6.74,
-      thatch ? 2.67 : 1.53,
-      thatch ? 1.53 : 0.58,
-      thatch ? 'thatch' : 'tile',
-    )
-    box(wood, x, pitch - 0.04, z + 3.94, 7.45, 0.087, 6.86, 'teak')
-    for (let a = -5; a <= 5; a++) box(wood, x + a * 0.646, pitch - 0.29, z + 3.88, 0.136, 0.18, 6.49, 'teak')
-  }
+  } else canopy(m, p, x, z, j)
   for (const s of [-1, 1]) {
     box(wood, x + s * 2.56, 1.34, z + 5.64, 0.244, 3.54, 0.24, 'teak')
     box(wood, x + s * 2.56, 4.6, z + 3.45, 0.221, 0.24, 4.73, 'teak')

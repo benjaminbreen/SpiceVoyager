@@ -1,3 +1,4 @@
+import { vouch } from './goodname.js'
 import { postAt, relief } from './habitat.js'
 import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
@@ -171,6 +172,7 @@ export function visitRoof(g, r) {
   const tag = s.port + '-' + r.id
   if (!s.roofs.includes(tag)) {
     s.roofs.push(tag)
+    vouch(s, 'roof')
     if (r.eave != null) {
       if (s.roofs.length === 2) g.notice('Runner’s shoes unlocked · G to wear')
       g.emit('save')

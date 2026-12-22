@@ -2,6 +2,7 @@
 // shaft of rain leaning back from it, lightning under the cloud and, with the
 // sun behind the watcher, a rainbow in the rain. The ruffled water of the gust
 // front is drawn by the sea shader from the same cells.
+import { handheld } from './mesh.js'
 import * as T from 'three'
 import { PaintedMaterial } from './finish.js'
 import { squalls, lightning } from './squalls.js'
@@ -19,7 +20,8 @@ vec3 farAir(float gold,float night){
 // The cloud is a heap of rounded lumps. Each is drawn on a proxy sphere and
 // the shader works out how much cloud the eye looks through, so its edge is
 // smooth at any distance and from underneath. x and z are in units of the
-// cloud's spread, y and the height in world units above the base.
+// cloud's spread, y and the height in world units above the base. All the
+// lumps of one cloud go to the graphics card in one or two calls.
 // [x, y, z, width, height, depth, flat bottom (−2 for none)]
 function heap() {
   const r = rng(4107)
@@ -51,19 +53,20 @@ function heap() {
 }
 const RISE = 78
 
-const cloudVertex = `uniform vec3 sunDir;
- varying vec3 ro;varying vec3 op;varying vec3 wpos;varying vec3 sunL;varying vec3 isc;varying vec2 tall;
+const cloudVertex = `uniform vec3 sunDir;attribute vec2 own;
+ varying vec3 ro;varying vec3 op;varying vec3 wpos;varying vec3 sunL;varying vec3 isc;varying vec2 tall;varying vec2 mine;
  void main(){
- mat4 back=inverse(modelMatrix);
- ro=(back*vec4(cameraPosition,1.)).xyz;op=position;
- vec3 sc=vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));
+ mat4 place=modelMatrix*instanceMatrix;
+ mat4 back=inverse(place);
+ ro=(back*vec4(cameraPosition,1.)).xyz;op=position;mine=own;
+ vec3 sc=vec3(length(place[0].xyz),length(place[1].xyz),length(place[2].xyz));
  // The sun in the lump's own frame, with the stretch taken out.
- sunL=transpose(mat3(modelMatrix))*sunDir/sc;isc=1./sc;
- tall=vec2(sc.y,modelMatrix[3].y);
- vec4 w=modelMatrix*vec4(position,1.);wpos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`
+ sunL=transpose(mat3(place))*sunDir/sc;isc=1./sc;
+ tall=vec2(sc.y,place[3].y);
+ vec4 w=place*vec4(position,1.);wpos=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`
 const cloudFragment =
-  `uniform float strength,fade,flash,gold,night,seed,cut,rise;uniform vec3 sunDir;
- varying vec3 ro;varying vec3 op;varying vec3 wpos;varying vec3 sunL;varying vec3 isc;varying vec2 tall;` +
+  `uniform float strength,fade,flash,gold,night,rise;uniform vec3 sunDir;
+ varying vec3 ro;varying vec3 op;varying vec3 wpos;varying vec3 sunL;varying vec3 isc;varying vec2 tall;varying vec2 mine;` +
   horizon +
   `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
  float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -72,6 +75,7 @@ const cloudFragment =
  // Rounded billows with creases between them.
  float billow(vec3 q){q+=.35*vnoise(q*1.3+4.);return .55*abs(2.*vnoise(q*1.7)-1.)+.3*abs(2.*vnoise(q*3.9+9.)-1.)+.15*vnoise(q*8.3);}
  void main(){
+ float seed=mine.x,cut=mine.y;
  vec3 rd=normalize(op-ro);
  float b=dot(ro,rd),c=dot(ro,ro)-1.;
  float disc=b*b-c;
@@ -157,9 +161,11 @@ const bowFragment = `uniform vec3 anti;uniform vec4 cells[${SLOTS}];uniform floa
  gl_FragColor=vec4(col,.46*wet*day*(.25+.75*smoothstep(-.1,.03,ray.y)));}`
 
 export function squallArt() {
-  const shape = new T.IcosahedronGeometry(1.06, 3)
+  // The shader traces the lump, so its proxy only has to enclose a unit
+  // sphere. Eighty flat faces do that from a radius of 1.07.
+  const shape = new T.IcosahedronGeometry(1.09, 1)
   const lumps = heap()
-  const shaft = new T.CylinderGeometry(1, 1, 1, 56, 8, true)
+  const shaft = new T.CylinderGeometry(1, 1, 1, handheld ? 30 : 56, handheld ? 5 : 8, true)
   const bolt = new Float32Array(3 * 14)
   const slots = []
   const root = new T.Group()
@@ -179,21 +185,46 @@ export function squallArt() {
       sunDir,
     }
     const cloud = new T.Group()
-    const parts = lumps.map(([x, y, z, w, h, d, cut, high], k) => {
-      const mesh = new T.Mesh(
-        shape,
+    const parts = lumps.map(([x, y, z, w, h, d, cut], k) => ({
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+      cut,
+      seed: 7.3 * k + 31 * i,
+    }))
+    // From outside a lump its near face is drawn, so the cloud covers what is
+    // in it. From inside there is only the far face to draw. Each kind is one
+    // instanced mesh, and the outer one is made first so it is drawn first.
+    const layer = (side) => {
+      const lump = new T.BufferGeometry()
+      for (const name in shape.attributes) lump.setAttribute(name, shape.attributes[name])
+      lump.setIndex(shape.index)
+      const own = new T.InstancedBufferAttribute(new Float32Array(lumps.length * 2), 2)
+      own.setUsage(T.DynamicDrawUsage)
+      lump.setAttribute('own', own)
+      const mesh = new T.InstancedMesh(
+        lump,
         new PaintedMaterial({
-          uniforms: { ...u, seed: { value: 7.3 * k + 31 * i }, cut: { value: cut } },
+          uniforms: u,
           transparent: true,
           depthWrite: false,
+          side,
           vertexShader: cloudVertex,
           fragmentShader: cloudFragment,
         }),
+        lumps.length,
       )
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       mesh.frustumCulled = false
+      mesh.count = 0
       cloud.add(mesh)
-      return { mesh, x, y, z, w, h, d }
-    })
+      return mesh
+    }
+    const outer = layer(T.FrontSide),
+      inner = layer(T.BackSide)
     const rain = new T.Mesh(
       shaft,
       new PaintedMaterial({
@@ -244,7 +275,7 @@ export function squallArt() {
     const group = new T.Group()
     group.add(cloud, rain)
     root.add(group, strike)
-    slots.push({ group, cloud, parts, rain, strike, u, drawn: null })
+    slots.push({ group, cloud, parts, outer, inner, rain, strike, u, drawn: null })
   }
   // One band of sky around the point opposite the sun carries both bows.
   const bowU = {
@@ -290,13 +321,21 @@ export function squallArt() {
   bow.renderOrder = 3
   root.add(bow)
   const forward = new T.Vector3(0, 0, 1)
+  const gaze = new T.Vector3(),
+    spot = new T.Vector3(),
+    size = new T.Vector3(),
+    level = new T.Quaternion(),
+    placed = new T.Matrix4()
 
   // Returns how brightly lightning lights the scene this frame, 0 to 1.
-  return (scene, s, t, cam, { dusk = 0, darkness = 0, off = false, sun, day = 1 } = {}) => {
+  return (scene, s, t, cam, { dusk = 0, darkness = 0, off = false, sun, day = 1, wide = 0 } = {}) => {
     if (root.parent !== scene) scene.add(root)
-    const list = off ? [] : squalls(s).filter((c) => c.d < 400)
+    // The lookout is above the cloud base. Clear the air so the town shows.
+    const clear = 1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)
+    const list = off || clear <= 0 ? [] : squalls(s).filter((c) => c.d < 400)
     const bolt = off ? null : lightning(s)
     if (sun) sunDir.value.copy(sun)
+    cam.getWorldDirection(gaze)
     let glare = 0
     slots.forEach((slot, i) => {
       const c = list[i]
@@ -314,26 +353,38 @@ export function squallArt() {
         oz = cam.position.z - c.z
       const lx = ox * Math.cos(turn) - oz * Math.sin(turn),
         lz = ox * Math.sin(turn) + oz * Math.cos(turn)
+      // The lumps are drawn farthest first, as separate meshes would be, so
+      // the nearer ones paint over those behind.
+      const gx = gaze.x * Math.cos(turn) - gaze.z * Math.sin(turn),
+        gz = gaze.x * Math.sin(turn) + gaze.z * Math.cos(turn)
       for (const p of slot.parts) {
-        const m = p.mesh
-        m.position.set(p.x * spread, BASE + p.y * tall, p.z * spread)
-        m.scale.set(p.w * spread, p.h * tall, p.d * spread)
-        // From outside, the near face is drawn so the cloud covers what is in
-        // it. From inside there is only the far face to draw.
-        const within =
-          Math.hypot(
-            (lx - m.position.x) / m.scale.x,
-            (cam.position.y - m.position.y) / m.scale.y,
-            (lz - m.position.z) / m.scale.z,
-          ) < 1.16
-        m.material.side = within ? T.BackSide : T.FrontSide
+        p.px = p.x * spread
+        p.py = BASE + p.y * tall
+        p.pz = p.z * spread
+        p.sx = p.w * spread
+        p.sy = p.h * tall
+        p.sz = p.d * spread
+        p.within = Math.hypot((lx - p.px) / p.sx, (cam.position.y - p.py) / p.sy, (lz - p.pz) / p.sz) < 1.16
+        p.far = (p.px - lx) * gx + (p.py - cam.position.y) * gaze.y + (p.pz - lz) * gz
+      }
+      slot.parts.sort((a, b) => b.far - a.far)
+      slot.outer.count = slot.inner.count = 0
+      for (const p of slot.parts) {
+        const mesh = p.within ? slot.inner : slot.outer,
+          k = mesh.count++
+        mesh.setMatrixAt(k, placed.compose(spot.set(p.px, p.py, p.pz), level, size.set(p.sx, p.sy, p.sz)))
+        mesh.geometry.attributes.own.setXY(k, p.seed, p.cut)
+      }
+      for (const mesh of [slot.outer, slot.inner]) {
+        mesh.instanceMatrix.needsUpdate = true
+        mesh.geometry.attributes.own.needsUpdate = true
       }
       slot.rain.scale.set(c.r * 0.97, BASE + 1, c.r * 0.97)
       slot.rain.position.y = (BASE + 1) / 2 - 0.6
       const u = slot.u
       const away = Math.hypot(ox, oz)
       u.strength.value = c.e
-      u.fade.value = 1 - T.MathUtils.smoothstep(Math.hypot(c.x - s.x, c.z - s.z), 330, 400)
+      u.fade.value = clear * (1 - T.MathUtils.smoothstep(Math.hypot(c.x - s.x, c.z - s.z), 330, 400))
       u.rise.value = RISE * tall
       // From under the cloud the rain is the streaks around the ship.
       u.inside.value = T.MathUtils.smoothstep(away, c.r * 0.7, c.r * 1.3)

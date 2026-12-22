@@ -70,7 +70,7 @@ try {
         json: {
           turn: {
             speech: 'I can spare thirteen silver today. <b>test</b>',
-            appraisal: 'case',
+            appraisal: 'weigh',
             trust: 0,
             feeling: 'relief',
             memory: 'a pearl',
@@ -93,15 +93,22 @@ try {
   if (!live) assert.ok(await p.locator('.lineState').isVisible())
   await shot('counter')
   await click('inspect')
-  await click('paper')
-  await click('weight')
-  assert.ok((await state()).bourse.stones[owned].found.includes('weight'))
+  assert.equal(initial.bourse.stones[owned].kind, 'bezoar')
+  assert.match(await p.locator('.counter').innerText(), /Bezoar of/)
+  assert.doesNotMatch(await p.locator('.counter').innerText(), /star|motif|Stone [A-L]\b/i)
+  await click('blow')
+  await click('weigh')
+  assert.deepEqual((await state()).bourse.stones[owned].found, ['blow', 'weigh'])
+  assert.match(await p.locator('.counter').innerText(), /on the balance/)
   await shot('study')
   if (!live) {
-    await click('core')
-    assert.equal((await state()).bourse.stones[owned].cut, false)
-    await click('core')
-    assert.equal((await state()).bourse.stones[owned].cut, true)
+    // Water changes the stone for good, so the first press only warns.
+    await click('steep')
+    assert.ok(!(await state()).bourse.stones[owned].steeped)
+    assert.match(await p.locator('.counterNotice').innerText(), /Warm water/)
+    await click('steep')
+    assert.equal((await state()).bourse.stones[owned].steeped, true)
+    assert.equal(await p.locator('[data-p=steep]').count(), 0)
     await click('stock')
     await click('price-pearl')
     await click('settle')
@@ -109,7 +116,7 @@ try {
     offline = false
     await p.reload()
     await enter()
-    assert.equal((await state()).bourse.stones[owned].cut, true)
+    assert.equal((await state()).bourse.stones[owned].steeped, true)
   } else {
     await click('talk')
     if (await p.locator('#playCode').count())

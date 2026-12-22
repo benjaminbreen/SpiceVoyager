@@ -1,3 +1,4 @@
+import { vouch, present } from './goodname.js'
 import { company, arrival, ashore, hands, wages } from './company.js'
 import { deliver, accounts, loadFreight, priceAt, settle, stamp, reserve, inspect } from './commerce.js'
 import { fullHold, capacityOf, prepareHold } from './hold.js'
@@ -636,6 +637,8 @@ export function landed(g) {
   if (a.merchant) {
     finishLanding(g, a)
     ashore(s)
+    present(s)
+    if (t.arrival?.won) vouch(s, 'sea')
     return
   }
   const extra = a.marks * 3
@@ -651,6 +654,8 @@ export function landed(g) {
   if (carried(s)) s.goal = 'quay'
   else if (t.lots.length || s.merchant) s.goal = 'market'
   t.arrival = { ...a, won, rush, extra }
+  present(s)
+  if (won) vouch(s, 'sea')
   t.approach = null
   if (s.arrivalGoal) {
     s.goal = s.arrivalGoal
@@ -807,6 +812,7 @@ export function callAt(g) {
   }
   s.coins += 12
   s.earned += 12
+  vouch(s, 'wild', q.name)
   t.stop = null
   t.work = null
   s.goal = 'outward'

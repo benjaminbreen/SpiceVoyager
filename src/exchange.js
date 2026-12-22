@@ -7,6 +7,23 @@ import { entries } from './gazetteer.js'
 import { goodsForSale, requestFor } from './trade.js'
 import { rng, goods, people } from './world.js'
 import { actors, commodities, dayOf, stoneIds, tokens, titleOf, validReply } from './factors.js'
+import {
+  appraise,
+  attempt,
+  doubtful,
+  draw,
+  finding,
+  free,
+  kinds,
+  label,
+  mint,
+  provenance,
+  shown,
+  state,
+  trials,
+  worth,
+} from './lots.js'
+export { finding }
 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 const names = Object.keys(actors),
@@ -22,7 +39,7 @@ const note = (w, text) => add(w.log, { day: w.day, text }, 12)
 const stock = (w, key) => (key === 'you' ? null : w.people[key].stock)
 const amount = (s, key, token) =>
   stoneIds.includes(token)
-    ? Number(s.bourse.stones[token].owner === key)
+    ? Number(s.bourse.stones[token]?.owner === key)
     : (key === 'you' ? s.bag : stock(s.bourse, key))[token] || 0
 const money = (s, id) => (id === 'you' ? s.coins : s.bourse.people[id].cash)
 const wallet = (s, id, n) => {
@@ -38,6 +55,7 @@ function pass(s, key, n, from, to) {
     const item = w.stones[key]
     item.owner = to
     add(item.trail, { day: w.day, from, to }, 8)
+    if (from === 'you') s.sold[item.kind] = (s.sold[item.kind] || 0) + 1
   } else {
     const a = from === 'you' ? s.bag : stock(w, from)
     const b = to === 'you' ? s.bag : stock(w, to)
@@ -48,86 +66,85 @@ function pass(s, key, n, from, to) {
   }
 }
 
-function specimen(r, id, owner) {
-  // A costly genuine case can surround a cheap paste. No universal true/false flag.
-  const recipe = select(r, ['compound', 'compound', 'paste', 'natural'])
-  const maker =
-    recipe === 'compound'
-      ? select(r, ['College', 'Private shop'])
-      : recipe === 'natural'
-        ? 'Inland trader'
-        : 'Private shop'
-  const style = select(r, ['vine', 'star', 'shell', 'rose'])
-  const origin = select(r, [
-    'a ship from Surat',
-    'a Goan household sale',
-    'a packet landed at Mannar',
-    'a dealer upriver',
-  ])
-  const slip = select(r, ['College', 'Private shop', 'Inland trader', maker])
-  const metal = select(r, ['silver', 'silver', 'gilt brass', 'copper'])
-  const weight = { compound: 27, paste: 18, natural: 32 }[recipe] + Math.floor(r() * 11)
-  return {
-    id,
-    owner,
-    style,
-    metal,
-    weight,
-    recipe,
-    maker,
-    slip,
-    origin,
-    reworked: r() < 0.4,
-    cut: false,
-    found: [],
-    witnesses: {},
-    trail: [],
+// Five pieces are in dealers' hands at the start. Each holder has the kind
+// their trade would bring them. The traveler's own is a bezoar, the kind the
+// sources say is most often tampered with.
+// The warehouse keeper at Goa holds a bezoar without knowing drugs, as the
+// goldsmith did in the English case of 1603.
+const firstKinds = ['pearl', 'bezoar', 'ambergris', 'pearl', 'bezoar', 'bezoar', 'ambergris']
+const firstOwners = ['1-0', '1-1', '1-m', '0-m', '2-m', '1-3', '0-2']
+const dealerFloor = { bezoar: 4, pearl: 8, ambergris: 4 }
+// The shared generator's first draws barely differ between neighbouring
+// seeds, so each piece starts from a scrambled one.
+function mix(a, b) {
+  let x = (a ^ Math.imul(b, 0x9e3779b1)) >>> 0
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b)
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35)
+  return (x ^ (x >>> 16)) >>> 0
+}
+const spare = stoneIds.slice(firstKinds.length)
+const pieces = (w) => stoneIds.filter((t) => w.stones[t])
+function piece(seed, id, owner) {
+  const j = stoneIds.indexOf(id)
+  const kind = owner === 'you' ? 'bezoar' : firstKinds[j]
+  const r = rng(mix(seed, j + 1))
+  return stocked(r, mint(r, { id, owner, kind, floor: dealerFloor[kind] }))
+}
+// A practised dealer has already steeped the sound stones. The untried ones
+// on an apothecary's shelf are mostly those that would not stand it.
+function stocked(r, lot) {
+  const a = actors[lot.owner]
+  if (a && doubtful(lot) && lot.flaw === 'none' && versed(a, lot.kind) && r() < 0.8) {
+    attempt(lot, 'steep')
+    lot.found.push('steep')
   }
+  return lot
 }
-export function finding(item, test) {
-  if (test === 'case')
-    return (
-      item.metal +
-      ' · ' +
-      item.style +
-      ' motif · ' +
-      (item.reworked ? 'a second set of hinge holes' : 'hinge and lid wear together')
-    )
-  if (test === 'weight') return item.weight + ' grains on the shop balance, case removed'
-  if (test === 'paper')
-    return 'The ticket says “' + item.slip + '”. The wrapper bears a mark from ' + item.origin + '.'
-  if (test === 'surface')
-    return (
-      {
-        compound: 'A faint resinous scent on the wrapping',
-        paste: 'Pale dust caught in the lining',
-        natural: 'A smooth, uneven surface under the lid',
-      }[item.recipe] + '.'
-    )
-  if (test === 'core')
-    return (
-      {
-        compound: 'Small pale grains in a dark, fragrant binder',
-        paste: 'Chalky paste with a thin dark crust',
-        natural: 'Irregular concentric layers around a hard centre',
-      }[item.recipe] + '.'
-    )
-}
+// An apothecary knows drugs and a jeweller knows pearls, whatever they stock.
+export const versed = (a, kind) =>
+  a.goods === kind ||
+  (kind === 'pearl' ? /jewel|goldsmith/i.test(a.craft) : /apothecar|dispens/i.test(a.craft))
+export const nameOf = (s, key) => titleOf(key, s.bourse)
 function observe(item, id, key) {
   const known = (item.witnesses[id] ??= [])
   if (!known.includes(key)) known.push(key)
 }
-export function inspect(s, id, token, test) {
+// Whoever is present watches the trial. Water and the hot iron change the
+// piece for good, so only its owner may use them.
+export function inspect(s, id, token, trial) {
   const item = s.bourse.stones[token]
-  if (!item || !['case', 'paper', 'weight', 'core'].includes(test) || !['you', id].includes(item.owner))
-    return false
-  if (test === 'core') {
-    if (item.owner !== 'you' || item.cut) return false
-    item.cut = true
-  }
-  if (!item.found.includes(test)) item.found.push(test)
-  observe(item, id, test)
+  if (!item || !trials[trial] || !['you', id].includes(item.owner)) return false
+  if (trials[trial].own && item.owner !== 'you') return false
+  if (!attempt(item, trial)) return false
+  if (!item.found.includes(trial)) item.found.push(trial)
+  observe(item, id, trial)
   return true
+}
+// A find heavy enough to be kept apart waits here until the ledger is open.
+export function strike(s, kind, place) {
+  if (!kinds[kind]) return null
+  s.strikes = (s.strikes || 0) + 1
+  const r = rng(mix(s.seed, 97 + s.strikes))
+  const weight = draw(r, kind)
+  if (weight < kinds[kind].keep) return null
+  const lot = mint(r, { owner: 'you', kind, own: true, weight, place, by: 'your own find' })
+  ;(s.kept ??= []).push(lot)
+  if (s.bourse) shelve(s)
+  return lot
+}
+// When every place is taken, the piece longest in another's hands drops out
+// of the story. The traveler's own are never displaced.
+function shelve(s) {
+  const w = s.bourse
+  while (s.kept?.length) {
+    const id =
+      spare.find((k) => !w.stones[k]) ??
+      spare
+        .filter((k) => w.stones[k].owner !== 'you' && !w.stones[k].sale)
+        .sort((a, b) => (w.stones[a].trail.at(-1)?.day ?? 0) - (w.stones[b].trail.at(-1)?.day ?? 0))[0]
+    if (!id) break
+    w.stones[id] = { ...s.kept.shift(), id }
+  }
 }
 export function exchange(s) {
   if (!s.bourse) {
@@ -175,14 +192,18 @@ export function exchange(s) {
         offer: null,
       }
     }
-    const owners = ['1-0', '1-1', '1-m', '0-m', '2-m']
+    const owners = [...firstOwners]
     if (s.botica || s.openVoyage) owners[Math.floor(r() * 3)] = 'you'
-    stoneIds.forEach((k, j) => {
-      stones[k] = specimen(r, k, owners[j])
+    owners.forEach((owner, j) => {
+      stones[stoneIds[j]] = piece(s.seed, stoneIds[j], owner)
     })
     s.bourse = { day: dayOf(s), people, stones, mail: [], log: [], turn: 0 }
   }
   const w = s.bourse
+  // Saves made before pieces had a kind are given new pieces. Owners and trails are kept.
+  for (const [k, old] of Object.entries(w.stones))
+    if (!old.kind) w.stones[k] = { ...piece(s.seed, k, old.owner), trail: old.trail ?? [] }
+  shelve(s)
   if ((s.network || s.port >= 3 || s.foreignSea >= 3) && !w.people['11-9']) {
     // Extend a running ledger without rerolling the original cases or promises.
     const firstExpansion = !w.people['3-m']
@@ -233,32 +254,59 @@ export function exchange(s) {
   while (w.day < dayOf(s)) settleDay(s)
   return w
 }
+// A dealer checks whatever is on the counter, so knows what the free trials
+// show, and can read water and iron off the stone. A practised hand adds an
+// unaided opinion on goods they know.
 function evidence(item, id) {
-  const seen = new Set(item.witnesses[id] || [])
-  if (item.cut) seen.add('core')
-  const skill = actors[id].eye
-  // A dispenser may infer the composition. Only a cut reveals it unambiguously.
-  seen.add(skill === 'core' && !item.cut ? 'surface' : skill)
-  return [...seen]
+  const seen = [...free(item.kind), ...['steep', 'iron'].filter((k) => item.found.includes(k))]
+  if (versed(actors[id], item.kind)) seen.push('eye')
+  return seen
 }
-export function valuation(s, id, t) {
+// A piece is worth what its holder or buyer believes of it. A buyer's doubt
+// about an untried stone narrows with trust in the traveler offering it.
+// as 'claim': what the piece is taken for by the traveler, who has checked
+// only what is in its record. as 'warranted': with the seller's purse behind it.
+export function valuation(s, id, t, as) {
   const w = s.bourse,
     p = w.people[id],
     item = w.stones[t]
-  let base = goods[t]?.price ?? 89
-  if (item) {
-    const knows = evidence(item, id)
-    if (knows.includes('case')) base += item.metal === 'silver' ? 19 : -9
-    if (knows.includes('paper') && item.slip === 'College') base += 16
-    if (knows.includes('weight') && item.weight < 25) base -= 19
-    if (knows.includes('surface')) base += { paste: -12, compound: 6, natural: 10 }[item.recipe]
-    if (knows.includes('core')) base += { paste: -56, compound: 16, natural: 51 }[item.recipe]
-    if (item.cut) base *= 0.8
-  }
-  const demand = p.need === t ? (p.deadline - w.day <= 2 ? 1.56 : 1.29) : 1
+  const base = !item
+    ? (goods[t]?.price ?? 89)
+    : as === 'claim'
+      ? appraise(item, item.found)
+      : appraise(item, free(item.kind), {
+          expert: versed(actors[id], item.kind),
+          trust: item.owner === 'you' ? p.trust : 0,
+          warranted: as === 'warranted',
+        })
+  const wanted = p.need === (item?.kind ?? t)
+  const demand = wanted ? (p.deadline - w.day <= 2 ? 1.56 : 1.29) : 1
   const buzz = p.heard.filter((h) => h.subject === t && w.day - h.day < 9).reduce((v, q) => v + q.opinion, 0)
   const scarcity = amount(s, id, t) > 1 ? 0.89 : 1
-  return Math.round(base * demand * scarcity * (1 + clamp(buzz, -2, 2) * 0.14))
+  return Math.max(item ? 1 : 0, Math.round(base * demand * scarcity * (1 + clamp(buzz, -2, 2) * 0.14)))
+}
+// Let the buyer beware. A seller asks for what the piece is taken for, and it
+// is taken at the seller's word until the traveler checks. A seller who knows
+// it is better than it looks asks more. To someone they trust they name what
+// they believe it is worth.
+function asking(s, id, t) {
+  const w = s.bourse,
+    item = w.stones[t],
+    own = valuation(s, id, t)
+  if (!item || item.owner !== id || w.people[id].trust >= 2) return own
+  return Math.max(own, valuation(s, id, t, 'claim'))
+}
+// A dealer takes a warranty only on a stone that passes the free trials, and
+// only from someone whose word has not yet failed them.
+const bondable = (s, id, t) => {
+  const item = s.bourse.stones[t]
+  return (
+    !!item &&
+    item.owner === 'you' &&
+    doubtful(item) &&
+    item.flaw !== 'paste' &&
+    s.bourse.people[id].trust >= 0
+  )
 }
 function available(s, id, offer) {
   return (
@@ -285,7 +333,7 @@ function reputation(w, id, o, kept) {
       'The traveler ' +
       (kept ? 'kept' : 'broke') +
       ' a pledge for ' +
-      titleOf(subject) +
+      titleOf(subject, w) +
       ' due on day ' +
       o.due +
       '.',
@@ -321,7 +369,7 @@ function settleDay(s) {
     if (p.offer && p.offer.due < w.day) {
       if (p.offer.signed) {
         p.trust = clamp(p.trust - 2, -4, 4)
-        add(p.history, { event: 'The player failed to deliver ' + terms(p.offer) })
+        add(p.history, { event: 'The player failed to deliver ' + terms(p.offer, w) })
         reputation(w, id, p.offer, false)
         note(w, 'Missed delivery to ' + actors[id].name + '.')
       }
@@ -349,7 +397,7 @@ function settleDay(s) {
     const seller = select(r, sameTown(id)),
       q = w.people[seller]
     const want = p.need
-    const candidates = stoneIds.filter((t) => w.stones[t].owner === seller)
+    const candidates = pieces(w).filter((t) => w.stones[t].owner === seller && !w.stones[t].warrant)
     const t = q.stock[want] ? want : select(r, candidates)
     if (!t || q.offer || amount(s, id, t) > 1) continue
     const ask = valuation(s, seller, t),
@@ -360,30 +408,189 @@ function settleDay(s) {
     p.cash -= price
     q.cash += price
     const event =
-      actors[id].name + ' bought ' + titleOf(t) + ' from ' + actors[seller].name + ' for ' + price + '.'
+      actors[id].name + ' bought ' + titleOf(t, w) + ' from ' + actors[seller].name + ' for ' + price + '.'
     add(p.history, { event })
     add(q.history, { event })
     if (w.stones[t]?.trail.some((a) => a.from === 'you')) note(w, event)
   }
+  // Sooner or later a holder steeps an untried bezoar, and soonest one that
+  // came with a warranty. A stone sold as it was stays sold. The buyer took
+  // the risk and only thinks the less of the seller. A warranted stone that
+  // sheds its coats comes back, and the price with it.
+  for (const t of pieces(w)) {
+    const item = w.stones[t],
+      holder = item.owner
+    if (!w.people[holder] || item.sale || !doubtful(item) || item.flaw === 'paste') continue
+    const bond = item.warrant?.to === holder ? item.warrant : null
+    if (r() > (bond ? 0.6 : 0.14)) continue
+    const sound = item.flaw === 'none',
+      what = label(item).toLowerCase()
+    attempt(item, 'steep')
+    if (!item.found.includes('steep')) item.found.push('steep')
+    delete item.warrant
+    const sale = item.trail.at(-1)
+    if (sale?.from !== 'you' || sale.to !== holder || (sound && !bond)) continue
+    const p = w.people[holder],
+      name = actors[holder].name
+    let text
+    if (sound) {
+      p.trust = clamp(p.trust + 1, -4, 4)
+      text = name + ' steeped the ' + what + ' you warranted. It stood the water.'
+    } else if (!bond) {
+      p.trust = clamp(p.trust - 1, -4, 4)
+      text = name + ' steeped the ' + what + ' you sold as it was. ' + finding(item, 'steep')
+    } else {
+      const paid = Math.min(s.coins, bond.pay)
+      s.coins -= paid
+      p.cash += paid
+      item.owner = 'you'
+      add(item.trail, { day: w.day, from: holder, to: 'you' }, 8)
+      s.sold[item.kind] = Math.max(0, (s.sold[item.kind] || 0) - 1)
+      p.trust = paid < bond.pay ? -4 : clamp(p.trust - 2, -4, 4)
+      text =
+        name +
+        ' steeped the ' +
+        what +
+        ' you warranted. ' +
+        finding(item, 'steep') +
+        ' ' +
+        name +
+        ' sent it back and took ' +
+        paid +
+        ' silver' +
+        (paid < bond.pay ? ' of the ' + bond.pay + ' owed.' : '.')
+      tell(w, holder, p.links[0], {
+        subject: t,
+        opinion: -1,
+        reputation: -1,
+        claim: 'The traveler warranted a stone that did not stand the water.',
+      })
+    }
+    add(p.history, { event: text })
+    note(w, text)
+    ;(w.tidings ??= []).push(text)
+  }
+  // A lump that went to paste in the water lies on the counter for a day,
+  // so its owner can see what the water left, and is then thrown out.
+  for (const t of pieces(w)) {
+    const item = w.stones[t]
+    if (item.weight || item.sale) continue
+    if (item.lump) delete w.stones[t]
+    else item.lump = true
+  }
+  arrivals(s, r)
+  proceeds(s)
 }
-export function terms(o) {
+// A shop cannot pay for a great piece. It sends the piece to a buyer who can
+// and keeps a share. Orta's large bezoar was sold in Portugal by an agent who
+// worked hard to sell it well. The far buyer has the piece tried before
+// paying, so it sells for what it is, whatever was shown at the counter.
+// The share and the wait are the game's own.
+const share = 0.15,
+  wait = 6
+export function errand(s, id, t) {
+  const w = s.bourse,
+    item = w.stones[t]
+  if (!item || item.owner !== 'you' || !item.weight || quote(s, id, t)) return null
+  return { pay: Math.round(worth({ ...item, weight: shown(item) }) * (1 - share)), due: w.day + wait }
+}
+export function send(s, id, t) {
+  const q = errand(s, id, t)
+  if (!q) return false
+  const w = s.bourse,
+    item = w.stones[t],
+    name = actors[id].name,
+    what = label(item).toLowerCase()
+  item.owner = 'abroad'
+  item.sale = { by: id, due: q.due }
+  add(item.trail, { day: w.day, from: 'you', to: id }, 8)
+  add(w.people[id].history, {
+    event: 'Player gave ' + name + ' a ' + what + ' to sell for a share. Due day ' + q.due + '.',
+  })
+  note(w, name + ' took your ' + what + ' to sell · answer by day ' + q.due)
+  return true
+}
+function proceeds(s) {
+  const w = s.bourse
+  for (const t of pieces(w)) {
+    const item = w.stones[t]
+    if (!item.sale || w.day < item.sale.due) continue
+    const agent = w.people[item.sale.by],
+      name = actors[item.sale.by].name,
+      what = label(item).toLowerCase(),
+      sound = item.flaw === 'none',
+      trial = item.kind === 'bezoar' ? 'steep' : 'pin'
+    if (item.kind === 'bezoar') attempt(item, 'steep')
+    const pay = Math.round(worth(item) * (item.flaw === 'gypsum' ? 0.12 : 1) * (1 - share))
+    s.coins += pay
+    s.earned += pay
+    s.sold[item.kind] = (s.sold[item.kind] || 0) + 1
+    agent.trust = clamp(agent.trust + (sound ? 1 : -2), -4, 4)
+    const text =
+      name +
+      '’s buyer ' +
+      (sound ? 'took your ' + what : 'had your ' + what + ' tried. ' + finding(item, trial)) +
+      ' · ' +
+      (pay ? pay + ' silver paid to you' : 'nothing paid')
+    add(agent.history, { event: text })
+    note(w, text)
+    ;(w.tidings ??= []).push(text)
+    delete w.stones[t]
+  }
+}
+// Stock turns over. Now and then a dealer takes in a new piece, and the one
+// longest on another's shelf has gone to a buyer passing through. How often
+// is the game's own.
+function arrivals(s, r) {
+  const w = s.bourse
+  if (r() > 0.22) return
+  const owner = select(r, Object.keys(w.people)),
+    a = actors[owner]
+  const kind = kinds[a.goods] && r() < 0.6 ? a.goods : select(r, Object.keys(kinds))
+  const held = (k) =>
+    Object.values(w.people).some((p) => p.offer && (p.offer.take === k || p.offer.give === k))
+  const stale = (k) => w.stones[k].trail.at(-1)?.day ?? w.stones[k].since ?? 0
+  const id =
+    stoneIds.find((k) => !w.stones[k]) ??
+    stoneIds
+      .filter((k) => w.people[w.stones[k].owner] && !w.stones[k].warrant && !w.stones[k].sale && !held(k))
+      .sort((x, y) => stale(x) - stale(y))[0]
+  if (!id) return
+  // Talk about the piece that stood here before does not pass to the new one.
+  for (const p of Object.values(w.people)) p.heard = p.heard.filter((h) => h.subject !== id)
+  w.mail = w.mail.filter((m) => m.subject !== id)
+  w.stones[id] = { ...stocked(r, mint(r, { id, owner, kind, floor: dealerFloor[kind] })), since: w.day }
+  if (a.port === s.port) note(w, a.name + ' has taken in a ' + label(w.stones[id]).toLowerCase() + '.')
+}
+export function terms(o, w) {
   const side = (t, n, c) =>
-    [n ? n + ' × ' + titleOf(t) : '', c > 0 ? c + ' silver' : ''].filter(Boolean).join(' + ')
+    [n ? n + ' × ' + titleOf(t, w) : '', c > 0 ? c + ' silver' : ''].filter(Boolean).join(' + ')
   return (
-    'You give ' + side(o.take, o.takeCount, -o.pay) + ' · You receive ' + side(o.give, o.giveCount, o.pay)
+    'You give ' +
+    side(o.take, o.takeCount, -o.pay) +
+    (o.warrant ? ', warranted sound' : '') +
+    ' · You receive ' +
+    side(o.give, o.giveCount, o.pay)
   )
 }
 export function fair(s, id, o) {
   if (!o || !available(s, id, o)) return false
-  const receive = o.takeCount ? valuation(s, id, o.take) * o.takeCount : 0
+  // Nobody deals in what the water left of a stone that was paste throughout.
+  if ([o.take, o.give].some((t) => s.bourse.stones[t] && !s.bourse.stones[t].weight)) return false
+  const receive = o.takeCount ? valuation(s, id, o.take, o.warrant && 'warranted') * o.takeCount : 0
   const cost = o.giveCount ? valuation(s, id, o.give) * o.giveCount : 0
   const tolerance = 0.32 + s.bourse.people[id].trust * 0.04
   return cost + Math.max(o.pay, 0) <= (receive + Math.max(-o.pay, 0)) * (1 + tolerance) + 2
 }
-export function quote(s, id, key, buy = false) {
-  const a = s.bourse.people[id],
-    base = valuation(s, id, key)
+// warrant: the traveler stands behind an untried bezoar. The dealer pays for
+// it as proven. If it later sheds its coats in water it comes back, and the
+// price with it. Without a warranty a sale is final. An English court said so
+// in 1603, of a stone a goldsmith had only affirmed to be a bezoar.
+export function quote(s, id, key, buy = false, warrant = false) {
+  const a = s.bourse.people[id]
   const owned = !buy && amount(s, 'you', key) > 0
+  if (warrant && !(owned && bondable(s, id, key))) return null
+  const base = owned ? valuation(s, id, key, warrant && 'warranted') : asking(s, id, key)
   const pay = owned ? Math.round(base * (0.78 + 0.04 * a.trust)) : -Math.round(base * (1.17 - 0.03 * a.trust))
   const o = {
     take: owned ? key : 'none',
@@ -392,6 +599,7 @@ export function quote(s, id, key, buy = false) {
     giveCount: +!owned,
     pay,
     days: 0,
+    ...(warrant && { warrant: true }),
   }
   return fair(s, id, o) ? o : null
 }
@@ -404,7 +612,7 @@ export function conclude(s, id, action) {
     o = p.offer
   if (!o) return false
   if (action === 'decline') {
-    add(p.history, { event: (o.signed ? 'Player broke a pledge. ' : 'Player declined. ') + terms(o) })
+    add(p.history, { event: (o.signed ? 'Player broke a pledge. ' : 'Player declined. ') + terms(o, w) })
     if (o.signed) {
       p.trust = clamp(p.trust - 1, -4, 4)
       reputation(w, id, o, false)
@@ -414,21 +622,25 @@ export function conclude(s, id, action) {
   }
   if (action === 'promise' && o.days > 0 && !o.signed) {
     o.signed = true
-    note(w, actors[id].name + ' · due day ' + o.due + ' · ' + terms(o))
-    add(p.history, { event: 'Player pledged delivery by day ' + o.due + '. ' + terms(o) })
+    note(w, actors[id].name + ' · due day ' + o.due + ' · ' + terms(o, w))
+    add(p.history, { event: 'Player pledged delivery by day ' + o.due + '. ' + terms(o, w) })
     return true
   }
   if (action !== 'settle' || !ready(s, o) || !available(s, id, o)) return false
   pass(s, o.take, o.takeCount, 'you', id)
   pass(s, o.give, o.giveCount, id, 'you')
+  if (w.stones[o.take]) {
+    if (o.warrant) w.stones[o.take].warrant = { to: id, pay: o.pay }
+    else delete w.stones[o.take].warrant
+  }
   wallet(s, id, -o.pay)
   wallet(s, 'you', o.pay)
   if (o.pay > 0) s.earned += o.pay
   if (o.signed) reputation(w, id, o, true)
   if (o.signed || p.lastTrade !== w.day) p.trust = clamp(p.trust + 1, -4, 4)
   p.lastTrade = w.day
-  add(p.history, { event: 'Settled in full. ' + terms(o) })
-  note(w, actors[id].name + ' · ' + terms(o))
+  add(p.history, { event: 'Settled in full. ' + terms(o, w) })
+  note(w, actors[id].name + ' · ' + terms(o, w))
   p.offer = null
   return true
 }
@@ -479,16 +691,17 @@ export function brief(s, id, focus) {
     p = w.people[id]
   const yours = inventory(s, 'you'),
     theirs = inventory(s, id)
-  const seen = stoneIds.filter((t) => yours[t] || theirs[t])
+  const seen = pieces(w).filter((t) => yours[t] || theirs[t])
   const items = seen.map((key) => {
     const item = w.stones[key]
     const clues = Object.fromEntries(evidence(item, id).map((k) => [k, finding(item, k)]))
     return {
       key,
+      name: label(item),
+      origin: provenance(item),
+      condition: state(item),
       clues,
-      cut: item.cut,
       owner: item.owner === 'you' ? 'player' : 'speaker',
-      motif: item.style,
       dealings: item.trail
         .filter((e) => e.from === id || e.to === id)
         .slice(-2)
@@ -542,7 +755,7 @@ export function brief(s, id, focus) {
     needBy: p.deadline,
     pressure: p.pressure,
     style: p.style,
-    values: Object.fromEntries([...staples, ...seen].map((k) => [k, valuation(s, id, k)])),
+    values: Object.fromEntries([...staples, ...seen].map((k) => [k, asking(s, id, k)])),
     hearsay: p.heard
       .slice(-3)
       .map((m) => ({ from: actors[m.from].name, subject: m.subject, claim: m.claim, day: m.day })),
@@ -581,7 +794,7 @@ export function receive(s, id, focus, line, r) {
   const item = w.stones[focus]
   if (r.offer) {
     const { take, days } = r.offer
-    if ((!days && !ready(s, r.offer)) || (stoneIds.includes(take) && w.stones[take].owner !== 'you'))
+    if ((!days && !ready(s, r.offer)) || (stoneIds.includes(take) && w.stones[take]?.owner !== 'you'))
       return false
   }
   const news = r.dispatch
@@ -615,7 +828,7 @@ export function receive(s, id, focus, line, r) {
         ' sent word to ' +
         actors[news.recipient].name +
         ' about ' +
-        titleOf(news.subject) +
+        titleOf(news.subject, w) +
         (lag ? ' · due day ' + (w.day + lag) : '') +
         '.',
     )
@@ -624,7 +837,7 @@ export function receive(s, id, focus, line, r) {
     player: line,
     reply: r.speech,
     day: w.day,
-    ...(r.offer ? { proposed: terms(r.offer) } : {}),
+    ...(r.offer ? { proposed: terms(r.offer, w) } : {}),
   })
   return true
 }

@@ -399,8 +399,8 @@ function build(env, low) {
     }
   }
   batch(env.sheds, store, low ? 96 : 196)
-  batch(env.edges, plant, low ? 49 : 101)
-  batch(env.gardens, plant, low ? 51 : 111)
+  batch(env.edges, plant, low ? 42 : 101)
+  batch(env.gardens, plant, low ? 43 : 111)
   batch(env.understory, groundCover, low ? 32 : 66)
   batch(env.scatter, litter, low ? 18 : 31)
   const geo = new T.BufferGeometry()

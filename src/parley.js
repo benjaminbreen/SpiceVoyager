@@ -4,7 +4,7 @@ import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { windActive, exchangeStage } from './windrose.js'
 import { parleyPage } from './calico.js'
-import { cut } from './prints.js'
+import { cut, pieceView } from './prints.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds } from './factors.js'
 import {
@@ -12,7 +12,8 @@ import {
   mentioned,
   conclude,
   exchange,
-  finding,
+  errand,
+  send,
   inspect,
   inventory,
   quote,
@@ -20,6 +21,18 @@ import {
   receive,
   terms,
 } from './exchange.js'
+import {
+  finding,
+  kinds,
+  label,
+  measure,
+  provenance,
+  state,
+  sworn,
+  trials,
+  trialsFor,
+  unchecked,
+} from './lots.js'
 
 const esc = (v) =>
   String(v).replace(
@@ -28,10 +41,10 @@ const esc = (v) =>
   )
 const btn = (a, t, on = false) =>
   '<button type="button" data-p="' + a + '" class="' + (on ? 'main' : '') + '">' + esc(t) + '</button>'
-const describe = (list) =>
+const describe = (list, w) =>
   Object.entries(list)
     .filter(([, n]) => n > 0)
-    .map(([t, n]) => titleOf(t) + (n > 1 ? ' × ' + n : ''))
+    .map(([t, n]) => titleOf(t, w) + (n > 1 ? ' × ' + n : ''))
     .join(' · ') || 'None'
 const errors = {
   busy: 'The line is busy. Try again in a minute.',
@@ -46,18 +59,6 @@ const errors = {
   invalid: 'The proposed terms did not match the goods or evidence. Nothing changed.',
 }
 let code = ''
-function portrait(item) {
-  const ink = item.metal === 'silver' ? '#dbd9ce' : item.metal === 'copper' ? '#d89167' : '#dcba6f'
-  const count = { vine: 12, star: 7, shell: 9, rose: 6 }[item.style]
-  const petals = Array.from(
-    { length: count },
-    (_, n) =>
-      '<g transform="rotate(' +
-      (360 * n) / count +
-      ')"><path d="M0 -6 Q-13 -21 0 -36 Q13 -21 0 -6 M0 -9L0 -30"/><circle cy="-39" r="1.4" fill="currentColor"/></g>',
-  ).join('')
-  return `<svg class="locket" viewBox="-51 -52 102 104" role="img" aria-label="Case with a ${item.style} design" style="color:${ink}"><g stroke="currentColor" fill="#311e18"><circle r="46" stroke-width="2"/><circle r="42"/><circle r="33"/><g stroke-width="1.6" fill="none">${petals}</g><circle r="11" fill="currentColor"/><circle r="8" fill="#713e31"/>${item.cut ? '<path d="M-8 3L-1 -1L6 -6L4 0L0 4Z" fill="#ead6aa"/>' : ''}<path d="M-6 -46v-4h12v4M-5 46v3h10v-3" stroke-width="2"/></g></svg>`
-}
 const visit = (k) => {
   const a = actors[k]
   const goal = k.endsWith('-m') ? 'stall-' + a.port : k === '1-b' ? 'garden' : 'door-' + k
@@ -82,7 +83,7 @@ export function ledger(s) {
     w.day +
     '</div>' +
     '<p>' +
-    esc(describe(inventory(s, 'you'))) +
+    esc(describe(inventory(s, 'you'), w)) +
     '</p>' +
     outstanding
       .map(
@@ -94,7 +95,7 @@ export function ledger(s) {
           ' · Day ' +
           p.offer.due +
           '</b><br>' +
-          esc(terms(p.offer)) +
+          esc(terms(p.offer, w)) +
           '</p>' +
           visit(k),
       )
@@ -127,7 +128,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   const w = exchange(s),
     p = w.people[id]
   const calico = document.body.dataset.layout !== 'classic'
-  const cases = () => stoneIds.filter((t) => [id, 'you'].includes(w.stones[t].owner))
+  const cases = () => stoneIds.filter((t) => [id, 'you'].includes(w.stones[t]?.owner))
   let focus = cases().find((t) => w.stones[t].owner === 'you') ?? cases()[0] ?? null
   const status = { connecting: true, enabled: false }
   let disposed = false,
@@ -135,10 +136,17 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     draft = '',
     message = '',
     mode = 'talk',
-    blade = false
+    blade = '',
+    // The trial just made, so the page can show it being done.
+    scene = null
+  // Word of a piece sold abroad is read once, at the next counter the traveler visits.
+  const tidings = () => (w.tidings ?? []).splice(0).join(' ')
+  message = tidings()
   const freight = requestFor(s, s.port)
   if (freight?.signed && freight.buyer === a.name)
-    message = 'Sample approved. Sell at the quay for ' + freight.bonus + ' extra silver.'
+    message = [message, 'Sample approved. Sell at the quay for ' + freight.bonus + ' extra silver.']
+      .filter(Boolean)
+      .join(' ')
   if (resume) {
     mode = resume.mode
     focus = resume.focus
@@ -157,8 +165,12 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       (o.due === w.day ? 'Today' : 'Until day ' + o.due) +
       '</div>' +
       '<p>' +
-      esc(terms(o)) +
-      '</p><div class="moves">' +
+      esc(terms(o, w)) +
+      '</p>' +
+      (o.warrant
+        ? '<p class="caption">If warm water shows paste under the coats, the stone comes back to you and the silver goes back.</p>'
+        : '') +
+      '<div class="moves">' +
       (ready(s, o) ? btn('settle', 'Exchange now', true) : '<i>Missing goods or silver</i>') +
       (!o.signed && o.days > 0 ? btn('promise', 'Pledge delivery') : '') +
       btn('decline', o.signed ? 'Break pledge' : 'Decline') +
@@ -169,30 +181,32 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (!focus) return ''
     const item = w.stones[focus],
       mine = item.owner === 'you'
+    const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
     return (
       '<div class="caseStudy">' +
-      portrait(item) +
+      pieceView(item, mode === 'inspect' && scene, 'locket') +
       '<section><b>' +
-      titleOf(focus) +
+      esc(label(item)) +
       '</b> · ' +
       (mine ? 'Yours' : esc(a.name) + '’s') +
       '<div class="caption">' +
-      item.style +
-      ' motif · ' +
-      (item.cut ? 'cut' : 'intact') +
+      esc(provenance(item)) +
+      ' · ' +
+      state(item) +
       '</div>' +
       (mode === 'inspect' ? '' : btn('inspect', 'Examine')) +
       '</section></div>' +
       (mode === 'inspect'
         ? '<div class="moves">' +
-          btn('case', 'Turn the case') +
-          btn('weight', 'Weigh') +
-          btn('paper', 'Read ticket') +
-          (mine && !item.cut ? btn('core', blade ? 'Cut and lose value' : 'Use specimen knife', blade) : '') +
+          tools.map((k) => btn(k, blade === k ? 'Confirm' : trials[k].name, blade === k)).join('') +
           '</div>'
         : '') +
       (mode === 'inspect'
-        ? item.found.map((k) => '<div class="finding">' + esc(finding(item, k)) + '</div>').join('')
+        ? item.found.map((k) => '<div class="finding">' + esc(finding(item, k)) + '</div>').join('') +
+          (sworn(item) ? '<p class="caption sworn">' + esc(sworn(item)) + '</p>' : '') +
+          '<p class="caption book">' +
+          esc(measure(item)) +
+          '</p>'
         : '')
     )
   }
@@ -209,7 +223,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
             ' from ' +
             actors[news.from].name +
             ' about ' +
-            titleOf(news.subject) +
+            titleOf(news.subject, w) +
             '.</div>'
           : '') +
         '<p>Wanted by day ' +
@@ -225,10 +239,10 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         s.coins === 115 &&
         focus &&
         w.stones[focus].owner === 'you'
-          ? 'A dealer called your piece a Goa stone. The case and its contents may have changed hands separately. '
+          ? 'A dealer sold you this piece. Find out what it is before you sell it on. '
           : '') +
         'On hand · ' +
-        esc(describe(inventory(s, 'you'))) +
+        esc(describe(inventory(s, 'you'), w)) +
         '</p>' +
         (focus ? evidence() : '') +
         '<div class="caption">Ask for an opinion, name a price or seek an introduction. ' +
@@ -311,21 +325,32 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       rows
         .map((t) => {
           const bid = yours[t] && quote(s, id, t),
+            bond = bid && quote(s, id, t, false, true),
             ask = theirs[t] && quote(s, id, t, true)
           return (
             '<div class="row"><span>' +
-            esc(titleOf(t)) +
+            esc(titleOf(t, w)) +
             '<small class="caption">You × ' +
             (yours[t] || 0) +
             ' · ' +
             a.name +
             ' × ' +
             (theirs[t] || 0) +
+            (unchecked(w.stones[t], id) ? ' · priced as described' : '') +
             '</small></span>' +
             (p.offer?.signed
               ? ''
               : '<div class="moves">' +
-                (bid ? btn('price-' + t, 'Sell · ' + bid.pay) : '') +
+                (bid
+                  ? btn('price-' + t, (bond ? 'As it is · ' : 'Sell · ') + bid.pay) +
+                    (bond ? btn('bond-' + t, 'Warranted · ' + bond.pay) : '')
+                  : errand(s, id, t)
+                    ? btn(
+                        'send-' + t,
+                        blade === 'send-' + t ? 'Confirm' : 'Send to be sold',
+                        blade === 'send-' + t,
+                      )
+                    : '') +
                 (ask ? btn('buy-' + t, 'Buy · ' + -ask.pay) : '') +
                 '</div>') +
             '</div>'
@@ -354,6 +379,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         active,
         busy,
         blade,
+        scene: mode === 'inspect' && scene,
         message,
         status,
         compose,
@@ -397,7 +423,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
                   .map((k) =>
                     btn(
                       'lot-' + k,
-                      titleOf(k) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'),
+                      label(w.stones[k]) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'),
                       focus === k,
                     ),
                   )
@@ -407,8 +433,11 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
           : '') +
         (mode === 'inspect'
           ? focus
-            ? evidence() + '<p class="caption">' + a.name + ' sees each test. A cut cannot be undone.</p>'
-            : '<p>No cased stones here. Ask who might have one.</p>'
+            ? evidence() +
+              '<p class="caption">' +
+              a.name +
+              ' sees each trial. Water and the hot iron cannot be undone.</p>'
+            : '<p>Neither of you has a single piece here. Ask who might hold one.</p>'
           : '') +
         '</div><div role="status" class="counterNotice">' +
         esc(message) +
@@ -427,6 +456,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         '<i>' +
         esc(ports[s.port].name) +
         ' · 1679</i></div></section>'
+    if (scene) scene.fresh = false
     if (mode === 'talk' && s.port >= 3) {
       const referrals = mentioned(s, id, p.history.at(-1)?.reply)
       const speech = root.querySelector('.lastWord')
@@ -618,23 +648,59 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       draw()
       return check()
     }
-    if (op !== 'core') blade = false
+    if (op !== blade) blade = ''
     if (['talk', 'inspect', 'stock', 'book'].includes(op)) {
       if (calico && mode !== op) play('paper')
       mode = op
+      scene = null
     }
-    if (op.startsWith('lot-')) focus = op.slice(4)
-    if (['case', 'paper', 'core', 'weight'].includes(op)) {
-      if (op === 'core' && !blade) {
-        blade = true
-        message = 'A shaving will expose the inside and lower the price of an intact piece.'
-      } else if (inspect(s, id, focus, op)) {
+    if (op.startsWith('lot-')) {
+      focus = op.slice(4)
+      scene = null
+    }
+    if (trials[op]) {
+      if (trials[op].own && blade !== op) {
+        blade = op
+        message = trials[op].warn
+      } else {
+        blade = ''
+        if (inspect(s, id, focus, op)) {
+          scene = { trial: op, fresh: true }
+          if (trials[op].day) {
+            s.ship.day = Math.floor(s.ship.day) + 1
+            exchange(s)
+            message = 'Day ' + dayOf(s) + ' · dried and weighed again. ' + tidings()
+          }
+          play('paper')
+          save()
+        }
+      }
+    }
+    if (op.startsWith('send-') && !p.offer?.signed) {
+      const q = errand(s, id, op.slice(5))
+      if (!q) message = 'The terms no longer hold.'
+      else if (blade !== op) {
+        blade = op
+        message =
+          'This shop cannot pay for such a piece. ' +
+          a.name +
+          ' will send it to ' +
+          kinds[w.stones[op.slice(5)].kind].buyer +
+          ' and keep fifteen in the hundred. About ' +
+          q.pay +
+          ' silver by day ' +
+          q.due +
+          ', once the buyer has had it tried.'
+      } else {
+        blade = ''
+        send(s, id, op.slice(5))
+        message = 'Sent · ' + a.name + ' expects an answer by day ' + q.due
         play('paper')
         save()
       }
     }
-    if ((op.startsWith('price-') || op.startsWith('buy-')) && !p.offer?.signed) {
-      const q = quote(s, id, op.split('-')[1], op.startsWith('buy-'))
+    if (/^(price|buy|bond)-/.test(op) && !p.offer?.signed) {
+      const q = quote(s, id, op.split('-')[1], op.startsWith('buy-'), op.startsWith('bond-'))
       if (q) p.offer = { ...q, due: w.day, posted: true }
       save()
     }
@@ -654,7 +720,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (op === 'day') {
       s.ship.day = Math.floor(s.ship.day) + 1
       exchange(s)
-      message = 'Day ' + dayOf(s) + ' · ' + a.name + ' now seeks ' + titleOf(p.need) + '.'
+      message = tidings() || 'Day ' + dayOf(s) + ' · ' + a.name + ' now seeks ' + titleOf(p.need) + '.'
       save()
     }
     draw()

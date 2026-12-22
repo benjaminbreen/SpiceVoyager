@@ -161,7 +161,7 @@ export function titleStage(id, save, btn, ongoing) {
   const h = people[id]
   const entries = [
     ...(save ? [['continue', 'Continue · ' + people[save.id].name]] : []),
-    ['atlas', 'Twelve ports'],
+    ['atlas', 'Twelve ports', 'Trade, crew, rooftops and shores'],
     ['new', save ? 'New voyage' : 'Begin voyage'],
     ['botica', ongoing ? 'Resume private trade' : 'Private trade'],
     ['trader', 'Merchant voyage'],
@@ -172,7 +172,7 @@ export function titleStage(id, save, btn, ongoing) {
  <section class="cast">${eyebrow('0' + (id + 1) + ' / 03 &nbsp; &nbsp; ' + h.role)}
  <div>${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}</div>
  <i>${h.origin}</i><p>${h.story}</p><small>${h.perk}</small></section>
- <nav class="routes" aria-label="Voyages">${entries.map(([action, title], i) => button(action, arrow + '<span>' + title + '</span>', i ? '' : 'first')).join('')}</nav>
+ <nav class="routes" aria-label="Voyages">${entries.map(([action, title, note], i) => button(action, arrow + '<span>' + title + (note ? '<small>' + note + '</small>' : '') + '</span>', i ? '' : 'first')).join('')}</nav>
  <footer>${button('trails', 'Explore') + button('regatta', 'Sailing') + button('caves', 'Expeditions') + button('bandits', 'Bandit road') + (!save ? button('visit', 'Diving') : '')}</footer>
  </div>`
 }
@@ -297,9 +297,9 @@ export function mountBridge(hud) {
 
 // Dialogue and examination share the same exchange state. No second set of offers.
 import { actors, titleOf } from './factors.js'
-import { jewel } from './prints.js'
+import { pieceCut, pieceView } from './prints.js'
 import { deal, shelves } from './calico.js'
-import { finding } from './exchange.js'
+import { finding, label, measure, provenance, state, sworn, trials, trialsFor } from './lots.js'
 const esc = (v) =>
   String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const op = (action, label, cls = '') =>
@@ -310,33 +310,28 @@ const tabList = [
   ['stock', 'Trade'],
   ['book', 'Record'],
 ]
-function specimen(item, a, blade, cases) {
-  if (!item) return '<p>No cased stones here. Ask who has one.</p>'
+function specimen(item, a, armed, cases, scene) {
+  if (!item) return '<p>Neither of you has a single piece to examine. Ask who holds one.</p>'
   const mine = item.owner === 'you'
-  const tools = [
-    ['case', 'Turn case'],
-    ['weight', 'Weigh'],
-    ['paper', 'Read ticket'],
-    ...(mine && !item.cut ? [['core', blade ? 'Confirm cut' : 'Take shaving']] : []),
-  ]
+  const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
   return `<section class="specimen">
- <div>${eyebrow((mine ? 'Your piece' : a.name + '’s piece') + ' / ' + (item.cut ? 'cut' : 'intact'))}<h3>${item.style} case</h3><i>${titleOf(item.id)}</i>${cases}</div>
- <div class="proof">${star}${jewel(item)}</div>
- <div class="notes">${eyebrow('Observations')}
+ <div>${eyebrow((mine ? 'Your piece' : a.name + '’s piece') + ' / ' + state(item))}<h3>${label(item)}</h3><i>${provenance(item)}</i>${sworn(item) ? `<p class="sworn">${esc(sworn(item))}</p>` : ''}${cases}</div>
+ <div class="proof">${pieceView(item, scene)}</div>
+ <div class="notes">${eyebrow('Trials')}
  ${
    item.found.length
      ? item.found
          .slice()
          .reverse()
          .map(
-           (k) =>
-             `<div class="finding">${cut(k === 'weight' ? 'stock' : k === 'core' ? 'knife' : k === 'paper' ? 'paper' : 'case')}${esc(finding(item, k))}</div>`,
+           (k) => `<div class="finding">${cut(trials[k]?.mark ?? 'inspect')}${esc(finding(item, k))}</div>`,
          )
          .join('')
-     : '<p>Weigh the piece or look for signs the case was reused.</p>'
+     : '<p>Nothing has been tried on it yet.</p>'
  }
- <small>${a.name} sees your tests. A cut is permanent.</small></div>
- <div class="instruments">${tools.map(([key, title]) => op(key, cut(key === 'weight' ? 'stock' : key === 'core' ? 'knife' : key) + title, blade && key === 'core' ? 'main' : item.found.includes(key) ? 'tested' : '')).join('')}</div></section>`
+ <div class="bookLine">${eyebrow('By the book')}<p>${esc(measure(item))}</p></div>
+ <small>${a.name} sees each trial. Water and the hot iron cannot be undone.</small></div>
+ <div class="instruments">${tools.map((key) => op(key, cut(trials[key].mark) + (armed === key ? 'Confirm' : trials[key].name), armed === key ? 'main' : item.found.includes(key) ? 'tested' : '')).join('')}</div></section>`
 }
 export function exchangeStage({
   s,
@@ -349,6 +344,7 @@ export function exchangeStage({
   active,
   busy,
   blade,
+  scene,
   message,
   status,
   compose,
@@ -362,13 +358,15 @@ export function exchangeStage({
     a.line && !news
       ? '“' + a.line + '”'
       : news
-        ? actors[news.from].name + ' has sent ' + a.name + ' word about ' + titleOf(news.subject) + '.'
+        ? actors[news.from].name + ' has sent ' + a.name + ' word about ' + titleOf(news.subject, w) + '.'
         : opening
-          ? 'The dealer called it a Goa stone. Who can vouch for what’s inside?'
+          ? 'A dealer sold you this as a ' +
+            label(item).toLowerCase() +
+            '. Find out what it is before you sell it on.'
           : a.name + ' wants ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
   const cases =
     active.length > 1
-      ? `<div class="caseChoice">${active.map((k) => op('lot-' + k, titleOf(k) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'), k === focus ? 'on' : '')).join('')}</div>`
+      ? `<div class="caseChoice">${active.map((k) => op('lot-' + k, label(w.stones[k]) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'), k === focus ? 'on' : '')).join('')}</div>`
       : ''
   const other =
     source === 'factor'
@@ -389,18 +387,18 @@ export function exchangeStage({
       : `<div class="talkGrid"><div class="conversation">
  ${last?.reply ? `<div class="lastWord"><details><summary>Your words</summary><i>${esc(last.player)}</i></details><blockquote>“${esc(last.reply)}”</blockquote></div>` : openingText}
  </div><div class="pen">
- ${offer || (item ? op('inspect', jewel(item) + '<span>' + titleOf(focus) + ' · ' + item.style + ' case</span>' + arrow, 'relic') : '')}
+ ${offer || (item ? op('inspect', pieceCut(item) + '<span>' + label(item) + ' · ' + state(item) + '</span>' + arrow, 'relic') : '')}
  ${compose()}</div></div>`
   const stock =
     mode !== 'stock'
       ? ''
-      : `<div class="supplyGrid"><div><h3>Goods</h3>${shelves(s, a, p, w)}</div>
+      : `<div class="supplyGrid"><div><h3>Goods</h3>${shelves(s, a, p, w, blade)}</div>
  <div>${offer || (horizon[a.port] ?? horizon[3]) + eyebrow('Wanted by day ' + p.deadline) + '<h3>' + titleOf(p.need) + '</h3><p>Ask for different terms or pledge delivery in conversation.</p>' + op('talk', 'Make an offer ' + arrow, 'main')}</div></div>`
   const body =
     mode === 'talk'
       ? talk
       : mode === 'inspect'
-        ? specimen(item, a, blade, cases)
+        ? specimen(item, a, blade, cases, scene)
         : mode === 'stock'
           ? stock
           : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>House book</h3>${op('journal', 'All households ' + arrow)}</div><div>${record()}</div></div>`

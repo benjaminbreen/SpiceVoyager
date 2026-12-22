@@ -1,3 +1,4 @@
+import { vouch, trusted } from './goodname.js'
 import { household, neighbour } from './neighbours.js'
 import { localKeys } from './gazetteer.js'
 import { dayOf } from './factors.js'
@@ -40,7 +41,7 @@ export function batch(s) {
   ]
   const key = localKeys(a.port)[freight[a.port - 3][a.id - 2]]
   const [name, price] = goodsForSale[key]
-  const discount = 4 + (s.notes.includes(a.key) ? 4 : 0)
+  const discount = 4 + (s.notes.includes(a.key) ? 4 : 0) + (trusted(s, a.port, 2) ? 2 : 0)
   const cost = Math.max(1, price - discount)
   const wage = 6 + Math.floor(5 * r())
   const to = neighbour(a.port, a.country ? 2 + Math.floor(r() * 3) : 5 + Math.floor(r() * 2))
@@ -101,6 +102,7 @@ export function doWork(s, action) {
     w.log = [...w.log.slice(-19), { day, text: event }]
     s.errand = null
     s.goal = 'market'
+    vouch(s, 'errand', a.name)
     return true
   }
   if (action === 'buy' && done && b.canBuy && !record.purchased) {
@@ -126,6 +128,7 @@ export function doWork(s, action) {
   s.jobsHere ??= {}
   s.jobsHere[a.key] = { day, task: b.label, wage }
   s.work[a.port] = (s.work[a.port] || 0) + 1
+  vouch(s, 'craft', a.name)
   s.coins += wage
   s.earned += wage
   if (action === 'send') {

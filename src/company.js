@@ -1,3 +1,4 @@
+import { vouch } from './goodname.js'
 import { entries, localKeys, homeOf } from './gazetteer.js'
 import { actors } from './factors.js'
 import { lane } from './seaLanes.js'
@@ -520,6 +521,7 @@ export function finish(s, j, ok, note) {
     }
   }
   if (ok) {
+    vouch(s, 'captain', c.name)
     s.coins += j.pay
     s.earned += j.pay
     if (j.kind !== 'freight') s.ship.trade.profit += j.pay

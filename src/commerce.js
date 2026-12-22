@@ -1,3 +1,4 @@
+import { vouch, letterGain, spendLetter } from './goodname.js'
 import { entries, homeOf, localKeys, foreign } from './gazetteer.js'
 import { fullHold } from './hold.js'
 
@@ -176,7 +177,13 @@ export function accounts(s, to, order, only = null) {
     debt = sum((r) => r.lot.owed),
     gross = sum((r) => r.amount)
   const fee = rows.length ? locked?.fee || 0 : 0
+  const letter = letterGain(
+    s,
+    to,
+    sum((r) => (r.lot.hire || r.lot.reserved ? 0 : r.amount)),
+  )
   const premium =
+    letter +
     (rows.length ? locked?.bonus || 0 : 0) +
     (order?.signed && rows.some((r) => r.lot.key === order.key && !r.lot.hire && !r.lot.reserved)
       ? order.bonus
@@ -191,6 +198,7 @@ export function accounts(s, to, order, only = null) {
     fee,
     gross,
     premium,
+    letter,
     cash,
     profit: cash - sum((r) => (r.lot.owed ? r.lot.cost - (r.lot.baseCost ?? r.lot.cost) : r.lot.cost)),
   }
@@ -214,6 +222,8 @@ export function settle(s, v, order) {
     t.lock.fee = 0
     t.lock.bonus = 0
   }
+  if (v.letter) spendLetter(s)
+  vouch(s, 'trade')
   s.coins += v.cash
   s.earned += Math.max(0, v.profit)
   t.profit += v.profit

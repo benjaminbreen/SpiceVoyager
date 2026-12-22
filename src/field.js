@@ -15,6 +15,7 @@ import {
   shore,
   falls,
 } from './coasts.js'
+import { onSight } from './sights.js'
 import { clearOfBuildings, rng, dist, bearing } from './world.js'
 
 export const flora = {
@@ -85,7 +86,8 @@ export function shells(i) {
   }
   return (shellSites[i] = row)
 }
-const plots = []
+const plots = [],
+  planted = []
 export function vegetation(i) {
   if (plots[i]) return plots[i]
   const rand = rng(872 + i),
@@ -250,7 +252,8 @@ export function vegetation(i) {
     }
   }
   const center = site(i, ...clearings[i])
-  return (plots[i] = list.filter(
+  // Rocks keep clear of every tree first planted, so they stay put when a landmark takes the ground.
+  planted[i] = list.filter(
     (q) =>
       dist(q, center) > 10 &&
       !banks[i].some(([x, z, , , , , name]) => {
@@ -267,6 +270,9 @@ export function vegetation(i) {
               Math.abs(v - u * 0.73) < 3))
         )
       }),
+  )
+  return (plots[i] = planted[i].filter(
+    (q) => !onSight(i, q.x - ports[i].x, q.z - ports[i].z, 1 + q.space * 0.6),
   ))
 }
 export function stage(s, i = s.port) {
@@ -453,6 +459,7 @@ export function landing(s, i) {
 const cover = []
 export function scatter(i) {
   if (cover[i]) return cover[i]
+  vegetation(i)
   const { abs, hypot } = Math,
     rocks = [],
     blades = [],
@@ -492,7 +499,7 @@ export function scatter(i) {
         !(u > 187 && abs(v - 6) < (i === 1 ? 21 : 17)) &&
         !rings[i].some(([x, z]) => hypot(u - x, v - z) < w + 1.1) &&
         abs(v - trail(i, u)) > w + 1.26 &&
-        !vegetation(i).some((q) => dist(q, p) < w + 0.3)
+        !planted[i].some((q) => dist(q, p) < w + 0.3)
       )
         rocks.push({ ...p, w, y, turn })
     }
@@ -506,8 +513,10 @@ export function scatter(i) {
   }
 
   const center = site(i, ...clearings[i])
+  const built = (q, pad) => onSight(i, q.x - ports[i].x, q.z - ports[i].z, pad)
   for (let j = rocks.length - 1; j >= 0; j--)
     if (dist(rocks[j], center) < 6.5 + rocks[j].w) rocks.splice(j, 1)
+  for (let j = blades.length - 1; j >= 0; j--) if (built(blades[j], 0.3)) blades.splice(j, 1)
   for (const b of blades) if (dist(b, center) < 6) b.h *= 0.26
   // Fixed vault stone beside the cart. Its position should survive changes to the scatter seed.
   if (i === 0) {
@@ -517,6 +526,9 @@ export function scatter(i) {
       if (Math.hypot(rocks[n].x - x, rocks[n].z - z) < 1.9 + rocks[n].w) rocks.splice(n, 1)
     rocks.unshift({ x, z, y: height(i, x, z), w: 1.81549, turn: 1.35 })
   }
+  // Loose cargo gathers stones from every outcrop, including those cleared for a landmark.
+  const outcrops = [...rocks]
+  for (let j = rocks.length - 1; j >= 0; j--) if (built(rocks[j], rocks[j].w)) rocks.splice(j, 1)
   const grid = new Map()
   for (const b of rocks) {
     if (b.w < 0.87) continue
@@ -527,7 +539,7 @@ export function scatter(i) {
         grid.get(key).push(b)
       }
   }
-  return (cover[i] = { rocks, blades, grid })
+  return (cover[i] = { rocks, blades, grid, outcrops })
 }
 export function stoneAt(i, x, z, margin = 0.21) {
   const list = scatter(i).grid.get(Math.floor(x) * 1024 + Math.floor(z))

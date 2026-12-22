@@ -4,6 +4,7 @@ import { portPlan } from './portPlan.js'
 import { roofStart, approach, underfoot } from './parkour.js'
 import { consignments, carried, quoteDeck } from './consignments.js'
 import { actors } from './factors.js'
+import { vouch, trusted } from './goodname.js'
 
 const berths = []
 export function workBoat(i) {
@@ -78,7 +79,8 @@ export function account(s) {
   const rush = roll & 16 ? 'boat' : 'roof'
   const stage = s.quay?.job
   const job = stage?.watch === roll ? stage : null
-  const wages = (job?.boat ? 6 : 0) + (job?.roof ? 9 : 0)
+  const work = (job?.boat ? 6 : 0) + (job?.roof ? 9 : 0)
+  const wages = work && work + (trusted(s, id, 3) ? 3 : 0)
   const good = consignments[id]
   const settled = s.quay?.paid?.[id] === roll
   const picked = s.quay?.sold?.[id] === roll
@@ -200,6 +202,7 @@ export function quayDeal(s, action) {
     s.earned += pay
     ;(q.paid ??= {})[id] = roll
     delete q.job
+    vouch(s, 'quay')
     if (s.goal === 'quay') s.goal = 'market'
     return action === 'bond'
       ? 'Sealed for the next crossing · +' + pay + ' wages'

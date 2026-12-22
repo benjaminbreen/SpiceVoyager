@@ -34,7 +34,7 @@ try{
  await pause(1200)
  await op('inspect')
  await pause(820)
- await op('weight')
+ await op('weigh')
  await pause(850)
  await op('leave')
  await key('r')

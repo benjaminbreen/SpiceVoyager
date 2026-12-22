@@ -1,9 +1,10 @@
 import { allPorts as ports } from './coasts.js'
 import { star } from './windArt.js'
-import { cut, rosette, ship, vine, jewel, cargoCut } from './prints.js'
+import { cut, rosette, ship, vine, pieceCut, pieceView, cargoCut } from './prints.js'
 import { people } from './world.js'
 import { actors, titleOf } from './factors.js'
-import { ready, inventory, finding, quote } from './exchange.js'
+import { ready, inventory, quote, errand } from './exchange.js'
+import { finding, label, measure, provenance, state, sworn, trials, trialsFor, unchecked } from './lots.js'
 import { asset } from './assets.js'
 
 const escape = (value) =>
@@ -83,12 +84,12 @@ const picture = (w, key) =>
   key === 'pearl'
     ? cargoCut(0)
     : w.stones[key]
-      ? jewel(w.stones[key])
+      ? pieceCut(w.stones[key])
       : goodsArt[key]
         ? `<img loading="eager" alt="" src="${asset(goodsArt[key] + '_icon.webp')}">`
         : cut(key === 'silver' ? 'silver' : 'case')
 function sides(w, k, n, c, label) {
-  const goods = n ? [n + ' × ' + titleOf(k)] : []
+  const goods = n ? [n + ' × ' + titleOf(k, w)] : []
   if (c > 0) goods.push(c + ' silver')
   return `<div class="side"><i>${picture(w, n ? k : 'silver')}</i><div>${rubric(label)}<strong>${goods.join(' + ')}</strong></div></div>`
 }
@@ -98,43 +99,42 @@ export function deal(s, p, w, canSpeak) {
   const due = o.due === w.day ? 'today' : 'by day ' + o.due
   return `<section class="termsSlip">${rubric((o.signed ? 'Pledged' : o.posted ? 'Counter price' : 'Offer') + ' · ' + due)}
  <div class="swap">${sides(w, o.take, o.takeCount, -o.pay, 'You give')}${cut('right')}${sides(w, o.give, o.giveCount, o.pay, 'You receive')}</div>
+ ${o.warrant ? '<p class="bondLine">Warranted sound. If warm water shows paste under the coats, the stone comes back to you and the silver goes back.</p>' : ''}
  <div class="paperActions">${ready(s, o) ? act('settle', 'Exchange now', 'main', 'stock') : '<small>Missing goods or silver</small>'}
  ${!o.signed && o.days ? act('promise', 'Pledge delivery') : ''}${!o.signed && canSpeak ? act('counter', 'Counter', 'textAction') : ''}
  ${act('decline', o.signed ? 'Break pledge' : 'Decline', 'textAction')}</div></section>`
 }
-function casePage(item, mine, a, blade, study) {
+function casePage(item, mine, a, armed, study, scene) {
   const owned = mine ? 'Yours' : a.name + '’s'
-  return `<div class="engraving${study ? ' opened' : ''}">${jewel(item)}<div>
- ${rubric(owned + ' · ' + (item.cut ? 'Cut' : 'Intact'))}
- <h3>${item.style[0].toUpperCase() + item.style.slice(1)} case</h3><i>${titleOf(item.id)}</i>
+  const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
+  return `<div class="engraving${study ? ' opened' : ''}">${pieceView(item, study && scene)}<div>
+ ${rubric(owned + ' · ' + state(item))}
+ <h3>${label(item)}</h3><i>${provenance(item)}</i>
+ ${study && sworn(item) ? `<small class="sworn">${escape(sworn(item))}</small>` : ''}
  ${!study ? act('inspect', 'Examine', 'textAction', 'inspect') : ''}</div></div>
  ${
    study
-     ? `<div class="tests">${[['case', 'Turn case', 'case'], ['weight', 'Weigh', 'stock'], ['paper', 'Ticket', 'paper'], ...(mine && !item.cut ? [['core', blade ? 'Confirm cut' : 'Take shaving', 'knife']] : [])].map(([op, name, ico]) => act(op, name, item.found.includes(op) ? 'done' : blade && op === 'core' ? 'main' : '', ico)).join('')}</div>
+     ? `<div class="tests">${tools.map((k) => act(k, armed === k ? 'Confirm' : trials[k].name, armed === k ? 'main' : item.found.includes(k) ? 'done' : '', trials[k].mark)).join('')}</div>
  <div class="observations">${item.found
    .slice()
    .reverse()
-   .map((k) =>
-     type(
-       'finding',
-       cut(k === 'weight' ? 'stock' : k === 'core' ? 'knife' : k === 'paper' ? 'paper' : 'case') +
-         escape(finding(item, k)),
-     ),
-   )
+   .map((k) => type('finding', cut(trials[k]?.mark ?? 'inspect') + escape(finding(item, k))))
    .join('')}</div>
- <div class="caption">${a.name} witnesses each test. A knife cut is permanent.</div>`
+ <div class="bookLine">${rubric('By the book')}<p>${escape(measure(item))}</p></div>
+ <div class="caption">${a.name} witnesses each trial. Water and the hot iron cannot be undone.</div>`
      : ''
  }`
 }
-export function shelves(s, a, p, w) {
+export function shelves(s, a, p, w, armed) {
   const mine = inventory(s, 'you'),
     stock = inventory(s, a.key)
   return `<div class="shelfTitle">${rubric(a.name + '’s purse')} ${money(p.cash)}</div>
  <section class="shelves">${Object.keys({ ...mine, ...stock })
    .map((t) => {
      const buy = stock[t] && quote(s, a.key, t, true),
-       sell = mine[t] && quote(s, a.key, t)
-     return `<div class="stockLine"><i>${picture(w, t)}</i><div><strong>${titleOf(t)}</strong><small>You × ${mine[t] || 0} &nbsp; ${a.name} × ${stock[t] || 0}</small></div><div>${p.offer?.signed ? '' : (sell ? act('price-' + t, 'Sell · ' + sell.pay) : '') + (buy ? act('buy-' + t, 'Buy · ' + -buy.pay) : '')}</div></div>`
+       sell = mine[t] && quote(s, a.key, t),
+       bond = sell && quote(s, a.key, t, false, true)
+     return `<div class="stockLine"><i>${picture(w, t)}</i><div><strong>${titleOf(t, w)}</strong><small>You × ${mine[t] || 0} &nbsp; ${a.name} × ${stock[t] || 0}${unchecked(w.stones[t], a.key) ? ' &nbsp; Priced as described' : ''}</small></div><div>${p.offer?.signed ? '' : (sell ? act('price-' + t, (bond ? 'As it is · ' : 'Sell · ') + sell.pay) + (bond ? act('bond-' + t, 'Warranted · ' + bond.pay) : '') : errand(s, a.key, t) ? act('send-' + t, armed === 'send-' + t ? 'Confirm' : 'Send to be sold', armed === 'send-' + t ? 'main' : '') : '') + (buy ? act('buy-' + t, 'Buy · ' + -buy.pay) : '')}</div></div>`
    })
    .join('')}</section>
  <div class="tomorrow">${act('day', 'Wait until tomorrow', 'textAction', 'right')}<small>Orders and prices may change.</small></div>`
@@ -152,14 +152,14 @@ function conversation(s, a, p, w, studyCase) {
       ? '“' + a.line + '”'
       : news
         ? 'Word about ' +
-          titleOf(news.subject) +
+          titleOf(news.subject, w) +
           ' has reached ' +
           a.name +
           ' from ' +
           actors[news.from].name +
           '.'
         : s.botica && w.turn === 0 && w.day === 1 && a.key === '1-0' && studyCase && s.coins === 115
-          ? 'A dealer called it a Goa stone. The case and its contents may have changed hands separately.'
+          ? 'A dealer sold you this piece. Find out what it is before you sell it on.'
           : a.name + ' is looking for ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
   return `<div class="briefing">${rubric(studyCase ? 'At the counter' : 'Local trade')}<p>${lead}</p>
  ${studyCase}
@@ -177,6 +177,7 @@ export function parleyPage({
   active,
   busy,
   blade,
+  scene,
   message,
   status,
   compose,
@@ -192,27 +193,22 @@ export function parleyPage({
             .map((k) =>
               act(
                 'lot-' + k,
-                w.stones[k].style[0].toUpperCase() +
-                  w.stones[k].style.slice(1) +
-                  ' ' +
-                  k +
-                  ' · ' +
-                  (w.stones[k].owner === 'you' ? 'Yours' : a.name + '’s'),
+                label(w.stones[k]) + ' · ' + (w.stones[k].owner === 'you' ? 'Yours' : a.name + '’s'),
                 k === focus ? 'on' : '',
               ),
             )
             .join(''),
         )
       : ''
-  const detail = item ? casePage(item, item.owner === 'you', a, blade, study) : ''
+  const detail = item ? casePage(item, item.owner === 'you', a, blade, study, scene) : ''
   const offer = deal(s, p, w, status.enabled)
   const content =
     mode === 'talk'
       ? conversation(s, a, p, w, detail) + offer + cases
       : study
-        ? cases + (detail || '<p>Neither of you has a cased stone to examine.</p>')
+        ? cases + (detail || '<p>Neither of you has a single piece to examine.</p>')
         : mode === 'stock'
-          ? offer + shelves(s, a, p, w)
+          ? offer + shelves(s, a, p, w, blade)
           : record()
   const business =
     source === 'host'

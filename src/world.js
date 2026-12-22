@@ -1,3 +1,4 @@
+import { leadMark } from './leads.js'
 import { quayMark } from './quay.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
@@ -275,6 +276,8 @@ export function target(s) {
   }
   const watch = quayMark(s)
   if (watch) return watch
+  const led = leadMark(s)
+  if (led) return led
   if (s.skiff) return { ...s.skiff.home, goal: 'mooring', label: 'Return to the landing' }
   if (s.port >= 3 || (s.port < 0 && s.foreignSea >= 3)) return navigation(s)
   const visit = s.goal === 'garden' || s.goal?.startsWith('stall-')

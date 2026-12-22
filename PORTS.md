@@ -42,6 +42,29 @@ Each local scene faces inland from the landing. The port plans preserve selected
 
 Merchants and their households are fictional. The game invents the prices, quantities, cargo requests, credit, exchange terms, day rates and personal introductions. An export may have come from somewhere else. The people at a counter give a narrow view of the people in a port. A label naming the company or ruler identifies a political presence. It cannot describe the full jurisdiction of a company, the complex ties of local merchants or the position of people working under coercion. Live dialogue can introduce errors.
 
+## Landmarks
+
+Each port has buildings and trees to steer by, besides the fort, customs house or mosque the port guide opens on. Press **E** beside one to look it over.
+
+| Port | Landmarks |
+|---|---|
+| Mozambique Island | College of São Paulo, two baobabs |
+| Mombasa | Pillar tombs, a boatyard, two baobabs, the Mandhry mosque |
+| Mocha | North and south forts, the mosque of al-Shadhili, an arcaded customs house |
+| Muscat | The old Portuguese church, the town wall and gate, both forts |
+| Lahari Bandar | A tiled mosque, carved tombs, a sailors’ shrine |
+| Surat | Mosque of Khudawand Khan, a temple, the Oxinden tombs, a bird house, a banyan |
+| Goa | Eight monuments of the old city |
+| Mannar | Mannar fort, a baobab |
+| Madras | A temple with a gate tower, two banyans |
+| Aceh | The Gunongan, a banyan |
+| Melaka | Santiago gate, the Temple of the Green Clouds, a banyan |
+| Batavia | Church of the Cross, the town hall |
+
+The game simplifies their forms, sets their sizes and moves them closer together. The trees, the boatyard, the bird house and the shrine show kinds of place and are not records of particular ones. House fronts, market covers, paving, ground colour, cloth over the lanes and street sellers also differ from port to port. These are the game’s own designs.
+
+`sights.js` lists the landmarks. `landmarkArt.js` draws them overseas and `coastMarks.js` draws those of Mannar and Lahari Bandar. `streetArt.js` holds the house fronts, covers and colours.
+
 ## West to east
 
 ### Mozambique Island

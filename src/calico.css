@@ -730,7 +730,6 @@ body[data-layout='calico'] #overlay[data-panel='parley'] {
     font: italic 500 1.17em var(--ital);
     color: var(--soft);
     display: block;
-    text-transform: capitalize;
   }
   & .jewel {
     color: #483025;
@@ -818,6 +817,30 @@ body[data-layout='calico'] #overlay[data-panel='parley'] {
     color: var(--lac);
     width: 1em;
     height: 1em;
+  }
+  & .bondLine {
+    margin: 0.5em 0 0.7em;
+    font-size: 0.86em;
+    line-height: 1.4;
+    color: var(--lac);
+  }
+  & .engraving .sworn {
+    display: block;
+    max-width: 24em;
+    margin-top: 0.6em;
+    padding-left: 0.7em;
+    border-left: 2px solid var(--lac);
+    font-size: 0.82em;
+    line-height: 1.4;
+    color: var(--plum);
+  }
+  & .bookLine {
+    margin: 0.8em 0 0.5em;
+  }
+  & .bookLine p {
+    margin: 0.2em 0 0;
+    font: italic 500 1.08em/1.35 var(--ital);
+    color: var(--soft);
   }
   & .termsSlip {
     border-block: 1px solid var(--line);

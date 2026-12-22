@@ -3,6 +3,7 @@ import { overseas } from './gazetteer.js'
 // Stable addresses connect people to the occupants of playable rooms.
 // Their immediate needs, correspondents and stock belong to the save.
 import { households } from './households.js'
+import { label, trials } from './lots.js'
 const trades = [
   [
     ['diver', 'pearl', 'weight'],
@@ -51,9 +52,12 @@ export const commodities = {
   bezoar: 'Bezoar',
   ambergris: 'Ambergris',
 }
-export const stoneIds = ['A', 'B', 'C', 'D', 'E']
+// Single pieces of fine goods. Seven are in play at the start, one of them
+// the traveler’s. The rest are places for what the traveler finds and for
+// what dealers take in later. Pass the ledger to name one.
+export const stoneIds = 'ABCDEFGHIJKLMNOP'.split('')
 export const tokens = [...Object.keys(commodities), ...stoneIds]
-export const titleOf = (key) => commodities[key] ?? 'Stone ' + key
+export const titleOf = (key, w) => commodities[key] ?? label(w?.stones?.[key])
 export const dayOf = (s) => 1 + Math.floor(s.ship.day)
 export const contactAt = (s, panel) =>
   panel === 'factor'
@@ -80,7 +84,7 @@ export const replySchema = object({
   memory: string,
   trust: { type: 'integer', enum: [-1, 0, 1] },
   feeling: choice(['pride', 'relief', 'worry']),
-  appraisal: choice(['none', 'case', 'weight', 'paper', 'core', 'surface']),
+  appraisal: choice(['none', 'eye', ...Object.keys(trials)]),
   freight: optional({
     action: choice(['reserve', 'witness', 'sample', 'passage']),
     lot: integer,

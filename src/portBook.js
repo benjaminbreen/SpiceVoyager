@@ -10,6 +10,8 @@ import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
 import { button } from './journal.js'
+import { namePanel } from './letterUI.js'
+import { trusted } from './goodname.js'
 
 const details = [
   'The stone bastions command the channel. Beyond the ramparts, a small chapel faces the sea. Cloth comes ashore in bales bound with cord.',
@@ -42,7 +44,7 @@ export function harbourBook(s, k) {
         '</p><div class="flex">' +
         (done
           ? '<span>Stores loaded · pilot aboard</span>'
-          : button('port-aid', 'Work a watch · pilot and full stores', true)) +
+          : button('port-aid', trusted(s, i, 3) ? 'Pilot and full stores · as a friend' : 'Work a watch · pilot and full stores', true)) +
         button('map', 'See the district') +
         button('close', 'Return') +
         '</div>',
@@ -72,6 +74,7 @@ export function harbourBook(s, k) {
     p.sub + ' · ' + p.rule,
     `<div class="portGuide"><section><canvas id="map" width="600" height="424"></canvas>
     ${receipt(s)}
+    ${s.country ? '' : namePanel(s, i)}
     <p>${s.country ? district.note : p.note}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 3 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
     ${s.country ? '' : `<p>${order.buyer} seeks ${order.item.toLowerCase()} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the quay.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`}
     <small>${s.port < 0 ? 'Land to visit the district.' : 'Select a stop. Q or Look faces the next turn. Use E at a striped doorway or travel arch.'}</small></section>
@@ -220,7 +223,7 @@ export function beginnings(id, chosen, replace) {
    .map((j) => goodsForSale[j][0])
    .join(' · ')}</p>
  <div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button><b>${people[id].name}</b><button data-a="traveller-next" aria-label="Next traveler">›</button></div>
- <p class="caption">${people[id].perk} · 96 silver and a cased stone. ${chosen === 8 ? 'Venkata pays 18 silver to carry cloth to Aceh. Buy a bale of your own if you want a share of the sale.' : 'Load freight and sail offshore to choose another port.'}</p>
+ <p class="caption">${people[id].perk} · 96 silver and a dealer’s bezoar. ${chosen === 8 ? 'Venkata pays 18 silver to carry cloth to Aceh. Buy a bale of your own if you want a share of the sale.' : 'Load freight and sail offshore to choose another port.'}</p>
  ${replace ? '<p>Beginning here replaces your current voyage.</p>' : ''}
  <div class="flex">${button('start-atlas', (replace ? 'Replace save · ' : 'Begin in ') + p.name, true)} ${button('close', 'Back')}</div></div></div>`,
   ]

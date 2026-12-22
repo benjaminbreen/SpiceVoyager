@@ -1,0 +1,249 @@
+/* The letter of introduction. It hangs under the Offers button in port. */
+body #hud #letterSlip {
+  position: absolute;
+  right: max(2.5vw, env(safe-area-inset-right));
+  top: calc(var(--top, 1em) + 8.7em);
+  width: 15.5em;
+  display: grid;
+  justify-items: end;
+  gap: 0.3em;
+  font: 500 0.86em/1.35 var(--ui, system-ui);
+  text-align: right;
+  pointer-events: none;
+}
+body #hud #letterSlip[hidden] {
+  display: none;
+}
+body #hud #letterSlip button {
+  pointer-events: auto;
+  border: 0;
+  border-radius: 1px;
+  font: inherit;
+  cursor: pointer;
+  text-align: right;
+}
+body #hud #letterSlip .slipTop {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.42em 0.7em;
+  background: #fbf0d6f0;
+  color: #3a231a;
+  box-shadow: 0 2px 6px #150d0026;
+}
+body #hud #letterSlip .slipTop b {
+  font-weight: 650;
+}
+body #hud #letterSlip p {
+  margin: 0;
+  padding: 0.6em 0.75em;
+  background: #fbf0d6f0;
+  color: #3a231a;
+  display: grid;
+  gap: 0.25em;
+  box-shadow: 0 2px 6px #150d0026;
+  animation: slipOpen 0.32s ease-out;
+}
+body #hud #letterSlip p:empty {
+  display: none;
+}
+body #hud #letterSlip p strong {
+  color: #97271d;
+  font-weight: 650;
+}
+body #hud #letterSlip .slipNext {
+  padding: 0.42em 0.7em;
+  background: #173d3ae0;
+  color: #fceecf;
+  max-width: 100%;
+}
+body #hud #letterSlip .slipNext.on {
+  color: #ffd98a;
+}
+.seals {
+  display: inline-flex;
+  gap: 0.24em;
+}
+.seals .wax {
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 48% 52% 55% 45% / 52% 46% 54% 48%;
+  background: radial-gradient(circle at 36% 30%, #e2604a, #a9261c 62%, #7e1712);
+  box-shadow:
+    inset 0 0 0 0.12em #7e171266,
+    0 1px 2px #150d0055;
+  display: grid;
+  place-items: center;
+}
+.seals .wax svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: #ffe3c4;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.seals .wax.blank {
+  background: none;
+  box-shadow: inset 0 0 0 0.1em #3a231a55;
+}
+.seals .wax.fresh {
+  animation: stamp 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+@keyframes stamp {
+  from {
+    transform: scale(2.6) rotate(-24deg);
+    opacity: 0;
+  }
+}
+@keyframes slipOpen {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seals .wax.fresh,
+  body #hud #letterSlip p {
+    animation: none;
+  }
+}
+.nameHere {
+  margin-block: 0.6em 1em;
+}
+.nameHere .nameBar {
+  display: flex;
+  gap: 0.25em;
+  margin-block: 0.4em 0.6em;
+}
+.nameHere .nameBar i {
+  flex: 1;
+  height: 0.4em;
+  background: currentColor;
+  opacity: 0.18;
+}
+.nameHere .nameBar i.on {
+  background: #b5362a;
+  opacity: 1;
+}
+.nameHere ul {
+  list-style: none;
+  margin: 0 0 0.7em;
+  padding: 0;
+  display: grid;
+  gap: 0.28em;
+}
+.nameHere li {
+  opacity: 0.62;
+}
+.nameHere li.on {
+  opacity: 1;
+}
+.nameHere li b::before {
+  content: '○ ';
+}
+.nameHere li.on b::before {
+  content: '● ';
+  color: #b5362a;
+}
+.nameHere .letterRow {
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+}
+.nameHere .letterRow .seals {
+  font-size: 1.25em;
+}
+.nameHere .letterRow p {
+  margin: 0;
+}
+@media (pointer: coarse) {
+  body #hud #letterSlip {
+    top: calc(var(--top, 1em) + 7.8em);
+    font-size: 0.72em;
+    width: 15em;
+  }
+  body #hud #letterSlip .slipTop,
+  body #hud #letterSlip .slipNext {
+    padding-block: 0.62em;
+  }
+}
+/* The title names what the long voyage joins together. */
+body #start .routes button span small {
+  display: block;
+  font: 500 0.42em/1.4 var(--ui, system-ui);
+  letter-spacing: 0;
+  color: #17322f;
+}
+/* A landmark's card is a caption. The building fills the rest of the screen. */
+body #overlay[data-panel='sight'] {
+  background: none;
+  backdrop-filter: none;
+}
+body #overlay[data-panel='sight'] .panel.windPage.minorPage {
+  position: absolute;
+  inset: auto auto max(2.4em, env(safe-area-inset-bottom)) max(3vw, env(safe-area-inset-left));
+  width: min(29em, 46vw);
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: 80dvh;
+  padding: 1.3em 1.6em 1.4em;
+  display: block;
+  overflow: auto;
+  background: #fbf3dcf5;
+  box-shadow: 0 0.6em 2em #150d0040;
+}
+body #overlay[data-panel='sight'] .windPage::before,
+body #overlay[data-panel='sight'] .windPage::after,
+body #overlay[data-panel='sight'] .frontTitle > svg,
+body #overlay[data-panel='sight'] .pageCrown > :not([data-a='close']) {
+  display: none;
+}
+body #overlay[data-panel='sight'] .pageCrown {
+  position: absolute;
+  inset: 0.5em 0.6em auto auto;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+}
+body #overlay[data-panel='sight'] .frontTitle,
+body #overlay[data-panel='sight'] .leafBody {
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  mask-image: none;
+}
+body #overlay[data-panel='sight'] .frontTitle {
+  padding-right: 3em;
+  margin-bottom: 0.7em;
+}
+body #overlay[data-panel='sight'] .flex {
+  margin-top: 0.8em;
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  body #overlay[data-panel='sight'] .panel.windPage.minorPage {
+    bottom: max(0.8em, env(safe-area-inset-bottom));
+    font-size: 0.82em;
+    padding: 1em 1.2em;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body #overlay[data-panel='sight'] .panel.windPage.minorPage {
+    left: 4vw;
+    width: 92vw;
+  }
+}
+/* Below the compass and its label on an upright phone. */
+@media (max-width: 760px) and (orientation: portrait) {
+  body #hud #letterSlip {
+    top: calc(var(--top, 1em) + 11em);
+  }
+}

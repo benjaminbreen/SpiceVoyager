@@ -104,8 +104,9 @@ try {
       await p.fill('#words', '')
     }
     await go('inspect')
-    await go('case')
-    await go('weight')
+    await go('blow')
+    await go('weigh')
+    assert.match(await p.locator('.finding').first().innerText(), /on the balance/)
     await shot('examine')
     await go('stock')
     await shot('trade')

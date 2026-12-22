@@ -1,4 +1,5 @@
 // Small two-colour cuts for Calico. The shapes inherit ink from the page.
+export { pieceCut, pieceView, trialScene } from './pieceArt.js'
 const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const plate = (box, content, cls = '') =>
   `<svg aria-hidden="true" class="${cls}" viewBox="${box}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${content}</svg>`
@@ -27,6 +28,12 @@ const marks = {
   paper: 'M6 2h14v17q0 3-3 3H5q-3 0-3-4h13q0 4 3 4M6 18V2m4 5h6m-6 4h5m-5 3h3',
   case: 'M2 11 12 6l10 5-10 6Zm0 0v4l10 5 10-5v-4m-10 6v3m-3-9 3-1 3 1-3 2Z',
   check: 'M3 13l6 6L21 5',
+  breath: 'M3 8h9a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
+  bowl: 'M3 11h18a9 8 0 0 1-18 0ZM7 21h10M9 7q2-2 0-4M14 7q2-2 0-4',
+  bodkin: 'M3 21 14 10M12 8l4 4M16 8l5-5M5 6q2 2 0 4M9 3q2 2 0 4',
+  pin: 'M9.8 5a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 1 0-4.4 0M12 7.2V22',
+  light:
+    'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M19.8 4.2l-2.1 2.1M6.3 17.7l-2.1 2.1',
 }
 export const cut = (key) =>
   plate('0 0 24 24', `<path stroke-width="1.65" d="${marks[key] || marks.compass}"/>`, 'cut')
@@ -95,24 +102,6 @@ ${repeat(6, (i) => `<path d="M${8 + Math.abs(i - 2) * 11} ${84 + i * 3.2}${repea
 `,
   'shipCut',
 )
-
-export function jewel(stone) {
-  const n = { vine: 12, star: 8, rose: 6, shell: 9 }[stone.style]
-  const tint = { silver: '#d5d3c1', copper: '#cf8259', 'gilt brass': '#dba164' }[stone.metal]
-  const rays = repeat(
-    n,
-    (i) =>
-      `<g transform="rotate(${(i * 360) / n})"><path d="M0-8C-14-20 -9-31 0-40 9-31 14-20 0-8Z" fill="${tint}"/><path d="M0-12Q-10-22 0-34Q10-22 0-12ZM0-14V-30M0-18l-4-6m4 2 4-5"/><circle cy="-37" r="1.25" fill="currentColor"/></g>`,
-  )
-  return plate(
-    '-57 -63 114 121',
-    `<g stroke-width="1.3"><circle cy="3" r="50" fill="currentColor"/><path d="M-6-48v-4a6 6 0 1 1 12 0v4Z" fill="${tint}"/><circle cy="-52" r="3"/><circle r="50" fill="${tint}"/><circle r="47"/><circle r="41" fill="#693831"/>
-${repeat(48, (i) => `<circle transform="rotate(${i * 7.5})" cy="-44" r="1.45" fill="#ffe5ab" stroke-width=".7"/>`)}${rays}
-<circle r="13" fill="${tint}"/><circle r="10" fill="#892e27"/><circle r="7" fill="#b6412a"/><path d="M-6-2Q-2-9 4-5" stroke="#ffe7b7" stroke-width="2.5"/>
-${stone.cut ? '<path d="M-10 7 2-8 1-3 10-6-1 7Z" fill="#f4daab"/>' : ''}</g>`,
-    'jewel',
-  )
-}
 
 // Cargo marks are indexed by the persistent freight IDs in trade.js.
 const pearl = (x, y, r) =>

@@ -1905,6 +1905,32 @@ body[data-layout='windrose'] #overlay[data-panel='parley'] {
     margin-top: 0.84em;
     color: var(--fade);
   }
+  & .bondLine {
+    max-width: 30em;
+    margin: 0.3em 0 1em;
+    font-size: 0.92em;
+    line-height: 1.4;
+    color: var(--wax);
+  }
+  & .specimen .sworn {
+    margin: 0.9em 0 0;
+    padding-left: 0.8em;
+    border-left: 2px solid var(--wax);
+    font-size: 0.92em;
+    line-height: 1.4;
+    color: var(--deep);
+  }
+  & .bookLine {
+    margin-top: 1em;
+  }
+  & .bookLine p {
+    margin: 0.3em 0 0;
+    font: italic 500 1.08em/1.35 var(--cursive);
+    color: var(--deep);
+  }
+  & .proof .trial {
+    width: 100%;
+  }
   & .caseChoice {
     display: flex;
     flex-wrap: wrap;

@@ -82,9 +82,9 @@ if (freight) {
     id,
     inland
       ? 'Hira, why has your shuttle stopped? Would it be worth my while to speak to someone in Surat for you?'
-      : 'Look closely at the hinge and the metal on my case. Would you write to ' +
+      : 'Take my piece in your hand and tell me what you make of it. Would you write to ' +
           name +
-          ' today with your honest opinion of the workmanship? I want a fair hearing when I bring it round.',
+          ' today with your honest opinion? I want a fair hearing when I bring it round.',
   )
   if (!process.argv.includes('--one')) {
     console.log('Local appraisal before and after', before, valuation(s, local, token))

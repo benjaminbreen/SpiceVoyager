@@ -1,3 +1,4 @@
+import { gaze } from './gaze.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { impactArt } from './impactArt.js'
@@ -11,6 +12,7 @@ import { streetCast } from './appearance.js'
 import { walkPosition } from './country.js'
 import * as T from 'three'
 import { portPlan } from './portPlan.js'
+import { air } from './streetArt.js'
 import { portArt, disposePort } from './portArt.js'
 import { localId } from './gazetteer.js'
 import { floatHull } from './vessels.js'
@@ -136,12 +138,13 @@ export function drawPort(view, game, s, settings, t, dt) {
     dt,
   ))
   const pos = new V(s.x, s.y, s.z)
-  scene.fog.color.set(night > 0.65 ? '#293652' : dry ? '#f6d7af' : '#b7dcda')
-  scene.fog.density = (dry ? 0.0051 : 0.0041 + storm * 0.0012) / (1 + wide * 1.84)
+  const [haze, daylight, thick] = air[i]
+  scene.fog.color.set(night > 0.65 ? '#293652' : haze)
+  scene.fog.density = ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick) / (1 + wide * 1.84)
   sun.position.copy(pos).add(new V(36, 39, -23))
   sun.target.position.copy(pos)
   sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.81)
-  sun.color.set(night > 0.6 ? 0x9aafff : gold > 0.35 ? 0xffb45e : 0xffe4ba)
+  sun.color.set(night > 0.6 ? 0x9aafff : gold > 0.35 ? 0xffb45e : daylight)
   sky.color.set(night > 0.6 ? '#848ed7' : '#e4f2fa')
   sky.intensity = 1.46 + storm * 0.17 - night * 0.81
   rim.intensity = 0.73 - night * 0.52
@@ -157,6 +160,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       darkness: night,
       sun: view.sky.sun,
       day: view.sky.day,
+      wide: game.view ? 1 : wide,
     })
   // A capsized ship lies on her side where she went over and settles.
   const lost = s.life?.wreck?.capsized ? s.life.wreck : null
@@ -426,6 +430,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       innerHeight,
     )
   }
+  gaze(view, cam, game.view, 1.34, dt, 0.46)
   view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard
