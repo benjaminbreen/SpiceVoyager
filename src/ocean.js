@@ -281,7 +281,7 @@ export function ocean(scene) {
     )
     mandovi.value = s.z > 500 ? 1 : 0
     ashore = s.port >= 0 && s.y > 1 && !g.wading
-    const active = s.port >= 0 && !s.room && !s.below
+    const active = s.port >= 0 && !s.room
     uniforms.swimmer.value.set(s.x, s.z, active ? g.wading || 0 : 0, g.speed)
     const list = g.splashes
     for (let i = 0; i < 6; i++) {

@@ -205,7 +205,6 @@ export function rigging(scene, ship) {
     const furl = ship.userData.reef
     furl.value += ((reef ? 0.55 : 0) - furl.value) * (1 - Math.exp(-9 * Math.abs(t - when)))
     when = t
-    const r = h.run
     if (ship.parent && cord.parent !== ship.parent) ship.parent.add(cord, tender, ...lighters)
     tender.visible = cord.visible = false
     const book = h.trade,
@@ -218,7 +217,7 @@ export function rigging(scene, ship) {
     })
     if (s.openVoyage && ship.visible)
       ship.position.y -= Math.max(0, draft(s, a?.off?.length || 0) - 2) * 0.033
-    if (sea && book?.deck === 'tow' && !r && !a?.off?.length) {
+    if (sea && book?.deck === 'tow' && !a?.off?.length) {
       const x = s.x - 8 * Math.sin(s.heading),
         z = s.z + 8 * Math.cos(s.heading)
       tender.visible = true
@@ -279,10 +278,8 @@ export function rigging(scene, ship) {
     }
     for (const [j, pair] of gates.entries()) {
       const a = h.trade?.approach
-      const r =
-          h.run ||
-          (a &&
-            !a.merchant && { points: [0, 1, 2].map((index) => approachMark({ ...a, index })), leg: a.index }),
+      const r = a &&
+          !a.merchant && { points: [0, 1, 2].map((index) => approachMark({ ...a, index })), leg: a.index },
         k = (r?.leg || 0) + j,
         p = r?.points?.[k]
       const show = s.port < 0 && p && dist(p, s) < 116

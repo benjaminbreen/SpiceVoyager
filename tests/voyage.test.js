@@ -181,28 +181,6 @@ test('Selling one item cannot pay twice', () => {
   assert.ok(value >= 30)
 })
 
-import { steps, runGate } from '../src/world.js'
-for (let id of [0, 1, 2])
-  test('Five jumps and pearl reward ' + id, () => {
-    let s = newRun(id, 891),
-      g = new Game(s),
-      { tick, wait, hit } = pilot(g)
-    Object.assign(s, runGate)
-    hit()
-    for (let q of steps) {
-      assert.ok(s.trial)
-      g.press(' ')
-      for (let i = 0; i < 56; i++) {
-        let a = bearing(s, q) - s.yaw
-        if (dist(s, q) < 0.13) tick()
-        else tick(Math.sin(a), Math.cos(a))
-      }
-    }
-    assert.ok(s.bestRun < 22)
-    assert.equal(s.bag.pearl, 4)
-    assert.equal(s.trial, null)
-  })
-
 import { Pad } from '../src/pad.js'
 test('Controller input is edge triggered and cleared on disconnect', () => {
   let pad = new Pad(),
@@ -225,22 +203,3 @@ test('Controller input is edge triggered and cleared on disconnect', () => {
   assert.equal(pad.z, 0)
 })
 
-test('One timed pearl per port, with retries after a miss', () => {
-  const game = new Game(newRun(1, 1)),
-    s = game.s
-  const { wait } = pilot(game)
-  s.weighed = true
-  for (let [frames, count] of [
-    [4, 0],
-    [31, 1],
-    [31, 1],
-  ]) {
-    Object.assign(s, { x: -6, z: -3, y: 1.22 })
-    game.press('r')
-    wait(frames)
-    game.press(' ')
-    wait()
-    assert.equal(s.bag.pearl || 0, count)
-    assert.equal(s.y, 4.8)
-  }
-})

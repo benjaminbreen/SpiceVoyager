@@ -26,18 +26,7 @@ export function flick(aim, dx, dy, ms, size) {
 function pickCargo(g, view, x, y) {
   const s = g.s,
     st = g.local
-  if (
-    s.holding ||
-    st?.room ||
-    st?.held ||
-    s.trial ||
-    g.motion ||
-    g.reel ||
-    g.kites ||
-    g.jumpCount ||
-    s.port < 0
-  )
-    return
+  if (s.holding || st?.room || st?.held || g.motion || g.reel || g.jumpCount || s.port < 0) return
   let best,
     score = 1
   const cargo = ((s.country ? s.waters?.inland : s.waters?.loose) ?? [])
@@ -131,7 +120,7 @@ export function mouseAim(canvas, view, config, enabled) {
     sync(g)
     const c = g.fight
     if (!c) {
-      if (e.button === 0 && config.mouseAim === 'Hybrid' && g.s.port >= 0 && !g.s.room && !g.s.below) {
+      if (e.button === 0 && config.mouseAim === 'Hybrid' && g.s.port >= 0 && !g.s.room) {
         const aim = pickCargo(g, view, e.clientX, e.clientY)
         if (aim) press = { x: e.clientX, y: e.clientY, prop: aim }
       }

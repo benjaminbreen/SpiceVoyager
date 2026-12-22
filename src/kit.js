@@ -5,7 +5,7 @@ export const goods = {
   pilot: ['coat', 'Waxed sea coat', 'Reduce gust recovery by 35%.', 38],
   broker: ['coat', 'Brocade waistcoat', 'Earn 12% more on sales.', 62],
   hair: ['head', 'Uncovered', 'Keep your usual hairstyle.'],
-  straw: ['head', 'Palm-leaf hat', 'Gather shells from twice as far.'],
+  straw: ['head', 'Palm-leaf hat', 'Shade on the strand.'],
   scarf: ['head', 'Indigo headcloth', 'Roll 35% farther.', 28],
   boots: ['feet', 'Leather boots', 'Standard stride and jump.'],
   soft: ['feet', 'Dyed gaiters', 'Recover from rolls 40% sooner.'],
@@ -19,7 +19,6 @@ export const goods = {
   none: ['item', 'Light pack', 'Carry your staff and satchel.'],
   coil: ['item', 'Coir climbing line', 'Reach rings four paces farther.', 0, 'Ask a host about rope'],
   lamp: ['item', 'Pierced lantern', 'Light the road and nearby stonework.'],
-  gourd: ['item', 'Diver’s kit', 'Ten extra seconds on a dive.', 32],
 }
 export function unlocked(s, key) {
   const v = goods[key]

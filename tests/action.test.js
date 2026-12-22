@@ -33,7 +33,7 @@ test('Sprint has a longer jump, preserves momentum and returns to the ordinary g
   assert.ok(run.sprint < 0.01)
 })
 
-test('A buffered return swing can shatter a stack, with one bonus per port', () => {
+test('A buffered return swing can shatter a stack', () => {
   const g = play(-2.57, 9.28),
     st = g.street
   step(g, 14)
@@ -48,8 +48,6 @@ test('A buffered return swing can shatter a stack, with one bonus per port', () 
   g.press('f')
   step(g, 29)
   assert.equal(g.chain, 3)
-  assert.ok(g.smash >= 3)
-  assert.ok(g.s.sweeps.includes(0))
   assert.ok(g.impacts.some((p) => p.kind === 'crate'))
   assert.ok(st.objects.some((o) => o.broken && !o.body.world))
   g.s.z += 2

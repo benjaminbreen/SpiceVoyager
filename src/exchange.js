@@ -104,7 +104,6 @@ function stocked(r, lot) {
 export const versed = (a, kind) =>
   a.goods === kind ||
   (kind === 'pearl' ? /jewel|goldsmith/i.test(a.craft) : /apothecar|dispens/i.test(a.craft))
-export const nameOf = (s, key) => titleOf(key, s.bourse)
 function observe(item, id, key) {
   const known = (item.witnesses[id] ??= [])
   if (!known.includes(key)) known.push(key)

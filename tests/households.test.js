@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
-import { doors, walkable, newRun, dist, spawns } from '../src/world.js'
+import { doors, walkable, newRun, dist, pt } from '../src/world.js'
 import { freeSpace, indoors } from '../src/households.js'
 
+// A point on open ground in each of the three western ports.
+const spawns = [pt(0, 9), pt(-50, 956), pt(-19, -1114)]
 test('All 14 thresholds connect to walkable streets, interior stations and saves', () => {
   const game = new Game(newRun(0, 128)),
     s = game.s

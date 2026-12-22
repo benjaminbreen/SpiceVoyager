@@ -2,7 +2,6 @@ import { reserve } from './velha.js'
 import { banks } from './banks.js'
 import {
   outerNames,
-  outerStart,
   outerEnd,
   camp,
   cave,
@@ -39,11 +38,6 @@ export const lookout = [
   [155, 10],
   [150, 8],
   [153, 8],
-]
-export const starts = [
-  [36, 3],
-  [57, -4],
-  [60, 9],
 ]
 // Clear ground next to the wool trail, in each coast's local coordinates.
 export const clearings = [
@@ -302,7 +296,7 @@ export function route(s, i) {
 export function fieldAction(g) {
   const s = g.s,
     i = s.port
-  if (i < 0 || s.room || s.trial) return
+  if (i < 0 || s.room) return
   if (!s.survey?.includes(i) && dist(s, location(i, outerEnd[i])) < 3.3)
     return ['Open the route chest', 'survey']
   const k = stage(s)
@@ -347,55 +341,9 @@ export function progress(g) {
   )
   g.emit('save')
 }
-export function gather(g) {
-  const s = g.s,
-    i = s.port
-  if (i < 0 || s.room || s.trial || s.y > 1.5) return
-  const pool = shells(i)
-  const radius = s.kit?.head === 'straw' ? 2.12 : 1.06
-  const j = pool.findIndex(
-    (q, j) => Math.abs(q.x - s.x) < radius && dist(q, s) < radius && !s.shells?.includes(i + '-' + j),
-  )
-  if (j < 0) return
-  const key = i + '-' + j
-  s.shells ??= []
-  if (s.shells.includes(key)) return
-  s.shells.push(key)
-  if (s.shells.length % 5 === 0) {
-    g.reward('pearl')
-    g.notice('Five shells traded for a pearl')
-  } else {
-    g.emit('pluck', 2)
-    g.notice('Beach shells · ' + (s.shells.length % 5) + '/5')
-  }
-  g.emit('save')
-}
 export function outpost(i) {
   return { ...location(i, outerEnd[i]), label: outerNames[i], goal: 'outer' + i, hint: 'E' }
 }
-export function trailhead(g, i, outer = false) {
-  const s = g.s
-  const p = location(i, outer ? outerStart[i] : starts[i])
-  const look = outer
-    ? outpost(i)
-    : i === 1
-      ? site(1, 77, -6)
-      : i === 2
-        ? site(2, 80, -2)
-        : site(i, ...camp[i])
-  s.port = i
-  Object.assign(s, p, {
-    yaw: bearing(p, look),
-    heading: bearing(p, look),
-    goal: (outer ? 'outer' : 'hike') + i,
-  })
-  s.room = null
-  s.trial = null
-  g.local = null
-  g.speed = g.jumpCount = g.vertical = g.roll = g.swing = 0
-  g.reel = null
-}
-
 export const rings = [
   [
     [73, 10],
@@ -430,7 +378,7 @@ export function trunk(i, x, z) {
   return !!h && Math.hypot(h.q.x - x, h.q.z - z) < h.r
 }
 export function grapple(s) {
-  if (s.port < 0 || s.trial || s.room || dist(s, ports[s.port]) < 42) return
+  if (s.port < 0 || s.room || dist(s, ports[s.port]) < 42) return
   let best,
     d = s.kit?.item === 'coil' ? 24 : 20
   for (const coords of rings[s.port]) {

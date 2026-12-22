@@ -172,7 +172,7 @@ export function cargo(root, street) {
   const transform = new T.Object3D()
   const arc = group(group3)
   const dots = []
-  if (street.ball) {
+  if (street.open) {
     for (let i = 0; i < 16; i++) {
       const t = (i + 1) * 0.049
       const h = releaseY + rise * t - gravity * t * t * 0.5
@@ -187,9 +187,6 @@ export function cargo(root, street) {
         ),
       )
     }
-    const goal = group(group3, street.goal.x, street.y + 0.025, street.goal.z)
-    for (const k of [1, 1.09]) ring(goal, '#ffebc0', 0, 0, 0, k, 0.021).rotation.x = 1.57
-    bake(goal)
   }
   return {
     root: group3,

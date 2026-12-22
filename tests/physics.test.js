@@ -15,39 +15,6 @@ function play(port = 0) {
   }
   return { g, s, step, st, events }
 }
-for (const i of [0, 1, 2])
-  test('Coir ball, pot reset, single pearl and best throw in port ' + i, () => {
-    const { g, s, step, st, events } = play(i)
-    if (i) Object.assign(s, { x: st.goal.x, z: st.goal.z + 7 })
-    step(90)
-    for (let n = 0; n < 2; n++) {
-      events.length = 0
-      assert.equal(g.action?.[1], 'lift')
-      g.press('e')
-      s.heading = bearing(s, st.goal)
-      // Look across the throw in opposite directions on the two attempts.
-      s.yaw = s.heading + (n ? Math.PI / 2 : -Math.PI / 2)
-      step(33)
-      assert.equal(g.action?.[1], 'throw')
-      assert.equal(st.ball.body.world, null)
-      g.press('e')
-      step(130)
-      assert.ok(st.won)
-      const cues = events.filter(([k]) => ['catch', 'throw', 'clatter', 'thud'].includes(k))
-      assert.deepEqual(
-        cues.slice(0, 3).map(([k]) => k),
-        ['catch', 'throw', 'clatter'],
-      )
-      const [, hit] = cues[2]
-      assert.equal(hit.kind, 'tin')
-      assert.ok(hit.force > 2.1 && hit.distance > 6 && hit.distance < 8)
-      assert.ok(n ? hit.pan < -0.9 : hit.pan > 0.9)
-      assert.equal(s.bag.pearl, 1)
-      assert.ok(s.pots[i] >= 7)
-      step(95)
-      assert.ok(st.tins.every((o) => dist(o.home, o.body.position) < 0.1))
-    }
-  })
 test('Crates can fall, turn and settle without affecting saves', () => {
   const { st, s, step } = play()
   const crate = st.objects.find((o) => o.kind === 'crate' && o.home.y > 2)
@@ -89,16 +56,3 @@ test('A glancing approach gives Bento room to step aside', () => {
   assert.ok(!events.some(([k, v]) => k === 'thud' && v === 3))
 })
 
-test('A quick lift and immediate aimed throw clears a fresh stack in each port', () => {
-  for (let i = 0; i < 3; i++) {
-    const { g, s, step, st } = play(i)
-    if (i) Object.assign(s, { x: st.goal.x, z: st.goal.z + 7 })
-    step(1)
-    g.press('e')
-    step(3)
-    s.yaw = s.heading = bearing(s, st.goal)
-    g.press('e')
-    step(130)
-    assert.ok(st.won, 'Quick throw in port ' + i)
-  }
-})

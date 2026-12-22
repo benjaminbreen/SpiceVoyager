@@ -1,6 +1,5 @@
 import { stands } from './solids.js'
 import { citizen } from './citizen.js'
-import { mouth } from './caves'
 import { animal, pastures } from './wildlife.js'
 import * as T from 'three'
 import {
@@ -272,41 +271,6 @@ function finds(scene, i) {
   for (const a of [-1, 1]) box(cache, gold, 0.441 * a, 0.398, 0, 0.083, 0.83, 0.79)
   box(cache, cream, 0, 0.48, 0.38, 0.185, 0.17, 0.045)
   bake(cache)
-  // Port agents meet their crews under a striped cloth near the waterfront.
-  const meet = mouth(i)
-  const stall = group(
-    g,
-    meet.x - (i === 1 ? 0 : 0.69),
-    landHeight(i, meet.x, meet.z),
-    meet.z - (i === 1 ? 0.42 : 0),
-  )
-  stall.rotation.y = i === 1 ? 0 : Math.PI / 2
-  const dye = ['#166e70', '#a4432a', '#32496d'][i]
-  for (const x of [-1.33, 1.33]) {
-    for (const z of [-0.62, 0.62]) {
-      cyl(stall, wood, x, 1.09, z, 0.044, 0.073, 2.48)
-      cyl(stall, cream, x, 2.17, z, 0.067, 0.067, 0.12)
-    }
-    rod(stall, wood, [x, 2.26, -0.83], [x, 2.24, 0.86], 0.055)
-  }
-  for (let j = 0; j < 11; j++) {
-    const x = (j - 5) * 0.276,
-      colour = j % 2 ? dye : cream
-    box(stall, colour, x, 2.32, 0, 0.278, 0.049, 1.79)
-    box(stall, colour, x, 2.22, 0.88, 0.278, 0.19, 0.045)
-    oval(stall, colour, x, 2.13, 0.88, 0.138, 0.092, 0.027)
-  }
-  box(stall, wood, 0, 0.79, -0.26, 2.43, 0.13, 0.87)
-  for (const x of [-0.98, 0.98]) for (const z of [-0.59, 0.06]) box(stall, dark, x, 0.37, z, 0.11, 0.81, 0.11)
-  for (let j = 0; j < 5; j++)
-    box(stall, j === 1 ? dye : cream, -0.51, 0.86 + j * 0.042, -0.16, 0.7, 0.038, 0.46, j * 0.12)
-  cyl(stall, dark, 0.12, 0.946, -0.29, 0.062, 0.085, 0.17)
-  rod(stall, cream, [0.12, 1, -0.29], [0.23, 1.37, -0.31], 0.013)
-  for (const x of [0.57, 0.98]) {
-    oval(stall, '#b15a39', x, 1.04, -0.26, 0.19, 0.217, 0.19)
-    cyl(stall, wood, x, 1.24, -0.26, 0.1, 0.116, 0.088)
-  }
-  bake(stall)
   const flag = group(g, q.x, q.y, q.z)
   cyl(flag, wood, 0, 1.75, 0, 0.057, 0.095, 3.6)
   cloth(
@@ -338,12 +302,7 @@ function finds(scene, i) {
   }
   bake(shell)
   const m = new T.InstancedMesh(shell.children[0].geometry, shell.children[0].material, drops.length)
-  const sparks = new T.InstancedMesh(
-    new T.OctahedronGeometry(0.072),
-    new T.MeshBasicMaterial({ color: 0xfff2be }),
-    drops.length,
-  )
-  g.add(m, sparks)
+  g.add(m)
   const obj = new T.Object3D()
   return (s, t) => {
     cache.visible = stage(s, i) < 4
@@ -352,23 +311,16 @@ function finds(scene, i) {
     if (!g.visible) return
     let n = 0
     drops.forEach((a, j) => {
-      if (dist(a, s) > 35 || s.shells?.includes(i + '-' + j)) return
+      if (dist(a, s) > 35) return
       obj.position.set(a.x, a.y + 0.068, a.z)
       obj.scale.setScalar(1.24)
       obj.rotation.set(0, j * 1.4, 0)
       obj.updateMatrix()
-      m.setMatrixAt(n, obj.matrix)
-      obj.position.y += 0.485 + 0.13 * sin(t * 4 + j)
-      obj.scale.set(0.8, 1.52, 0.8)
-      obj.rotation.y = t * 3
-      obj.updateMatrix()
-      sparks.setMatrixAt(n++, obj.matrix)
+      m.setMatrixAt(n++, obj.matrix)
     })
-    for (let a of [m, sparks]) {
-      a.count = n
-      a.instanceMatrix.needsUpdate = true
-      a.frustumCulled = false
-    }
+    m.count = n
+    m.instanceMatrix.needsUpdate = true
+    m.frustumCulled = false
   }
 }
 export function ranges(scene) {

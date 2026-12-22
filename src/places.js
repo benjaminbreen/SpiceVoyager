@@ -1,8 +1,8 @@
 import { stands } from './solids.js'
 import { windLines } from './windLines.js'
 import * as T from 'three'
-import { group, surface, mesh, box, cyl, rod, oval, ring, brass, wood, cream, gold, bake } from './mesh'
-import { runGate, steps, TAU, vanes, solved } from './world'
+import { group, surface, box, cyl, rod, oval, ring, brass, wood, gold, bake } from './mesh'
+import { TAU, vanes, solved } from './world.js'
 function college(g) {
   let h = group(g, -55, 1.15, 935)
   h.scale.y = 1.17
@@ -94,49 +94,7 @@ export function places(scene) {
     0.067,
   )
   const gusts = windLines(scene)
-  const course = group(scene)
-  const startFlag = group(course, runGate.x, 0.94, runGate.z + 1.51)
-  for (let x of [-1, 1]) cyl(startFlag, '#6e2321', x, 1.42, 0, 0.083, 0.123, 2.84)
-  box(startFlag, wood, 0, 2.74, 0, 2.7, 0.27, 0.22)
-  for (let j = 0; j < 8; j++)
-    for (let l = 0; l < 3; l++)
-      box(
-        startFlag,
-        (j + l) % 2 ? '#aa382d' : cream,
-        (j - 3.5) * 0.23,
-        2.45 - 0.23 * l,
-        0,
-        0.231,
-        0.231,
-        0.048,
-      )
-  bake(startFlag)
-  const jumps = steps.map(({ x, y, z }, i) => {
-    let slab = group(course, x, y, z)
-    cyl(slab, '#795243', 0, -y / 2, 0, 1.37, 1.59, y + 0.2, 12)
-    cyl(slab, '#8e3526', 0, -0.34, 0, 1.52, 1.47, 0.43, 12)
-    cyl(slab, gold, 0, -0.108, 0, 1.55, 1.55, 0.17, 12)
-    cyl(slab, '#147c78', 0, -0.018, 0, 1.39, 1.39, 0.055, 12)
-    ring(slab, gold, 0, 0.028, 0, 0.94, 0.045).rotation.x = -Math.PI / 2
-    bake(slab)
-    const glow = mesh(
-      slab,
-      new T.OctahedronGeometry(0.245),
-      new T.MeshBasicMaterial({ color: '#fff48b' }),
-      0,
-      0.65,
-      0,
-    )
-    return { slab, glow }
-  })
   return (s, t) => {
-    course.visible = !s.botica && s.port === 0
-    jumps.forEach(({ slab, glow }, i) => {
-      slab.visible = !!s.trial
-      glow.visible = s.trial?.step === i
-      glow.rotation.y = t * 3
-    })
-
     mirrors.forEach(({ turn, beam, dot }, i) => {
       turn.parent.visible =
         !s.botica && Math.hypot(s.x - turn.parent.position.x, s.z - turn.parent.position.z) < 58

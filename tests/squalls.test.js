@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newRun, squall, windAngle, windForce, gustFront, windLull, surfing, wrap } from '../src/world.js'
+import { newRun, squall, windAngle, windForce, gustFront, surfing, wrap } from '../src/world.js'
 import {
   squalls,
   influence,
@@ -60,7 +60,7 @@ test('Rain falls under the cloud, the front runs ahead of it and the lee is slac
   at(s, c, -c.r * 1.7)
   assert.equal(squall(s), 0)
   assert.ok(gustFront(s) < 0.2)
-  assert.ok(windLull(s) > 0.6)
+  assert.ok(weather(s).lull > 0.6)
   assert.ok(windForce(s) < 0.6)
   // Well clear of every cell the prevailing breeze is untouched.
   const quiet = Object.assign(newRun(0, 41), { port: -1, time: 90, x: 1e5, z: 1e5 })

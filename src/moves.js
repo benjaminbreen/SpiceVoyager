@@ -531,7 +531,7 @@ export function acrobat(rig) {
       quick = 26,
       share = 1,
       feet = 1
-    const outside = !sea && !s.below && !g.fight && !g.kites
+    const outside = !sea && !g.fight
     if (!outside && !g.fallen) name = ''
     else if (g.fallen) {
       name = 'fallen'
@@ -562,7 +562,7 @@ export function acrobat(rig) {
         quick = a.style === 'tuck' ? 20 : 15
       } else {
         want = leaping(g, (g.leapt?.n ?? 0) % 2)
-        const fall = smooth(6.8, 10.5, -g.vertical) * (s.trial ? 0 : 1)
+        const fall = smooth(6.8, 10.5, -g.vertical)
         if (fall) {
           const near = a && a.eta < 0.24 ? smooth(0.24, 0.08, a.eta) : 0
           want = blend(want, blend(falling(g, s.time), brace, near), fall)

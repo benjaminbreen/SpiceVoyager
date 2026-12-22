@@ -1,6 +1,5 @@
 // The page for a house or workshop in the later ports: who lives there, what
 // they make, and one lot a day at the maker's price.
-import { inline } from './world.js'
 import { makerLot } from './makers.js'
 import { button, note, group, row } from './parts.js'
 
@@ -33,4 +32,3 @@ export function homePage(s, k) {
       '</div>',
   ]
 }
-export const makerName = (s) => inline(makerLot(s)?.name ?? '')

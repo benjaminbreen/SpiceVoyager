@@ -434,19 +434,7 @@ export function book(game) {
 export function bookAction(g, action, walkers) {
   const s = g.s,
     f = s.company
-  if (
-    !f ||
-    s.trial ||
-    s.room ||
-    s.below ||
-    s.skiff ||
-    g.fight ||
-    g.kites ||
-    s.life.wreck ||
-    s.life.over ||
-    s.ship.trade.crossing
-  )
-    return false
+  if (!f || s.room || s.skiff || g.fight || s.life.wreck || s.life.over || s.ship.trade.crossing) return false
   advanceFleet(s)
   const ui = (g.book ??= { tab: 'offers', walkers })
   const [op, id] = action.split(':')

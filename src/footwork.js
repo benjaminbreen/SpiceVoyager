@@ -19,8 +19,6 @@ function sure(g) {
     !g.roll &&
     !g.swimming &&
     !(g.wading > 0.05) &&
-    !s.trial &&
-    !g.kites &&
     !s.holding &&
     !g.landed &&
     !g.attack &&

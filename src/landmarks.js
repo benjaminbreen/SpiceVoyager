@@ -55,8 +55,7 @@ export function sightsIn(i) {
   }))
 }
 export function nearSight(s) {
-  if (!s.openVoyage || s.port < 0 || s.country || s.room || s.below || s.trial || s.y > (s.port < 3 ? 30 : 3))
-    return
+  if (!s.openVoyage || s.port < 0 || s.country || s.room || s.y > (s.port < 3 ? 30 : 3)) return
   let near,
     d = 6.5
   for (const q of sightsIn(s.port)) {
@@ -70,7 +69,7 @@ export function nearSight(s) {
 }
 // The marker for a friend who is calling, or for a landmark picked on the map.
 export function placeMark(s) {
-  if (s.port < 0 || s.country || s.room || s.below || s.trial) return
+  if (s.port < 0 || s.country || s.room) return
   if (s.goal === 'caller') {
     const q = caller(s)
     return q && { x: q.x, z: q.z, label: q.name + ' is calling you', goal: s.goal, point: q.spot }

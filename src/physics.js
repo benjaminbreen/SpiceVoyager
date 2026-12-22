@@ -20,11 +20,6 @@ export const routes = [
     [3, 4, 2, -1],
   ],
 ]
-const rings = [
-  [1.25, 2.06],
-  [-2, 2.7],
-  [5.45, 0.8],
-]
 const piles = [
   [
     [-7, 4],
@@ -85,7 +80,6 @@ export class Street {
     this.y = inside ? 0.034 : 1.245
     this.objects = []
     this.walkers = []
-    this.tins = []
     this.blocks = []
     this.bump = 0
     this.launch = 0
@@ -150,10 +144,7 @@ export class Street {
         }
         // Queue secondary impacts. Never remove a body during a solver step.
         const source = loose.get(other)
-        if (
-          (source?.launched > 0 || (source === this.ball && this.flying)) &&
-          Math.abs(contact.getImpactVelocityAlongNormal()) > 3.25
-        ) {
+        if (source?.launched > 0 && Math.abs(contact.getImpactVelocityAlongNormal()) > 3.25) {
           this.collisions.push([obj, other.velocity.x, other.velocity.z])
         }
         // Cannon reports a collision to both bodies. Let the pot ring out
@@ -226,12 +217,7 @@ export class Street {
       for (let j = 0; j < 2; j++) spawn('cask', p.x + x + j * 0.83, p.z + z, 0, j ? 0.78 : 1.04)
     }
     for (const [x, z] of amphorae[i]) spawn('jar', p.x + x, p.z + z)
-    const [cx, cz] = rings[i]
-    this.goal = { x: p.x + cx, z: p.z + cz }
-    for (const j of [-1, 1, 0]) this.tins.push(spawn('tin', p.x + cx + j * 0.224, p.z + cz, j ? 0 : 0.539))
-    // Start the stack at rest. A quick throw should hit the same stack as a delayed one.
-    for (const tin of this.tins) tin.body.sleep()
-    this.ball = spawn('ball', this.goal.x, this.goal.z + (i === 0 ? 6.21 : 7.02))
+    this.open = true
     for (const [x, z] of [
       [-2.95, 7.85],
       [3.24, -1.1],
@@ -252,22 +238,12 @@ export class Street {
     b.angularVelocity.setZero()
     b.quaternion.set(0, 0, 0, 1)
     b.aabbNeedsUpdate = true
-    if (o.kind === 'tin') b.sleep()
-    else b.wakeUp()
+    b.wakeUp()
   }
   prompt(g) {
-    if (!this.ball || this.port !== g.s.port || g.s.room || g.s.trial || g.reel) return
-    if (this.carried && this.carried !== this.ball) return ['Throw ' + this.carried.kind, 'toss']
-    if (this.held) return ['Throw · Q to face the stack', 'throw']
-    if (
-      !g.jumpCount &&
-      !g.swing &&
-      !g.roll &&
-      dist(g.s, this.ball.body.position) < 1.58 &&
-      this.clock > (this.pickAfter || 0)
-    )
-      return ['Lift coir ball', 'lift']
-    if (!g.jumpCount && !this.flying && !g.swing && !g.roll && this.clock > (this.pickAfter || 0)) {
+    if (!this.open || this.port !== g.s.port || g.s.room || g.reel) return
+    if (this.carried) return ['Throw ' + this.carried.kind, 'toss']
+    if (!g.jumpCount && !g.swing && !g.roll && this.clock > (this.pickAfter || 0)) {
       const obj = this.near(g.s)
       if (obj) return ['Lift ' + (obj.kind === 'jar' ? 'clay jar' : 'fruit'), 'lift']
     }
@@ -286,16 +262,11 @@ export class Street {
     return closest
   }
   lift(g) {
-    const item = this.carried || (dist(g.s, this.ball.body.position) < 1.58 ? this.ball : this.near(g.s))
+    const item = this.carried || this.near(g.s)
     if (!item) return
     const b = item.body
     if (!this.held) {
       this.carried = item
-      if (this.flying || this.tins.some((o) => dist(o.home, o.body.position) > 0.28)) {
-        for (const o of this.tins) this.reset(o)
-      }
-      this.flying = 0
-      this.won = false
       this.held = true
       this.lifted = this.clock
       this.origin = b.position.clone()
@@ -303,19 +274,15 @@ export class Street {
       b.quaternion.set(0, 0, 0, 1)
       g.emit('catch')
       g.emit('pluck', 1)
-      g.notice(
-        item === this.ball ? 'Try seven paces · Q to line up' : 'Turn to aim · throw along the dotted path',
-      )
+      g.notice('Turn to aim · throw along the dotted path')
       return
     }
     this.held = false
     this.carried = null
     this.launch = 0.36
     this.pickAfter = this.clock + 0.65
-    if (item === this.ball) this.flying = this.clock || 0.00001
-    else item.launched = 1.35
+    item.launched = 1.35
     const s = g.s
-    this.range = dist(s, this.goal)
     const offset = item.kind === 'jar' ? 0.75 : 0.55
     b.position.set(s.x + sin(s.heading) * offset, s.y + releaseY, s.z - cos(s.heading) * offset)
     b.velocity.set(sin(s.heading) * pitchSpeed, rise, -cos(s.heading) * pitchSpeed)
@@ -324,43 +291,15 @@ export class Street {
     b.wakeUp()
     g.emit('throw')
   }
-  challenge(g) {
-    if (!this.ball) return
+  carry(g) {
+    if (!this.held) return
     const s = g.s,
-      b = (this.carried || this.ball).body
-    if (this.held) {
-      const u = clamp((this.clock - this.lifted) * 3.7, 0, 1)
-      this.origin.lerp(
-        vector(s.x + 0.424 * sin(s.heading), s.y + 1.21, s.z - 0.424 * cos(s.heading)),
-        u * u * (3 - 2 * u),
-        b.position,
-      )
-      return
-    }
-    if (!this.flying) return
-    const age = this.clock - this.flying
-    if (
-      age < 3 &&
-      !this.won &&
-      this.tins.every((o) => dist(o.home, o.body.position) > 0.43 || o.body.position.y < o.home.y - 0.24)
-    ) {
-      this.won = true
-      s.pots ??= [0, 0, 0]
-      const first = !s.pots[s.port]
-      s.pots[s.port] = Math.max(s.pots[s.port], Math.max(1, Math.round(this.range * 10) / 10))
-      if (first) g.reward('pearl')
-      else {
-        g.emit('chime')
-        g.emit('save')
-      }
-      g.notice('Clean sweep · best ' + s.pots[s.port] + ' paces' + (first ? ' · pearl won' : ''))
-    }
-    if (age > 3.3) {
-      this.flying = 0
-      this.won = false
-      this.reset(this.ball)
-      for (const o of this.tins) this.reset(o)
-    }
+      u = clamp((this.clock - this.lifted) * 3.7, 0, 1)
+    this.origin.lerp(
+      vector(s.x + 0.424 * sin(s.heading), s.y + 1.21, s.z - 0.424 * cos(s.heading)),
+      u * u * (3 - 2 * u),
+      this.carried.body.position,
+    )
   }
   step(g, dt) {
     const s = g.s,
@@ -461,7 +400,7 @@ export class Street {
       }
       if (a.speed >= 4) v.scale(0.8, v)
     }
-    this.challenge(g)
+    this.carry(g)
     for (const o of this.objects) {
       if (o === this.carried) continue
       if (o.launched) o.launched = Math.max(0, o.launched - dt)
@@ -483,8 +422,6 @@ export class Street {
         b.position.y < -0.6 ||
         (!this.room && dist(b.position, ports[this.port]) > ports[this.port].r + 0.4)
       )
-        this.reset(o)
-      if (o === this.ball && !this.flying && dist(b.position, o.home) > 2.4 && b.velocity.length() < 0.25)
         this.reset(o)
     }
   }

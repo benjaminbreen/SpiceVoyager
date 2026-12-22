@@ -17,7 +17,7 @@ import {
   tenderPapers,
   damagePlayer,
 } from './shipping.js'
-import { burst, intersects, breakCargo, countBreak, scare } from './action.js'
+import { burst, intersects, breakCargo, scare } from './action.js'
 import { rollingImpact } from './watch.js'
 import { harm } from './survival.js'
 
@@ -226,8 +226,7 @@ export function loose(s) {
 }
 export function cargoAction(g) {
   const s = g.s
-  if (s.port < 0 || s.room || s.below || s.trial || g.local?.held || g.reel || g.swimming || g.jumpCount)
-    return
+  if (s.port < 0 || s.room || g.local?.held || g.reel || g.swimming || g.jumpCount) return
   let d = Infinity,
     found
   for (const o of loose(s)) {
@@ -416,7 +415,6 @@ function hullHit(g, i, o) {
 function shatter(g, o, speed) {
   if (o.gone || !(speed > shapes[o.kind].fragile)) return
   o.gone = true
-  countBreak(g)
   g.emit(o.kind === 'jar' ? 'clatter' : 'thud', {
     kind: o.kind,
     force: speed,

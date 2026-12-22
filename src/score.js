@@ -96,27 +96,6 @@ const parts = {
     picking: ['02102142', '012.01.2', '01210231', '02.10.12'],
     drums: ['D.sd.sot', 'D.tD.dto', 'D.doD.tt', 'D..d.otD'],
   },
-  dive: {
-    title: 'Glass Tide',
-    pulse: 0.46,
-    lead: 'harp',
-    chords: 'Am F7 Dm Em AmG F7 Dm Am',
-    tune: ['e---.c-A G-----.. A---F--E B----G..', 'c--B-A-E c--G--E- F-.A-d-e A---....'],
-    picking: ['0.1.3.4.', '0..2.41.', '0.135..4', '0...31..'],
-  },
-  cave: {
-    title: 'The Outgoing Tide',
-    pulse: 0.39,
-    lead: 'flute',
-    chords: 'Dm BbA F Cs Gm Dm Bb A Dm F7 Gm Am BbA Gm A Dm',
-    tune: [
-      'A---.F E-D-.. A--cA- G-..E-',
-      'D--G-A F-D-.. F--D-C ^C---..',
-      'd---A- c-A-.F G--_B-A E--C..',
-      'D--F-A G--FD- E-^C-E- D---..',
-    ],
-    picking: ['0.13.4', '0..2.4', '0.2.31', '0...1.'],
-  },
   house: {
     title: 'By Lamplight',
     pulse: 0.385,
@@ -199,8 +178,6 @@ export function theme(scene, playing, choice) {
   if (Object.hasOwn(tracks, choice)) return choice
   if (scene.menu) return 'original'
   if (scene.ending) return 'ending'
-  if (scene.dive) return 'dive'
-  if (scene.cave) return scene.dispatch ? 'chase' : 'cave'
   if (scene.inside) return 'house'
   if (scene.chase || scene.roof) return 'chase'
   if (scene.storm > (playing === 'storm' ? 0.34 : 0.61)) return 'storm'

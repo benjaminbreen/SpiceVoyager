@@ -35,19 +35,5 @@ export function daylight(hour) {
     z: -0.5,
   }
 }
-export const partOfDay = (h) =>
-  h < 4.5
-    ? 'Night'
-    : h < 7
-      ? 'Dawn'
-      : h < 11
-        ? 'Morning'
-        : h < 14
-          ? 'Noon'
-          : h < 17
-            ? 'Afternoon'
-            : h < 19.5
-              ? 'Dusk'
-              : 'Night'
 // One evening, one night and one dawn stand for the days between two ports.
 export const passageHour = (game) => (14 + Math.min(1, game.watch ?? 0) * 17) % 24

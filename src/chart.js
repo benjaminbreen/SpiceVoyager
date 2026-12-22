@@ -1,7 +1,7 @@
 import { portChart } from './portBook.js'
 import { lots, precincts, cloisters, customs } from './velha.js'
 import { regionOf } from './coasts.js'
-import { drift, outposts, reefs, gate, traffic, approachMark } from './trade.js'
+import { outposts, reefs, gate, traffic, approachMark } from './trade.js'
 import { doors, ports, whale, has, dist, TAU, bearing, target } from './world'
 import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts'
 import { lookout } from './field'
@@ -324,10 +324,6 @@ function drawSurface(canvas, s, large, localScale) {
       }
     }
   }
-  if (region < 2 && s.goal === 'outward' && !s.ship.run && !s.ship.trade.approach) {
-    for (let j = 0; j < 3; j++)
-      if (!(s.ship.trade.salvage & (1 << j))) disc(...map(drift(s, region, j)), 4, '#ff7941', '#fff7cc')
-  }
   if (large && region === 1) {
     c.fillStyle = '#f5dbaf'
     c.font = 'italic 16px Caslon'
@@ -338,25 +334,6 @@ function drawSurface(canvas, s, large, localScale) {
   if (s.ship.trade.approach && !s.ship.trade.approach.merchant) {
     for (let j = s.ship.trade.approach.index; j < 3; j++)
       disc(...map(approachMark({ ...s.ship.trade.approach, index: j })), 4, '#fed8aa', '#74382c')
-  }
-  if (s.ship?.run) {
-    const r = s.ship.run
-    c.save()
-    if (!large) {
-      c.beginPath()
-      c.arc(w / 2, h / 2, w / 2 - 8, 0, Math.PI * 2)
-      c.clip()
-    }
-    c.setLineDash([4, 4])
-    c.lineWidth = 2
-    c.strokeStyle = '#ffe2a4'
-    c.beginPath()
-    c.moveTo(...map(s))
-    for (const m of [...r.points.slice(r.leg), ports[r.to].dock]) c.lineTo(...map(m))
-    c.stroke()
-    c.setLineDash([])
-    for (const m of r.points.slice(r.leg)) disc(...map(m), 4, '#e04a22', '#fff1cf')
-    c.restore()
   }
   for (let [i, p] of ports.entries()) {
     if (i !== region) continue

@@ -26,7 +26,7 @@ export function hitsLighter(i, x, z, prevX, prevZ) {
 
 // Keep the middle lane clear, including for a return from an old save.
 export function quayObstacle(s, x, z) {
-  if (s.port < 0 || s.country || s.skiff || s.y > 2.3 || s.room || s.trial || s.below) return false
+  if (s.port < 0 || s.country || s.skiff || s.y > 2.3 || s.room) return false
   const p = ports[s.port]
   const overlap = (u, v) => {
     const cross = u - p.x,
@@ -68,7 +68,7 @@ export function stations(s, i = s.port) {
 }
 // The ladder to the roofs.
 export function wayUp(s) {
-  if (s.port < 0 || s.room || s.country || s.below || s.trial || s.skiff || !s.openVoyage) return
+  if (s.port < 0 || s.room || s.country || s.skiff || !s.openVoyage) return
   const { climb } = stations(s)
   if (s.y > climb.y + 1.2 || distance(s, climb) > 2) return
   return climb

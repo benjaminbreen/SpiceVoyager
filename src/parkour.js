@@ -1,4 +1,3 @@
-import { vouch } from './goodname.js'
 import { postAt, relief } from './habitat.js'
 import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
@@ -52,7 +51,7 @@ export function surfaceAt(i, x, z, country = false) {
   return top
 }
 export function underfoot(s) {
-  if (s.port < 0 || s.room || s.below || s.trial) return
+  if (s.port < 0 || s.room) return
   const hit = surfaceAt(s.port, s.x, s.z, s.country)
   if (hit && Math.abs(hit.y - s.y) < 0.26) return hit
 }
@@ -158,7 +157,7 @@ export function lip(r, side, along) {
   return { r, side, along, edge, top, nx, nz, yaw: Math.atan2(-nx, nz) }
 }
 export function approach(s, air = false) {
-  if (s.room || s.trial || s.port < 0 || s.below || underfoot(s)) return
+  if (s.room || s.port < 0 || underfoot(s)) return
   let best
   for (const r of nearby(s.port, s.x, s.z, s.country)) {
     const [u, v] = local(r, s.x, s.z)
@@ -227,7 +226,6 @@ function finish(g, r) {
   g.jumpCount = g.vertical = g.speed = 0
   g.landing = 0.76
   g.emit('land')
-  if (g.kites) return
   if (r) visitRoof(g, r)
 }
 export function visitRoof(g, r) {
@@ -236,16 +234,7 @@ export function visitRoof(g, r) {
   const tag = s.port + '-' + r.id
   if (!s.roofs.includes(tag)) {
     s.roofs.push(tag)
-    vouch(s, 'roof')
-    if (r.eave != null) {
-      if (s.roofs.length === 2) g.notice('Runner’s shoes unlocked · G to wear')
-      g.emit('save')
-      return
-    }
-    s.coins += 12
-    s.earned += 12
-    g.emit('chime')
-    g.notice(s.roofs.length === 2 ? 'Runner’s shoes unlocked · G to wear' : 'Rooftop · +12 silver')
+    if (s.roofs.length === 2) g.notice('Runner’s shoes unlocked · G to wear')
   }
   g.emit('save')
 }
@@ -257,7 +246,7 @@ function begin(g, action) {
 }
 export function startMove(g) {
   const s = g.s
-  if (s.trial || s.port < 0 || s.room || g.street?.held || g.jumpCount || g.reel) return false
+  if (s.port < 0 || s.room || g.street?.held || g.jumpCount || g.reel) return false
   const fast = g.sprint > 0.42 || g.dash > 0 || g.speed > 7.4 || g.roofAim > s.time
   const next = link(s, false, fast)
   if (next) {
@@ -325,8 +314,7 @@ export function controlMove(g, k) {
   }
 }
 export function catchLedge(g) {
-  if (g.releaseWall > 0 || g.kickoff || g.swimming || g.kites || g.reel || g.s.trial || g.local?.held)
-    return false
+  if (g.releaseWall > 0 || g.kickoff || g.swimming || g.reel || g.local?.held) return false
   const wall = approach(g.s, true)
   if (!wall) return false
   begin(g, { kind: 'climb', catching: true, ...wall })
@@ -406,15 +394,15 @@ export function advance(g, dt, input) {
     }
     s.y = mix(m.start.y, m.goal.y, t) + 4 * t * (1 - t) * max(0.44, arc)
     if (t === 1) {
-      if (leap && !g.kites) {
+      if (leap) {
         g.roofChain = (g.chainUntil > s.time ? g.roofChain : 0) + 1
         g.chainUntil = s.time + 3.6
         g.dash = 0.49 + min(0.65, g.roofChain * 0.13)
         if (g.roofChain > 1) g.notice('Roof run ×' + g.roofChain + ' · quick stride')
       }
       finish(g, m.r)
-      if (!g.kites && g.rollBuffer > 0 && g.cool <= 0) g.landRoll()
-      else if (!g.kites && input.z > 0.4) {
+      if (g.rollBuffer > 0 && g.cool <= 0) g.landRoll()
+      else if (input.z > 0.4) {
         // Keep the stride when the stick is held through the landing.
         g.speed = (m.fast ? 10.8 : 6.4) * input.z
         g.vx = sin(s.heading) * g.speed

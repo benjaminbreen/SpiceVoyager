@@ -9,7 +9,6 @@ import { mason } from './portArt.js'
 import { kit, baobab } from './landmarkArt.js'
 import { sitesOf } from './sights.js'
 const { cos, sin, PI, min, floor, abs } = Math
-const TAU = PI * 2
 const white = '#fff8ea',
   teak = '#6b3b26',
   dark = '#33211d',

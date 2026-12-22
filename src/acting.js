@@ -272,4 +272,3 @@ export function performances(rig) {
     if (smile > 0.1) rig.articulate?.(wide, smile, 0)
   }
 }
-export const gestures = Object.keys(poses)

@@ -94,23 +94,6 @@ export function breakCargo(g, street, o, dx, dz, damage) {
   const s = g.s
   burst(g, o.body.position, o.kind, dx, dz)
   g.emit(o.kind === 'jar' ? 'clatter' : 'thud', { kind: o.kind, force: 9, distance: 2, pan: 0 })
-  countBreak(g)
-}
-export function countBreak(g) {
-  const s = g.s
-  g.smash = s.time < g.smashUntil ? g.smash + 1 : 1
-  g.smashUntil = s.time + 4
-  if (g.smash === 3) {
-    s.sweeps ??= []
-    if (!s.sweeps.includes(s.port)) {
-      s.sweeps.push(s.port)
-      s.coins += 15
-      s.earned += 15
-      g.emit('save')
-      g.emit('chime')
-      g.notice('Three in a row · +15 silver')
-    }
-  }
 }
 export function intersects(s, a, p, r, h) {
   const x = p.x - s.x,
@@ -185,7 +168,7 @@ export function actionStep(g, dt) {
   g.recoil = Math.max(0, (g.recoil || 0) - dt)
   while (g.impacts.length && s.time - g.impacts[0].t > 1.25) g.impacts.shift()
   if (!a) return
-  if (s.port < 0 || s.room || g.reel || g.motion || s.trial || g.kites || g.roll) {
+  if (s.port < 0 || s.room || g.reel || g.motion || g.roll) {
     g.swing = 0
     g.attack = null
     return

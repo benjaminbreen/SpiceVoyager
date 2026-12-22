@@ -34,7 +34,6 @@ import { beachTime } from './landscape.js'
 import { fightArt } from './fightArt.js'
 import { impactArt } from './impactArt.js'
 import { animal } from './wildlife.js'
-import { kiteArt } from './kiteArt'
 import { Chase } from './chase'
 import { seaSpray } from './spray'
 import { hamlets } from './hamlets'
@@ -55,14 +54,12 @@ import { squallArt } from './squallArt.js'
 import { surveyor, solidsAt } from './solids.js'
 import { impact, sway } from './impact.js'
 import { squall } from './world'
-import { drawCave } from './caveView'
 import { drawInside } from './rooms'
 import { traveller } from './people'
 import { places } from './places'
 import * as T from 'three'
-import { group, mesh, cyl, rod, oval, ring, path, cloth, cream, dark, gold, bake, toon, V } from './mesh.js'
+import { group, mesh, cyl, rod, oval, ring, path, cloth, cream, dark, bake, toon, V } from './mesh.js'
 import {
-  stepAt,
   solved,
   ports,
   people,
@@ -71,8 +68,6 @@ import {
   tracks,
   whale,
   waves,
-  pearls,
-  pearlHeight,
   clamp,
   TAU,
   dist,
@@ -238,13 +233,6 @@ function wildlife(scene) {
   })
   return { fish, goatModel, prints, fluke, blow }
 }
-function lantern(scene, c) {
-  let g = group(scene)
-  let jewel = mesh(g, new T.OctahedronGeometry(0.185), new T.MeshBasicMaterial({ color: c }))
-  jewel.scale.y = 1.5
-  ring(g, gold, 0, 0, 0, 0.31, 0.032)
-  return g
-}
 const lowSun = new V()
 export class View {
   constructor(canvas) {
@@ -309,12 +297,6 @@ export class View {
     this.torch = new T.PointLight(0xffac46, 0, 9, 1.35)
     scene.add(this.torch)
     this.sailorShadow = contact(scene, 0.68)
-    this.collect = pearls.map((p) => {
-      let o = lantern(scene, 0xc4ffff)
-      o.scale.setScalar(0.68)
-      o.position.set(p.x, 0, p.z)
-      return o
-    })
     this.flotsam = group(scene, waves[4].x, 0.31, waves[4].z)
     oval(this.flotsam, '#fae3ad', 0, 0, 0, 0.73, 0.43, 0.61, true)
     this.beam = ring(scene, '#ffc540', 0, 1, 0, 1.3, 0.058)
@@ -402,7 +384,7 @@ export class View {
     toon.value = settings.style === 'Cel print' ? 0.89 : 0
     if (cam.view?.enabled) cam.clearViewOffset()
     const hero = this.people[s.id]
-    if (game.fitting || s.below || s.room) hero.distant(false, t, 0, 0)
+    if (game.fitting || s.room) hero.distant(false, t, 0, 0)
     hero.wear(game.fitting?.outfit ?? s.kit)
     if (game.fitting) {
       this.tailor ??= tailor()
@@ -411,11 +393,6 @@ export class View {
     if (!menu && s.port >= 3 && s.room) return drawInside(this, game, t, dt)
     if (!menu && localId(s) >= 3) return drawPort(this, game, s, settings, t, dt)
     if (this.remote?.active) leavePort(this)
-    if (s.below) return drawCave(this, game, t, dt)
-    if (this.caveScene) {
-      this.caveScene.dispose()
-      this.caveScene = null
-    }
     if (s.room) return drawInside(this, game, t, dt)
     const storm = underway(s) ? (game.gale ?? 0) : menu ? 0 : squall(s)
     const radius = sea ? 29 : menu ? 9 : 17
@@ -445,8 +422,7 @@ export class View {
     const light = settings.quality === 'Light'
     const region = regionOf(s)
     const goa = region === 1
-    if (menu || game.fight || game.kites || s.trial || game.dialog || game.yard || s.ship.trade.crossing)
-      this.reach = 0
+    if (menu || game.fight || game.dialog || game.yard || s.ship.trade.crossing) this.reach = 0
     const wide = (this.overview = T.MathUtils.damp(this.overview, this.reach, 6.8, dt))
     cam.near = 0.12 + wide * 0.7
     cam.far = goa || wide > 0.004 ? 1400 : 510
@@ -653,8 +629,7 @@ export class View {
     townActs(this, this.scene, game, s, t, dt, {
       light,
       wide,
-      hidden:
-        menu || sea || inside || !!game.dialog || !!game.yard || !!game.fight || !!game.kites || !!s.trial,
+      hidden: menu || sea || inside || !!game.dialog || !!game.yard || !!game.fight,
       hero,
       buyer: this.sellers[s.port],
       y: (x, z) => floor(s.port, x, z) + 0.03,
@@ -699,14 +674,7 @@ export class View {
     let sh = this.sailorShadow
     sh.visible = !sea && !game.swimming
     sh.material.opacity = 0.68 / (1 + Math.max(0, s.y - sh.position.y) * 1.2)
-    if (!sea)
-      lay(
-        sh,
-        s.x,
-        (s.trial ? (stepAt(s.x, s.z, s.y)?.y ?? 0.92) : ground(s)) + 0.052,
-        s.z,
-        s.trial ? null : (a, b) => ground(s, a, b),
-      )
+    if (!sea) lay(sh, s.x, ground(s) + 0.052, s.z, (a, b) => ground(s, a, b))
     // A capsized ship lies on her side where she went over and settles.
     const lost = s.life?.wreck?.capsized ? s.life.wreck : null
     let b = this.ship,
@@ -762,21 +730,11 @@ export class View {
       storm,
       wide,
       light,
-      menu || watching || game.fight || game.kites || game.dialog,
+      menu || watching || game.fight || game.dialog,
       undefined,
       game,
     )
-    lifeArt(
-      this,
-      this.scene,
-      game,
-      s,
-      waterClock,
-      wide,
-      light,
-      storm,
-      menu || watching || game.fight || game.kites,
-    )
+    lifeArt(this, this.scene, game, s, waterClock, wide, light, storm, menu || watching || game.fight)
     let w = whale(s),
       wf = waves[Math.min(4, s.trail + 1)]
     this.fish.visible = s.trail < 4
@@ -840,11 +798,6 @@ export class View {
     this.flotsam.visible = s.trail === 4 && !has(s, 'ambergris')
     this.flotsam.position.y = 0.24 + waveHeight(waves[4].x, waves[4].z, waterClock, storm)
     this.flotsam.rotation.y = t
-    this.collect.forEach((o, i) => {
-      o.visible = !s.botica && !game.kites && !s.found.includes(i) && dist(s, pearls[i]) < (light ? 45 : 92)
-      o.position.y = pearlHeight(i) + Math.sin(t * 2 + i) * 0.16
-      o.rotation.y = t * 1.7
-    })
     this.rings[1].visible = !!s.botica || solved(s)
     this.chests[0].visible = !s.opened
     this.chests[1].visible = !s.botica && !s.letter
@@ -860,13 +813,7 @@ export class View {
     this.beam.visible = !menu && !s.weighed && s.port === 0 && target(s).goal === 'cinnamon'
     this.beam.position.set(scales.x, 1.39, scales.z)
     let goal = target(s)
-    this.highlight.visible =
-      !sea &&
-      !game.kites &&
-      !s.trial &&
-      !menu &&
-      dist(s, goal) < 40 &&
-      !(goal.goal === 'cinnamon' && !s.weighed)
+    this.highlight.visible = !sea && !menu && dist(s, goal) < 40 && !(goal.goal === 'cinnamon' && !s.weighed)
     if (game.fight) this.highlight.visible = false
     if (this.highlight.visible)
       this.highlight.position.set(goal.x, sea ? 0.32 : floor(s.port, goal.x, goal.z) + 0.14, goal.z)
@@ -884,7 +831,7 @@ export class View {
       s.x,
       s.y + 1.06,
       s.z,
-      !sea && !menu && !game.yard && !game.dialog && !game.kites && s.y < 4.9 ? 1 : 0,
+      !sea && !menu && !game.yard && !game.dialog && s.y < 4.9 ? 1 : 0,
     )
     // Follow the body with a short obstruction probe. Hold the horizon during airtime.
     if (menu) {
@@ -915,15 +862,11 @@ export class View {
             clamp(wrap(s.yaw - this.chaseYaw) * (1 - Math.exp(-dt * 17)), -3.65 * dt, 3.65 * dt)
       }
       let a = sea ? this.chaseYaw : s.yaw,
-        pitch = inside ? 0.135 : sea ? clamp(this.pitch + 0.035, 0.16, 0.88) : s.trial ? 0.54 : this.pitch,
+        pitch = inside ? 0.135 : sea ? clamp(this.pitch + 0.035, 0.16, 0.88) : this.pitch,
         size =
           (inside ? 3.3 : launch ? (launch.userData.sail ? 7.62 : 6.24) : sea ? 14.91 : 6.35 - over * 3.14) *
           this.zoom
       const snap = this.wasMenu || this.lastPort !== s.port || Math.abs(this.eye.z - s.z) > 500
-      if (game.kites) {
-        pitch = 0.412
-        size = 7.3
-      }
       const duel = game.fight,
         enemy = duel?.target
       if (duel) {
@@ -964,7 +907,7 @@ export class View {
         aim.add(new V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(2.17 * (1 - narrow)))
       }
       let v = new V(-Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch))
-      if (!sea && !game.kites && !duel) {
+      if (!sea && !duel) {
         v.add(new V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(over * 0.43))
         // Retract the boom before walls, preserving room for the whole character.
         for (let l = 0.82; l < size; l += 0.22) {
@@ -1034,7 +977,7 @@ export class View {
           }
         }
       }
-      const rock = !sea && !game.kites && solidsAt(s)
+      const rock = !sea && solidsAt(s)
       if (rock) size = Math.max(0.77, rock.reach(aim.x, aim.y, aim.z, v.x, v.y, v.z, size, 0.24))
       const arm = snap ? size : T.MathUtils.damp(this.len, size, size < this.len ? 11 : 6, dt)
       this.len = size < 3.7 ? Math.min(arm, size) : arm
@@ -1115,7 +1058,7 @@ export class View {
       )
       cam.updateProjectionMatrix()
     }
-    if (wide > 0.001 && !menu && !game.dialog && !watching && !game.yard && !game.kites && !game.fight) {
+    if (wide > 0.001 && !menu && !game.dialog && !watching && !game.yard && !game.fight) {
       let side = sea ? this.chaseYaw : s.yaw
       let pitch = clamp(0.37 + wide * 0.39 + (this.pitch - 0.25) * 0.77, 0.25, 1.46)
       let range =
@@ -1183,8 +1126,6 @@ export class View {
     if (watching) {
       passageCamera(cam, s, game)
     }
-    if (game.kites) this.kiteArt ??= kiteArt(this.scene)
-    this.kiteArt?.(game.kites, s, cam, t)
     this.crewView(game, s, cam, hero, t, dt)
     const simplify = sea && settings.quality === 'Balanced' && cam.position.y <= 67
     if (simplify) {

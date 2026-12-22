@@ -56,21 +56,6 @@ export const smooth = (a, b, t) => {
   return f * f * (3 - 2 * f)
 }
 const mix = (a, b, t) => a + (b - a) * t
-export const inns = ['The divers’ rest', 'The bund keeper’s house', 'The Thatta caravanserai']
-export const provisionsAt = (i) =>
-  site(
-    i,
-    ...[
-      [169, 10.1],
-      [174, 13],
-      [179, 11.1],
-    ][i],
-  )
-export const chores = [
-  'Hang the catch on the racks',
-  'Set the sluice for the ebb',
-  'Lash the bales for Thatta',
-]
 export const lodge = (i) => site(i, 174, 3.2)
 export const lanes = [
   [164, -3.8, 6, 5],
@@ -82,11 +67,6 @@ export const lanes = [
   [174, 1.3, 3.4, 1.15],
 ]
 export const outerNames = ['Salt gardens', 'The flooded terraces', 'Sandstone gate']
-export const outerStart = [
-  [194, 6],
-  [194, 6],
-  [195, 6],
-]
 export const outerEnd = [
   [253, 6],
   [253, 6],

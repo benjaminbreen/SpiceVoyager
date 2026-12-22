@@ -197,7 +197,7 @@ export function routePage(g, k) {
   const fast = !!g.express,
     q = schedule(s, to, fast),
     v = invoice(s, to),
-    can = s.port < 0 && offshore(s) && !h.run && !t.approach
+    can = s.port < 0 && offshore(s) && !t.approach
   const order = requestFor(s, to)
   const localOrder = order
     ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${inline(order.item)} from ${order.source}. Show a sample before selling for ${order.bonus} extra silver.${order.aboard ? ' You have it aboard.' : ''}</p>`
@@ -258,7 +258,7 @@ export function routePage(g, k) {
       '<div class="flex">' +
       (can && q.ok
         ? button('ocean-go', 'Set sail for ' + ports[to].name, true)
-        : !can && !t.approach && !h.run
+        : !can && !t.approach
           ? button('track-outward', 'Mark departure', true)
           : '') +
       button('close', s.port < 0 ? 'Stay local' : 'Back') +

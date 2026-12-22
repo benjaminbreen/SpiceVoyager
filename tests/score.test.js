@@ -54,13 +54,8 @@ test('Automatic cues respect scene priority, weather thresholds and manual selec
   assert.equal(theme({sea: true, storm: 0.5}, 'storm'), 'storm')
   assert.equal(theme({sea: true, storm: 0.32}, 'storm'), 'sail')
   assert.equal(theme({storm: 1, inside: true}), 'house')
-  assert.equal(theme({storm: 1, dive: true}), 'dive')
   assert.equal(theme({inside: true, ending: true}), 'ending')
   assert.equal(theme({chase: true}, 'chase', 'original'), 'original')
   assert.equal(theme({menu: true}, 'sail', 'goa'), 'goa')
 })
 
-test('Timed dispatches switch the expedition music to the chase', () => {
-  assert.equal(theme({ cave: true }), 'cave')
-  assert.equal(theme({ cave: true, dispatch: true }), 'chase')
-})

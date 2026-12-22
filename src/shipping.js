@@ -536,7 +536,7 @@ export function damagePlayer(g, amount, cause) {
   if (h.hull <= 0) wreck(g, cause)
 }
 export function shoreRescue(s) {
-  if (s.port < 0 || s.country || s.room || s.trial || s.below || s.life.wreck || s.life.over) return
+  if (s.port < 0 || s.country || s.room || s.life.wreck || s.life.over) return
   const prizes = s.waters?.salvage
   if (!prizes?.length || prizes.some((b) => b.line != null)) return
   return prizes.find(

@@ -81,7 +81,6 @@ export function showSample(s, j) {
   s.ship.trade.introduction = s.port + '-' + j + '-' + s.ship.trade.legs
   return order
 }
-export const skippers = ['Mari', 'Antão', 'Hamid']
 export const outposts = banks.map((list, i) =>
   list
     .filter((b) => b[6])
@@ -200,11 +199,6 @@ const shoals = [
   ],
 ]
 for (const row of shoals) reefs.push(row.map(([x, z, r]) => ({ x, z, r })))
-export function drift(s, i, j) {
-  const phase = s.seed + i * 2 + s.ship.trade.legs
-  const side = (phase % 2 ? 1 : -1) * [1, -1, 1][j]
-  return channel(i, side * (11 + 3 * sin(phase * 2 + j) + 2 * cos(0.37 * s.time + j)), [62, 124, 183][j])
-}
 export function traffic(i, t) {
   const f = t * 0.059 + i
   return {
@@ -256,7 +250,7 @@ export function ensureTrade(s) {
         Object.assign(s, channel(1, 0, 206), { heading: -Math.PI / 3, yaw: -Math.PI / 3 })
         if (h.trade.approach) Object.assign(h.trade.approach, { index: 0, marks: 0, elapsed: 0 })
       }
-      if (s.port === 1 && !s.room && !s.below && !s.trial) {
+      if (s.port === 1 && !s.room) {
         const stranded = s.moor && bank(1, s.moor.x, s.moor.z) > -2
         if (stranded || bank(1, s.x, s.z) < -18 || solid(1, ...inland(1, s.x, s.z))) {
           Object.assign(s, { x: p.x, z: p.z + 21, y: 1.24, heading: 0, yaw: 0, moor: null })
@@ -276,7 +270,7 @@ export function location(s) {
   return outposts[i].find((q) => distance(s, q) < 4.2)
 }
 export function station(s) {
-  return s.port >= 0 && !s.country && !s.room && !s.below && distance(s, ports[s.port].market) < 4.1
+  return s.port >= 0 && !s.country && !s.room && distance(s, ports[s.port].market) < 4.1
 }
 export function offer(s, key, to, legs = s.ship.trade.legs) {
   const t = s.ship.trade,
@@ -504,7 +498,7 @@ export function castOff(g, to, fast) {
   const s = g.s,
     h = s.ship,
     t = h.trade
-  if (s.port !== -1 || !ports[to] || regionOf(s) === to || !offshore(s) || h.run || t.crossing || t.approach)
+  if (s.port !== -1 || !ports[to] || regionOf(s) === to || !offshore(s) || t.crossing || t.approach)
     return false
   const q = schedule(s, to, fast)
   if (!q.ok) return false
@@ -582,7 +576,6 @@ export function advancePassage(g) {
   h.mode = 0
   h.chain = 0
   t.legs++
-  t.salvage = 0
   t.lock = { to: q.to, buyer: q.buyer, offers: q.offers, fee: q.fee, bonus: q.racing ? 0 : q.bonus }
   t.approach = {
     to: q.to,
@@ -676,23 +669,6 @@ export function roadstead(g, dt) {
     p = ports[i]
   if (h.run) return
   const a = t.approach
-  if (!a && s.goal === 'outward' && i < 2) {
-    for (let j = 0; j < 3; j++) {
-      if (t.salvage & (1 << j) || distance(s, drift(s, i, j)) > 5) continue
-      t.salvage = (t.salvage || 0) | (1 << j)
-      g.boost = 1.42
-      g.cool = 0
-      h.water = min(h.gear.tank ? 150 : 100, h.water + 5)
-      h.food = min(100, h.food + 3)
-      const pay = t.salvage === 7 ? 12 : 3
-      s.coins += pay
-      s.earned += pay
-      g.emit('pluck', j + 3)
-      g.notice(
-        (t.salvage === 7 ? 'All three recovered' : 'Stores recovered') + ' · +' + pay + ' silver · tailwind',
-      )
-    }
-  }
   if (s.openVoyage) portWatch(g, i, dt)
   if (a && !a.merchant) {
     a.elapsed += dt
@@ -733,7 +709,7 @@ export function roadstead(g, dt) {
 }
 export function navigation(s) {
   const t = s.ship?.trade
-  if (!t || s.ship.run) return
+  if (!t) return
   const i = regionOf(s),
     p = ports[i]
   if (i >= 3) {

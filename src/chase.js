@@ -30,8 +30,7 @@ export class Chase {
       this.yaw += clamp(this.turn * dt, -Math.abs(d), Math.abs(d))
     } else this.yaw += clamp(d * (1 - Math.exp(-23 * dt)), -limit * dt, limit * dt)
     this.pitch = damp(this.pitch, tilt, 14, dt)
-    const amount =
-      g.fight || g.motion || g.reel || g.street?.held || s.trial ? 0 : Math.min(0.67, g.speed * 0.095)
+    const amount = g.fight || g.motion || g.reel || g.street?.held ? 0 : Math.min(0.67, g.speed * 0.095)
     this.axis.set(Math.sin(s.heading) * amount, 0, -Math.cos(s.heading) * amount)
     this.lead.lerp(this.axis, 1 - Math.exp(-dt * (air ? 6 : 10)))
     aim.add(this.lead)

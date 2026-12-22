@@ -31,7 +31,7 @@ function move(s, q, yaw, step) {
 // uses a copy so the interpolated pose never writes to the save.
 export function crowdPose(g, id, actor) {
   const s = g.s
-  if (s.port < 0 || s.room || s.below) return
+  if (s.port < 0 || s.room) return
   const table = (g.civilians ??= new Map())
   const n = g.fleeing?.[id]
   const p = actor.position
@@ -49,7 +49,7 @@ export function crowdPose(g, id, actor) {
 }
 export function reportAssault(g, where) {
   const s = g.s
-  if (s.port < 0 || s.trial || s.room || s.below || s.life.over) return
+  if (s.port < 0 || s.room || s.life.over) return
   if (s.alarm && s.alarm.until > s.time) {
     s.alarm.until = s.time + 28
     return
@@ -144,7 +144,7 @@ export function watchTick(g, dt) {
     s.alarm = null
     if (!s.life.wreck) g.notice('You lost the watch · the port remembers')
   }
-  if (s.port < 0 || s.room || s.below || g.kites || g.fight || s.trial || s.life.wreck || s.life.over) return
+  if (s.port < 0 || s.room || g.fight || s.life.wreck || s.life.over) return
   if (g.attack) {
     if (s.port >= 3) {
       const plan = portPlan(s.port, s.country)

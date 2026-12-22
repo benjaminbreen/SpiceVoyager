@@ -51,9 +51,6 @@ export function cover(id, save, btn, ongoing) {
  ${row('atlas', save ? 'New voyage' : 'Set sail', 'Twelve ports and one small ship', 'sail', !save)}
  </nav></article>`
 }
-export function quayTitle(s) {
-  return '<div class="quayTitle">' + ship + rubric(ports[s.port].name + ' · At the quay') + '</div>'
-}
 export function pageHead(k, name, sub, close) {
   const icon = {
     settings: 'controls',

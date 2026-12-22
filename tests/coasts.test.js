@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { site, ports, inland, landHeight, bank, trail, camp, cave, heights } from '../src/coasts.js'
-import { vegetation, rings, shells, location, lookout, trunk, stage, thief } from '../src/field.js'
+import { vegetation, rings, location, lookout, trunk, stage, thief } from '../src/field.js'
 import { newRun, walkable, dist, bearing, clearOfBuildings, doors, homes } from '../src/world.js'
 for (const [i, port] of ports.entries()) {
   const open = (uv) => new Game({ ...newRun(0, 42), port: i, goal: 'hike' + i, ...location(i, uv) })
@@ -94,15 +94,9 @@ for (const [i, port] of ports.entries()) {
       assert.equal(g.action, null)
     },
   )
-  test(port.name + ' remote landing, shell count and embarkation', () => {
+  test(port.name + ' remote landing and embarkation', () => {
     const g = open([19, 0]),
       s = g.s
-    for (const p of shells(i).slice(0, 5)) {
-      Object.assign(s, p)
-      for (let k = 0; k < 4; k++) g.tick(1 / 60, { x: 0, z: 0 })
-    }
-    assert.equal(s.shells.length, 5)
-    assert.equal(s.bag.pearl, 1)
     for (let u = 50; u < 193; u += 17) {
       // Goa's old southern beaches are now streets. Probe the river bank instead.
       const direction = i === 1 ? -1 : 1

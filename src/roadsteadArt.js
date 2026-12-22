@@ -20,7 +20,6 @@ const faces = [
   [0, 1, 2],
   [0, 2, 3],
 ]
-const V = T.Vector3
 export function badge(g, home, y, z, size = 1) {
   const [, a, b] = houses[home]
   const f = group(g, 0, y, z)
@@ -459,7 +458,7 @@ function make(view, scene, s) {
 }
 export function lifeArt(view, scene, g, s, t, wide, light, storm, hidden = false, coast) {
   let art = view.dynamics
-  if (hidden || s.room || s.trial || s.below || s.life?.over) {
+  if (hidden || s.room || s.life?.over) {
     if (art) art.root.visible = false
     return
   }

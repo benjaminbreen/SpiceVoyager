@@ -11,10 +11,8 @@ import { brink } from './footwork.js'
 import { portPlan } from './portPlan.js'
 import { vitality, harm, die } from './survival.js'
 import { slowSky } from './squalls.js'
-import { vouch } from './goodname.js'
 import { burst } from './action.js'
 const { sin, cos, PI, abs, hypot, max, min, exp, ceil, round, floor } = Math
-const TAU = PI * 2
 const G = 22
 const STEP = 0.05
 const ease = (f) => f * f * (3 - 2 * f)
@@ -38,7 +36,7 @@ const slap = {
 
 // Depth of open water at a place, or 0 on land.
 export function waterAt(s, x = s.x, z = s.z) {
-  if (s.port < 0 || s.room || s.trial) return 0
+  if (s.port < 0 || s.room) return 0
   if (s.port < 3) {
     const d = -bed(s, x, z)
     return d > 0.25 && inBay(s, x, z) ? d : 0
@@ -75,7 +73,7 @@ export function foresee(s, vx, vz, vy, top = s.y) {
 }
 // What a jump from here would come to, for the prompt at an edge.
 export function prospect(s) {
-  if (s.port < 0 || s.room || s.below || s.trial) return ''
+  if (s.port < 0 || s.room) return ''
   const dx = sin(s.yaw),
     dz = -cos(s.yaw)
   const near = waterAt(s, s.x + dx * 2.6, s.z + dz * 2.6) > 0
@@ -109,7 +107,7 @@ export function midair(g) {
 
 export function airborne(g, dt, mag) {
   const s = g.s
-  if (!g.jumpCount || g.swimming || s.trial || g.kites || g.motion || g.reel) {
+  if (!g.jumpCount || g.swimming || g.motion || g.reel) {
     g.air = null
     return
   }
@@ -219,7 +217,7 @@ export function enter(g, speed, depth) {
   }
   g.plunged = { t: s.time, way, h, speed, angle: a ? wrap(a.angle) : 0, turns }
   g.air = null
-  if (!a?.style || s.trial) return way
+  if (!a?.style) return way
   const height = round(h)
   const cause = bottom
     ? 'Struck the bottom after a fall of ' + height + ' metres'
@@ -253,7 +251,6 @@ function praise(g, h, way, turns, words) {
     best[s.port] = score
     g.emit('chime')
   }
-  if (way === 'head' && vouch(s, 'dive')) g.emit('save')
 }
 
 // Meeting the ground. `rolled` is a roll timed to the landing.
@@ -261,7 +258,6 @@ export function fall(g, velocity, rolled) {
   const s = g.s
   const a = g.air
   g.air = null
-  if (s.trial || g.kites) return
   // Shallow water takes off some of the speed, but not much.
   const h = heightOf(velocity) * exp(-1.1 * min(1, g.wading || 0))
   const over = a?.style ? abs(wrap(a.angle)) : 0

@@ -267,7 +267,7 @@ export function mountHelm(hud) {
  <div class="hxShelf">${storesMarkup(true)}<div class="hxRule"></div>
  <div class="hxWay"><div class="hxKnots"><strong>0</strong><small>kn</small><span class="hxLift">gust</span></div>
  <button class="hxTrim" type="button" data-a="hx:trim" aria-label="Change sail trim (F)" title="Change sail trim (F)"><kbd>F</kbd><span>Full sail</span><i class="hxReefs"><i></i><i></i><i></i></i></button>
- <div class="hxRun" hidden><b></b><small>s left</small><span></span></div></div></div>
+ </div></div>
  <button class="hxSwell" type="button" data-a="hx:gust" data-s="wait" aria-label="Gust (Space)">
  <kbd>Space</kbd><svg viewBox="0 0 210 26" aria-hidden="true"><path class="sea" d="${path}"/><path class="zone" pathLength="100" d="${path}"/><path class="wake" d=""/><path class="pin" d="M0 -6 L5 0 L0 6 L-5 0Z"/></svg>
  <strong>Gust</strong><span class="hxChain"></span></button>
@@ -289,10 +289,7 @@ export function mountHelm(hud) {
   const knots = q('.hxKnots strong'),
     lift = q('.hxLift'),
     trimName = q('.hxTrim span'),
-    reefs = [...root.querySelectorAll('.hxReefs i')],
-    runBox = q('.hxRun'),
-    runLeft = q('.hxRun b'),
-    runBonus = q('.hxRun span')
+    reefs = [...root.querySelectorAll('.hxReefs i')]
   const meter = q('.hxSwell'),
     pin = q('.hxSwell .pin'),
     wake = q('.hxSwell .wake'),
@@ -328,7 +325,6 @@ export function mountHelm(hud) {
     coolMax = 1,
     state = '',
     label = '',
-    runText = '',
     head = '',
     note = '',
     cell = '',
@@ -567,18 +563,6 @@ export function mountHelm(hud) {
       // Sail carried: one bar reefed, two at full sail, three when pressing.
       reefs.forEach((bar, i) => bar.classList.toggle('on', i <= [1, 0, 2][mode]))
       if (!first && !fresh) replay(trimName, 'roll')
-    }
-    const r = h.run
-    if (runBox.hidden === !!r) runBox.hidden = !r
-    if (r) {
-      const left = Math.max(0, Math.ceil(r.limit - r.time)),
-        text = left + '/' + r.bonus
-      if (text !== runText) {
-        runText = text
-        runLeft.textContent = left
-        runBonus.textContent = '+' + r.bonus + ' silver'
-        runBox.classList.toggle('late', left <= 10)
-      }
     }
     // Crest meter. The game tests swell(s) > 0.854 at speed above 4, not reefed.
     const lead = swell(pose),

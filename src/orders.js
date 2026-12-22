@@ -4,7 +4,7 @@
 // the A'in-i Akbari (c. 1595), book 2, a'in 26. Nothing here does more than a
 // working crew could: an order moves hands from one job to another for a
 // spell, and the cost is whatever they stopped doing.
-import { squalls, sighting, quarter, weather, SPEED } from './squalls.js'
+import { sighting, quarter, weather, SPEED } from './squalls.js'
 
 export const duties = {
   pilot: {
@@ -186,6 +186,3 @@ export function orders(g, dt) {
       (near.crossing ? ' · coming down on us' : ' · it will pass ' + (ahead ? 'ahead' : 'astern')),
   )
 }
-
-// Cells near enough to draw on a chart, for the interfaces.
-export const cellsInSight = (s) => squalls(s).filter((c) => c.id !== 'landfall')

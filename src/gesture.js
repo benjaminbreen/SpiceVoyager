@@ -178,17 +178,7 @@ export function performer(rig) {
     for (const [j, { thigh, shin, foot, s: side }] of legs.entries()) {
       const r = side > 0 ? 1 : -1
       let slope = 0
-      if (
-        s &&
-        !s.room &&
-        !sea &&
-        !s.trial &&
-        !jump &&
-        !move &&
-        !roll &&
-        s.port >= 0 &&
-        (s.port < 3 || s.y > 3)
-      ) {
+      if (s && !s.room && !sea && !jump && !move && !roll && s.port >= 0 && (s.port < 3 || s.y > 3)) {
         const x = s.x - r * 0.115 * cos(s.heading),
           z = s.z - r * 0.115 * sin(s.heading)
         const sample = (k) => ground(s, x + sin(s.heading) * k, z - cos(s.heading) * k)

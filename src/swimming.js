@@ -28,7 +28,7 @@ export function inBay(s, x, z) {
 }
 export function waterStep(g, x, z) {
   const s = g.s
-  if (g.kites || g.local?.held || bed(s, x, z) >= 0.16 || !inBay(s, x, z)) return false
+  if (g.local?.held || bed(s, x, z) >= 0.16 || !inBay(s, x, z)) return false
   if (nearBoat(s, x, z) < 1 && nearBoat(s, x, z) < nearBoat(s)) return false
   return true
 }
@@ -42,7 +42,7 @@ export function resetWater(g) {
 export function restoreWater(g) {
   resetWater(g)
   const s = g.s
-  if (s.port < 0 || s.room || s.below || s.trial || s.y > 0.5) return
+  if (s.port < 0 || s.room || s.y > 0.5) return
   const bottom = bed(s)
   if (bottom < 0.16 && inBay(s, s.x, s.z)) {
     g.swimming = bottom <= -0.94 && s.y < -0.4
@@ -81,7 +81,7 @@ export function strideContact(g) {
     if (!g.splashWait) splash(g, 'step', 0.33 + 0.055 * g.speed + 0.18 * g.wading, side)
   } else {
     g.emit('step')
-    if (s.y > 0.01 && s.y < 1.16 && !s.trial && !g.kites) {
+    if (s.y > 0.01 && s.y < 1.16) {
       g.prints.push({ ...foot(s, side, 0.124, 0.05), y: s.y })
       if (g.prints.length > 14) g.prints.shift()
     }
@@ -115,7 +115,6 @@ function under(g, dt, room) {
 }
 export function immersion(g, dt, bottom) {
   const s = g.s
-  if (s.trial || g.kites) return false
   g.kickWait = Math.max(0, g.kickWait - dt)
   g.splashWait = Math.max(0, g.splashWait - dt)
   g.kick = Math.max(0, g.kick - dt)

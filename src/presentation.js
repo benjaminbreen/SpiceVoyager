@@ -19,7 +19,7 @@ export class Presentation {
     this.owner = s
     const b = this.before
     b.port = s.port
-    b.active = !s.room && !s.below
+    b.active = !s.room
     b.x = s.x
     b.y = s.y
     b.z = s.z
@@ -39,7 +39,6 @@ export class Presentation {
       !b.active ||
       b.port !== s.port ||
       s.room ||
-      s.below ||
       Math.abs(s.time - b.time - step) > 1e-6 ||
       Math.hypot(s.x - b.x, s.z - b.z) > 1.5
     )

@@ -1,15 +1,10 @@
 import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
-import { at } from './trade.js'
-import { allPorts as ports } from './coasts.js'
 import { hands } from './company.js'
-import { squall, windAngle, windForce, gustFront, surfing, bearing, clamp, dist, wrap } from './world.js'
+import { squall, windAngle, windForce, gustFront, surfing, clamp, wrap } from './world.js'
 import { weather } from './squalls.js'
 import { orderOn, orders, say } from './orders.js'
 
-// Pilot runs have a departure course and a landfall course. The lighter
-// transfers the ship between the two coast charts.
-export const cargoes = ['Pearl accounts', 'Bales of printed cloth', 'Indigo cakes']
 export const dyes = [
   ['Madder', '#a22b21', '#ffe4bc', '#206053'],
   ['Areca', '#174545', '#ebad6b', '#a4381e'],
@@ -50,58 +45,6 @@ export const stock = (h) => {
   h.hull = 100
 }
 export const trims = ['Full', 'Reefed', 'Press']
-export function course(i, long) {
-  const to = (i + 1) % 3
-  const out = long
-    ? [
-        [9, 42],
-        [-10, 71],
-        [14, 102],
-        [-9, 126],
-        [0, 161],
-      ]
-    : [
-        [8, 46],
-        [-10, 78],
-        [0, 116],
-      ]
-  const arrival = long
-    ? [
-        [-11, 111],
-        [10, 87],
-        [-7, 63],
-        [5, 40],
-      ]
-    : [
-        [-8, 75],
-        [6, 49],
-      ]
-  return [...out.map((p) => at(i, ...p)), ...arrival.map((p) => at(to, ...p))]
-}
-export function order(i, long) {
-  const points = course(i, long),
-    to = (i + 1) % 3
-  let length = 0,
-    p = ports[i].dock
-  for (const [j, next] of [...points, ports[to].dock].entries()) {
-    if (j === Math.ceil(points.length / 2)) p = at(to, 0, long ? 142 : 104)
-    length += dist(p, next)
-    p = next
-  }
-  return {
-    to,
-    points,
-    from: i,
-    long,
-    limit: Math.round(length / 9.2 + 5),
-    pay: long ? 114 : 44,
-    leg: 0,
-    time: 0,
-    bonus: 0,
-    streak: 0,
-    choice: false,
-  }
-}
 export function refit(s, key) {
   const h = manifest(s),
     part = fittings[key]
@@ -118,40 +61,8 @@ export function log(h, msg) {
   h.log.unshift(msg)
   h.log.length = Math.min(h.log.length, 5)
 }
-export function startCharter(g, long) {
-  const s = g.s,
-    h = manifest(s)
-  if (s.port < 0 || s.room || h.run || s.trial || g.motion || g.reel) return
-  h.run = order(s.port, long)
-  h.chain = 0
-  const p = ports[s.port]
-  s.moor = null
-  Object.assign(s, { x: p.x, z: p.z + p.sign * (p.r + 1), y: 1.24 })
-  g.local = null
-  g.act()
-  s.yaw = s.heading = bearing(s, h.run.points[0])
-  g.emit('save')
-}
 export function reachPort(g, i) {
-  const s = g.s,
-    h = s.ship,
-    r = h.run
-  h.mode = 0
-  if (s.goal?.startsWith('job') && s.goal !== 'job' + i) s.goal = 'auto'
-  if (!r || i !== r.to || r.leg !== r.points.length) return
-  const early = r.time <= r.limit ? 25 : 0
-  const pay = r.pay + r.bonus + early
-  s.coins += pay
-  s.earned += pay
-  h.runs++
-  const key = r.to + '-' + Number(r.long)
-  const record = !h.best[key] || h.best[key] > r.time
-  if (record) h.best[key] = r.time
-  h.receipt = { pay, early, record, ...r }
-  log(h, ports[i].name + ' · ' + r.time.toFixed(1) + ' s · +' + pay + ' silver')
-  h.run = null
-  s.goal = 'market'
-  g.emit('silver')
+  g.s.ship.mode = 0
 }
 // The moving mark follows the dominant swell used by the water shader.
 export function swell(s) {
@@ -266,10 +177,6 @@ function squallWatch(g, dt, a, rain, front, reef, press) {
     const whole = Math.floor(w.ride)
     if (whole >= 3 && whole > w.mark && whole % 3 === 0) {
       w.mark = whole
-      if (h.run && (h.run.front || 0) < 12) {
-        h.run.front = (h.run.front || 0) + 3
-        h.run.bonus += 3
-      }
       g.notice('Running before the squall · ' + whole + ' s')
     }
   }
@@ -299,19 +206,17 @@ export function sailing(g, dt, x, z, ease = false) {
   }
   const s = g.s,
     h = s.ship,
-    r = h.run,
     rain = squall(s),
     front = gustFront(s),
     force = windForce(s)
   const reef = h.mode === 1,
     press = h.mode === 2
-  const usage = r ? 1 : 0.105
+  const usage = 0.105
   orders(g, dt)
-  h.day += dt / (r ? 60 : 165)
+  h.day += dt / 165
   if (h.chain && s.time - h.lastRide > 7) h.chain = 0
-  if (r) r.time += dt
   const t = h.trade
-  const load = s.openVoyage && !r ? occupied(s) - (t.approach?.off?.length || 0) : 0,
+  const load = s.openVoyage ? occupied(s) - (t.approach?.off?.length || 0) : 0,
     wide = s.openVoyage && t.rig === 'spread',
     handy = s.openVoyage && t.rig === 'handy'
   const turn =
@@ -387,7 +292,7 @@ export function sailing(g, dt, x, z, ease = false) {
     h.hull -
       dt *
         (t?.hullType === 'coaster' ? 1.45 : 1) *
-        (r ? 1 : 0.19) *
+        0.19 *
         // Rain squalls strain any ship carrying sail. A pressed ship is also
         // strained by the dry front ahead of the rain.
         (reef ? 0 : press ? 6.7 * Math.max(rain, 0.4 * front) : 1.7 * rain) *
@@ -401,42 +306,8 @@ export function sailing(g, dt, x, z, ease = false) {
         water: 'The drinking jars ran dry.',
         hull: 'The hull broke apart.',
       }[key]
-      // The timed pilot course keeps its dockside retry for a failed launch.
-      if (!r || r.time > 1) {
-        if (key === 'hull') wreck(g, 'Hull breached')
-        else die(g, cause)
-        return false
-      }
-      const loss = Math.ceil(s.coins * 0.22)
-      s.coins -= loss
-      h.losses++
-      if (h.trade) {
-        h.trade.approach = h.trade.crossing = h.trade.lock = h.trade.stop = null
-        h.trade.declined = false
-      }
-      h.loss = { cause, loss }
-      log(h, 'Lost at sea · −' + loss + ' silver')
-      h.mode = 0
-      h.run = null
-      h.chain = 0
-      stock(h)
-      const p = ports[h.from]
-      Object.assign(s, {
-        port: h.from,
-        x: p.x,
-        z: p.z + p.sign * (p.r + 1),
-        y: 1.24,
-        yaw: p.sign > 0 ? 0 : Math.PI,
-        goal: 'auto',
-        moor: null,
-      })
-      s.foreignSea = null
-      if (s.port >= 3) Object.assign(s, { x: 0, z: -15, y: 1.36, goal: 'market' })
-      s.heading = s.yaw
-      g.speed = g.boost = g.cool = g.rudder = g.heel = 0
-      g.emit('travel', p.name)
-      g.emit('save')
-      g.emit('loss')
+      if (key === 'hull') wreck(g, 'Hull breached')
+      else die(g, cause)
       return false
     }
     if (h[key] < 18 && !h.warning) {
@@ -450,58 +321,4 @@ export function sailing(g, dt, x, z, ease = false) {
   }
   h.warning = Math.max(0, (h.warning || 0) - dt)
   return true
-}
-export function checkMark(g) {
-  const s = g.s,
-    h = s.ship,
-    r = h.run
-  if (!r || r.leg >= r.points.length) return
-  const p = r.points[r.leg],
-    d = dist(s, p)
-  if (d > 6.2) return
-  const clean =
-    d < 2.6 ||
-    (Math.abs(Math.sin(bearing(s, p) - s.heading)) * d < 2.4 && Math.cos(bearing(s, p) - s.heading) > 0)
-  if (d > (clean ? 3.8 : 6.2)) return
-  r.leg++
-  r.streak = clean ? Math.min(4, r.streak + 1) : 0
-  r.bonus += r.streak * 2
-  if (clean) {
-    g.cool = 0
-    g.boost = Math.max(g.boost, 0.65)
-  }
-  g.emit('pluck', r.leg % 5)
-  if (!r.choice && r.leg === Math.ceil(r.points.length / 2)) {
-    r.choice = true
-    g.emit('rendezvous')
-  } else
-    g.notice(
-      r.leg === r.points.length
-        ? 'Last flag · land at ' + ports[r.to].name
-        : clean
-          ? 'Clean line ×' + r.streak + ' · +' + r.streak * 2 + ' silver'
-          : 'Flag passed · streak broken',
-    )
-  g.emit('save')
-}
-export function takeTender(s, option) {
-  const h = s.ship,
-    r = h.run
-  if (!r || r.choice !== true) return
-  if (option === 'stock') {
-    h.food = 100
-    h.water = capacity(h)
-    r.time += 5
-  } else if (option === 'patch') {
-    h.hull = 100
-    h.water = Math.min(capacity(h), h.water + 25)
-  } else if (option === 'chest') {
-    r.bonus += 36
-    h.food = Math.max(1, h.food - 20)
-    h.water = Math.max(1, h.water - 20)
-  } else return
-  r.choice = option
-  Object.assign(s, at(r.to, 0, r.long ? 142 : 104))
-  s.yaw = s.heading = bearing(s, r.points[r.leg])
-  h.day += 7
 }

@@ -135,7 +135,7 @@ export function dustArt(scene) {
     }
   }
   return (g, s, cam) => {
-    const ashore = s.port >= 0 && !s.trial && !s.below
+    const ashore = s.port >= 0
     if (!ashore) puffs.clear()
     else {
       for (const hit of g.impacts)

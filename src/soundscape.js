@@ -1,13 +1,12 @@
 import { bank, camp, falls, height, inland, ports, site, smooth, trail } from './coasts.js'
 import { surfaceAt, underfoot } from './parkour.js'
-import { bearing, dist, squall, stepAt, whale } from './world.js'
+import { bearing, dist, squall, whale } from './world.js'
 
 function footing(s, scene, u, v) {
   const i = scene.port,
     p = ports[i]
-  if (scene.sea || scene.dive) return 'water'
+  if (scene.sea) return 'water'
   if (scene.inside || scene.roof) return i === 0 ? 'wood' : 'stone'
-  if (s.trial && stepAt(s.x, s.z, Infinity)) return 'stone'
   if (dist(s, p.tower) < 3.05) return 'stone'
   const pier = (s.z - p.z) * p.sign
   if (Math.abs(s.x - p.x) < 1.65 && pier > 14 && pier <= p.r + 3) return 'wood'
@@ -35,8 +34,7 @@ function footing(s, scene, u, v) {
 export function soundScene(game, menu = false, panel = '', t = game.s.time) {
   const s = game.s,
     sea = s.port < 0,
-    dive = !!game.dive,
-    outside = !sea && !s.room && !s.below
+    outside = !sea && !s.room
   const overseas = s.port >= 3 || (sea && s.foreignSea >= 3)
   if (overseas)
     return {
@@ -64,7 +62,7 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
   }
   const [u, v] = inland(port, s.x, s.z),
     wild = outside && Math.hypot(u, v) > 24,
-    w = !menu && !s.room && !s.below && s.trail < 4 ? whale(s) : null,
+    w = !menu && !s.room && s.trail < 4 ? whale(s) : null,
     distance = w ? dist(s, w) : Infinity,
     spout = t % 4 < 1.4 && distance < 38
   const scene = {
@@ -74,26 +72,16 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
     paused: !!panel,
     settings: panel === 'settings',
     ending: panel === 'ending' || panel === 'record',
-    storm: menu || s.below ? 0 : squall(s),
-    dive,
+    storm: menu ? 0 : squall(s),
     wading: outside ? game.wading || 0 : 0,
-    air: game.dive?.air,
-    chain: game.dive?.chain,
-    inside: !!s.room && !dive,
-    cave: !!s.below,
-    trial: panel === 'caveTrial',
+    inside: !!s.room,
     dispatch: game.progress?.timeLeft != null,
     speed: Math.abs(game.speed),
     creep: outside && !!game.creep,
     gust: sea && game.boost > 0,
     roof: outside && (!!game.motion?.r || (s.y > 4.7 && !!surfaceAt(port, s.x, s.z))),
     wild,
-    chase:
-      !!s.skiff?.watch ||
-      !!game.fight ||
-      !!s.trial ||
-      (wild && s.hikes?.[port] === 1) ||
-      (sea && distance < 13),
+    chase: !!s.skiff?.watch || !!game.fight || (wild && s.hikes?.[port] === 1) || (sea && distance < 13),
     shore: 1 - smooth(3, 34, Math.abs(edge)),
     falls: 0,
     fire: 0,
@@ -111,10 +99,6 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
       scene.falls = Math.max(scene.falls, 1 - smooth(5, 32, d))
     }
   }
-  if (s.below) {
-    scene.shore = [0.87, 0.13, 0.5][s.port]
-    scene.wading = game.wet ? 0.7 : 0
-  }
-  scene.surface = s.below ? (game.wet ? 'water' : ['sand', 'stone', 'sand'][s.port]) : footing(s, scene, u, v)
+  scene.surface = footing(s, scene, u, v)
   return scene
 }

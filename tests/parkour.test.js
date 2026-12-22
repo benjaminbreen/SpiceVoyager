@@ -35,13 +35,13 @@ test('Climb from every eligible doorway, traverse the eave, pull up and reload',
     assert.deepEqual(loaded.s.roofs, [r.i + '-' + r.id])
   }
 })
-test('One reward per roof, shoes after the second, no payment for a return visit', () => {
+test('Reaching a roof pays nothing, and the second roof unlocks the runner’s shoes', () => {
   const g = climb(roofs(0)[4]),
     s = g.s
   step(g, 90)
   g.press(' ')
   step(g, 50)
-  assert.equal(s.coins, 12)
+  assert.equal(s.coins, 0)
   assert.equal(equip(s, 'runner'), false)
   const a = { ...s }
   const second = link(s, true)
@@ -50,12 +50,12 @@ test('One reward per roof, shoes after the second, no payment for a return visit
   assert.equal(g.motion.kind, 'leap')
   step(g, 70)
   assert.equal(equip(s, 'runner'), true)
-  assert.equal(s.coins, 24)
+  assert.equal(s.coins, 0)
   s.yaw = bearing(s, a)
   g.press(' ')
   assert.equal(g.motion.r.id, 4)
   step(g, 70)
-  assert.equal(s.coins, 24)
+  assert.equal(s.coins, 0)
 })
 test('Release an eave and break a fall, or spring away from the wall', () => {
   const g = climb(roofs(0)[4])
@@ -94,7 +94,6 @@ test('Money, wear, a host’s gift and trade carry through a save', () => {
     s = g.s
   const before = price(s, 'bark'),
     reach = g.range
-  assert.equal(equip(s, 'gourd'), false)
   s.coins = 94
   assert.ok(equip(s, 'broker'))
   assert.ok(price(s, 'bark') > before)
@@ -106,10 +105,8 @@ test('Money, wear, a host’s gift and trade carry through a save', () => {
   welcome(g, 0)
   learn(g)
   assert.equal(g.range, reach + 4)
-  assert.ok(equip(s, 'gourd'))
-  assert.equal(g.range, reach)
   const loaded = new Game(structuredClone(s))
-  assert.equal(loaded.s.coins, 0)
+  assert.equal(loaded.s.coins, 32)
   assert.ok(unlocked(loaded.s, 'coil'))
 })
 

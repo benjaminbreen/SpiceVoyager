@@ -46,7 +46,7 @@ function clean(g) {
 }
 export function startFight(g, practice = false) {
   const s = g.s
-  if (s.port < 0 || s.room || s.below || s.trial || g.kites || g.local?.held) return
+  if (s.port < 0 || s.room || g.local?.held) return
   const { x, y, z, yaw, heading } = s
   const back = g.fight?.back ?? { x, y, z, yaw, heading }
   clean(g)

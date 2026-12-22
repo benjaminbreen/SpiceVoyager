@@ -1,9 +1,8 @@
 import { placeMark } from './landmarks.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
-import { mouth, caveNames } from './caves.js'
 import { outpost, route, trunk } from './field.js'
-import { inns, lodge, provisionsAt, chores, ports, landHeight, solid, inland } from './coasts.js'
+import { ports, landHeight, solid, inland } from './coasts.js'
 import { households } from './households.js'
 import { weather } from './squalls.js'
 export const TAU = Math.PI * 2,
@@ -99,7 +98,6 @@ export const scales = pt(-5, 2),
   goat = pt(-15, -1135)
 export const tracks = [pt(-17, -1115), pt(-10, -1123), pt(-27, -1130)]
 export const waves = [pt(22, -30), pt(29, -48), pt(19, -67), pt(-4, -74), pt(-21, -67)]
-export const spawns = [pt(0, 9), pt(-50, 956), pt(-19, -1114)]
 export const homes = [
   [
     [-11, 6.5, 6.6, 5.7, 1.15],
@@ -151,7 +149,7 @@ export const doors = homes.map((row, p) =>
   })),
 )
 export function nearestDoor(s) {
-  if (s.port < 0 || s.trial || s.y > 2.6) return null
+  if (s.port < 0 || s.y > 2.6) return null
   return doors[s.port].reduce((a, b) => (dist(s, a) < dist(s, b) ? a : b))
 }
 export function floor(i, x, z) {
@@ -181,7 +179,6 @@ export function walkable(i, x, z, y) {
     )
   })
 }
-export const pearlHeight = (i) => (i < 7 ? 1.93 : 0.84)
 export const pearls = [
   pt(-10, -13),
   pt(11, 1),
@@ -216,7 +213,6 @@ export function newRun(id, seed) {
     notes: [],
     visits: [],
     gusts: [],
-    catches: [],
     mass: 2 + (seed % 5),
     weight: 0,
     weighed: false,
@@ -292,7 +288,7 @@ export function target(s) {
   const route = navigation((s.botica && s.goal === 'auto') || local ? { ...s, goal: 'market' } : s)
   if (route) return route
   const pt = quest(s)
-  if (s.port < 0 && !s.ship?.run && Math.abs(pt.z - s.z) > 500) {
+  if (s.port < 0 && Math.abs(pt.z - s.z) > 500) {
     return { ...gate(regionOf(s)), goal: pt.goal, label: 'Open sea · choose passage' }
   }
   return pt
@@ -301,17 +297,6 @@ function quest(s) {
   let goal = s.goal
   if (goal === 'caller' || goal === 'parcel') goal = 'auto'
   if (/^(door|stall)-(\d+)/.test(goal) && Number(goal.split('-')[1]) >= 3) goal = 'market'
-  const run = s.ship?.run
-  if (run && s.port < 0) {
-    const next = run.points[run.leg]
-    return next
-      ? {
-          ...next,
-          label: 'Flag ' + (run.leg + 1) + ' / ' + run.points.length + ' · ' + ports[run.to].name,
-          goal: 'passage',
-        }
-      : { ...ports[run.to].dock, label: 'Land at ' + ports[run.to].name, goal: 'passage', hint: 'E' }
-  }
   if (goal === 'garden' || goal?.startsWith('stall-')) {
     const i = goal === 'garden' ? 1 : Number(goal.split('-')[1])
     if (s.port === i)
@@ -327,19 +312,8 @@ function quest(s) {
       }
     return { ...ports[i].dock, goal, label: 'Land at ' + ports[i].name, hint: 'E' }
   }
-  if (goal?.startsWith('job') && s.port === Number(goal.at(-1)))
-    return { ...provisionsAt(s.port), goal, hint: 'E', label: chores[s.port] }
-  if (goal?.startsWith('inn')) {
-    const i = Number(goal.at(-1))
-    if (s.port === i) return { ...lodge(i), goal, label: inns[i], hint: 'E' }
-    return s.port < 0
-      ? { ...ports[i].dock, goal, label: 'Land at ' + ports[i].name, hint: 'E' }
-      : { ...(s.moor?.beach ?? ports[s.port].dock), goal, label: 'Board for ' + ports[i].name, hint: 'E' }
-  }
-  if (goal?.startsWith('hike') || goal?.startsWith('outer') || goal?.startsWith('cave')) {
+  if (goal?.startsWith('hike') || goal?.startsWith('outer')) {
     const i = Number(goal.slice(-1))
-    if (s.port === i && goal.startsWith('cave'))
-      return { ...mouth(i), goal, label: 'Join the ' + caveNames[i].slice(4), hint: 'E' }
     if (s.port === i) return goal.startsWith('outer') ? outpost(i) : route(s, i)
     if (s.port >= 0)
       return {
@@ -371,19 +345,11 @@ function quest(s) {
     else if (s.port >= 0 && Object.values(s.bag).some(Boolean)) goal = 'market'
     else goal = ['ambergris', 'bark', 'bezoar', 'cinnamon'].find((k) => !has(s, k)) || 'market'
   }
-  let i = { trial: 0, cinnamon: 0, bark: 1, bezoar: 2, ambergris: -1, market: s.port < 0 ? 0 : s.port }[goal]
+  let i = { cinnamon: 0, bark: 1, bezoar: 2, ambergris: -1, market: s.port < 0 ? 0 : s.port }[goal]
   if (s.port >= 0 && s.port !== i)
     return { ...(s.moor?.beach ?? ports[s.port].dock), label: 'Board your boat', hint: 'E', goal }
   if (s.port < 0 && i >= 0) return { ...ports[i].dock, label: 'Land at ' + ports[i].name, hint: 'E', goal }
   let t = (p, label, hint) => ({ ...p, label, hint, goal })
-  if (goal === 'trial') {
-    if (!s.trial) return t(runGate, 'Start the pearl run', 'F')
-    return t(
-      steps[Math.min(4, s.trial.step)],
-      'Pearl run · ' + Math.max(0, 22 - s.trial.elapsed).toFixed(1) + ' s',
-      '',
-    )
-  }
   if (goal === 'market') return t(ports[i].market, 'Trade at the striped stall', 'E')
   if (goal === 'cinnamon')
     return !s.weighed
@@ -437,18 +403,6 @@ export const currents = [
   pt(9, -72),
   pt(25, -59),
 ]
-export const runGate = pt(-16, 3)
-export const steps = [
-  { ...pt(-19.5, 2.6), y: 1.68 },
-  { ...pt(-22.1, -0.65), y: 2.38 },
-  { ...pt(-22.1, -4.8), y: 3.13 },
-  { ...pt(-19.5, -8), y: 3.85 },
-  { ...pt(-15.55, -9.45), y: 4.55 },
-]
-export function stepAt(x, z, y) {
-  return steps.find((q) => Math.hypot(q.x - x, q.z - z) < 1.54 && q.y <= y + 0.075)
-}
-
 // Squalls are rain cells that cross the sea on their own track. This is the
 // rain over the traveller, from 0 to 1. See squalls.js.
 export function squall(s) {
@@ -462,7 +416,6 @@ export function windAngle(s) {
 // falls in the lee of a squall.
 export const windForce = (s) => weather(s).force
 export const gustFront = (s) => weather(s).front
-export const windLull = (s) => weather(s).lull
 export function tailwind(s) {
   return Math.cos(windAngle(s) - s.heading) > 0.64
 }

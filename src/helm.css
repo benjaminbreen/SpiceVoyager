@@ -604,31 +604,6 @@ body[data-hud='helm'] {
   & .hxReefs i.on {
     background: currentColor;
   }
-  & .hxRun {
-    display: flex;
-    align-items: baseline;
-    gap: 0.4em;
-    font: 640 0.78em/1 var(--ui);
-    font-variant-numeric: tabular-nums;
-  }
-  & .hxRun b {
-    font: var(--title-wt) 1.5em/1 var(--title);
-    font-variant-numeric: lining-nums tabular-nums;
-  }
-  & .hxRun small {
-    font: inherit;
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
-    color: var(--fade);
-  }
-  & .hxRun span {
-    color: var(--copper);
-  }
-  & .hxRun.late b {
-    color: var(--wax);
-    animation: hxThrob 0.4s ease-in-out infinite alternate;
-  }
-
   /* Crest meter: where the eyes are, with its key on it. */
   & button.hxSwell {
     position: absolute;

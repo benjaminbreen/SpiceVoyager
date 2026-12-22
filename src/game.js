@@ -1,6 +1,6 @@
 import { slowSky } from './squalls.js'
 import { shoreDay } from './daylight.js'
-import { vouch, landmark } from './goodname.js'
+import { landmark } from './goodname.js'
 import { nearSight } from './landmarks.js'
 import { callAction, answerCall, restTick, moodTick } from './manners.js'
 import { reportAssault, watchTick, guardPrompt, payWatch } from './watch.js'
@@ -42,19 +42,8 @@ import {
 } from './swimming.js'
 import { startFight, fightPress, fightTick } from './combat.js'
 import { actionStep, beginSwing, burst } from './action.js'
-import { kiteInput, kitePress, kiteLanded } from './kites.js'
-import {
-  caveAction,
-  caveNames,
-  cavePress,
-  caveTick,
-  descend,
-  migrateExpedition,
-  mouth,
-  restoreCave,
-} from './caves.js'
-import { capacity, manifest, swell, sailing, changeTrim, checkMark, reachPort } from './passage.js'
-import { lodge, inns, provisionsAt, chores, site } from './coasts.js'
+import { capacity, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
+import { site } from './coasts.js'
 import {
   visitRoof,
   catchLedge,
@@ -69,7 +58,7 @@ import {
   surfaceAt,
 } from './parkour.js'
 import { bank, pushToSea, landHeight } from './coasts.js'
-import { fieldAction, progress, gather, grapple, landing } from './field.js'
+import { fieldAction, progress, grapple, landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
 import { nearestDoor, surfing } from './world.js'
@@ -77,9 +66,6 @@ import { orderOn, giveOrder } from './orders.js'
 import { strike } from './exchange.js'
 import { label } from './lots.js'
 import {
-  steps,
-  stepAt,
-  runGate,
   vanes,
   solved,
   allSold,
@@ -90,8 +76,6 @@ import {
   dist,
   walkable,
   floor,
-  pearls,
-  pearlHeight,
   scales,
   tracks,
   goat,
@@ -141,7 +125,6 @@ export class Game {
       save.port >= 0 &&
       save.port < 3 &&
       !save.room &&
-      !save.trial &&
       !(save.y > 4.7 && surfaceAt(save.port, save.x, save.z)) &&
       !(bed(save) < 0.16 && inBay(save, save.x, save.z)) &&
       !walkable(save.port, save.x, save.z, Infinity)
@@ -159,7 +142,6 @@ export class Game {
     save.weighed ??= save.opened || save.hit === 3
     save.mass ??= 2 + (save.seed % 5)
     save.weight ??= save.weighed ? save.mass : 0
-    save.catches ??= []
     save.visits ??= []
     save.notes ??= []
     this.emit = emit
@@ -190,8 +172,8 @@ export class Game {
       this.swimming = true
       this.wading = 1
     }
-    migrateExpedition(save)
-    if (save.below) restoreCave(this)
+    delete save.below
+    delete save.caves
   }
   reportAssault(p) {
     reportAssault(this, p)
@@ -215,7 +197,6 @@ export class Game {
     let s = this.s
     return (
       !s.room &&
-      !s.trial &&
       s.port >= 0 &&
       (s.port !== 0 || s.weighed) &&
       (s.botica || s.port !== 1 || solved(s)) &&
@@ -245,7 +226,7 @@ export class Game {
   }
   get action() {
     if (this.s.life.over || this.s.life.wreck) return null
-    if (this.kites || this.fight || this.motion) return null
+    if (this.fight || this.motion) return null
     const watch = guardPrompt(this.s)
     if (watch) return watch
     if (!this.s.holding && !this.local?.held && !this.jumpCount && !this.swimming && shoreRescue(this.s))
@@ -262,7 +243,7 @@ export class Game {
         : s.foreignSea >= 3
           ? Math.hypot(s.x, s.z + 22) < 15
           : bank(regionOf(s), s.x, s.z) > -5.1
-      const ship = !landing && !s.ship.run && nearestShip(s, 16)
+      const ship = !landing && nearestShip(s, 16)
       if (ship) return ['Hail ' + ship.name, 'hailShip']
     }
     const load = cargoAction(this)
@@ -309,15 +290,12 @@ export class Game {
       return ['Speak with ' + p.contacts[q.n][0], 'factor', q.n]
     }
     if (this.swimming) return nearBoat(s) < 1.75 ? ['Climb aboard', 'sail'] : null
-    if (s.below) return caveAction(this)
     if (s.room) return roomAction(s)
-    if (this.reel || s.trial) return null
+    if (this.reel) return null
     if (this.street?.held) return this.street.prompt(this)
     const item = i >= 0 && taskMarker(s)
     if (item && dist(s, item) < 2.25) return [taskLabel(s, item), 'shoreWork']
     if (i >= 0 && location(s)) return [location(s).name, 'station']
-    if (i >= 0 && !this.jumpCount && dist(s, mouth(i)) < 2.17)
-      return ['Join the ' + caveNames[i].slice(4), 'descend']
     const field = fieldAction(this)
     if (field) return field
     const door = nearestDoor(s)
@@ -326,7 +304,7 @@ export class Game {
       if (s.trail === 4 && !has(s, 'ambergris') && dist(s, waves[4]) < 6)
         return ['Scoop up ambergris', 'ambergris']
       const area = regionOf(s)
-      if (!s.ship.run && !s.ship.trade.approach) {
+      if (!s.ship.trade.approach) {
         if (offshore(s)) return ['Plot an ocean passage', 'passages']
         if (area < 2 && dist(s, traffic(area, s.time)) < 10) return ['Hail the supply boat', 'hail']
       }
@@ -340,8 +318,6 @@ export class Game {
     }
     if (dist(s, site(i, 174, 11)) < 1.95 && s.ship.water < capacity(s.ship))
       return ['Fill the jars at the well', 'well']
-    if (s.ship.jobs?.[i] !== s.ship.runs && dist(s, provisionsAt(i)) < 2.6) return [chores[i], 'supply']
-    if (dist(s, lodge(i)) < 3.5) return ['Visit ' + inns[i], 'court']
     let p = ports[i]
     if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
     if (dist(s, p.dock) < 7.7) return ['Set sail', 'sail']
@@ -462,40 +438,16 @@ export class Game {
       case 'passages':
       case 'hail':
         return this.emit(what)
-      case 'descend':
-        return descend(this)
-      case 'cave':
-        return cavePress(this, 'e')
       case 'well':
         s.ship.water = capacity(s.ship)
         this.notice('Fresh water stowed')
         this.emit('save')
         return
-      case 'supply':
-        s.ship.jobs ??= {}
-        s.ship.jobs[s.port] = s.ship.runs
-        s.ship.food = 100
-        s.coins += 18
-        s.earned += 18
-        s.goal = 'inn' + s.port
-        vouch(s, 'stores')
-        this.notice(
-          ['Salt fish packed', 'Rice sacks loaded', 'Caravan stores loaded'][s.port] + ' · 18 silver',
-        )
-        this.emit('silver')
-        this.emit('save')
-        this.finish()
-        return
-      case 'court':
-        return this.emit('court')
       case 'survey':
         s.survey ??= []
         s.survey.push(s.port)
-        s.coins += 45
-        s.earned += 45
         s.goal = 'market'
-        this.reward('pearl')
-        this.notice('Route chest · 45 silver and a pearl')
+        this.notice('Route marked')
         this.finish()
         return
       case 'trek':
@@ -504,7 +456,6 @@ export class Game {
       case 'seal':
         return this.notice('A shepherd’s crook · seek the fire on the trail')
       case 'lift':
-      case 'throw':
       case 'toss':
         return this.street.lift(this)
       case 'door':
@@ -515,7 +466,6 @@ export class Game {
         resetWater(this)
         this.vx = this.vz = this.vertical = this.jumpCount = 0
         s.ship.from = s.port
-        if (s.goal?.startsWith('job')) s.goal = 'inn' + s.port
         this.rudder = this.heel = 0
         let p = ports[s.port]
         const offBeach = !!s.moor
@@ -568,8 +518,7 @@ export class Game {
           }
         }
         reachPort(this, i)
-        if (s.ship.receipt) this.emit('receipt')
-        else this.finish()
+        this.finish()
         break
       }
       case 'market':
@@ -693,32 +642,14 @@ export class Game {
       }
       return
     }
-    if (this.kites) return kitePress(this, key)
     let s = this.s,
       sea = s.port < 0
-    if (s.below) return cavePress(this, key)
     if (s.room) return indoorPress(this, key)
     if (this.motion) return controlMove(this, key)
     if (sea && key === 'c') return fireGun(this)
     if (sea && key === 'e' && ['hailShip', 'flotsam'].includes(this.action?.[1])) return this.act()
     if (s.skiff) return tenderPress(this, key)
-    if (this.reel) {
-      const r = this.reel
-      if (!s.botica && key === ' ' && !r.tapped && !s.catches.includes(s.port)) {
-        r.tapped = true
-        if (r.t >= 0.38 && r.t <= 0.77) {
-          s.catches.push(s.port)
-          r.caught = true
-          this.reward('pearl')
-        }
-      }
-      return
-    }
-    if (key === 'e' && s.trial) {
-      this.cancelRun()
-      this.emit('save')
-      return
-    }
+    if (this.reel) return
     if (this.swimming) {
       if (key === ' ' || key === 'shift') kickOff(this)
       if (key === 'e' && this.action) return this.act()
@@ -747,11 +678,6 @@ export class Game {
           h.lastRide = s.time
           this.boost += 0.36 + 0.11 * h.chain
           this.cool *= 0.64
-          if (h.run) {
-            const extra = Math.min(h.chain, Math.max(0, 25 - (h.run.surf || 0)))
-            h.run.bonus += extra
-            h.run.surf = (h.run.surf || 0) + extra
-          }
           this.emit('crest', h.chain)
           this.notice('Caught the crest ×' + h.chain + ' · faster recharge')
         } else s.ship.chain = 0
@@ -775,8 +701,8 @@ export class Game {
     }
     if (floored(this) && !this.swimming) return
     if (key === ' ' && startMove(this)) return
-    if (key === ' ' && this.grace > 0 && !s.trial) this.jumpCount = 0
-    if (key === ' ' && this.jumpCount >= (s.id === 0 ? 2 : 1) && this.vertical < 0 && !s.trial) {
+    if (key === ' ' && this.grace > 0) this.jumpCount = 0
+    if (key === ' ' && this.jumpCount >= (s.id === 0 ? 2 : 1) && this.vertical < 0) {
       this.jumpBuffer = 0.132
       return
     }
@@ -799,7 +725,7 @@ export class Game {
       this.emit('jump')
     }
     if (key === 'shift' && tuck(this)) return
-    if (key === 'shift' && this.jumpCount && this.vertical < 0 && !s.trial) {
+    if (key === 'shift' && this.jumpCount && this.vertical < 0) {
       this.rollBuffer = 0.32
       return
     }
@@ -862,19 +788,6 @@ export class Game {
       if (aim?.prop) s.heading = aim.yaw
       beginSwing(this, utility && !aim?.prop, aim)
       if (aim?.prop) return
-      if (!s.botica && s.port === 0 && dist(s, runGate) < 3) {
-        s.trial = { elapsed: 0, step: 0 }
-        s.goal = 'trial'
-        Object.assign(s, runGate)
-        s.y = floor(0, s.x, s.z)
-        s.heading = s.yaw = bearing(runGate, steps[0])
-        this.roll = 0
-        this.vertical = 0
-        this.jumpCount = 0
-        this.emit('pluck', 3)
-        this.notice('Jump through five pearl lights · 22 seconds')
-        return
-      }
       if (s.port === 1 && s.asked && !solved(s)) {
         const j = vanes.findIndex((v) => dist(s, v) < (s.id === 2 ? 4.6 : 3.35))
         if (j < 0) return
@@ -902,20 +815,9 @@ export class Game {
       this.emit('save')
     }
   }
-  cancelRun() {
-    let s = this.s
-    if (!s.trial) return
-    s.trial = null
-    s.goal = 'auto'
-    Object.assign(s, runGate)
-    s.y = floor(0, s.x, s.z)
-    this.vertical = 0
-    this.roll = 0
-    this.jumpCount = 0
-  }
   get street() {
     const s = this.s
-    if (s.port < 0 || s.port >= 3 || s.below) return null
+    if (s.port < 0 || s.port >= 3) return null
     if (this.local?.port !== s.port || this.local.room !== s.room) this.local = new Street(s)
     return this.local
   }
@@ -941,10 +843,9 @@ export class Game {
     watchTick(this, dt)
     restTick(this, dt, input)
     // The day goes on ashore, and quickly while you sit and watch it.
-    if (s.openVoyage && s.port >= 0 && !s.trial) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
+    if (s.openVoyage && s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
-    if (s.life.over || s.room || s.below || s.trial || this.fight || this.kites || s.ship.trade.crossing)
-      return
+    if (s.life.over || s.room || this.fight || s.ship.trade.crossing) return
     if (!s.country) trafficTick(this, dt)
     if (!s.life.wreck && !s.life.over) cargoTick(this, dt)
   }
@@ -953,26 +854,11 @@ export class Game {
     if (this.s.skiff) return driveTender(this, dt, input)
     if (
       (this.swimming || this.wading) &&
-      (this.s.port < 0 ||
-        this.s.room ||
-        this.s.below ||
-        this.s.trial ||
-        this.fight ||
-        this.kites ||
-        this.reel ||
-        this.motion)
+      (this.s.port < 0 || this.s.room || this.fight || this.reel || this.motion)
     )
       resetWater(this)
     if (this.fight) return fightTick(this, dt, input)
-    if (
-      this.s.below ||
-      this.s.room ||
-      this.s.port < 0 ||
-      this.motion ||
-      this.reel ||
-      this.kites ||
-      this.s.trial
-    ) {
+    if (this.s.room || this.s.port < 0 || this.motion || this.reel) {
       if (this.attack) {
         this.attack = null
         this.swing = 0
@@ -980,26 +866,14 @@ export class Game {
       }
       this.sprint = this.bound = 0
     }
-    if (this.s.below) return caveTick(this, dt, input)
-    if (this.kites) {
-      this.kites.flash = Math.max(0, (this.kites.flash || 0) - dt)
-      const race = kiteInput(this, dt, input)
-      if (race) {
-        const jumping = !!this.motion
-        this.travel(dt, race)
-        if (jumping && !this.motion) kiteLanded(this)
-      }
-      return
-    }
     this.travel(dt, input)
     if (this.s.life.over || this.s.life.wreck) return
     actionStep(this, dt)
     if (localId(this.s) >= 3) return
-    if (!this.s.trial && !this.reel && !this.motion) {
+    if (!this.reel && !this.motion) {
       if (this.s.room || (!this.swimming && this.s.port >= 0 && dist(this.s, ports[this.s.port]) < 29))
         this.street?.step(this, dt)
       else if (this.local?.held) this.local = null
-      gather(this)
     }
   }
   landRoll() {
@@ -1090,7 +964,6 @@ export class Game {
         return
       }
       pushToSea(s)
-      checkMark(this)
       roadstead(this, dt)
       currents.forEach((p, i) => {
         if (dist(p, s) < 2.7 && !s.gusts.includes(i)) {
@@ -1120,7 +993,7 @@ export class Game {
       let a = s.yaw + Math.atan2(x, z)
       const slipping = skidding(this, dt, mag, a)
       if (slipping) a = s.heading
-      else if (s.holding || (this.local?.carried && this.local.carried !== this.local.ball))
+      else if (s.holding || this.local?.carried)
         s.heading += wrap(s.yaw - s.heading) * (1 - Math.exp(-dt * 22))
       else if (
         mag &&
@@ -1140,20 +1013,11 @@ export class Game {
         a = s.heading
       }
       this.creep = !!slow
-      const fast =
-        !slow &&
-        !s.trial &&
-        !this.kites &&
-        !this.roll &&
-        !limping &&
-        (this.bound || (input.sprint && mag > 0.27))
+      const fast = !slow && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
-      const pace = slow
-        ? 2.35
-        : (s.trial || this.kites ? 6.3 : 6.3 + 3.82 * this.sprint) *
-          (s.kit.feet === 'runner' && !s.trial ? 1.18 : 1)
+      const pace = slow ? 2.35 : (6.3 + 3.82 * this.sprint) * (s.kit.feet === 'runner' ? 1.18 : 1)
       this.speed = this.roll
-        ? s.kit.head === 'scarf' && !s.trial
+        ? s.kit.head === 'scarf'
           ? 12.6
           : 9.3
         : mag *
@@ -1176,7 +1040,7 @@ export class Game {
       const ox = s.x,
         oz = s.z
       // Catch the first input quickly. Keep a little of the takeoff velocity in the air.
-      const direct = this.roll || this.kickoff || s.trial
+      const direct = this.roll || this.kickoff
       const desired = this.speed * (direct ? 1 : 1 + 0.38 * this.dash)
       const pull = this.swimming
         ? 1 - Math.exp(-dt * (mag || this.kick ? 9 : 4.7))
@@ -1206,11 +1070,7 @@ export class Game {
         nz = s.z + this.vz * dt
       if (quayObstacle(s, nx, s.z)) nx = s.x
       if (quayObstacle(s, nx, nz)) nz = s.z
-      if (s.trial) {
-        s.x = nx
-        s.z = nz
-        s.trial.elapsed += dt
-      } else if (s.port >= 3) {
+      if (s.port >= 3) {
         const step = (x, z) =>
           canStep(s, x, z) ||
           (!s.country &&
@@ -1219,8 +1079,8 @@ export class Game {
         if (step(nx, s.z)) s.x = nx
         if (step(s.x, nz)) s.z = nz
       } else if (canStep(s, nx, s.z) || waterStep(this, nx, s.z)) s.x = nx
-      if (s.port < 3 && !s.trial && (canStep(s, s.x, nz) || waterStep(this, s.x, nz))) s.z = nz
-      const wall = !s.trial && !this.swimming && clearOf(s, ox, oz)
+      if (s.port < 3 && (canStep(s, s.x, nz) || waterStep(this, s.x, nz))) s.z = nz
+      const wall = !this.swimming && clearOf(s, ox, oz)
       if (wall) {
         // Keep the part of the stride that runs along the face.
         const into = Math.min(0, this.vx * wall.x + this.vz * wall.z)
@@ -1229,7 +1089,7 @@ export class Game {
       }
       const moved = Math.hypot(s.x - ox, s.z - oz)
       const attempted = Math.hypot(this.vx, this.vz)
-      const blocked = !s.trial && attempted > 1 && moved < attempted * dt * 0.61 && !this.jumpCount
+      const blocked = attempted > 1 && moved < attempted * dt * 0.61 && !this.jumpCount
       if (s.x === ox) this.vx = 0
       if (s.z === oz) this.vz = 0
       if (
@@ -1238,7 +1098,6 @@ export class Game {
         !this.releaseWall &&
         !this.roll &&
         !this.wading &&
-        !this.kites &&
         approach(s) &&
         startMove(this)
       )
@@ -1278,8 +1137,7 @@ export class Game {
           return
         }
       }
-      if (!s.trial && !this.swimming && !this.jumpCount && this.vertical <= 0 && y < 1.25 && s.y - y < 0.22)
-        s.y = y
+      if (!this.swimming && !this.jumpCount && this.vertical <= 0 && y < 1.25 && s.y - y < 0.22) s.y = y
       const floating = s.port < 3 && immersion(this, dt, y)
       if (this.struck) {
         const { speed, depth } = this.struck
@@ -1288,32 +1146,6 @@ export class Game {
         if (this.fallen) return
       }
       if (!floating) {
-        if (s.trial) {
-          const q = stepAt(s.x, s.z, Math.max(s.y, s.y - this.vertical * dt))
-          y = q?.y ?? (dist(s, runGate) < 2.68 ? floor(0, s.x, s.z) : -2)
-          if (s.y < -0.18 || s.trial.elapsed > 22) {
-            this.cancelRun()
-            this.notice('Back at the flag · strike it to retry')
-            this.emit('miss')
-            return
-          }
-          if (q && s.y <= y && this.vertical < 0 && q === steps[s.trial.step]) {
-            s.trial.step++
-            this.emit('pluck', s.trial.step)
-            if (s.trial.step === steps.length) {
-              let time = s.trial.elapsed
-              let best = Math.min(s.bestRun || Infinity, time)
-              this.cancelRun()
-              let n = s.bestRun ? 1 : 4
-              s.bestRun = best
-              s.bag.pearl = (s.bag.pearl || 0) + n
-              this.emit('burst', 'pearl')
-              this.notice('Pearl run · ' + time.toFixed(2) + ' s · ' + n + ' pearl' + (n > 1 ? 's' : ''))
-              this.emit('save')
-              return
-            }
-          }
-        }
         if (s.y <= y) {
           if (!this.wading && this.vertical < -7 && this.bound) burst(this, { ...s, y: y + 0.04 }, 'dust')
           if (!this.wading && this.vertical < -5) {
@@ -1327,7 +1159,7 @@ export class Game {
           if (buffered) this.landRoll()
           this.vertical = 0
           s.y = y
-          if (this.jumpCount && !s.trial && !this.kites && y > 4.7) {
+          if (this.jumpCount && y > 4.7) {
             const roof = surfaceAt(s.port, s.x, s.z, s.country)
             if (roof && roof.y === y) visitRoof(this, roof.r)
           }
@@ -1341,7 +1173,7 @@ export class Game {
             this.emit('jump')
           }
         } else if (this.vertical < 0) {
-          if (!this.jumpCount && !s.trial) this.grace = 0.105
+          if (!this.jumpCount) this.grace = 0.105
           this.jumpCount = Math.max(1, this.jumpCount)
         }
         if (!this.jumpCount && !this.roll && this.speed > 0) {
@@ -1365,20 +1197,5 @@ export class Game {
         this.sneak = d < 4.8 && !this.fear && this.speed < 3 ? this.sneak + dt : 0
       }
     }
-    if (s.botica || s.port >= 3) return
-    pearls.forEach((p, i) => {
-      if (
-        !this.kites &&
-        !s.found.includes(i) &&
-        dist(s, p) < 1.45 &&
-        Math.abs(s.y + 0.82 - pearlHeight(i)) < 1.48
-      ) {
-        s.found.push(i)
-        s.bag.pearl = (s.bag.pearl || 0) + 1
-        this.emit('chime')
-        this.strike('pearl')
-        this.notice('Gulf pearl · trade it at a striped stall')
-      }
-    })
   }
 }

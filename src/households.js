@@ -106,9 +106,7 @@ export const households = [
     ],
   ],
 ]
-export const occupations = ['Pearl diver', 'Case maker', 'Cloth printer']
 export const crafts = ['Dive the oyster bank', 'Fit the pierced case', 'Print the cotton']
-export const lots = ['pearl sample', 'cased Goa stone', 'bolt of printed cotton']
 export const resident = (s) => {
   if (s.port < 3) return households[s.port][s.room.id]
   const a = household(s)

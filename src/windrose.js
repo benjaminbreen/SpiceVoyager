@@ -27,8 +27,7 @@ const actions = [
 const round = (v) => Number(v.toFixed(3))
 const labelFor = (key) => actions.find((a) => a[0] === key)?.[1]
 const disabledAt = (key, s, g) =>
-  (key === 'orders' && !!(g.motion || g.reel || s.trial || s.room || s.below)) ||
-  (key === 'survey' && !!(s.room || s.below))
+  (key === 'orders' && !!(g.motion || g.reel || s.room)) || (key === 'survey' && !!s.room)
 export function wheel(game, excursion) {
   const s = game.s,
     radius = 32.3
@@ -209,8 +208,7 @@ const portrait = ['host', 'wages', 'delivered', 'line', 'talk', 'kit', 'yard']
 export function page(k, name, sub, body, g, menu, close) {
   const s = g.s
   const full = transit.includes(k)
-  const canBrowse =
-    !menu && !s.below && !g.fight && !g.kites && ['map', 'journal', 'bag', 'orders'].includes(k)
+  const canBrowse = !menu && !g.fight && ['map', 'journal', 'bag', 'orders'].includes(k)
   const browse = canBrowse
     ? `<nav class="pageLinks">${['map', 'journal', 'bag', 'orders']
         .filter((key) => !disabledAt(key, s, g))

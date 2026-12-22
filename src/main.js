@@ -75,56 +75,24 @@ import { streetRoute } from './portWalk.js'
 import { mouseAim } from './mouseAim.js'
 import { battleHUD } from './fightUI.js'
 import { startFight, leaveFight } from './combat.js'
-import { startKites, leaveKites } from './kites.js'
 import { Presentation, step } from './presentation'
-import {
-  caveNames,
-  chooseRoom,
-  counteroffer,
-  descend,
-  followClue,
-  approachDesk,
-  nextSeal,
-  packingOffer,
-  surface,
-  winTrial,
-} from './caves'
-import { caveHUD, cavePage } from './caveBook'
-import { mountTrial } from './trials'
 import { ledger, instruments } from './ledger'
-import { stock, startCharter, takeTender, refit, swell } from './passage'
+import { stock, refit, swell } from './passage'
 import { height, bank } from './coasts'
 import { handheld } from './mesh'
 import { fitting } from './fitting'
 import { equip, learn, goods as wardrobe } from './kit.js'
 import { besideBoat, hulls } from './smallboats.js'
 import { vaultAt, approach, link, underfoot, roofStart } from './parkour'
-import { inland } from './coasts'
 import { pageFor, button } from './journal.js'
 import { crafts, resident } from './households'
 import { leave } from './work.js'
 import { windAngle } from './world'
-let trialUI, task
 import { asset } from './assets'
 import { Pad } from './pad'
 import { View } from './view'
 import { Game } from './game'
-import {
-  runGate,
-  steps,
-  allSold,
-  newRun,
-  goods,
-  people,
-  pt,
-  dist,
-  has,
-  clamp,
-  bearing,
-  target,
-  wrap,
-  floor,
-} from './world'
+import { allSold, newRun, goods, people, pt, dist, has, clamp, bearing, target, wrap, floor } from './world'
 import { Sound } from './audio'
 import { soundScene } from './soundscape.js'
 import { tracks as soundtrack } from './score.js'
@@ -296,13 +264,7 @@ function pauseLine(s) {
 function saveGame() {
   if (!excursion && !menu && !game.reel && !game.motion) {
     save = structuredClone(game.s)
-    if (game.kites) Object.assign(save, game.kites.back)
     if (game.fight) Object.assign(save, game.fight.back)
-    if (save.trial) {
-      save.trial = null
-      Object.assign(save, runGate)
-      save.y = floor(0, save.x, save.z)
-    }
     store('v1', save)
   }
 }
@@ -371,8 +333,6 @@ function start(useSave, scenario) {
   cameraTime = 0
   if (game.s.life.over) return open('overboard')
   if (game.s.ship.trade.crossing) return open('crossing')
-  if (game.s.ship.run?.choice === true) open('rendezvous')
-  else if (game.s.ship.receipt) open('receipt')
 }
 function flash(m) {
   if (helm?.notice(m)) return
@@ -385,15 +345,7 @@ function locationTitle(chamber) {
   let p = ports[game.s.port]
   const coastal = ports[regionOf(game.s)]
   clearTimeout(areaTimer)
-  if (game.s.below) {
-    $('area').innerHTML =
-      (chamber || caveNames[game.s.port]) +
-      '<span class="small">' +
-      p.name +
-      ' · Commission ' +
-      (game.progress.level + 1) +
-      '</span>'
-  } else if (game.s.room) {
+  if (game.s.room) {
     $('area').innerHTML = resident(game.s)[0] + '<span class="small">' + p.name + '</span>'
   } else if (game.s.country) {
     $('area').innerHTML = province(game.s.port).name + '<span class="small">' + p.name + '</span>'
@@ -402,7 +354,7 @@ function locationTitle(chamber) {
       `${p?.name || (game.s.ship.trade.approach ? 'Landfall · ' + coastal.name : coastal.sub)}<span class="small">${p?.sub || (game.s.ship.trade.approach ? coastal.sub : 'Local waters')}</span>`
   $('area').style.opacity = 1
   areaTimer = setTimeout(() => ($('area').style.opacity = 0), 2100)
-  helm?.arrive($('area'), game.s, !!(game.s.below || game.s.room))
+  helm?.arrive($('area'), game.s, !!game.s.room)
 }
 let stopTalking = null
 let returnToCounter = null
@@ -437,7 +389,7 @@ function speak(source, resume) {
 let stroke = null
 const rolls = []
 function thunder(s) {
-  const heard = playing && !menu && !s.room && !s.below && !game.fight
+  const heard = playing && !menu && !s.room && !game.fight
   const next = heard ? lightning(s) : null
   if (next && next.id !== stroke) {
     stroke = next.id
@@ -512,48 +464,10 @@ function event(k, v) {
     sound.fire(game.fight.win ? 'chime' : 'miss')
     return open('fightResult')
   }
-  if (k === 'kiteResult') return open(k)
-  if (k === 'trialCave') {
-    playing = false
-    keys.clear()
-    panel = 'caveTrial'
-    touch()
-    const host = $('overlay')
-    host.dataset.panel = panel
-    host.hidden = false
-    const room = game.cavern.rooms[v]
-    trialUI = mountTrial(host, room.kind, room.seed, {
-      sound,
-      port: game.s.port,
-      close,
-      win() {
-        close()
-        winTrial(game, v)
-      },
-    })
-    return
-  }
-  if (k === 'chamber') return locationTitle(v)
   if (k === 'victory') {
     $('area').style.opacity = 0
     return sound.fire('burst')
   }
-  if (k === 'jobDone') game.lastJob = v
-  if (
-    [
-      'caveChart',
-      'caveExit',
-      'caveDepth',
-      'caveClue',
-      'caveHearing',
-      'caveReceipt',
-      'caveBargain',
-      'caveTalk',
-      'jobDone',
-    ].includes(k)
-  )
-    return open(k)
-  if (['court', 'loss', 'rendezvous', 'receipt'].includes(k)) return open(k)
   if (k === 'save') return saveGame()
   if (['host', 'folio'].includes(k)) {
     $('area').style.opacity = 0
@@ -636,14 +550,6 @@ function close() {
     if (game.s.goal === 'outward') game.s.goal = 'market'
   }
   if (panel === 'fightResult' && game.fight?.finished) return click('road-out')
-  if (panel === 'kiteResult' && game.kites?.finished) {
-    leaveKites(game)
-    view.wasMenu = true
-    if (excursion) return click('title')
-  }
-  trialUI?.destroy()
-  trialUI = null
-  if (panel === 'rendezvous' && game.s.ship.run?.choice === true) return
   game.yard = null
   game.onDeck = null
   game.book = null
@@ -776,12 +682,6 @@ function open(k) {
   }
   mouse.cancel()
   if (game.fight) k = game.fight.finished ? 'fightResult' : 'fightPause'
-  if (game.kites && k !== 'kiteResult') k = game.kites.finished ? 'kiteResult' : 'kitePause'
-  if (game.s.below) {
-    if (k === 'map' || k === 'journal') k = 'caveChart'
-    if (k === 'pause') k = 'cavePause'
-    if (k === 'caveChart') sound.fire('paper')
-  }
   if (k !== 'company') {
     game.book = null
     game.onDeck = null
@@ -791,7 +691,7 @@ function open(k) {
   if (k !== 'haggle') endHaggle()
   if (k !== 'market') game.counter = null
   else if (counterOpen(game.s)) game.counter ??= { clock: 0 }
-  if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
+  if (k === 'orders' && (game.motion || game.reel || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
   if (k === 'journal' || k === 'folio' || k === 'map') sound.fire('paper')
@@ -874,52 +774,9 @@ function open(k) {
         !pause && c.win && !c.practice,
       ) +
       '</div>'
-  } else if (k === 'kitePause' || k === 'kiteResult') {
-    const race = game.kites
-    const best = s.kiteBest
-    name =
-      k === 'kitePause'
-        ? 'Kite chase'
-        : race.win
-          ? race.record
-            ? 'New best time'
-            : 'Across the rooftops'
-          : 'Missed the eaves'
-    sub = 'Mannar · ' + race.elapsed.toFixed(2) + ' s · ' + race.index + ' / 5'
-    body =
-      '<p>' +
-      race.perfect +
-      ' perfect jumps' +
-      (race.pay ? ' · +' + race.pay + (race.pay === 1 ? ' pearl' : ' pearls') : '') +
-      (best ? ' · Best ' + best.time.toFixed(2) + ' s' : '') +
-      '</p>'
-    body +=
-      '<p class="caption">Run forward. Jump between the pennants when the band turns green for a burst on landing. The turquoise kite follows your fastest run.</p>'
-    body +=
-      '<div class="flex">' +
-      (k === 'kitePause' ? button('close', 'Resume', true) : '') +
-      button('kite-start', 'Run again', k === 'kiteResult') +
-      button('kite-out', 'Leave race') +
-      '</div>'
-  } else if (
-    [
-      'caves',
-      'caveChart',
-      'cavePause',
-      'caveExit',
-      'caveDepth',
-      'caveClue',
-      'caveHearing',
-      'caveReceipt',
-      'caveBargain',
-      'caveTalk',
-      'jobDone',
-    ].includes(k)
-  ) {
-    ;[name, sub, body] = cavePage(k, game, menu, excursion)
-  } else if (['orders', 'yard', 'rendezvous', 'loss', 'receipt', 'court'].includes(k)) {
+  } else if (['orders', 'yard'].includes(k)) {
     ;[name, sub, body] = ledger(k, s, excursion)
-    if (k === 'orders' && !s.ship.run)
+    if (k === 'orders')
       body =
         '<div class="flex">' +
         (s.company ? button('co:offers', 'Captains & crew · N') : '') +
@@ -1111,7 +968,7 @@ function open(k) {
   } else if (k === 'map') {
     name = ports[regionOf(s)].name + ' · Local waters'
     sub = 'Voyage ' + s.seed + ' · star marks high demand'
-    body = `<canvas id="map" width="600" height="424"></canvas>${button('caves', 'Expeditions')} ${button('journal', 'Houses & trades')}${stopsPage(s)}<div class="tag">Choose a destination</div>
+    body = `<canvas id="map" width="600" height="424"></canvas>${button('journal', 'Houses & trades')}${stopsPage(s)}<div class="tag">Choose a destination</div>
  <div class="grid">${[
    ['auto', s.botica ? 'Local trade' : 'Next discovery'],
    ['cinnamon', 'Mannar · cinnamon'],
@@ -1471,8 +1328,8 @@ function click(a) {
     return open('market')
   }
   if (a === 'provision' && panel === 'market' && station(s)) {
-    const cost = h.courts.length === 3 ? 0 : 12
-    if (s.coins < cost) return flash('You need ' + cost + ' silver · visit an inn for free stores')
+    const cost = 12
+    if (s.coins < cost) return flash('You need ' + cost + ' silver')
     s.coins -= cost
     stock(h)
     saveGame()
@@ -1560,57 +1417,6 @@ function click(a) {
     saveGame()
     return
   }
-  if (a.startsWith('delve-')) {
-    const i = Number(a.at(-1))
-    if (menu) {
-      excursion = true
-      start(false)
-      const pos = approachDesk(i)
-      Object.assign(game.s, pos, { port: i, y: floor(i, pos.x, pos.z) })
-    } else close()
-    if (!descend(game)) flash('Finish this activity and stand on solid ground first')
-    return
-  }
-  if (panel === 'caveBargain' && a.startsWith('packing-')) return packingOffer(game, Number(a.slice(8)))
-  if (panel === 'caveHearing' && a.startsWith('offer-bill-')) {
-    return counteroffer(game, Number(a.slice('offer-bill-'.length)))
-  }
-  if (a === 'detour' || a === 'returnFind') {
-    if (a === 'detour') followClue(game)
-    close()
-    return game.press('q')
-  }
-  if (a === 'surface' || a === 'deeper') {
-    close()
-    return a === 'surface' ? surface(game) : descend(game, true)
-  }
-  if (
-    ['caveChart', 'caveTalk'].includes(panel) &&
-    (a === 'seal' || a.startsWith('pin-') || a.startsWith('job-'))
-  ) {
-    if (a === 'seal') nextSeal(game)
-    else if (a.startsWith('pin-')) chooseRoom(game, Number(a.slice(4)))
-    else {
-      const i = Number(a.at(-1))
-      chooseRoom(game, game.cavern.jobs[i].route[game.progress.stages[i]], i)
-    }
-    close()
-    game.press('q')
-    saveGame()
-    return
-  }
-  if (panel === 'receipt') {
-    delete h.receipt
-    saveGame()
-    if (game.finish()) return
-  }
-  if (panel === 'rendezvous') {
-    if (a === 'close') return
-    if (!a.startsWith('take-')) return
-    takeTender(s, a.slice(5))
-    saveGame()
-    return close()
-  }
   if (panel === 'yard') {
     if (a.startsWith('outfit-')) {
       if (changeFit(s, ...a.split('-').slice(1))) sound.fire('silver')
@@ -1623,71 +1429,18 @@ function click(a) {
     return open('yard')
   }
   if (panel === 'orders') {
-    if (a.startsWith('charter-')) {
-      close()
-      startCharter(game, a === 'charter-1')
-      return
-    }
     if (a === 'trim') {
       game.press('f')
       return open('orders')
     }
-    if (a === 'abandon') {
-      h.run = null
-      saveGame()
-      return close()
-    }
     if (a === 'victual') {
-      const fee = h.courts.length === 3 ? 0 : 12
+      const fee = 12
       if (s.coins >= fee) {
         s.coins -= fee
         stock(h)
         sound.fire('silver')
         saveGame()
       }
-      return open('orders')
-    }
-  }
-  if (panel === 'court') {
-    if (a === 'rest') {
-      stock(h)
-      h.day = Math.floor(h.day) + 1
-      s.time += 18
-      saveGame()
-      close()
-      flash('Day ' + (1 + h.day) + ' · supplies and hull restored')
-      return
-    }
-    if (a === 'accept') {
-      h.parcel = (s.port + 1) % 3
-      a = 'track-inn' + h.parcel
-    }
-    if (a === 'deliver' && h.parcel === s.port) {
-      if (!h.courts.includes(s.port)) h.courts.push(s.port)
-      h.parcel = null
-      s.coins += 65
-      s.earned += 65
-      s.goal = 'auto'
-      sound.fire('silver')
-      saveGame()
-      if (!game.finish()) open('court')
-      return
-    }
-    if (a === 'ride') {
-      const p = ports[s.port]
-      if (s.goal === 'inn' + s.port) s.goal = 'auto'
-      Object.assign(s, {
-        x: p.x,
-        z: p.z + p.sign * (p.r + 1),
-        y: 1.24,
-        moor: null,
-        yaw: p.sign > 0 ? Math.PI : 0,
-      })
-      s.heading = s.yaw
-      game.vertical = game.speed = game.jumpCount = 0
-      view.wasMenu = true
-      close()
-      saveGame()
       return open('orders')
     }
   }
@@ -1717,30 +1470,6 @@ function click(a) {
     $('overlay')
       .querySelector('[data-a="try-' + fit.selected + '"]')
       ?.focus({ preventScroll: true })
-    return
-  }
-  if (a === 'kite-start') {
-    if (menu) {
-      excursion = true
-      start(false)
-    }
-    if (startKites(game)) {
-      close()
-      view.wasMenu = true
-      cameraTime = 0
-      $('area').style.opacity = 0
-      $('msg').style.opacity = 0
-    } else {
-      close()
-      flash('Step onto solid ground and put down the ball first')
-    }
-    return
-  }
-  if (a === 'kite-out') {
-    leaveKites(game)
-    view.wasMenu = true
-    close()
-    if (excursion) return click('title')
     return
   }
   if (a === 'settle') {
@@ -1780,7 +1509,6 @@ function click(a) {
     open('settings')
   } else if (a.startsWith('track-')) {
     if (s.room) leave(game)
-    game.cancelRun()
     close()
     if (localId(s) >= 3 || a.startsWith('track-sight-')) view.reach = 0
     s.goal = a.slice(6)
@@ -1841,11 +1569,7 @@ function aim() {
     return
   }
   if (game.street?.held) {
-    if (game.street.carried !== game.street.ball) {
-      s.heading = s.yaw
-      return
-    }
-    s.yaw = s.heading = bearing(s, game.street.goal)
+    s.heading = s.yaw
     return
   }
   if (s.life.wreck) {
@@ -1885,7 +1609,7 @@ function aim() {
   view.pitch = s.skiff ? 0.36 : s.port < 0 ? 0.217 : 0.32
 }
 function outdoors() {
-  return playing && !panel && !game.s.room && !game.s.below && !game.fight && !game.kites && !game.s.trial
+  return playing && !panel && !game.s.room && !game.fight
 }
 function zoomBy(delta) {
   if (!outdoors()) return
@@ -1958,28 +1682,6 @@ function press(k) {
     if (!panel) game.press(k)
     return
   }
-  if (game.kites) {
-    if (k === 'escape') return panel ? close() : open('kitePause')
-    if (panel === 'kiteResult' && (k === ' ' || k === 'enter' || k === 'e')) return click('kite-start')
-    if (!panel) {
-      if (k === 'e') return open('kitePause')
-      if (k === ' ') game.press(' ')
-    }
-    return
-  }
-  if (panel === 'caveTrial') return k === 'escape' ? close() : trialUI.press(k)
-  if (game.s.below) {
-    if (panel === 'caveHearing' && /^[1-3]$/.test(k))
-      return counteroffer(game, game.cavern.jobs[2].offers[Number(k) - 1])
-    if (k === 'escape') return panel ? close() : open('pause')
-    if (k === 'm' || k === 'j') return panel === 'caveChart' ? close() : open('caveChart')
-    if (!panel) game.press(k)
-    return
-  }
-  if (panel === 'rendezvous' || panel === 'receipt') {
-    if (k === 'escape') click('close')
-    return
-  }
   if (!menu && game.s.company && k === 'n' && (!panel || panel === 'company'))
     return panel ? close() : click('co:offers')
   if (!menu && !panel && k === 'v') return open('orders')
@@ -2033,16 +1735,7 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat) close()
     return
   }
-  if (
-    windActive() &&
-    k === 'tab' &&
-    !menu &&
-    !panel &&
-    !e.shiftKey &&
-    !game.s.below &&
-    !game.kites &&
-    !game.fight
-  ) {
+  if (windActive() && k === 'tab' && !menu && !panel && !e.shiftKey && !game.fight) {
     e.preventDefault()
     if (!e.repeat) {
       open('pause')
@@ -2059,7 +1752,6 @@ document.addEventListener('keydown', (e) => {
     if (k.startsWith('arrow') || k === 'enter' || k === ' ') e.preventDefault()
   }
   if (
-    (panel === 'caveTrial' && (k.startsWith('arrow') || k === 'enter')) ||
     (panel === 'work' && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'enter'].includes(k)) ||
     (panel === 'host' && k === 'enter') ||
     k === ' ' ||
@@ -2071,7 +1763,7 @@ document.addEventListener('keydown', (e) => {
     if (sound.ctx?.state !== 'running') sound.start()
     keys.add(k)
     // Shift is a held movement input on land. Keep the separate roll action on B and touch.
-    if (!menu && !panel && game.s.port >= 0 && !game.s.room && !game.s.below) {
+    if (!menu && !panel && game.s.port >= 0 && !game.s.room) {
       if (k === 'shift') return
       if (k === 'x') return press('shift')
     }
@@ -2126,7 +1818,6 @@ let cursor,
   inspectAt = 0
 function identify(now) {
   if (
-    game.s.below ||
     game.fight ||
     !playing ||
     game.s.room ||
@@ -2227,8 +1918,7 @@ $('world').onpointermove = (e) => {
   mouse.move(game, e)
   if (playing && drag === null) point(e)
   if (playing && drag === e.pointerId) {
-    let player = game.s.below || game.s.room || game.s
-    if (game.s.below) game.guided = false
+    let player = game.s.room || game.s
     const dx = e.clientX - dragX,
       dy = e.clientY - dragY
     dragX = e.clientX
@@ -2277,14 +1967,7 @@ for (const kind of ['pointerup', 'pointercancel'])
 window.addEventListener('blur', () => (easePointer = null))
 function touch(keepStick = false) {
   guardPointer = null
-  $('run').hidden = !!(
-    game.s.below ||
-    game.s.room ||
-    game.s.port < 0 ||
-    game.kites ||
-    game.fight ||
-    game.s.trial
-  )
+  $('run').hidden = !!(game.s.room || game.s.port < 0 || game.fight)
   if ($('run').hidden || menu) touchRun = false
   $('run').setAttribute('aria-pressed', String(touchRun))
   $('run').textContent = game.swimming ? 'Fast' : 'Run'
@@ -2300,56 +1983,43 @@ function touch(keepStick = false) {
           [' ', 'Dodge'],
           ['f', 'Hit'],
         ]
-      : game.kites
+      : game.s.room
         ? [
-            ['e', 'Menu'],
-            [' ', 'Jump'],
+            ['r', 'Leave'],
+            ['e', 'Act'],
           ]
-        : game.s.below
+        : game.s.skiff
           ? [
-              ['q', 'Guide'],
-              [' ', 'Dash'],
-              ['r', 'Leave'],
-              ['m', 'Chart'],
-              ['e', 'Act'],
+              ['q', 'Home'],
+              [' ', 'Stroke'],
+              ['f', 'Pivot'],
+              ['c', 'Fire'],
+              ['e', 'Land'],
+              ['r', 'Tow'],
             ]
-          : game.s.room
+          : game.s.port < 0
             ? [
-                ['r', 'Leave'],
+                ['q', 'Look'],
+                [' ', 'Gust'],
+                ['f', 'Trim'],
+                ...(game.s.ship.trade.approach?.cut != null ? [['r', 'Lead']] : []),
+                ['c', 'Fire'],
                 ['e', 'Act'],
               ]
-            : game.s.skiff
+            : game.swimming
               ? [
-                  ['q', 'Home'],
-                  [' ', 'Stroke'],
-                  ['f', 'Pivot'],
-                  ['c', 'Fire'],
-                  ['e', 'Land'],
-                  ['r', 'Tow'],
+                  ['q', 'Shore'],
+                  [' ', 'Kick'],
+                  ['e', 'Board'],
                 ]
-              : game.s.port < 0
-                ? [
-                    ['q', 'Look'],
-                    [' ', 'Gust'],
-                    ['f', 'Trim'],
-                    ...(game.s.ship.trade.approach?.cut != null ? [['r', 'Lead']] : []),
-                    ['c', 'Fire'],
-                    ['e', 'Act'],
-                  ]
-                : game.swimming
-                  ? [
-                      ['q', 'Shore'],
-                      [' ', 'Kick'],
-                      ['e', 'Board'],
-                    ]
-                  : [
-                      ['q', 'Look'],
-                      ['shift', 'Roll'],
-                      [' ', 'Jump'],
-                      ['r', game.s.port >= 3 ? 'Pier' : 'Line'],
-                      ['f', 'Staff'],
-                      ['e', 'Act'],
-                    ]
+              : [
+                  ['q', 'Look'],
+                  ['shift', 'Roll'],
+                  [' ', 'Jump'],
+                  ['r', game.s.port >= 3 ? 'Pier' : 'Line'],
+                  ['f', 'Staff'],
+                  ['e', 'Act'],
+                ]
   )
     .map(([a, b]) => {
       padLabels.set(a, b)
@@ -2368,26 +2038,25 @@ function padInput(e) {
   }
   const opensPanel =
     (k === 'e' &&
-      (!!game.kites ||
-        [
-          'market',
-          'station',
-          'hailShip',
-          'sandbar',
-          'quay',
-          'flotsam',
-          'hail',
-          'passages',
-          'door',
-          'court',
-          'factor',
-          'portVisit',
-          'host',
-          'shelf',
-          'workshop',
-          'country',
-        ].includes(game.action?.[1]))) ||
-    (!!game.s.below && ['e', 'm', 'r'].includes(k))
+      [
+        'market',
+        'station',
+        'hailShip',
+        'sandbar',
+        'quay',
+        'flotsam',
+        'hail',
+        'passages',
+        'door',
+        'court',
+        'factor',
+        'portVisit',
+        'host',
+        'shelf',
+        'workshop',
+        'country',
+      ].includes(game.action?.[1])) ||
+    !['e', 'm', 'r'].includes(k)
   if ((e.type === 'click') !== opensPanel) return
   sound.start()
   press(k)
@@ -2465,12 +2134,6 @@ function tick(dt) {
       guard: pilotGuard ?? !!(key('r') || mouse.guarding || pad.guard || guardPointer !== null),
     })
   }
-  if (s.below) {
-    if (rot) game.guided = false
-    s.below.yaw += (rot * dt * 2.7 * config.sense) / 100
-    view.pitch = clamp(view.pitch + (key('arrowdown') - key('arrowup') + pad.tilt) * dt, -0.055, 1)
-    return game.tick(dt, { x, z })
-  }
   if (s.room) {
     let a = s.room
     a.yaw += (rot * dt * 2.38 * config.sense) / 100
@@ -2491,10 +2154,6 @@ function tick(dt) {
       -dt * 4.7,
       dt * 4.7,
     )
-  }
-  if (s.trial && cameraTime <= 0) {
-    const q = steps[s.trial.step]
-    if (q && dist(s, q) > 1.5) s.yaw += wrap(bearing(s, q) - s.yaw) * (1 - Math.exp(-4 * dt))
   }
   if (sea && cameraTime <= 0 && view.reach < 0.12) s.yaw += wrap(s.heading - s.yaw) * (1 - Math.exp(-5 * dt))
   const stalk =
@@ -2634,16 +2293,7 @@ $('hud').appendChild(papers)
 let posted = ''
 function hud(pose = game.s) {
   const f = game.s.company
-  const show =
-    !!f &&
-    !game.fight &&
-    !game.kites &&
-    !pose.room &&
-    !pose.below &&
-    !pose.skiff &&
-    !pose.life.wreck &&
-    !pose.trial &&
-    view.overview < 0.32
+  const show = !!f && !game.fight && !pose.room && !pose.skiff && !pose.life.wreck && view.overview < 0.32
   if (papers.hidden === show) papers.hidden = !show
   if (show) {
     const text = f.jobs.length
@@ -2659,70 +2309,14 @@ function hud(pose = game.s) {
   }
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
-  if (windActive() && (game.s.room || game.s.below || game.fight || game.kites))
-    bridge(pose, null, 0, 0, true)
+  if (windActive() && (game.s.room || game.fight)) bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
   $('hud').classList.toggle('fighting', !!game.fight)
   if (game.fight) {
-    $('mark').hidden = $('ringMark').hidden = true
+    $('mark').hidden = true
     return battleHUD(game, view, set, handheld, navigator.getGamepads?.()?.[0])
   }
   $('rival0').hidden = $('rival1').hidden = true
-  $('hud').classList.toggle('kiteRun', !!game.kites)
-  if (game.kites) {
-    const k = game.kites
-    document.body.classList.remove('underSail', 'indoors', 'submerged', 'below')
-    $('ringMark').hidden = $('mark').hidden = true
-    set(
-      'status',
-      '<div class="strip">Kite chase · ' +
-        k.index +
-        '/5</div><div class="strip" id="objective">' +
-        k.elapsed.toFixed(2) +
-        ' s · ' +
-        k.perfect +
-        ' perfect</div>',
-    )
-    set(
-      'tools',
-      game.s.kiteBest
-        ? '<span>Best · ' + game.s.kiteBest.time.toFixed(2) + ' s</span>'
-        : '<span>E · Race menu</span>',
-    )
-    const action = handheld ? 'Jump' : navigator.getGamepads?.()?.[0] ? 'A' : 'Space'
-    const split =
-      k.delta == null ? '' : ' · ' + (k.delta < 0 ? '−' : '+') + Math.abs(k.delta).toFixed(2) + ' s'
-    set(
-      'hint',
-      !k.elapsed
-        ? '<span>' +
-            (handheld || action === 'A' ? 'Stick up' : 'Hold W') +
-            ' to run · ' +
-            action +
-            ' at the eaves</span>'
-        : k.air
-          ? ''
-          : (k.flash > 0
-              ? '<span class="kiteSplit">' + (k.clean ? 'Perfect' : 'Landed') + split + '</span>'
-              : '') +
-            '<span class="kiteGauge">' +
-            action +
-            '<i><b style="left:' +
-            clamp((1 - k.margin / 3.8) * 100, 0, 100) +
-            '%"></b></i>' +
-            '<strong>' +
-            (k.margin < 1.04 ? 'Now' : k.ready ? 'Leap' : 'Run') +
-            '</strong></span>',
-    )
-    return
-  }
-  document.body.classList.toggle('below', !!game.s.below)
-  if (game.s.below) {
-    document.body.classList.remove('underSail', 'indoors', 'submerged')
-    $('ringMark').hidden = true
-    $('mark').hidden = true
-    return caveHUD(game, set, $('compass'), handheld)
-  }
   let s = game.s,
     sea = s.port < 0,
     g = target(s),
@@ -2732,7 +2326,6 @@ function hud(pose = game.s) {
   document.body.classList.toggle('indoors', !!s.room)
   if (s.room) {
     document.body.classList.remove('underSail')
-    $('ringMark').hidden = true
     $('mark').hidden = true
     set(
       'status',
@@ -2751,14 +2344,11 @@ function hud(pose = game.s) {
     set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>J</kbd> House book</span>')
     return
   }
-  let desc =
-    game.beachPractice && !sea ? 'Shell beach · ' + ((s.shells?.length || 0) % 5) + '/5 for a pearl' : g.label
-  if (s.port >= 0 && s.goal?.startsWith('hike') && inland(s.port, s.x, s.z)[0] > 21)
-    desc += ' · ' + (s.shells?.length || 0) + ' shells'
+  let desc = g.label
   if (g.hint === 'F' && s.port === 1)
     desc += ' · ' + ['N', 'E', 'S', 'W'][s.mirrors[s.mirrors[0] === 1 ? 1 : 0]]
   if (s.port >= 0 && dist(g, p.tower) < 0.5 && d > 3 && d < game.range) desc = 'Cast a line to the hoist'
-  if (s.done && allSold(s) && !s.trial && s.goal === 'auto') desc = 'Cabinet complete · all four sold'
+  if (s.done && allSold(s) && s.goal === 'auto') desc = 'Cabinet complete · all four sold'
   if (game.motion?.edge || underfoot(s))
     desc =
       game.chainUntil > s.time
@@ -2806,11 +2396,7 @@ function hud(pose = game.s) {
   helm.sail(game, pose, sea && !boat)
   orderStrip.frame(game, sea && !boat)
   heelGauge.frame(game, sea && !boat)
-  let v = view.project(
-    g.x,
-    sea ? 4.17 : s.trial ? g.y + 1.28 : floor(s.port, g.x, g.z) + (g.hint === 'F' ? 3.28 : 2.67),
-    g.z,
-  )
+  let v = view.project(g.x, sea ? 4.17 : floor(s.port, g.x, g.z) + (g.hint === 'F' ? 3.28 : 2.67), g.z)
   marker.style.left = (v.visible ? v.x : innerWidth * (off >= 0 ? 0.93 : 0.07)) + 'px'
   // When the destination is straight ahead its pin can obscure the player's face.
   const ahead = !sea && Math.abs(v.x - innerWidth * 0.5) < Math.max(43, innerHeight * 0.068)
@@ -2821,7 +2407,7 @@ function hud(pose = game.s) {
     'mark',
     `<span>${!v.visible && off < 0 ? '◀ ' : ''}${Math.ceil(d)}${!v.visible && off >= 0 ? ' ▶' : ''}</span><i></i>`,
   )
-  marker.hidden = d < 2.86 || !!s.trial || ((sea || ahead) && $('area').style.opacity === '1')
+  marker.hidden = d < 2.86 || ((sea || ahead) && $('area').style.opacity === '1')
   let prompt = a ? `<span><kbd>E</kbd> ${a[0]}</span>` : ''
   if (sea && !a && s.openVoyage && pilotCall(s)) prompt = '<span>' + pilotCall(s, handheld) + '</span>'
   else if (sea && s.ship.trade.approach && !a) {
@@ -2833,21 +2419,11 @@ function hud(pose = game.s) {
       (r.racing ? ' · ' + Math.max(0, 22 - r.elapsed).toFixed(1) + 's · need 2' : ' · 3 silver each') +
       '</span>'
   }
-  if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach && !s.ship.run) {
-    prompt =
-      regionOf(s) < 2 &&
-      Math.abs(s.z - ports[regionOf(s)].z) > 37 &&
-      Math.abs(s.z - ports[regionOf(s)].z) < 187 &&
-      s.ship.trade.salvage !== 7
-        ? '<span>Catch striped casks for speed & stores</span>'
-        : handheld
-          ? '<span>Stick up · Look to line up · Gust for speed</span>'
-          : '<span><kbd>W</kbd> Sail · <kbd>Q</kbd> Align · <kbd>Space</kbd> Gust</span>'
-  }
-  if (sea && s.ship.run && s.ship.run.leg === 0 && s.ship.run.time < 3.5)
+  if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach) {
     prompt = handheld
-      ? '<span>Stick up to sail · Look to line up</span>'
-      : '<span><kbd>W</kbd> Sail · <kbd>Q</kbd> Line up · <kbd>F</kbd> Trim</span>'
+      ? '<span>Stick up · Look to line up · Gust for speed</span>'
+      : '<span><kbd>W</kbd> Sail · <kbd>Q</kbd> Align · <kbd>Space</kbd> Gust</span>'
+  }
   if (s.port === 1 && g.hint === 'F' && d < (s.id === 2 ? 4.6 : 3.35))
     prompt = '<span><kbd>F</kbd> Turn mirror clockwise</span>'
   if (!sea && s.port === 0 && !s.weighed && d < (s.id === 2 ? 4.6 : 3.35) && g.goal === 'cinnamon')
@@ -2865,13 +2441,10 @@ function hud(pose = game.s) {
     prompt = matchMedia('(pointer:coarse)').matches
       ? '<span>Move with the stick · drag to look</span>'
       : '<span><kbd>WASD</kbd> Move · drag to look</span>'
-  if (!s.botica && s.port === 0 && dist(s, runGate) < 3 && !s.trial)
-    prompt = '<span><kbd>F</kbd> Start pearl run</span>'
   if (!prompt && !sea && s.goal?.startsWith('hike') && s.time < 12)
     prompt = handheld
       ? '<span>Tap a tree · Look to face your goal</span>'
       : '<span>Hover or tap a tree · Q to face your goal</span>'
-  if (s.trial) prompt = '<span>' + s.trial.step + ' / 5 · <kbd>E</kbd> Leave run</span>'
   if (a?.[1] === 'castLoad') {
     prompt = handheld
       ? '<span>Drag to aim · Act to throw</span>'
@@ -2882,24 +2455,6 @@ function hud(pose = game.s) {
     prompt = '<span>Turn to aim · <kbd>E</kbd> Throw ' + game.street.carried.kind + '</span>'
     marker.hidden = true
   }
-  if (a?.[1] === 'throw') {
-    prompt =
-      '<span><kbd>Q</kbd> Line up · <kbd>E</kbd> Throw · ' +
-      dist(s, game.street.goal).toFixed(1) +
-      ' paces</span>'
-    marker.hidden = true
-  }
-  const meter = $('ringMark'),
-    r = game.reel
-  meter.hidden = !!s.botica || !r || s.catches.includes(s.port)
-  if (!meter.hidden) {
-    prompt = ''
-    meter.style.setProperty('--phase', r.t * 100 + '%')
-    set(
-      'ringMark',
-      `<span>${r.tapped ? 'Missed · retry on the next swing' : (matchMedia('(pointer:coarse)').matches ? 'Jump' : navigator.getGamepads?.()?.[0] ? 'A' : 'Space') + ' in the green · catch a pearl'}</span><div class="balanceTrack"></div>`,
-    )
-  }
   if (a?.[1] === 'door') prompt = '<span><kbd>E</kbd> ' + a[0].replace('Enter The ', 'Enter the ') + '</span>'
   else if (
     !prompt &&
@@ -2907,7 +2462,6 @@ function hud(pose = game.s) {
     !s.goal?.startsWith('outer') &&
     !s.goal?.startsWith('cave') &&
     !s.goal?.startsWith('hike') &&
-    !s.trial &&
     s.port < 3 &&
     !s.visits.length &&
     s.time < 17
@@ -2916,7 +2470,7 @@ function hud(pose = game.s) {
       ? '<span>Find a household · tap Act at the door</span>'
       : '<span><kbd>J</kbd> Find a household · E at the door</span>'
   if (game.fallen || game.landed?.dur > 1) prompt = ''
-  else if (!sea && !s.trial && !game.reel && !game.street?.held && !s.holding) {
+  else if (!sea && !game.reel && !game.street?.held && !s.holding) {
     const m = game.motion
     const edge = approach(s)
     const fast = game.sprint > 0.42 || game.dash > 0 || game.roofAim > s.time
@@ -2959,7 +2513,7 @@ function hud(pose = game.s) {
             : '<span><kbd>W</kbd> Walk into the surf to swim</span>'
           : ''
   }
-  if (handheld && !game.fight && !sea && !s.room && !s.below && !game.swimming && !game.kites) {
+  if (handheld && !game.fight && !sea && !s.room && !game.swimming) {
     const key = $('pads').querySelector('[data-k="r"]')
     const word = s.alarm ? 'Parry' : s.port >= 3 ? 'Pier' : 'Line'
     if (key && key.textContent !== word) key.textContent = word
@@ -3017,12 +2571,7 @@ function hud(pose = game.s) {
       '</span>' +
       tool
   }
-  if (a?.[1] === 'throw')
-    tool =
-      '<span>Knock all three down · ' +
-      (s.pots?.[s.port] ? 'Best ' + s.pots[s.port] + ' paces' : 'Win a pearl') +
-      '</span>'
-  if (!sea && game.attack && !game.attack.utility && game.swing > 0 && !game.s.trial)
+  if (!sea && game.attack && !game.attack.utility && game.swing > 0)
     tool =
       '<span>' +
       (game.attack.n === 3
@@ -3146,7 +2695,7 @@ function frame(now) {
   const wall = clamp(elapsed / 1000, 0, 0.1)
   const dt = lab ? lab.advance(wall, panel) : wall
   last = now
-  pad.sample(panel === 'caveTrial' ? panel : panel ? 'panel' : menu ? 'title' : 'play', press, click)
+  pad.sample(panel ? 'panel' : menu ? 'title' : 'play', press, click)
   if (playing && !view.site) {
     if (game.s.company && game.s.company.day < Math.floor(game.s.ship.day) + 1 && !game.s.ship.trade.crossing)
       advanceFleet(game.s)
@@ -3315,10 +2864,6 @@ if (import.meta.env.DEV && labMode) {
         config.quality = value
         resolution = 1
         apply()
-      },
-      supply() {
-        takeTender(game.s, 'stock')
-        close()
       },
     })
     window.preview.report = lab.snapshot

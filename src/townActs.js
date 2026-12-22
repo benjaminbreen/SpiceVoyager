@@ -61,8 +61,7 @@ export function heroPlay(game) {
 // moves your hands, the merchant's and the goods.
 export const clockOf = (game) => game.s.time + (game.idle || 0)
 // Walking about freely, with the camera behind your own shoulder.
-export const strolling = (g) =>
-  !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room && !g.s.trial
+export const strolling = (g) => !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room
 export const idleRoots = (view) => (view.loiterers ?? []).map((p) => p.root)
 export const atStall = (game) => game.haggle || game.counter
 export const placeAt = (s) => {

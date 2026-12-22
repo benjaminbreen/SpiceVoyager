@@ -206,7 +206,7 @@ export function tenderAction(s) {
     const q = shore(s)
     return q ? ['Step ashore', 'beachTender', q] : null
   }
-  if (s.port < 0 || s.room || s.trial || s.country || s.below || s.y > 2.75) return
+  if (s.port < 0 || s.room || s.country || s.y > 2.75) return
   for (const b of moored(s, s.port)) {
     if (dist(s, b.beach) < 2.72 || dist(s, b) < 2.26)
       return [(b.taken ? 'Board ' : 'Steal ') + hulls[b.type].name, 'takeTender', b]

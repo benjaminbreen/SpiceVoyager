@@ -7,16 +7,13 @@ import { doors, walkable, dist, priest, tracks } from './world.js'
 import { goodsForSale } from './trade.js'
 import { priceAt } from './commerce.js'
 import { entries, localKeys } from './gazetteer.js'
-import { neighbour } from './neighbours.js'
-import { passerby, appearance } from './appearance.js'
-import { actors } from './factors.js'
+import { passerby } from './appearance.js'
 import { stations } from './quay.js'
 import { visit, regard, rankIn } from './goodname.js'
 import { capacity } from './passage.js'
 const { hypot, sin, cos, PI, floor, max, min, round, atan2 } = Math
 
-const outdoors = (s) =>
-  s.openVoyage && s.port >= 0 && !s.country && !s.room && !s.below && !s.trial && !s.skiff
+const outdoors = (s) => s.openVoyage && s.port >= 0 && !s.country && !s.room && !s.skiff
 const wrap = (a) => atan2(sin(a), cos(a))
 
 // Greetings. Strangers look, acquaintances nod, friends wave. People you have
@@ -122,15 +119,6 @@ const names = [
 ].map((n) => n.split(' '))
 // Whoever greets you by hand has put the basket down.
 const bare = (look) => (['basket', 'bolt', 'bale'].includes(look.work) ? { ...look, work: 'none' } : look)
-export function taker(p) {
-  const i = p.port
-  if (p.id != null) return bare(appearance(i < 3 ? actors[i + '-' + p.id] : neighbour(i, p.id)))
-  const woman = names[i].indexOf(p.name) % 2 === 0
-  for (let slot = 60; slot < 74; slot++) {
-    const look = passerby(i, slot)
-    if ((look.id === 5) === woman) return bare(look)
-  }
-}
 let known
 export function friend(s) {
   const key = [s.port, s.seed, s.ship.trade.legs].join('.')
@@ -210,8 +198,6 @@ export function restTick(g, dt, input) {
   const can =
     s.port >= 0 &&
     !s.room &&
-    !s.below &&
-    !s.trial &&
     !s.skiff &&
     !s.holding &&
     !s.alarm &&
@@ -221,7 +207,6 @@ export function restTick(g, dt, input) {
     !g.jumpCount &&
     !g.motion &&
     !g.reel &&
-    !g.kites &&
     !g.fight &&
     !g.roll
   if (!can || hypot(input.x || 0, input.z || 0) > 0.12 || input.slow || g.swing > 0) {

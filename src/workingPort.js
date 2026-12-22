@@ -458,15 +458,7 @@ export function workingPort(view, scene, s, t, storm, wide, light, hidden = fals
       view.deckParcel = { root: bag, id: good.id }
     }
   }
-  if (
-    hidden ||
-    s.country ||
-    !p ||
-    s.below ||
-    s.room ||
-    s.trial ||
-    (hypot(s.x - p.x, s.z - p.z) > 188 && wide < 0.15)
-  ) {
+  if (hidden || s.country || !p || s.room || (hypot(s.x - p.x, s.z - p.z) > 188 && wide < 0.15)) {
     if (work) work.root.visible = false
     return
   }

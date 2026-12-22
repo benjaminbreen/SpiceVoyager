@@ -1,29 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Game } from '../src/game.js'
-import { newRun, dist, target, walkable } from '../src/world.js'
-import { trailhead, outpost, vegetation } from '../src/field.js'
+import { walkable } from '../src/world.js'
+import { vegetation } from '../src/field.js'
 import { site, outerNames, trail, height, terrace } from '../src/coasts.js'
 for (const [i, name] of outerNames.entries()) {
-  test(name + ' has a clear track from the lookout and pays only once', () => {
+  test(name + ' has a clear track from the lookout', () => {
     for (let u = 160; u < 253; u += 0.1) {
       const v = trail(i, u),
         p = site(i, u, v)
       assert.ok(walkable(i, p.x, p.z, height(i, u, v)), name + ' at ' + u)
     }
-    const game = new Game(newRun(i, 776))
-    trailhead(game, i, true)
-    const s = game.s
-    assert.equal(target(s).label, name)
-    for (let n = 0; n < 650 && dist(s, outpost(i)) > 1; n++) game.tick(1 / 60, { x: 0, z: 1 })
-    assert.equal(game.action?.[1], 'survey')
-    game.press('e')
-    assert.deepEqual(s.survey, [i])
-    assert.equal(s.coins, 45)
-    assert.equal(s.bag.pearl, 1)
-    const loaded = new Game(structuredClone(s))
-    loaded.press('e')
-    assert.equal(loaded.s.coins, 45)
   })
   if (i !== 2)
     test(name + ' keeps palms and rocks out of the fields and supports each pond', () => {

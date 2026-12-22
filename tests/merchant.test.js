@@ -14,7 +14,6 @@ import {
   castOff,
   advancePassage,
   passageChoice,
-  drift,
   landed,
 } from '../src/trade.js'
 import { stock } from '../src/passage.js'
@@ -86,19 +85,4 @@ test('Consignment, return, no duplicate refunds, reserve and pilot', () => {
   assert.ok(!copy.s.ship.trade.guide[0])
   advancePassage(copy)
   assert.ok(copy.s.ship.trade.lock.bonus > 0)
-})
-test('Ship can catch all three drifting casks by steering alone', () => {
-  for (const i of [0, 1]) {
-    const g = start(),
-      s = g.s,
-      p = ports[i]
-    Object.assign(s, { port: i, goal: 'outward', x: p.x, z: p.z + p.sign * 21 })
-    g.press('e')
-    for (let j = 0; j < 3; j++) {
-      for (let f = 0; f < 1050 && !(s.ship.trade.salvage & (1 << j)); f++)
-        g.tick(1 / 60, steer(s, drift(s, i, j)))
-      assert.ok(s.ship.trade.salvage & (1 << j))
-    }
-    assert.equal(s.coins, 114)
-  }
 })

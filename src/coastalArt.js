@@ -4,7 +4,7 @@ import { group, box, rod, oval, bake, cyl, ring, wood, cream, surface } from './
 import { boat, floatHull } from './vessels.js'
 import { dist, rng } from './world.js'
 import { regionOf, landHeight, ports } from './coasts.js'
-import { reefs, outposts, traffic, markers, drift, channel } from './trade.js'
+import { reefs, outposts, traffic, markers, channel } from './trade.js'
 import { citizen } from './citizen.js'
 
 const { sin, cos, PI } = Math
@@ -192,39 +192,10 @@ export function coastArt(scene) {
     bake(g)
     return { q, g }
   })
-  const stores = [0, 1, 2].map(() => {
-    const g = group(scene)
-    for (const side of [-1, 1]) {
-      cyl(g, '#b06935', side * 0.37, 0.39, 0, 0.45, 0.39, 1.23, 9).rotation.x = PI / 2
-      for (const z of [-0.43, 0.43]) ring(g, wood, side * 0.37, 0.39, z, 0.422, 0.055)
-    }
-    cyl(g, wood, 0, 1.64, 0, 0.055, 0.077, 3.71)
-    for (let j = 0; j < 3; j++)
-      box(g, j === 1 ? cream : '#eb471a', 0.98, 3.51 - j * 0.38, 0, 2.04, 0.39, 0.07)
-    for (const r of [1.27, 1.64]) ring(g, '#cafcee', 0, 0.11, 0, r, 0.057).rotation.x = PI / 2
-    bake(g)
-    return g
-  })
   const rival = boat(scene, 0.83, 0)
   return (s, t, light, storm) => {
     const i = regionOf(s),
       tr = s.ship.trade
-    for (const [j, bundle] of stores.entries()) {
-      const pt = drift(s, i, j)
-      bundle.visible =
-        i < 2 &&
-        s.port < 0 &&
-        s.goal === 'outward' &&
-        !s.ship.run &&
-        !tr.approach &&
-        !tr.crossing &&
-        !(tr.salvage & (1 << j)) &&
-        dist(s, pt) < 126
-      if (bundle.visible) {
-        bundle.position.set(pt.x, 0.18 + 0.15 * sin(t * 2 + j), pt.z)
-        bundle.rotation.set(0.09 * cos(t + j), 0.25 * sin(t + j), 0.15 * sin(2 * t + j))
-      }
-    }
     rival.visible = false
     const arrival = tr.approach
     if (!arrival?.merchant && arrival?.racing && arrival.risk === 0 && s.port < 0) {

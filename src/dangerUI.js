@@ -161,7 +161,7 @@ const bar = (name, n, other = '', capacity = 100) =>
 export function dangerHUD(g, handheld) {
   const s = g.s,
     l = s.life
-  if (g.fight || g.kites || s.room || s.trial || s.below || !l) return ''
+  if (g.fight || s.room || !l) return ''
   let out = ''
   if (l.health < 100 || s.alarm) out += bar('Health', l.health, l.limp > 0 ? '· limping' : '')
   if (g.swimming) {
