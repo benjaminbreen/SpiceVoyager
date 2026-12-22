@@ -21,7 +21,7 @@ const rubric = (t) => type('rubric', t)
 const names = ['Talk', 'Examine', 'Trade', 'Record']
 export const leaves = ['talk', 'inspect', 'stock', 'book']
 const tab = (key, j, mode) =>
-  `<button type="button" data-p="${key}" aria-pressed="${key === mode}" title="${names[j]} (${j + 1})" aria-keyshortcuts="${j + 1}">${cut(key)}${names[j]}</button>`
+  `<button type="button" data-p="${key}" aria-pressed="${key === mode}" title="${names[leaves.indexOf(key)]} (${j + 1})" aria-keyshortcuts="${j + 1}">${cut(key)}${names[leaves.indexOf(key)]}</button>`
 const money = (n) => `<span class="money">${cut('silver')} ${n} <span>silver</span></span>`
 const block = (id, title, mark, caption, primary = false) =>
   `<button data-a="${id}" class="settingChoice${primary ? ' chosen' : ''}" aria-pressed="${primary}">${mark}<span><strong>${title}</strong><small>${caption}</small></span>${primary ? cut('check') : ''}</button>`
@@ -120,7 +120,7 @@ export function shelves(s, a, p, w, armed) {
   const mine = inventory(s, 'you'),
     stock = inventory(s, a.key)
   return `<div class="shelfTitle">${rubric(a.name + '’s purse')} ${money(p.cash)}</div>
- <section class="shelves">${Object.keys({ ...mine, ...stock })
+ <section class="shelves">${Object.keys(p.need ? { ...mine, ...stock } : stock)
    .map((t) => {
      const buy = stock[t] && quote(s, a.key, t, true),
        sell = mine[t] && quote(s, a.key, t),
@@ -149,10 +149,12 @@ function conversation(s, a, p, w, studyCase) {
           ' from ' +
           actors[news.from].name +
           '.'
-        : a.name + ' is looking for ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+        : p.need
+          ? a.name + ' is looking for ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+          : 'Rare goods are not ' + a.name + '’s trade.'
   return `<div class="briefing">${rubric(studyCase ? 'At the counter' : 'Local trade')}<p>${lead}</p>
  ${studyCase}
- <div class="fineLines">${a.line || news || lead.startsWith('A dealer') ? type('linePair', rubric('Wants') + titleOf(p.need) + ' by day ' + p.deadline) : ''}
+ <div class="fineLines">${p.need && (a.line || news) ? type('linePair', rubric('Wants') + titleOf(p.need) + ' by day ' + p.deadline) : ''}
  ${type('linePair', rubric('Contacts') + p.links.map((k) => actors[k].name).join(' & ') + act('book', 'Find', 'textAction'))}</div></div>`
 }
 export function parleyPage({
@@ -162,6 +164,7 @@ export function parleyPage({
   a,
   source,
   mode,
+  trades,
   focus,
   active,
   busy,
@@ -201,7 +204,7 @@ export function parleyPage({
           : record()
   const business =
     source === 'host'
-      ? act('normal', 'Household work', 'textAction', 'house')
+      ? act('normal', 'Back to the house', 'textAction', 'house')
       : source === 'market'
         ? act('normal', 'Market', 'textAction', 'stock')
         : act('normal', 'Other business', 'textAction', 'paper')
@@ -209,7 +212,10 @@ export function parleyPage({
  <div class="sitter"><div class="placeMark">${cut('port')}<span>${ports[s.port].name} · 1679<em>${escape(a.place)}</em></span></div>
  <div class="signature"><div class="craft">${rosette} ${escape(a.craft)}</div><h2>${a.name}</h2></div></div>
  <div class="pageTop">${rubric('Day ' + w.day)}${money(s.coins)}${act('leave', 'Leave', 'textAction', 'leave')}</div>
- <nav class="tabs" aria-label="Business with ${a.name}">${leaves.map((k, j) => tab(k, j, mode)).join('')}</nav>
+ <nav class="tabs" aria-label="Business with ${a.name}">${leaves
+   .filter((k) => k !== 'stock' || trades)
+   .map((k, j) => tab(k, j, mode))
+   .join('')}</nav>
  <div class="scroll" tabindex="0" aria-label="${names[leaves.indexOf(mode)]}">${content}</div>
  <div class="counterNotice" role="status">${escape(message)}</div>
  ${mode === 'talk' ? compose() : ''}

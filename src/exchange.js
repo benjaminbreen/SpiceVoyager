@@ -42,6 +42,17 @@ const amount = (s, key, token) =>
     ? Number(s.bourse.stones[token]?.owner === key)
     : (key === 'you' ? s.bag : stock(s.bourse, key))[token] || 0
 const money = (s, id) => (id === 'you' ? s.coins : s.bourse.people[id].cash)
+// Only someone whose trade is dealing keeps a stock of rare goods and looks
+// for more. Anyone else may hold a single piece, as the warehouse keeper at
+// Goa does, and will sell it. They buy nothing.
+const deals = (id) => dealer(actors[id])
+const lay = (p) => {
+  p.stock = {}
+  p.need = null
+}
+// Whether there is anything to trade with this person.
+export const trades = (s, id) =>
+  deals(id) || !!s.bourse.people[id].offer || pieces(s.bourse).some((t) => s.bourse.stones[t].owner === id)
 const wallet = (s, id, n) => {
   if (id === 'you') s.coins += n
   else s.bourse.people[id].cash += n
@@ -190,6 +201,7 @@ export function exchange(s) {
         memory: '',
         offer: null,
       }
+      if (!deals(id)) lay(people[id])
     }
     const owners = [...firstOwners]
     owners[Math.floor(r() * 3)] = 'you'
@@ -241,6 +253,7 @@ export function exchange(s) {
         ]),
         links: [select(r, sameTown(id)), peer],
       }
+      if (!deals(id)) lay(w.people[id])
     }
     // A return address gives the established houses a way to send word east and west.
     if (firstExpansion)
@@ -250,6 +263,9 @@ export function exchange(s) {
           w.people[id].links[1] = partner + '-' + (j < 9 ? 'm' : '0')
       }
   }
+  // In a save made when everyone held a stock, those who are not dealers
+  // put theirs down once any promise to the player is settled.
+  for (const [id, p] of Object.entries(w.people)) if (p.need && !p.offer && !deals(id)) lay(p)
   while (w.day < dayOf(s)) settleDay(s)
   return w
 }
@@ -374,6 +390,7 @@ function settleDay(s) {
       }
       p.offer = null
     }
+    if (!p.need) continue
     if (w.day >= p.deadline) {
       const reserved = p.offer?.give === p.need ? p.offer.giveCount : 0
       if (p.stock[p.need] > reserved) {
@@ -490,7 +507,7 @@ const share = 0.15,
 export function errand(s, id, t) {
   const w = s.bourse,
     item = w.stones[t]
-  if (!item || item.owner !== 'you' || !item.weight || quote(s, id, t)) return null
+  if (!deals(id) || !item || item.owner !== 'you' || !item.weight || quote(s, id, t)) return null
   return { pay: Math.round(worth({ ...item, weight: shown(item) }) * (1 - share)), due: w.day + wait }
 }
 export function send(s, id, t) {
@@ -575,6 +592,8 @@ export function fair(s, id, o) {
   if (!o || !available(s, id, o)) return false
   // Nobody deals in what the water left of a stone that was paste throughout.
   if ([o.take, o.give].some((t) => s.bourse.stones[t] && !s.bourse.stones[t].weight)) return false
+  // Someone who is not a dealer buys nothing, and sells only a piece they hold.
+  if (!deals(id) && (o.takeCount || s.bourse.stones[o.give]?.owner !== id)) return false
   const receive = o.takeCount ? valuation(s, id, o.take, o.warrant && 'warranted') * o.takeCount : 0
   const cost = o.giveCount ? valuation(s, id, o.give) * o.giveCount : 0
   const tolerance = 0.32 + s.bourse.people[id].trust * 0.04
@@ -756,10 +775,12 @@ export function brief(s, id, focus) {
     items,
     trust: p.trust,
     need: p.need,
-    needBy: p.deadline,
+    needBy: p.need ? p.deadline : undefined,
     pressure: p.pressure,
     style: p.style,
-    values: Object.fromEntries([...staples, ...seen].map((k) => [k, asking(s, id, k)])),
+    values: Object.fromEntries(
+      (deals(id) ? [...staples, ...seen] : seen.filter((k) => theirs[k])).map((k) => [k, asking(s, id, k)]),
+    ),
     hearsay: p.heard
       .slice(-3)
       .map((m) => ({ from: actors[m.from].name, subject: m.subject, claim: m.claim, day: m.day })),
@@ -793,6 +814,8 @@ export function receive(s, id, focus, line, r) {
     p = w.people[id]
   if (!validReply(r) || !p || (r.freight && !validFreight(s, id, r.freight))) return false
   r = bindReservation(s, r)
+  // A reply cannot make a dealer of someone who is not one.
+  if (r.offer && !deals(id) && !fair(s, id, r.offer)) r = { ...r, offer: null }
   const item = w.stones[focus]
   if (r.offer) {
     const { take, days } = r.offer

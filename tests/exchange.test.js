@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { Game } from '../src/game.js'
 import { newRun, target, ports } from '../src/world.js'
-import { actors, stoneIds, validReply } from '../src/factors.js'
+import { actors, dealer, stoneIds, validReply } from '../src/factors.js'
 import {
   exchange,
   valuation,
@@ -15,6 +15,7 @@ import {
   conclude,
   errand,
   send,
+  trades,
 } from '../src/exchange.js'
 import { appraise, free, label, mint } from '../src/lots.js'
 import { makeCounter } from '../server/counter.js'
@@ -524,4 +525,66 @@ test('Unconfigured, private, cross-origin, malformed, over-budget and upstream f
   assert.equal((await invoke(counter)).status, 429)
   const invalid = makeCounter({ env, send: async () => Response.json({ status: 'completed', output: [] }) })
   assert.equal((await invoke(invalid)).body.error, 'incomplete')
+})
+
+test('Only a dealer keeps a stock of rare goods and looks for more', () => {
+  const { s, w } = setup()
+  for (const [k, p] of Object.entries(w.people)) {
+    if (dealer(actors[k])) {
+      assert.ok(p.need, actors[k].craft)
+      assert.ok(Object.keys(p.stock).length, actors[k].craft)
+    } else assert.deepEqual([p.need, p.stock], [null, {}], actors[k].craft)
+  }
+  // A year on, nobody else has taken up dealing.
+  advance(s, 365)
+  for (const [k, p] of Object.entries(w.people))
+    if (!dealer(actors[k])) assert.deepEqual([p.need, p.stock], [null, {}], actors[k].craft)
+  assert.ok(Object.values(w.people).some((p) => p.history.some((h) => h.event?.includes(' bought '))))
+})
+test('Someone who is not a dealer buys nothing and sells only a piece they hold', () => {
+  const { s, w, token } = setup()
+  // Tiago mends rigging at Goa.
+  const hand = Object.keys(w.people).find((k) => actors[k].port === 1 && !dealer(actors[k]) && k !== '1-3')
+  assert.equal(trades(s, hand), false)
+  assert.equal(quote(s, hand, 'pearl'), null)
+  assert.equal(quote(s, hand, token), null)
+  assert.equal(errand(s, hand, token), null)
+  const context = brief(s, hand, null)
+  assert.deepEqual([context.need, context.needBy, context.stock, context.values], [null, undefined, {}, {}])
+  // The dialogue service may still propose terms. The talk is kept and the terms are dropped.
+  assert.ok(receive(s, hand, null, 'Will you buy a pearl?', reply({ offer: trade({ days: 0 }) })))
+  assert.equal(w.people[hand].offer, null)
+  assert.equal(w.people[hand].history.at(-1).reply, 'The hinge is sound.')
+  // Manuel keeps a warehouse and holds one bezoar. He will sell it and buys nothing.
+  const stone = stoneIds.find((k) => w.stones[k].owner === '1-3')
+  assert.equal(trades(s, '1-3'), true)
+  assert.equal(quote(s, '1-3', 'pearl'), null)
+  s.coins = 900
+  const ask = quote(s, '1-3', stone, true)
+  assert.ok(ask.pay < 0)
+  assert.deepEqual(Object.keys(brief(s, '1-3', stone).values), [stone])
+  w.people['1-3'].offer = { ...ask, due: w.day, signed: false }
+  assert.ok(conclude(s, '1-3', 'settle'))
+  assert.equal(w.stones[stone].owner, 'you')
+  assert.equal(trades(s, '1-3'), false)
+})
+test('A save from when everyone held a stock is put right, and a promise made is kept first', () => {
+  const { s, w } = setup()
+  const [a, b] = Object.keys(w.people).filter((k) => !dealer(actors[k]))
+  Object.assign(w.people[a], { stock: { pearl: 2 }, need: 'bark' })
+  Object.assign(w.people[b], {
+    stock: { pearl: 2 },
+    need: 'bark',
+    offer: {
+      ...trade({ take: 'none', takeCount: 0, give: 'pearl', giveCount: 1, pay: -20 }),
+      due: w.day + 3,
+      signed: true,
+    },
+  })
+  exchange(s)
+  assert.deepEqual([w.people[a].need, w.people[a].stock], [null, {}])
+  assert.equal(w.people[b].need, 'bark')
+  w.people[b].offer = null
+  exchange(s)
+  assert.deepEqual([w.people[b].need, w.people[b].stock], [null, {}])
 })

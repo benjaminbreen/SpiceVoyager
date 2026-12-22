@@ -20,6 +20,7 @@ import {
   ready,
   receive,
   terms,
+  trades,
 } from './exchange.js'
 import {
   finding,
@@ -225,17 +226,18 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
             titleOf(news.subject, w) +
             '.</div>'
           : '') +
-        '<p>Wanted by day ' +
-        p.deadline +
-        ' · ' +
-        titleOf(p.need) +
-        '</p>' +
+        (p.need
+          ? '<p>Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + '</p>'
+          : '<p>Rare goods are not ' + a.name + '’s trade.</p>') +
         '<p class="caption">' +
         'On hand · ' +
         esc(describe(inventory(s, 'you'), w)) +
         '</p>' +
         (focus ? evidence() : '') +
-        '<div class="caption">Ask for an opinion, name a price or seek an introduction. ' +
+        '<div class="caption">' +
+        (p.need
+          ? 'Ask for an opinion, name a price or seek an introduction. '
+          : 'Ask for news or an introduction. ') +
         a.name +
         ' knows ' +
         p.links.map((k) => actors[k].name).join(' and ') +
@@ -305,7 +307,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   function stockPage() {
     const yours = inventory(s, 'you'),
       theirs = inventory(s, id)
-    const rows = [...new Set([...Object.keys(yours), ...Object.keys(theirs)])]
+    const rows = p.need ? [...new Set([...Object.keys(yours), ...Object.keys(theirs)])] : Object.keys(theirs)
     return (
       '<div class="caption">' +
       a.name +
@@ -356,6 +358,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     const focused = root.contains(document.activeElement) ? document.activeElement.dataset.p : null
     const active = cases()
     if (!active.includes(focus)) focus = active[0] ?? null
+    if (mode === 'stock' && !trades(s, id)) mode = 'talk'
     if (calico) {
       root.dataset.motion = root.querySelector('.counter')?.dataset.leaf === mode ? 'still' : 'switch'
       root.innerHTML = (windActive() ? exchangeStage : parleyPage)({
@@ -365,6 +368,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         a,
         source,
         mode,
+        trades: trades(s, id),
         focus,
         active,
         busy,
@@ -394,8 +398,9 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         btn('leave', 'Leave') +
         '</div>' +
         '<div class="moves tabs">' +
-        ['talk', 'inspect', 'stock', 'book']
-          .map((k, j) => btn(k, ['Talk', 'Examine', 'Trade', 'Record'][j], mode === k))
+        Object.entries({ talk: 'Talk', inspect: 'Examine', stock: 'Trade', book: 'Record' })
+          .filter(([k]) => k !== 'stock' || trades(s, id))
+          .map(([k, name]) => btn(k, name, mode === k))
           .join('') +
         '</div>' +
         '<div class="scroll">' +
@@ -435,7 +440,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         (mode === 'talk' ? compose() : '') +
         '<div class="counterFoot">' +
         (source === 'host'
-          ? btn('normal', 'Household work')
+          ? btn('normal', 'Back to the house')
           : source === 'market'
             ? btn('normal', 'Market')
             : btn('normal', 'Other business')) +
@@ -708,7 +713,9 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (op === 'day') {
       s.ship.day = Math.floor(s.ship.day) + 1
       exchange(s)
-      message = tidings() || 'Day ' + dayOf(s) + ' · ' + a.name + ' now seeks ' + titleOf(p.need) + '.'
+      message =
+        tidings() ||
+        'Day ' + dayOf(s) + (p.need ? ' · ' + a.name + ' now seeks ' + titleOf(p.need) + '.' : '')
       save()
     }
     draw()

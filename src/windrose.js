@@ -335,6 +335,7 @@ export function exchangeStage({
   a,
   source,
   mode,
+  trades,
   focus,
   active,
   busy,
@@ -353,7 +354,9 @@ export function exchangeStage({
       ? '“' + a.line + '”'
       : news
         ? actors[news.from].name + ' has sent ' + a.name + ' word about ' + titleOf(news.subject, w) + '.'
-        : a.name + ' wants ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+        : p.need
+          ? a.name + ' wants ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+          : 'Rare goods are not ' + a.name + '’s trade.'
   const cases =
     active.length > 1
       ? `<div class="caseChoice">${active.map((k) => op('lot-' + k, label(w.stones[k]) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'), k === focus ? 'on' : '')).join('')}</div>`
@@ -362,13 +365,13 @@ export function exchangeStage({
     source === 'factor'
       ? 'Local chart'
       : source === 'host'
-        ? 'Household work'
+        ? 'Back to the house'
         : source === 'market'
           ? 'Market'
           : 'Other business'
   const offer = deal(s, p, w, status.enabled)
   const openingText = `<div class="openingText">${eyebrow(a.line ? a.place : 'At the counter')}<p>${lead}</p>
- <small>${a.line ? 'Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + ' &nbsp; / &nbsp; ' : ''}Knows ${p.links.map((k) => actors[k].name).join(' and ')}</small></div>`
+ <small>${a.line && p.need ? 'Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + ' &nbsp; / &nbsp; ' : ''}Knows ${p.links.map((k) => actors[k].name).join(' and ')}</small></div>`
   const talk =
     mode !== 'talk'
       ? ''
@@ -381,7 +384,7 @@ export function exchangeStage({
     mode !== 'stock'
       ? ''
       : `<div class="supplyGrid"><div><h3>Goods</h3>${shelves(s, a, p, w, blade)}</div>
- <div>${offer || (horizon[a.port] ?? horizon[3]) + eyebrow('Wanted by day ' + p.deadline) + '<h3>' + titleOf(p.need) + '</h3><p>Ask for different terms or pledge delivery in conversation.</p>' + op('talk', 'Make an offer ' + arrow, 'main')}</div></div>`
+ <div>${offer || (horizon[a.port] ?? horizon[3]) + (p.need ? eyebrow('Wanted by day ' + p.deadline) + '<h3>' + titleOf(p.need) + '</h3><p>Ask for different terms or pledge delivery in conversation.</p>' + op('talk', 'Make an offer ' + arrow, 'main') : '<p>Rare goods are not ' + a.name + '’s trade. This one piece is for sale.</p>')}</div></div>`
   const body =
     mode === 'talk'
       ? talk
@@ -396,6 +399,12 @@ export function exchangeStage({
  <div class="speaker">${eyebrow(a.craft)}<h2>${a.name}</h2></div>
  <div class="scroll" tabindex="0">${body}</div>
  <div class="counterNotice" role="status">${esc(message)}</div>
- <nav class="tabs" aria-label="Actions">${tabList.map(([key, label], i) => `<button data-p="${key}" aria-pressed="${key === mode}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${label}</button>`).join('')}
+ <nav class="tabs" aria-label="Actions">${tabList
+   .filter(([key]) => key !== 'stock' || trades)
+   .map(
+     ([key, label], i) =>
+       `<button data-p="${key}" aria-pressed="${key === mode}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${label}</button>`,
+   )
+   .join('')}
  ${other ? op('normal', other + arrow, 'otherWork') : ''}${mode !== 'book' ? op('journal', cut('book') + ' Port map', 'houseLink') : ''}</nav></section>`
 }
