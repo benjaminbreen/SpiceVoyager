@@ -66,7 +66,18 @@ Each port has a harbour officer in the cast, with a title and a rate. The office
 
 The player can have a call's cargo landed unseen instead. Nothing sold on that call pays duty. The officer's men see about two boats in three, and the roll is fixed when the ship arrives. If they see it, the harbour watch comes for the player and standing in the port falls by one. A player who loses the watch keeps the duty. A player who is caught pays a fine of twice the duty, and at least 12 silver, or loses the most costly lot of their own if they cannot pay. The watch does not strike a merchant over a fine.
 
-The officers' names are invented. Their titles and the rates of 4, 5 and 6 in the hundred are unchecked, and so are the fine and the odds, which are the game's own figures.
+The officers' names are invented. A title or a rate carries its source in `src/cast.js` only where the passage was read, and each officer's page shows it under a fold. So far:
+
+| Port | Title | Rate | Read in |
+|---|---|---|---|
+| Mannar | Company chief ("Opperhoofd") | 7½, on exports, 1697 | Zwaardecroon's memoir of 1697, in the 1911 translation |
+| Mocha | not sourced | 5, about 1690 (Europeans 3) | Ovington, *A Voyage to Suratt* (1696) |
+| Muscat | not sourced | 4, about 1690 | Ovington |
+| Surat | shahbandar ("Shawbunder … Chief Customer") | not sourced | Fryer, *A New Account of East India and Persia*, vol. 1 |
+| Madras | Customer (the fourth in council) | 3, in 1684. Nothing found for 1679 | Love, *Vestiges of Old Madras*, vol. 1 |
+| Melaka | shahbandar | 10 on imports, by a memorandum of 1668 | Bort, *Report on Malacca* (1678) |
+
+These were read in the scanned text on the Internet Archive, not on the page, so a figure such as 7½ rests on the scan. The other six titles and seven rates are the game's own. The fine and the odds are the game's own figures.
 
 ## Robbers on the road
 
@@ -119,9 +130,10 @@ These are Ben's calls. Until he decides, they stay as they are.
 2. Bonuses from clothes (a waistcoat that raises prices) and from animals aboard (a parakeet that shortens reloading).
 3. The four interfaces. Windrose and Helm share their menus. Calico and Classic have their own versions of several screens, which multiplies the work of every change.
 4. Whether the three travelers should each be given a merchant's footing in 1679 (who would an English sailor, a Makassar pilot and a Goan apothecary be trading for or with).
-5. The titles and customs rates of each port's officers in `src/cast.js`. All twelve are marked unchecked. So are the fine, the odds of being seen, and the odds of robbers on the road.
+5. The officers' titles and customs rates that are still unsourced: the title at Goa, Lahari Bandar, Mozambique, Mombasa, Mocha, Muscat, Aceh and Batavia, and the rate at Goa, Lahari Bandar, Mozambique, Mombasa, Surat, Aceh and Batavia. A comment in `src/cast.js` lists what a search turned up for each and where, none of it read in the source: for example 10 in the hundred at Goa by 1661, and 10 on cloth at Batavia by the tariff of 1671. Nothing was found for Lahari Bandar. Rates also differed by who was paying (Europeans 3 and others 5 at Mocha), and the game has one rate for each port. The fine, the odds of being seen and the odds of robbers on the road are the game's own.
+5a. The same search reported, from Hornell's table of 1905, that no pearl fishery was held off Mannar between 1667 and 1694. This was not read in the source. If it is right, the game's Mannar of 1679 has a fishery it should not have.
 6. The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns, drawn by the first street engine, with towers and a hoist and no country scene. Their people, house pages, port map and makers now come from the same tables and pages as the other nine. Rebuilding the towns themselves on the newer engine would lose scenes that look good, so it has not been done.
-7. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper.
+7. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper. At Madras the Warehousekeeper was the third in council (Love, vol. 1), so a junior in the warehouse was a writer under him.
 8. The well that fills the water jars for nothing and the supply boat that sells stores for 6 silver, both only in the older ports.
 9. The cost of a passage (5 silver alone, 8 with the convoy, more on long routes, less with a purser), taken from the sale at the far end. No screen says what it pays for. It could be named, as convoy money and port charges, or cut.
 10. What the dialogue service says when the player asks someone who is not a dealer to buy or sell rare goods. The game now sends it no stock, no want and no prices for such a person, tells it this is not their trade, and drops any terms it proposes anyway. The rules are tested. The replies themselves were not read, because a run against the service costs money. Two people who are not dealers each start with one piece to sell: Manuel the warehouse keeper at Goa (a bezoar) and Ravi the net mender at Mannar (ambergris).

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cast, castOf, officers, merchantOf, officerOf, roleLine } from '../src/cast.js'
+import { cast, castOf, officers, merchantOf, officerOf, roleLine, grounds } from '../src/cast.js'
 import { entries } from '../src/gazetteer.js'
 
 test('Every port has one named merchant and one named officer', () => {
@@ -24,6 +24,24 @@ test('An officer never shares a name with someone else in the same port', () => 
 // DESIGN.md rule 3. An office is either sourced or openly marked as unchecked.
 test('Each office carries a source or says it is unchecked', () => {
   for (const o of officers) assert.ok(o.source || o.unchecked === true, o.key)
+  // The offices whose title was read in a source, and the rates that were.
+  assert.deepEqual(
+    officers.filter((o) => !o.unchecked).map((o) => o.port),
+    [0, 7, 8, 10],
+  )
+  assert.deepEqual(
+    officers.filter((o) => o.rated).map((o) => [o.port, o.duty]),
+    [
+      [0, 7.5],
+      [5, 5],
+      [6, 4],
+      [8, 3],
+      [10, 10],
+    ],
+  )
+  // The page says which it is.
+  assert.match(grounds(officerOf(10)), /Bort/)
+  assert.match(grounds(officerOf(9)), /No source was read.*game’s own/)
 })
 // DESIGN.md rule 2. These stand-ins were how odd jobs reached the player.
 test('No one in the cast is a generic stand-in', () => {

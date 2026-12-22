@@ -27,7 +27,7 @@ function landed(from, to) {
 test('every port has an officer who takes between 4 and 6 in the hundred', () => {
   for (let i = 0; i < 12; i++) {
     assert.ok(officerOf(i).name && officerOf(i).craft)
-    assert.ok(rate(i) >= 4 && rate(i) <= 6)
+    assert.ok(rate(i) >= 3 && rate(i) <= 10)
   }
 })
 test('a sale pays the officer’s share, and the whole cargo pays what its lots pay singly', () => {

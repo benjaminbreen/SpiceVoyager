@@ -12,7 +12,7 @@ import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
 import { button, note, group, row, fold } from './parts.js'
-import { merchantOf, officerOf } from './cast.js'
+import { merchantOf, officerOf, grounds } from './cast.js'
 import { trusted } from './goodname.js'
 
 const details = [
@@ -135,6 +135,7 @@ function officerPage(s, i) {
             ),
       ) +
       fold('About ' + p.landmark, '<p>' + details[i - 3] + '</p><p>' + p.note + '</p>') +
+      fold('Where this is from', grounds(o)) +
       '</div><div class="flex">' +
       button('map', 'Port map') +
       button('close', 'Step back') +
