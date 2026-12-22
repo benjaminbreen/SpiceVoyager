@@ -203,7 +203,6 @@ export function newRun(id, seed) {
     yaw: 0,
     heading: 0,
     coins: 0,
-    earned: 0,
     visited: [0],
     bag: {},
     sold: {},
@@ -211,23 +210,7 @@ export function newRun(id, seed) {
     upgrade: 0,
     goal: 'market',
     wind: random() * TAU,
-    bonus: Math.floor(random() * 3),
   }
-}
-export function price(s, k) {
-  return Math.round(
-    goods[k].price *
-      (k === 'pearl' && s.port === 1
-        ? 1.45
-        : k === 'bark' && s.port === 0
-          ? 1.35
-          : k === 'cinnamon' && s.port === 1
-            ? 1.32
-            : 1) *
-      (s.kit?.coat === 'broker' ? 1.12 : 1) *
-      (s.id === 2 ? 1.25 : 1) *
-      (s.port === s.bonus ? 1.2 : 1),
-  )
 }
 // A whale works a slow circuit off Mannar. `to` is the point it is making for.
 const whaleRun = [pt(22, -30), pt(29, -48), pt(19, -67), pt(-4, -74), pt(-21, -67)]

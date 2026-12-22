@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { roofs, link, surfaceAt } from '../src/parkour.js'
 import { scatter } from '../src/field.js'
-import { newRun, bearing, doors, dist, floor, price } from '../src/world.js'
+import { newRun, bearing, doors, dist, floor } from '../src/world.js'
 import { equip, unlocked } from '../src/kit.js'
 import { welcome } from '../src/work.js'
 
@@ -92,11 +92,9 @@ test('A run into the Mannar boulder recoils once, then a vault clears it', () =>
 test('Money, wear, a host’s gift and trade carry through a save', () => {
   const g = new Game(newRun(1, 11)),
     s = g.s
-  const before = price(s, 'bark'),
-    reach = g.range
+  const reach = g.range
   s.coins = 94
   assert.ok(equip(s, 'broker'))
-  assert.ok(price(s, 'bark') > before)
   assert.ok(equip(s, 'home'))
   assert.ok(equip(s, 'broker'))
   assert.equal(s.coins, 32)

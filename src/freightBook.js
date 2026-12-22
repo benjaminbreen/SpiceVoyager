@@ -214,13 +214,15 @@ export function pilotCall(s, touch = false) {
   )
 }
 export function seaDecision(q) {
+  const ahead = [
+    'A patrol ship signals you to stop and be searched. If you press on she fires as you pull away.',
+    'Two of the crew have a fever. If you press on, the ship will be slow to handle when you make land.',
+    'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
+  ][q.risk]
   const reason = q.rival
-    ? 'Aminah, master of the Red Kite, signals you. Her spar has split. Tow her to Aceh and she will lend you one of her boats at the river bar.'
-    : [
-        'A patrol ship signals you to stop and be searched. If you press on she fires as you pull away.',
-        'Two of the crew have a fever. If you press on, the ship will be slow to handle when you make land.',
-        'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
-      ][q.risk]
+    ? 'Aminah, master of the Red Kite, signals you. Her spar has split. Tow her to Aceh and she will lend you one of her boats at the river bar.</p><p>' +
+      ahead
+    : ahead
   const cost = ['7 hull damage', 'short-handed at landfall', 'one wet wrapper'][q.risk]
   return (
     '<p>' +
@@ -228,12 +230,13 @@ export function seaDecision(q) {
     '</p><div class="nextWatch">' +
     (q.pass ? button('risk-pilot', 'Let your pilot find a way round · no loss', true) : '') +
     (q.rival ? button('risk-tow', 'Tow her · 1 day more, and a boat at the bar') : '') +
-    button('risk-race', (q.rival ? 'Leave her · ' : 'Press on · ') + cost, true) +
+    button('risk-race', (q.rival ? 'Leave her and press on · ' : 'Press on · ') + cost, true) +
     button(
       'risk-wait',
       ['Stop for the search', 'Rest the crew at anchor', 'Wait for it to pass'][q.risk] +
         ' · 2 days more' +
-        (q.cut != null ? ', and high water at the bar' : ''),
+        (q.cut != null ? ', and high water at the bar' : '') +
+        (q.rival ? ', but the Red Kite sells first' : ''),
     ) +
     '</div>'
   )

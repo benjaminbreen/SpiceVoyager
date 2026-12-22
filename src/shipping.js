@@ -383,7 +383,6 @@ function exchangeAtSea(g, op) {
     const offer = shipBid(s, b)
     if (!offer) return false
     s.coins += offer
-    s.earned = (s.earned ?? 0) + max(0, offer - (s.quay.lot.paid ?? consignments[s.quay.lot.id].cost))
     s.ship.trade.profit += offer - s.quay.lot.paid
     b.received = { ...s.quay.lot }
     delete s.quay.lot

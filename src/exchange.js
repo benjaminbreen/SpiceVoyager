@@ -522,7 +522,6 @@ function proceeds(s) {
     if (item.kind === 'bezoar') attempt(item, 'steep')
     const pay = Math.round(worth(item) * (item.flaw === 'gypsum' ? 0.12 : 1) * (1 - share))
     s.coins += pay
-    s.earned += pay
     s.sold[item.kind] = (s.sold[item.kind] || 0) + 1
     agent.trust = clamp(agent.trust + (sound ? 1 : -2), -4, 4)
     const text =
@@ -634,7 +633,6 @@ export function conclude(s, id, action) {
   }
   wallet(s, id, -o.pay)
   wallet(s, 'you', o.pay)
-  if (o.pay > 0) s.earned += o.pay
   if (o.signed) reputation(w, id, o, true)
   if (o.signed || p.lastTrade !== w.day) p.trust = clamp(p.trust + 1, -4, 4)
   p.lastTrade = w.day

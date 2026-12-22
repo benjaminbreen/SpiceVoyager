@@ -20,13 +20,24 @@ for (const d of districts)
     actors[person.key] = person
   }
 for (const port of [0, 1, 2]) for (const person of housesOf(port)) actors[person.key] = person
-// A person's trade decides whether they deal in rare goods. Merchants, brokers,
-// druggists, jewellers and their like buy and sell them. A rice grower or a
-// water carrier does not, so nobody is sent to one for a pearl or a bezoar.
-export const dealer = (a) =>
-  /merchant|broker|dealer|trader|factor\b|agent|apothecar|dispens|drug|compounder|jewel|goldsmith|pearl driller|perfumer|aromatic|incense|aloe|shroff|shipowner|chandler|outfitter|Jesuit|Company (warehouse )?clerk/i.test(
-    a.craft,
-  )
+// What a person's trade lets them do with the player. The first match wins.
+// `fine` and `dealer` buy and sell rare goods. A `resident` talks, sells a lot
+// at the door if they make one of the port's goods, and may sign on as crew
+// if their trade is a ship's trade (company.js). A rice grower or a water
+// carrier is a resident, so nobody is sent to one for a pearl or a bezoar.
+const families = [
+  [
+    'fine',
+    /apothecar|goldsmith|jewel|pearl driller|drug|dispens|perfumer|compounder|surgeon|aromatic|incense|aloe|Jesuit/i,
+  ],
+  [
+    'dealer',
+    /broker|merchant|dealer|trader|factor\b|shroff|agent|chandler|shipowner|outfitter|Company (warehouse )?clerk/i,
+  ],
+  ['resident', /./],
+]
+export const familyOf = (craft) => families.find(([, test]) => test.test(craft))[0]
+export const dealer = (a) => familyOf(a.craft) !== 'resident'
 // Where a marked route leads for a person.
 export const goalFor = (k) =>
   k.endsWith('-m') ? 'stall-' + actors[k].port : k === '1-b' ? 'garden' : 'door-' + k

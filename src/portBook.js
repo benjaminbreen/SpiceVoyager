@@ -279,7 +279,8 @@ export function beginnings(id, chosen, replace) {
    .map((j) => goodsForSale[j][0])
    .join(' · ')}</p>
  <div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button><b>${people[id].name}</b><button data-a="traveller-next" aria-label="Next traveler">›</button></div>
- <p class="caption">${people[id].perk} · 96 silver and a dealer’s bezoar. ${chosen === 8 ? 'Venkata pays 18 silver to carry cloth to Aceh. Buy a bale of your own if you want a share of the sale.' : 'Load freight and sail offshore to choose another port.'}</p>
+ <p class="caption">You begin with a small ship, 96 silver and one bezoar to sell. ${people[id].perk}.</p>
+ <p class="caption">${merchantOf(chosen).name}, ${merchantOf(chosen).craft}, trades at the landing. Buy a cargo there or take freight to carry, then sail for another port.</p>
  ${replace ? '<p>Beginning here replaces your current voyage.</p>' : ''}
  <div class="flex">${button('start-atlas', (replace ? 'Replace save · ' : 'Begin in ') + p.name, true)} ${button('close', 'Back')}</div></div></div>`,
   ]

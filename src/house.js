@@ -43,7 +43,6 @@ export function houseDeal(s, action) {
     if (q.lot.to === i && q.lot.due === s.ship.trade.legs) vouch(s, 'freight')
     s.coins += cash
     if (s.ship.trade.profit != null) s.ship.trade.profit += cash - q.lot.paid
-    s.earned += Math.max(0, cash - q.lot.paid)
     delete q.lot
     return 'Sold · +' + cash + ' silver' + (duty ? ' after ' + duty + ' duty' : '')
   }

@@ -344,7 +344,7 @@ function drawSurface(canvas, s, large, localScale) {
       disc(x, y, 6, '#fff4bf', '#433125')
       c.fillStyle = '#fff3d6'
       c.font = '18px Caslon'
-      const label = p.name + (i === s.bonus ? ' ★' : '')
+      const label = p.name
       const dx = x,
         dy = y + 29
       c.strokeStyle = '#33251c'

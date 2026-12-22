@@ -5,7 +5,7 @@
 // officer each port's ruler set over its harbour, and one way to look anyone
 // up. All names are invented. An office is from the record where it gives a
 // source, and says `unchecked` where no source was read.
-import { actors } from './factors.js'
+import { actors, familyOf } from './factors.js'
 import { entries } from './gazetteer.js'
 
 // `duty` is the share of a cargo's value owed on landing, in hundredths.
@@ -42,15 +42,6 @@ export const officers = offices.map(([name, craft, gloss, duty], port) => ({
   // No source was read for any of these offices yet. Ben to check.
   unchecked: true,
 }))
-
-// What a role lets a person do with the player. The first match wins.
-const families = [
-  ['fine', /apothecary|goldsmith|jewel|drug|dispensary|perfumer|compounder|surgeon|aromatics|incense/],
-  ['dealer', /broker|merchant|dealer|trader|factor|shroff|agent|chandler|shipowner|outfitter|victualler/],
-  ['mariner', /pilot|master|boat|ferryman|canoe|lighter|captain/],
-  ['resident', /./],
-]
-export const familyOf = (craft) => families.find(([, test]) => test.test(craft))[0]
 
 export const cast = {}
 for (const a of Object.values(actors))

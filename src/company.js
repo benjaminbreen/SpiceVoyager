@@ -524,7 +524,6 @@ export function finish(s, j, ok, note) {
   if (ok) {
     vouch(s, 'captain', c.name)
     s.coins += j.pay
-    s.earned += j.pay
     if (j.kind !== 'freight') s.ship.trade.profit += j.pay
     if (j.kind === 'guard') f.settled['guard-' + s.ship.trade.legs] = true
     // The factor sells on the parcel. Premiums and intelligence come out of working capital.

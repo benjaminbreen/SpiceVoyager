@@ -278,7 +278,6 @@ export function finishLanding(g, a) {
     t.letter = null
     t.passenger = null
     s.coins += pay
-    s.earned += pay
     t.profit += pay
     news = witness ? 'Kaveri lands with her testimony' : 'Thomas’s letter delivered'
     news += ' · +' + pay
