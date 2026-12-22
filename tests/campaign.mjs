@@ -57,7 +57,9 @@ try {
   // From the title to a first purchase.
   await open('')
   await shot('01-title')
-  await click('atlas')
+  // Enter on the title opens the chart of ports.
+  await p.keyboard.press('Enter')
+  assert.equal(await state(() => window.preview.panel), 'atlas')
   await click('start-atlas')
   await p.evaluate(() => window.advance(30))
   assert.equal(await state(() => window.preview.game.s.coins), 96)
@@ -72,6 +74,16 @@ try {
   })
   await p.evaluate(() => window.advance(10))
   assert.equal(await state(() => window.preview.game.action?.[1]), 'market')
+  // The pause menu's pages and the shipwright have something on them.
+  for (const [key, words] of [
+    ['help', /merchant with one small ship/],
+    ['sources', /invented/],
+    ['yard', /Sail/],
+  ]) {
+    await click(key)
+    assert.match(await text(), words, key)
+    await click('close')
+  }
   await click('market')
   const market = await text()
   assert.match(market, /BUY FROM/i)
@@ -96,6 +108,20 @@ try {
   assert.match(sale, /takes 6 in every hundred as duty/)
   assert.match(sale, /less \d+ duty/)
   await shot('04-duty')
+
+  // The same merchant in conversation, and a single piece to examine. Nothing is sent.
+  await click('parley')
+  await p.evaluate(() => window.advance(20))
+  assert.equal(await state(() => window.preview.panel), 'parley')
+  assert.match(await text(), /Nur/)
+  const page = (name) => p.evaluate((n) => document.querySelector('[data-p="' + n + '"]').click(), name)
+  await page('inspect')
+  await p.evaluate(() => window.advance(20))
+  assert.match(await text(), /Bezoar/)
+  await shot('04a-piece')
+  await page('leave')
+  await p.evaluate(() => window.advance(20))
+  await click('market')
   const coins = await state(() => window.preview.game.s.coins)
   await click('land-unseen')
   await p.evaluate(() => window.advance(4))

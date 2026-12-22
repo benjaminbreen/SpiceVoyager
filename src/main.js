@@ -52,6 +52,7 @@ import { lightning, reading } from './squalls.js'
 import { cover, switcher, pageHead, pausePage } from './calico.js'
 import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
 import { ledger as openDeals } from './deals.js'
+import { button } from './parts.js'
 import { merchantPage, cargoPage, dutiable } from './merchantBook.js'
 import { dealsPage } from './dealsBook.js'
 import { exchange } from './exchange.js'
@@ -76,7 +77,7 @@ import { mouseAim } from './mouseAim.js'
 import { battleHUD } from './fightUI.js'
 import { leaveFight } from './combat.js'
 import { Presentation, step } from './presentation.js'
-import { ledger, instruments } from './ledger.js'
+import { ledger, manual, instruments } from './ledger.js'
 import { stock, refit, swell } from './passage.js'
 import { height, bank } from './coasts.js'
 import { handheld } from './mesh.js'
@@ -84,7 +85,7 @@ import { fitting } from './fitting.js'
 import { equip, learn, goods as wardrobe } from './kit.js'
 import { besideBoat, hulls } from './smallboats.js'
 import { vaultAt, approach, link, underfoot, roofStart } from './parkour.js'
-import { pageFor, button } from './journal.js'
+import { pageFor } from './journal.js'
 import { crafts, resident } from './households.js'
 import { leave } from './work.js'
 import { windAngle } from './world.js'
@@ -274,7 +275,7 @@ function title() {
  <div class="tag">${h.role} &nbsp; / &nbsp; ${h.origin}</div>
  <div class="heroSelect">${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}
  <div class="pips">${people.map((_, i) => `<i class="${id === i ? 'active' : ''}"></i>`).join('')}</div></div>
- <p class="story">${h.story}</p><p class="goal">${h.goal}</p>
+ <p class="story">${h.story}</p>
  <div class="ability">${icon('compass')} ${h.perk}</div>
  <div class="flex">${save ? `<button class="main" data-a="continue">Continue · ${people[save.id].name.split(' ')[0]} ${icon('next')}</button>` : ''}
  <button class="${save ? '' : 'main'}" data-a="atlas">${icon('sail')} ${save ? 'New voyage' : 'Set sail'}</button></div></article>`
@@ -827,42 +828,8 @@ function open(k) {
           ['settings', 'Settings'],
           ['title', excursion ? 'End outing' : 'Save & title'],
         ])}</div>`
-  } else if (k === 'help') {
-    name = 'How to play'
-    sub = 'Field guide'
-    body = `<p>Use the ship button or V to take a charter, fit out your boat or provision. F changes trim. Reef when the rain comes, press on for speed, and watch your stores. If a squall’s gust lays her over, hold Space to let the sheet fly, or bear away. Left alone she will capsize. Hunger and thirst can kill you. If your ship sinks, face land with Q and swim before your strength runs out. The keepers beyond each lookout offer a free berth and repairs.</p><p>At sea the wind arrow shows where the wind is going. When rain sets in, face downwind and press Space to surf the squall. The first successful gust adds 20 silver to a delivery.</p><p>Press E at any house door. Work with your host on the left or examine a keepsake on the right. R returns to the street. J opens your house book.</p>${s.botica ? '<p>Talk at a shop or market. In Record, choose someone to visit. Shipboard time and days spent waiting in Trade count against your pledges. Examine a case with someone to show them what you find.</p>' : '<p>Follow the diamond on the compass. Use F to slide the weight until the scales are level, press E to lock them, swing up to the chest and sell the cinnamon at the striped canopy. On the swing, jump in the green band for a bonus pearl. You can change course on the chart.</p>'}
- ${[
-   ['G', 'Outfit · try on or equip gear'],
-   ['Space', 'Face a wall or rock to climb or vault'],
-   ['A D · W', 'Traverse a ledge · pull up'],
-   ['X', 'Drop from a ledge · tap before landing to roll'],
-   ['Space · X', 'Jump toward deep water to dive. X tucks into a somersault, X again opens out.'],
-   ['Q · Space', 'Aim and leap between nearby roofs. Hold Shift for longer jumps.'],
-   ['A D · W', 'Shimmy around eaves, then climb. S + Space kicks away. X drops.'],
-   ['E · W S', 'Steal a moored boat and row. E lands near a beach.'],
-   ['Space · F', 'Time each stroke for speed. F brakes for a tight turn. Q faces home.'],
-   ['W A S D', 'Move · steer at sea'],
-   ['Drag / ← →', 'Turn the camera'],
-   ['Q', 'Face objective · align sail'],
-   ['Space', 'Jump · at sea tap for a gust, hold to ease the sheet'],
-   ['Shift / C', 'Hold to run / creep'],
-   ['F / R', 'Swing staff / catch the hoist'],
-   ['T', 'Sit down and rest · move to stand'],
-   ['1 2 3', 'Answer the buyer in a bargain'],
-   ['E', 'Talk, gather, sail or land'],
-   ['M / B / Esc', 'Chart / cargo / pause'],
- ]
-   .map(([a, b]) => `<div class="row caption"><kbd>${a}</kbd>${b}</div>`)
-   .join('')}
- <p class="caption">Standard controller · A jump, B roll, X staff, Y line, RB interact, LB aim, LT creep, hold the left stick button to sprint, View chart, Menu pause. Use the directional pad in menus.</p><p class="caption">N opens captain offers and your crew in Twelve ports. V opens sailing orders. Push casks or strike them with F. Use E to lift and throw loose objects. At sea, face a ship and press E to hail or C to fire.</p><p class="caption">On Bandit road use Q to lock, E to switch and F to strike. Hold R to guard, or time a tap on the amber cue to parry. Dodge red attacks with Space or X and press F for a counter.</p><p class="caption">Walk into the sea to swim. Hold Shift for a faster stroke, use Space to kick and Q to face shore. Press E alongside your boat to climb aboard.</p><p class="caption">Hold Shift to sprint and jump at speed for a long leap. Press X to roll. Chain three staff swings or swing at a sprint for a stronger impact. E lifts loose fruit and clay jars. Turn to aim and use E again to throw. Break three objects within four seconds of each other for 15 silver once per port.</p><p class="caption">Use E near the woven ball to lift it. Face the pots with Q, then throw with E. A clean sweep earns a pearl in each port. Roll into open space. At sea hold W and steer with A or D. Follow the whale closely until it dives. On touch screens, drag to look, use the stick to move and stop near the goat.</p>
- <div class="flex">${buttons([
-   ['sources', 'Historical notes'],
-   ['close', 'Ready'],
- ])}</div>`
-  } else if (k === 'sources') {
-    name = 'History & invention'
-    sub = 'Indian Ocean · 1679'
-    body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p><p>Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p><p>Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p><p>A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p><p>Closing a sale by touch, with both hands hidden under a cloth, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>${buttons([['close', 'Return']])}`
+  } else if (k === 'help' || k === 'sources') {
+    ;[name, sub, body] = manual(k)
   } else if (k === 'market') {
     ;[name, sub, body] = merchantPage(s)
     const deals = openDeals(s).length
@@ -918,10 +885,7 @@ function open(k) {
   }
   const oldPanel = $('overlay').querySelector('.panel')
   const oldScroll = oldPanel?.querySelector('.leafBody')?.scrollTop || 0
-  const scrolling =
-    ['work', 'yard', 'court'].includes(k) && $('overlay').dataset.panel === k && oldPanel
-      ? oldPanel.scrollTop
-      : 0
+  const scrolling = k === 'yard' && $('overlay').dataset.panel === k && oldPanel ? oldPanel.scrollTop : 0
   const heading =
     config.layout === 'calico'
       ? pageHead(k, name, sub, btn('close', 'Close'))
@@ -1571,7 +1535,7 @@ function press(k) {
   if (menu) {
     if (k === 'arrowright' || k === 'd') click('next')
     if (k === 'arrowleft' || k === 'a') click('prev')
-    if (k === 'enter') click(save && id === save.id ? 'continue' : 'new')
+    if (k === 'enter') click(save && id === save.id ? 'continue' : 'atlas')
     return
   }
   if (k === 'q') aim()
@@ -1618,7 +1582,6 @@ document.addEventListener('keydown', (e) => {
     if (k.startsWith('arrow') || k === 'enter' || k === ' ') e.preventDefault()
   }
   if (
-    (panel === 'work' && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'enter'].includes(k)) ||
     (panel === 'host' && k === 'enter') ||
     k === ' ' ||
     (k === 'enter' && !panel) ||
@@ -1908,12 +1871,10 @@ function padInput(e) {
         'market',
         'hailShip',
         'sandbar',
-        'quay',
         'flotsam',
         'hail',
         'passages',
         'door',
-        'court',
         'factor',
         'portVisit',
         'host',

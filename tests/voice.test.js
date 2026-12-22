@@ -82,6 +82,10 @@ test('a screen says what is on offer before it explains anything', () => {
   const longest = Math.max(...pages.map((p) => p.open))
   assert.ok(longest <= 260, 'the longest unfolded screen has ' + longest + ' words')
 })
+test('every screen has something on it', () => {
+  for (const p of pages)
+    assert.ok(p.text.split(/\s+/).length > 12, p.place + ' · ' + p.screen + ' · ' + p.state + ' is empty')
+})
 test('no screen leaves template or code text showing', () => {
   for (const p of pages)
     assert.doesNotMatch(

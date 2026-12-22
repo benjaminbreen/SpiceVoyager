@@ -6,12 +6,12 @@ import { measure } from './guards.js'
 // Raising one means a new screen, handler or way to be paid: read DESIGN.md
 // first, and say why in the commit.
 const pins = {
-  panels: 118,
+  panels: 66,
   actions: 82,
-  mainLines: 2638,
+  mainLines: 2599,
   gameLines: 953,
   modules: 177,
-  modeFlags: 95,
+  modeFlags: 93,
   paySites: 12,
 }
 // commerce and trade: a sale. house: the merchant's own cargo. company: a

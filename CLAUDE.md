@@ -7,7 +7,7 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 - Check the change against the seven rules in `DESIGN.md`. If it needs a new system, screen type, reward or unnamed role, stop and ask Ben.
 - New merchants, goods, offices and commissions are data in the shared model (`src/cast.js`, `src/deals.js`). Do not write a new module with its own state, screen and vocabulary.
 - Prefer removing and merging to adding. If something is replaced, delete what it replaces in the same change.
-- Player-facing text follows the Words table in `DESIGN.md`. Run `node tests/script.mjs` and read the text of the screens you touched.
+- Player-facing text follows the Words table in `DESIGN.md`. Run `npm run script -- aceh --screen merchant` (any port, any screen) and read the text of the screens you touched.
 
 ## History
 
@@ -17,8 +17,12 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 ## Practical
 
 - Format with `npx prettier --no-semi --single-quote --print-width 110`. The repo has no formatter config.
-- `npm test` runs the rule tests in about 20 seconds. Run it before every commit.
-- Browser tests are the `.mjs` files in `tests/`. They start their own server. Run the ones for the area you changed.
+- `npm test` runs the rule tests in about 20 seconds. Run it before every commit. It includes the checks on screen text, on names and imports, on unused functions, and the pinned counts in `tests/guards.test.js`.
+- `npm run test:campaign` plays one pass of the game in a real browser at desktop and phone size, and saves pictures in `playtests/`. Run it after changing a screen or anything the 3D scene draws, and look at the pictures.
+- `npm run test:browser` runs every browser suite in turn, at desktop and phone size, and takes about 20 minutes. `npm run test:browser -- bar helm` runs the ones you name. Run the ones for the area you changed.
+- A suite that tests something that was cut is deleted with it. Do not leave failing suites in `tests/`.
+- The ports from Mozambique to Batavia draw their own scene in `src/portView.js`. Something added to the scene in `src/view.js` does not show there.
+- `?port=<slug>` in the address starts an unsaved game in that port, for checking. Add `&stall=0` to stand at the merchant's stall or `&visit=5` to stand at an inland workshop's door.
 - `tests/live-trade.mjs` calls the paid dialogue service. Do not run it unasked.
 - One session edits the game at a time. Commit finished work. Do not leave it uncommitted for another session to find.
 - The dev server runs on port 5178.

@@ -1,7 +1,6 @@
 import { households, crafts, resident, address } from './households.js'
 import { ports } from './world.js'
-export const button = (id, label, primary = false) =>
-  `<button data-a="${id}" class="${primary ? 'main' : ''}">${label}</button>`
+import { button } from './parts.js'
 const back = button('close', 'Return')
 export function journal(s) {
   let html = `<p>${s.visits.filter((k) => Number(k.split('-')[0]) < 3).length} of 14 households visited · ${s.notes.filter((k) => Number(k.split('-')[0]) < 3).length} objects recorded</p>

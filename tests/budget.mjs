@@ -21,7 +21,8 @@ try {
       }
     })
   await page.goto('http://127.0.0.1:5178')
-  await page.click('[data-a=new]')
+  await page.click('[data-a=atlas]')
+  await page.click('[data-a=start-atlas]')
   await page.waitForTimeout(350)
   const report = await page.evaluate(async () => {
     const { view, game } = preview,

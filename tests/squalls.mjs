@@ -63,7 +63,8 @@ try {
     }
     await p.goto(server.resolvedUrls.local[0])
     await p.waitForFunction(() => window.preview && window.draw)
-    await p.locator('[data-a="new"]:visible').first().click()
+    await p.locator('[data-a="atlas"]:visible').first().click()
+    await p.locator('[data-a="start-atlas"]:visible').first().click()
     await step(20)
 
     // Open sea with a pilot and a carpenter aboard, and a record of what was said and felt.

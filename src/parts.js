@@ -3,8 +3,8 @@
 // and one button each, with everything else folded away.
 import { cargoCut } from './prints.js'
 
-export const button = (id, label, primary = false) =>
-  `<button data-a="${id}" class="${primary ? 'main' : ''}">${label}</button>`
+export const button = (id, label, primary = false, off = false) =>
+  `<button data-a="${id}" class="${primary ? 'main' : ''}"${off ? ' disabled' : ''}>${label}</button>`
 export const note = (text) => '<p class="caption">' + text + '</p>'
 // Rules, terms and background the player did not ask for.
 export const fold = (title, body) =>

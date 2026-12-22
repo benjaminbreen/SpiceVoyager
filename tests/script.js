@@ -10,7 +10,7 @@ import { company } from '../src/company.js'
 import { merchantPage, cargoPage } from '../src/merchantBook.js'
 import { dealsPage } from '../src/dealsBook.js'
 import { homePage } from '../src/homes.js'
-import { ledger as shipPage } from '../src/ledger.js'
+import { ledger as shipPage, manual } from '../src/ledger.js'
 import { houseDeal } from '../src/house.js'
 import { takeLetter, mayIntroduce, vouch } from '../src/goodname.js'
 import { districts } from '../src/neighbours.js'
@@ -98,6 +98,8 @@ export function script() {
     }
     const g = start(port)
     add(port, 'ship', 'in port', page(shipPage('orders', g.s)))
+    add(port, 'shipwright', 'in port', page(shipPage('yard', g.s)))
+    if (!port) for (const k of ['help', 'sources']) add(port, k, 'from the pause menu', page(manual(k)))
     const homes = districts.find((d) => d.port === port)
     for (const a of homes?.people ?? []) {
       if (a.mobile) continue

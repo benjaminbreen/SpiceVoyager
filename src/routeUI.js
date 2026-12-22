@@ -6,7 +6,7 @@ import { carriageNote } from './consignments.js'
 import { lane } from './seaLanes.js'
 import { shore } from './atlasShore.js'
 import { allPorts as ports, regionOf } from './coasts.js'
-import { button } from './journal.js'
+import { button } from './parts.js'
 import { gauges } from './ledger.js'
 import { goodsForSale, requestFor, invoice, schedule, station, offshore, farPort } from './trade.js'
 const signed = (n) => (n >= 0 ? '+' + n : String(n))

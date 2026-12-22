@@ -2,18 +2,7 @@ import { draft, occupied, capacityOf, outfits, currentFit, canFit, fitCost } fro
 import { allPorts as ports } from './coasts.js'
 import { reading } from './squalls.js'
 import { swell, capacity, trims, dyes, fittings } from './passage.js'
-function button(id, label, main = false, disabled = false) {
-  return (
-    '<button data-a="' +
-    id +
-    '" ' +
-    (main ? 'class="main" ' : '') +
-    (disabled ? 'disabled' : '') +
-    '>' +
-    label +
-    '</button>'
-  )
-}
+import { button, fold } from './parts.js'
 export function gauges(s) {
   const h = s.ship
   return (
@@ -71,7 +60,6 @@ export function ledger(k, s, outing) {
     sub = (i < 0 ? 'Day ' + (1 + Math.floor(h.day)) : ports[i].name) + ' · ' + silver,
     body = ''
   if (k === 'yard') {
-  } else if (k === 'yard') {
     title = 'The shipwright'
     body =
       '<div class="paint">' +
@@ -166,12 +154,81 @@ export function ledger(k, s, outing) {
         button('close', 'Take the helm') +
         '</div>'
     body +=
-      guide +
-      trade +
+      fold('How to sail', guide + trade) +
       '<div class="tag">Day ' +
       (1 + Math.floor(h.day)) +
       '</div>' +
       h.log.map((msg) => '<div class="caption">' + msg + '</div>').join('')
   }
   return [title, sub, body]
+}
+// How to play, and what is from the record and what is invented.
+export function manual(k) {
+  if (k === 'sources')
+    return [
+      'History and invention',
+      'Indian Ocean · 1679',
+      `<p>The twelve ports are real places and the year is 1679. The three travelers, the merchants and captains, their names, the prices and the voyages are invented. The chart uses approximate positions, and each port is compressed into a few streets you can walk.</p><p>Each port’s harbour officer has a title and a customs rate that have not been checked against a source. The fine for landing a cargo unseen, the odds of being seen, and the robbers on the inland roads are invented for play.</p>` +
+        fold(
+          'Squalls',
+          `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,
+        ) +
+        fold(
+          'Orders to the crew',
+          `<p class="caption">Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p>`,
+        ) +
+        fold(
+          'Capsizing',
+          `<p class="caption">A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p>`,
+        ) +
+        fold(
+          'Closing a sale by touch',
+          `<p class="caption">Closing a sale by touch, with both hands hidden under a cloth, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>`,
+        ) +
+        button('close', 'Return'),
+    ]
+  const keys = (list) => list.map(([a, b]) => `<div class="row caption"><kbd>${a}</kbd>${b}</div>`).join('')
+  const body =
+    '<p>You are a merchant with one small ship. In port, press E at a merchant’s stall to buy, sell and take freight. Then go to the pier and sail for the next port. The compass opens the chart, your cargo and what you have agreed to.</p>' +
+    keys([
+      ['W A S D', 'Move · steer at sea'],
+      ['Drag / ← →', 'Turn the camera'],
+      ['E', 'Talk, board, land, lift or throw'],
+      ['Shift / C', 'Run / creep'],
+      ['Q', 'Face where you are going'],
+      ['T', 'Sit down and rest · move to stand'],
+      ['M / B / Esc', 'Chart / cargo / pause'],
+      ['N / V', 'Captains and crew / the ship'],
+      ['G / J', 'Clothes / house book'],
+    ]) +
+    fold(
+      'At sea',
+      guide +
+        trade +
+        '<p class="caption">Near a coast, R casts the lead. If the ship sinks, face land with Q and swim. Face another ship and press E to hail her or C to fire.</p>',
+    ) +
+    fold(
+      'Climbing, swimming and small boats',
+      keys([
+        ['Space', 'Jump · face a wall to climb'],
+        ['A D · W', 'Move along a ledge · pull up'],
+        ['X', 'Drop from a ledge · roll'],
+        ['Q · Space', 'Line up a jump between roofs · leap'],
+        ['E · W S', 'Take a moored boat and row · E lands'],
+      ]) +
+        '<p class="caption">Walk into the sea to swim. Shift swims faster. Press E beside your boat to climb aboard. None of this is needed to trade, and none of it pays.</p>',
+    ) +
+    fold(
+      'If robbers stop you',
+      '<p class="caption">F strikes. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p>',
+    ) +
+    fold(
+      'Controller',
+      '<p class="caption">A jump, B roll, X staff, Y line, RB interact, LB aim, LT creep. Hold the left stick button to run. View opens the chart and Menu pauses. Use the directional pad in menus.</p>',
+    ) +
+    '<div class="flex">' +
+    button('sources', 'History and invention') +
+    button('close', 'Ready', true) +
+    '</div>'
+  return ['How to play', 'Controls', body]
 }

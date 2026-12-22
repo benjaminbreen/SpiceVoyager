@@ -48,7 +48,7 @@ try {
     await p.goto(
       server.resolvedUrls.local[0] +
         (kind === 'compact'
-          ? '?practice=sail'
+          ? '?port=mannar'
           : '?port=' + (kind === 'desktop' ? 'aceh' : 'madras') + '&stall=0'),
     )
     await p.waitForFunction(() => window.preview && window.draw)

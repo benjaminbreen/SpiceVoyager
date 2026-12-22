@@ -144,7 +144,8 @@ try {
   await shot('06-bids')
   assert.ok(!race.sold && race.rival - race.elapsed >= 5, 'Leave time to find the scales after landing')
   await press('unload')
-  assert.equal(await p.evaluate(() => preview.game.s.ship.trade.cleared.legProfit), 7)
+  // 7 at the scales, less the shahbandar's 6 in duty on the cloth.
+  assert.equal(await p.evaluate(() => preview.game.s.ship.trade.cleared.legProfit), 1)
   await press('load-22')
   await press('book-rub-4')
   await shot('07-resin')

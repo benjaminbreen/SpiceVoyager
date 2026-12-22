@@ -150,36 +150,6 @@ try {
     assert.ok(await p.evaluate(() => until(() => !preview.game.haul, 1500)))
     assert.equal(await porters(), 0)
 
-    // A friend calls. The seed is only moved on to reach the kind with a bundle.
-    await p.evaluate(() => {
-      const s = preview.game.s
-      M.vouch(s, 'roof')
-      for (let n = 0; n < 40 && M.caller(s)?.kind !== 'carry'; n++) s.seed++
-      const q = M.caller(s)
-      place({ x: q.x + 1.6, z: q.z }, q.y)
-      advance(30)
-    })
-    seen.push(await within(slug, 'caller'))
-    await snap(slug + '-caller')
-    await p.keyboard.press('e')
-    assert.ok(await p.evaluate(() => !!M.parcelOf(preview.game.s)), slug + ' bundle')
-    await p.evaluate(() => advance(30))
-    assert.equal(await p.locator('#parcelSlip').isVisible(), true)
-    seen.push(await within(slug, 'carry'))
-    await p.evaluate(() => {
-      const s = preview.game.s
-      place(s.parcel, s.port < 3 ? M.landHeight(s.port, s.parcel.x, s.parcel.z) : 1.36)
-    })
-    await p.keyboard.press('e')
-    await p.evaluate(() => advance(50))
-    const after = await p.evaluate(() => ({
-      parcel: preview.game.s.parcel,
-      mood: preview.game.emotion?.name,
-      seals: preview.game.s.regard.seals.length,
-    }))
-    assert.deepEqual(after, { parcel: null, mood: 'cheer', seals: 3 })
-    seen.push(await within(slug, 'celebration'))
-    await snap(slug + '-sealed')
     await p.evaluate(() => {
       const { mid, out, y } = M.stage(preview.game.s.port)
       place({ x: mid.x, z: mid.z + out * 2 }, y)

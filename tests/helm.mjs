@@ -144,7 +144,8 @@ try {
     await shot('cover')
 
     // Ashore: notices become ribbons and the place announces itself.
-    await click('new')
+    await click('atlas')
+    await click('start-atlas')
     await step(20)
     assert.equal(await shown('.hxLand'), true)
     assert.equal(await shown('.hxSea'), false)
@@ -159,7 +160,7 @@ try {
     await shot('ashore', 300)
     await p.waitForTimeout(1500)
     await step(2)
-    assert.match(await p.locator('.landName .coinMark').textContent(), /25 silver/)
+    assert.match(await p.locator('.landName .coinMark').textContent(), /121 silver/)
 
     // At sea: the stock cluster gives way to the shelf, the crest meter and the vane.
     await p.evaluate(async () => {

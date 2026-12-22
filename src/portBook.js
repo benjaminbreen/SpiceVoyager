@@ -10,7 +10,7 @@ import { entries, localId, localKeys } from './gazetteer.js'
 import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
-import { button } from './journal.js'
+import { button } from './parts.js'
 import { trusted } from './goodname.js'
 
 const details = [

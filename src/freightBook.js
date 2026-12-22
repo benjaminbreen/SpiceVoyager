@@ -1,5 +1,5 @@
 import { inline } from './world.js'
-import { button } from './journal.js'
+import { button } from './parts.js'
 import { cargoCut } from './prints.js'
 import { entries } from './gazetteer.js'
 import { draft } from './hold.js'

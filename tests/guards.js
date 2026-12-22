@@ -14,8 +14,8 @@ const filesWith = (re) =>
 
 export function measure() {
   return {
-    // Screens: one branch of open() in main.js for each kind of panel.
-    panels: count(/\bk === '[a-zA-Z]+'/g, 'main.js'),
+    // The names main.js tests with `k ===`: the kinds of panel open() draws and the keys it answers.
+    panels: new Set(text['main.js'].match(/\bk === '[a-zA-Z]+'/g)).size,
     // Button handlers in click() in main.js.
     actions: count(/\ba === '[a-zA-Z:-]+'|\ba\.startsWith\('/g, 'main.js'),
     mainLines: text['main.js'].split('\n').length,

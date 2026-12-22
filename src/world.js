@@ -19,17 +19,14 @@ export function rng(seed) {
 export const people = [
   {
     name: 'Kit Ward',
-    role: 'The castaway',
-    origin: 'England  ·  Mannar',
+    role: 'The sailor',
+    origin: 'England',
     coat: '#285581',
     sash: '#de5634',
     skin: '#d68b57',
     hair: '#582a20',
-    perk: 'Vault again in midair',
-    goal: 'Earn 300 silver to secure a berth home.',
-    story:
-      'After years held in Kandy, you have reached the coast with a salt-stiff map and a promise of passage.',
-    end: 'The captain counts out your fare. For the first time in nineteen years you can choose where to sleep.',
+    perk: 'Can jump a second time in the air',
+    story: 'An English sailor, now a private merchant with one small ship.',
   },
   {
     name: 'Dewi',
@@ -39,11 +36,8 @@ export const people = [
     sash: '#ffbd3c',
     skin: '#aa5c31',
     hair: '#211526',
-    perk: 'Surf twice as long on a gust',
-    goal: 'Chart three harbours and sell ambergris.',
-    story:
-      'Your mother taught you to follow the blows of whales. The merchants in Mannar want a pilot who knows the western shore.',
-    end: 'The harbour master unfolds your chart. By dawn there are three captains waiting to hire you.',
+    perk: 'Rides a gust for twice as long',
+    story: 'A pilot from Makassar, now a private merchant with one small ship.',
   },
   {
     name: 'Inês da Costa',
@@ -53,11 +47,8 @@ export const people = [
     sash: '#dd4990',
     skin: '#bb6b40',
     hair: '#301823',
-    perk: 'Longer reach and 25% better sales',
-    goal: 'Supply the market with bark and bezoar.',
-    story:
-      'Your family’s botica in Goa has an empty cabinet. A letter from a Jesuit born in Bahia hints at a new arrival.',
-    end: 'Your family hangs the painted shop sign over the door. A place in the cabinet is still empty for whatever comes next.',
+    perk: 'Sells for a tenth more',
+    story: 'An apothecary from Goa, now a private merchant with one small ship.',
   },
 ]
 export const goods = {
@@ -65,31 +56,26 @@ export const goods = {
     label: 'Cinnamon',
     price: 75,
     img: 'cinnamon',
-    info: 'Ceylon cinnamon was traded as thin rolled quills. The people who peeled the bark supplied an enormously profitable trade under coercive labour arrangements.',
   },
   ambergris: {
     label: 'Ambergris',
     price: 185,
     img: '',
-    info: 'Waxy material from sperm whales can drift at sea and wash ashore. Following a whale to a floating piece is a game invention.',
   },
   bark: {
     label: 'Jesuit’s bark',
     price: 155,
     img: 'cinchona_bark',
-    info: 'Cinchona came from the Andes. Jesuit networks carried bark overseas. Bento and his shipment to Goa are fictional.',
   },
   bezoar: {
     label: 'Goat bezoar',
     price: 220,
     img: 'bezoar_stone',
-    info: 'A concretion sometimes found inside an animal. Garcia da Orta described merchants testing stones for fraud. The successful hunt here always yields one.',
   },
   pearl: {
     label: 'Gulf pearl',
     price: 24,
     img: 'pearls',
-    info: 'The Gulf of Mannar linked diving grounds, seasonal fisheries and long-distance merchants.',
   },
 }
 export { ports } from './coasts.js'

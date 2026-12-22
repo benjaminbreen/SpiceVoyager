@@ -35,7 +35,8 @@ try {
   await p.waitForFunction(() => window.preview && window.draw)
   await p.evaluate(() => {
     draw(0)
-    preview.click('new')
+    preview.click('atlas')
+    preview.click('start-atlas')
   })
   await p.keyboard.down('w')
   await p.keyboard.down('Shift')

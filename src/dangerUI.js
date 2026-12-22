@@ -1,5 +1,5 @@
 import { inline } from './world.js'
-import { button } from './journal.js'
+import { button } from './parts.js'
 import { dist } from './world.js'
 import { effort } from './survival.js'
 import { regionOf } from './coasts.js'

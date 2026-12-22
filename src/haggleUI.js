@@ -2,7 +2,7 @@
 import { inline } from './world.js'
 import { moves, offered, tells, showing, limit, treat } from './haggle.js'
 import { goodsForSale } from './trade.js'
-import { button } from './journal.js'
+import { button } from './parts.js'
 const signed = (n) => (n < 0 ? '−' : '+') + Math.abs(n)
 
 const signs = {

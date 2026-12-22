@@ -38,3 +38,14 @@ test('every import in src and tests names a file and an export that exist', () =
   }
   assert.deepEqual(brokenImports(code, resolve), [])
 })
+
+// A cut that removes a branch's body can leave the test behind, and the branch after it never runs.
+test('no source file has an if with an empty body', () => {
+  const found = files.flatMap((f) => {
+    const code = readFileSync(new URL(f, dir), 'utf8')
+    return [...code.matchAll(/if \([^\n]*\) \{\n\s*\}/g)].map(
+      (m) => f + ':' + code.slice(0, m.index).split('\n').length,
+    )
+  })
+  assert.deepEqual(found, [])
+})

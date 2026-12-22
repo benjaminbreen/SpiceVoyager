@@ -39,6 +39,40 @@ Everything in the game is one of these. Each has one definition in the code.
 6. **Simple first.** A screen says who the player is dealing with and what that person offers, with one line and one button each. Rules, terms and background are folded away until asked for.
 7. **One of each.** One cast, one kind of deal, one ledger of what the player has agreed to, one set of screen parts, one voice.
 
+## Where the rules live
+
+| Rule | Code | Test |
+|---|---|---|
+| The merchant's screen: sell, buy, carry, what is in the hold, sail | `src/merchantBook.js` | `tests/voice.test.js` |
+| What the player has agreed to | `src/deals.js`, shown by `src/dealsBook.js` | `tests/deals.test.js` |
+| The merchant's own cargo, plain or sealed | `src/house.js` | `tests/house.test.js` |
+| A workshop's one lot a day at the maker's price | `src/makers.js`, shown by `src/homes.js` | `tests/workshops.test.js` |
+| Standing in a port and the letter of introduction | `src/goodname.js` | `tests/goodname.test.js` |
+| Customs | `src/customs.js` | `tests/customs.test.js` |
+| Robbers on the road | `src/road.js`, fought in `src/combat.js` | `tests/road.test.js` |
+| Screen parts: button, note, fold, group, row | `src/parts.js` | |
+| The ship, the shipwright, the controls and the history page | `src/ledger.js` | `tests/voice.test.js` |
+
+## Standing
+
+Standing in a port rises once in a call for each kind of dealing: a sale, an order kept for a captain, a crew brought in from the sea. Nothing else raises it. A merchant who knows the player will write a letter of introduction to a named merchant in another port, and the first sale there pays a tenth more.
+
+## Customs
+
+Each port has a harbour officer in the cast, with a title and a rate. The officer takes that share of what the player sells in the port, reckoned lot by lot. Freight carried for someone else pays nothing: it is its owner's to answer for. The merchant's own cargo pays where it is landed and not where it was bought.
+
+The player can have a call's cargo landed unseen instead. Nothing sold on that call pays duty. The officer's men see about two boats in three, and the roll is fixed when the ship arrives. If they see it, the harbour watch comes for the player and standing in the port falls by one. A player who loses the watch keeps the duty. A player who is caught pays a fine of twice the duty, and at least 12 silver, or loses the most costly lot of their own if they cannot pay. The watch does not strike a merchant over a fine.
+
+The officers' names are invented. Their titles and the rates of 4, 5 and 6 in the hundred are unchecked, and so are the fine and the odds, which are the game's own figures.
+
+## Robbers on the road
+
+A lot bought at a workshop in the country has to be walked back to the town gate. On about one call in two, robbers wait on the main road for it, and the workshop's page says so before the player buys. They stop only a merchant carrying goods bought inland on that call, once, on the first stretch of road with clear ground. Goods that have passed the gate are safe.
+
+The player can fight with the staff, or hand the goods over from the pause page. Driving the robbers off keeps the goods and pays nothing. Losing the fight loses the goods and costs health. Handing them over costs only the goods.
+
+This is the only cause of a staff fight. The three older ports (Mannar, Goa, Lahari Bandar) have no inland workshops, so there is none there. No source was read for robbery near any of these ports. The odds and the outcome are the game's own.
+
 ## Words
 
 Player-facing text uses plain modern English. A period or foreign term appears only if it is in this list, and the first time a screen uses one it says what it means.
@@ -62,6 +96,18 @@ Add a term here before using it on a screen.
 
 `TRIAGE.md` lists every system and mode that was in the game on 21 December 2026 and what happened to it: kept, merged or cut.
 
+## Checks that hold this in place
+
+`npm test` includes these, and they fail when the game drifts:
+
+- `tests/voice.test.js` reads the words of every merchant, deal, cargo, ship, shipwright and house screen in all twelve ports, and the controls and history pages. It fails on vocabulary from a system that was cut, on a period term missing from the Words table, on an empty screen, and on a screen that grows longer before its folds.
+- `tests/guards.test.js` pins the number of screens, button handlers, leftover mode flags and places that pay silver. A pin may go down. Raising one is a decision.
+- `tests/names.test.js` fails on a name used but never declared, an import of a file or export that does not exist, a function nothing uses, and an `if` left with an empty body.
+
+`npm run script` prints the words of every screen. `npm run script -- aceh --screen merchant` prints one.
+
+`npm run test:campaign` plays one pass in a real browser: the title, a purchase, duty, an unseen landing, a conversation, a robbery.
+
 ## Still to decide
 
 These are Ben's calls. Until he decides, they stay as they are.
@@ -70,4 +116,7 @@ These are Ben's calls. Until he decides, they stay as they are.
 2. Bonuses from clothes (a waistcoat that raises prices) and from animals aboard (a parakeet that shortens reloading).
 3. The four interfaces. Windrose and Helm share their menus. Calico and Classic have their own versions of several screens, which multiplies the work of every change.
 4. Whether the three travelers should each be given a merchant's footing in 1679 (who would an English sailor, a Makassar pilot and a Goan apothecary be trading for or with).
-5. The customs rates and the names of each port's officers in `src/cast.js`, which are marked unchecked where no source was read.
+5. The titles and customs rates of each port's officers in `src/cast.js`. All twelve are marked unchecked. So are the fine, the odds of being seen, and the odds of robbers on the road.
+6. The three older ports (Mannar, Goa, Lahari Bandar) still run on the first street engine. They have no inland workshops, a different house page, and towers with a hoist. Bringing them onto the newer ports' model is the largest piece of merging left.
+7. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper.
+8. The well that fills the water jars for nothing and the supply boat that sells stores for 6 silver, both only in the older ports.
