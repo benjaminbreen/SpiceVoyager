@@ -3,6 +3,7 @@ import { group, oval, rod, ring, box, bake, path } from './mesh.js'
 import { appearance } from './appearance.js'
 import { passer } from './citizen.js'
 import { actors } from './factors.js'
+import { women } from './company.js'
 const { sin, cos, PI } = Math
 const dark = '#301d22',
   cream = '#ffdfa4',
@@ -166,25 +167,38 @@ function parakeet(root, variant) {
     root.position.y += 0.06 * flap
   }
 }
+// How someone in the crew looks, on deck and in a portrait.
+export const lookOf = (p) =>
+  p.look ??
+  appearance(actors[p.key] ?? { ...p, model: women.has(p.name) ? 5 : p.port % 2 ? 4 : 6, load: 'none' })
+export const beast = (root, p) => (p.role === 'monkey' ? macaque : parakeet)(root, p.port)
 function friend(ship, p) {
   const key = p.key,
     animal = ['monkey', 'parrot'].includes(p.role)
   if (!animal) {
-    const look = p.look ?? appearance(actors[key] ?? { ...p, model: 4 + (p.port % 3), load: 'none' })
-    const a = passer(ship, look)
+    const a = passer(ship, lookOf(p))
+    let met
     return {
       root: a.root,
       dispose: a.dispose,
       key,
-      move: (t, near) =>
-        a.move(t, 0, 0, near, 0.23 * sin(t * 1.65), (r) => {
-          r.spine.rotation.z += 0.045 * sin(t * 1.85)
-          r.arms[0].upper.rotation.x -= 0.35 + 0.16 * sin(2.17 * t)
-        }),
+      move: (t, near, wave) =>
+        a.move(
+          t,
+          0,
+          0,
+          near,
+          0.23 * sin(t * 1.65),
+          (r) => {
+            r.spine.rotation.z += 0.045 * sin(t * 1.85)
+            r.arms[0].upper.rotation.x -= 0.35 + 0.16 * sin(2.17 * t)
+          },
+          wave && t - (met ??= t) < 2.4 ? { greet: true } : null,
+        ),
     }
   }
   const root = group(ship)
-  const move = (p.role === 'monkey' ? macaque : parakeet)(root, p.port)
+  const move = beast(root, p)
   return {
     root,
     move,
@@ -226,7 +240,11 @@ export function aboardView(ship) {
     gun.visible = kit === 'gun'
     locker.visible = kit === 'cabinet'
     for (let j = 0; j < 2; j++) {
-      const p = deck?.guest && j === 0 ? deck.guest : deck?.guest ? null : crew[j]
+      const p = deck?.guest
+        ? j === 0
+          ? deck.guest
+          : null
+        : (crew[j] ?? deck?.visitors?.[j - Math.min(j, crew.length)])
       if (hands[j]?.key !== p?.key) {
         hands[j]?.dispose()
         hands[j] = p ? friend(ship, p) : null
@@ -252,6 +270,7 @@ export function aboardView(ship) {
       a.move(
         t + j * 2.34,
         !!deck || s.port < 0 || Math.hypot(s.x - ship.position.x, s.z - ship.position.z) < 13,
+        !!deck?.visitors,
       )
     }
     if (!deck) return

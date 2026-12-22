@@ -448,3 +448,497 @@ body #hud #papersCall svg {
     font-size: 0.76em;
   }
 }
+
+/* ── Helm: people as faces, details when chosen ─────────────────────────── */
+body[data-hud='helm'] #overlay[data-panel='company'] {
+  --stock: #10272bf2;
+  --letter: var(--deep);
+  --tint: #bdd1c433;
+  --rubric: var(--wax);
+  --soft: var(--fade);
+  --accent: #1d1512;
+  --lift: #ffffff0f;
+  font: 500 16px/1.4 var(--ui);
+}
+body[data-hud='helm'][data-tone='light'] #overlay[data-panel='company'] {
+  --stock: #fbf5e4f5;
+  --tint: #1a322e2b;
+  --accent: #fff8e8;
+  --lift: #1a322e0d;
+}
+body[data-hud='helm'] #overlay[data-panel='company']:has(.withDeck) {
+  background: linear-gradient(90deg, transparent 52%, #05171966 90%);
+}
+body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+  border-radius: 6px;
+  box-shadow: 0 18px 60px #04121459;
+  &.withDeck {
+    width: clamp(370px, 37vw, 500px);
+    height: min(94dvh, 860px);
+    margin-right: 2vw;
+  }
+  & header {
+    background: none;
+    color: var(--letter);
+    border-bottom: 0;
+    padding: 0.7em 1.1em 0.1em 1.5em;
+  }
+  & header strong {
+    font: 700 1.12em/1.2 var(--title);
+  }
+  & header strong i {
+    color: var(--soft);
+  }
+  & header span {
+    font-weight: 650;
+  }
+  & header button {
+    width: 44px;
+    color: inherit;
+  }
+  & nav {
+    padding-inline: 1.5em;
+    gap: 1.5em;
+  }
+  & button {
+    min-height: 44px;
+    font: 650 15px/1.2 var(--ui);
+    border: 1.5px solid color-mix(in srgb, var(--letter) 38%, transparent);
+    border-radius: 4px;
+    padding: 0.5em 1em;
+  }
+  & nav button {
+    font-size: 16px;
+    padding: 0.7em 0 0.6em;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    color: var(--soft);
+  }
+  & nav button.active {
+    border-color: var(--rubric);
+    color: var(--letter);
+  }
+  & header button {
+    border: 0;
+    border-radius: 50%;
+    padding: 0;
+    font: 400 28px/1 var(--ui);
+  }
+  & button.seal {
+    font: 720 17px/1.15 var(--ui);
+    min-height: 48px;
+    padding-inline: 1.25em;
+    border-color: transparent;
+  }
+  & button.quiet {
+    border-color: transparent;
+    padding-inline: 0;
+    color: var(--soft);
+    font-weight: 550;
+  }
+  & :is(small, h4) {
+    font: 550 14px/1.35 var(--ui);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  & h4 {
+    font: 700 17px/1.2 var(--title);
+    color: var(--letter);
+  }
+  & h2,
+  & h3 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  & h2 {
+    font-size: 27px;
+  }
+  & h3 {
+    font-size: 20px;
+  }
+  & p {
+    font: 450 16px/1.42 var(--ui);
+  }
+  & .paper,
+  & .crewSheet {
+    background: none;
+    padding: 1.1em 1.5em 1.6em;
+  }
+  & .logFlash {
+    margin: 0.7em 1.5em 0;
+    border-radius: 4px;
+    padding: 0.55em 0.9em;
+    font: 620 15px/1.3 var(--ui);
+    animation: hxRollIn 0.35s var(--pop);
+  }
+
+  /* A face with a mark for the work they do. */
+  & .bust {
+    position: relative;
+    display: block;
+    width: max-content;
+  }
+  & .rank {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: #f5eed6;
+    color: #17363a;
+    box-shadow: 0 0 0 2.5px var(--stock);
+  }
+  & .rank svg {
+    width: 17px;
+    height: 17px;
+  }
+  & .disc {
+    --face-size: 72px;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 2px 7px;
+    border: 0;
+    border-radius: 10px;
+    text-align: center;
+    transition:
+      transform 0.28s var(--pop),
+      background-color 0.2s;
+  }
+  & .disc .face {
+    box-shadow: 0 0 0 0 var(--rubric);
+    transition: box-shadow 0.22s var(--pop);
+  }
+  & .disc b {
+    margin-top: 9px;
+    font: 680 16px/1.15 var(--ui);
+    color: var(--letter);
+  }
+  & .disc small {
+    margin-top: 2px;
+    color: var(--soft);
+  }
+  & button.disc:is(:hover, :focus-visible) {
+    background: var(--lift);
+    transform: translateY(-3px);
+  }
+  & button.disc[aria-pressed='true'] {
+    background: var(--lift);
+  }
+  & button.disc:is(:hover, :focus-visible) .face {
+    box-shadow: 0 0 0 2px var(--rubric);
+  }
+  & button.disc[aria-pressed='true'] .face {
+    box-shadow: 0 0 0 3.5px var(--rubric);
+  }
+  & .disc.free .bust {
+    width: var(--face-size);
+    aspect-ratio: 1;
+    border: 2px dashed color-mix(in srgb, var(--soft) 70%, transparent);
+    border-radius: 50%;
+  }
+  & .disc.free {
+    display: flex;
+    align-items: center;
+  }
+  & .disc.free b {
+    color: var(--soft);
+    font-weight: 600;
+  }
+
+  & .berths {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.9fr);
+    align-items: start;
+    gap: 4px;
+    margin: 0 -6px;
+    padding-bottom: 1em;
+    border-bottom: 1px solid var(--tint);
+  }
+  & .berths > p {
+    align-self: center;
+    margin: 0;
+    padding-left: 8px;
+    font: 500 14px/1.35 var(--ui);
+    color: var(--soft);
+  }
+  & .berths > p b {
+    font: 700 22px/1 var(--title);
+    color: var(--letter);
+  }
+  & .faces {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 8px 4px;
+    margin: 0 -6px;
+  }
+  & .muster h4 {
+    margin: 1.1em 0 0.55em;
+  }
+  & .muster .aside {
+    color: var(--soft);
+    margin-top: 1.1em;
+  }
+
+  & .sailorCard {
+    --face-size: 84px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 16px;
+    margin: 1em 0 0;
+    padding: 16px;
+    border-radius: 10px;
+    background: var(--lift);
+    animation: hxCard 0.36s var(--pop) backwards;
+  }
+  & .sailorCard > * {
+    grid-column: 1 / -1;
+  }
+  & .sailorCard > .bust {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  & .sailorCard > .bust + div {
+    grid-column: 2 / -1;
+    align-self: end;
+  }
+  & .sailorCard .use {
+    grid-column: 2 / -1;
+    align-self: start;
+  }
+  & .sailorCard h2 {
+    margin: 0;
+  }
+  & .sailorCard p {
+    margin: 0;
+  }
+  & .sailorCard .job {
+    font: 550 15px/1.3 var(--ui);
+    color: var(--soft);
+  }
+  & .sailorCard .use {
+    font: 620 17px/1.3 var(--ui);
+  }
+  & .sailorCard .cost {
+    margin-top: 10px;
+  }
+  & .sailorCard .cost b {
+    font: 700 21px/1 var(--title);
+  }
+  & .sailorCard .doing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin-top: 8px;
+  }
+  & .sailorCard .doing button {
+    margin: 0;
+  }
+  & .sailorCard .doing small {
+    color: var(--soft);
+  }
+  & .sailorCard details {
+    padding: 0;
+    margin: 6px 0 -8px;
+    border-top: 1px solid var(--tint);
+    color: inherit;
+  }
+  & .sailorCard summary {
+    display: flex;
+    width: 100%;
+    margin: 0;
+    align-items: center;
+    min-height: 44px;
+    font: 600 15px/1.2 var(--ui);
+    color: var(--letter);
+    cursor: pointer;
+    list-style: none;
+  }
+  & .sailorCard summary::-webkit-details-marker {
+    display: none;
+  }
+  & .sailorCard summary::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin: -4px 4px 0 auto;
+    border: solid var(--soft);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    transition: rotate 0.2s;
+  }
+  & .sailorCard details[open] summary::after {
+    rotate: 225deg;
+    margin-top: 4px;
+  }
+  & .sailorCard details p {
+    margin: 0 0 0.6em;
+    color: var(--letter);
+    font: 450 15.5px/1.45 var(--ui);
+  }
+  & .sailorCard .parleyNote p {
+    font: italic 400 17px/1.45 var(--type);
+  }
+  & .caller {
+    --face-size: 58px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 1em;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--lift);
+  }
+  & .caller > span:not(.bust) {
+    flex: 1;
+  }
+  & .caller b,
+  & .caller small {
+    display: block;
+  }
+
+  /* Captains carry their flag. */
+  & .skipper {
+    --face-size: 48px;
+    gap: 12px;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 8px;
+  }
+  & .skipper b {
+    font: 680 16px/1.2 var(--ui);
+  }
+  & .skipper small {
+    font: 500 14px/1.3 var(--ui);
+  }
+  & .bust .burgee {
+    position: absolute;
+    right: -9px;
+    bottom: -4px;
+    width: 26px;
+    color: #f5eed6;
+    filter: drop-shadow(0 0 2px #0d2226);
+  }
+  & .signature {
+    --face-size: 88px;
+  }
+}
+@keyframes hxCard {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook.withDeck {
+    width: 100%;
+    height: 56dvh;
+    margin: 0;
+    border-radius: 14px 14px 0 0;
+  }
+}
+/* A wide sheet along the bottom: the person beside the people to choose from. */
+@media (max-aspect-ratio: 11/10) and (min-width: 640px) {
+  body[data-hud='helm'] #overlay[data-panel='company'] .muster {
+    & .berths {
+      grid-template-columns: repeat(3, 104px) 1fr;
+    }
+    &:has(.sailorCard) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 22px;
+      align-items: start;
+      align-content: start;
+    }
+    &:has(.sailorCard) .berths {
+      grid-column: 1 / -1;
+    }
+  }
+}
+@media (max-width: 480px) {
+  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+    & header {
+      padding-inline: 1em 0.5em;
+    }
+    & nav {
+      padding-inline: 1em;
+    }
+    & .paper,
+    & .crewSheet {
+      padding-inline: 1em;
+    }
+    & .disc {
+      --face-size: 62px;
+    }
+    & .faces {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    & .disc b {
+      font-size: 15px;
+    }
+  }
+}
+/* Little room: the berths become one short line. */
+@media (max-width: 480px), (max-height: 530px) {
+  body[data-hud='helm'] #overlay[data-panel='company'] .muster {
+    padding-top: 0.6em;
+    & .berths {
+      padding-bottom: 0.5em;
+    }
+    & .berths .disc {
+      --face-size: 42px;
+      flex-direction: row;
+      gap: 9px;
+      justify-content: flex-start;
+      padding: 4px;
+    }
+    & .berths .disc b {
+      margin: 0;
+      font-size: 14px;
+      text-align: left;
+    }
+    & .berths .disc small {
+      display: none;
+    }
+    & .berths .rank {
+      scale: 0.72;
+      right: -8px;
+      bottom: -8px;
+    }
+    & .berths > p {
+      font-size: 13px;
+    }
+    & .berths > p b {
+      font-size: 17px;
+    }
+    & .sailorCard {
+      margin-top: 0.6em;
+    }
+  }
+}
+@media (max-height: 530px) {
+  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+    &.withDeck {
+      width: clamp(370px, 50vw, 480px);
+      height: 100dvh;
+      margin: 0;
+      border-radius: 0;
+    }
+    & header {
+      padding-block: 0;
+    }
+    & nav button {
+      padding-block: 0.2em;
+    }
+    & .disc {
+      --face-size: 58px;
+    }
+  }
+}

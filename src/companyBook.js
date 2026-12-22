@@ -32,6 +32,8 @@ import {
   remember,
 } from './company.js'
 import { orderNote } from './orders.js'
+import { face } from './portraits.js'
+import { people } from './world.js'
 
 const port = (i) => entries[i]?.name
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -55,11 +57,12 @@ function relation(c) {
               ? 'Friendly'
               : 'Unacquainted'
 }
-function ask(s, c, active) {
+const master = (c) => ({ key: 'master-' + c.id, name: c.name, port: c.home })
+function ask(s, c, active, faces) {
   const age = day(s) - c.report.day
   return btn(
     'see:' + c.id,
-    `${badge(c)}<span><b>${c.name}</b><small>${c.ship} · ${availableHere(s, c) ? relation(c) : port(c.report.port) + ' · ' + (age ? age + 'd ago' : 'today')}</small></span>`,
+    `${faces ? `<span class="bust">${face(master(c))}${badge(c)}</span>` : badge(c)}<span><b>${c.name}</b><small>${c.ship}${availableHere(s, c) ? (faces && relation(c) === 'Unacquainted' ? '' : ' · ' + relation(c)) : ' · ' + port(c.report.port) + ' · ' + (age ? age + 'd ago' : 'today')}</small></span>`,
     'skipper' + (active ? ' chosen' : ''),
   )
 }
@@ -190,6 +193,26 @@ function onBoard(s, p) {
   const o = orderNote(s, p)
   return `<div class="mateLine"><span><small>${roles[p.role][0]} · ${p.wage ? p.wage + ' silver' : 'No wage'}</small><h3>${p.name}</h3><p>${roles[p.role][1]}</p>${o ? '<p>Order' + (o.key ? ' · key ' + o.key + ' at sea' : '') + ' · ' + o.name + '</p>' : ''}</span>${btn('focus:' + p.key, 'Visit')}</div>`
 }
+// Everyone in port who could take a berth, with the action that opens them.
+function seekers(s, ui) {
+  const f = s.company,
+    free = (p) => p && !aboard(s, p.key)
+  const pets = ['parrot', 'monkey']
+    .map((type) => ({ p: animal(s, s.port, type), open: 'pet:' + type }))
+    .filter(({ p }) => free(p))
+  const locals = Object.values(actors)
+    .filter((a) => a.port === s.port && !(a.key === '8-5' && s.ship.trade.passenger))
+    .map((a) => ({ p: localPerson(s, a.key), open: 'meet:' + a.key }))
+    .filter(({ p }) => free(p))
+  // One seaman for each berth is enough to choose from.
+  const seamen = new Map()
+  for (const p of ui.walkers ?? [])
+    if (free(p) && !seamen.has(p.role)) seamen.set(p.role, { p, open: 'walk:' + p.key })
+  return { pets, locals, seamen: [...seamen.values()], kaveri: f.kaveri && !f.settled.kaveri }
+}
+// The animals that sit on the rail in port, whether or not they have joined.
+export const atRail = (s) =>
+  s.port >= 0 && !s.skiff && !s.country ? seekers(s, {}).pets.map(({ p }) => p) : []
 function roster(s, ui) {
   const f = s.company,
     crew = f.crew,
@@ -279,43 +302,171 @@ function roster(s, ui) {
           'seal',
           crew.length >= 2,
         )
-      if (f.kaveri && !f.settled.kaveri && !aboard(s, '8-5'))
+      if (seekers(s, ui).kaveri && !aboard(s, '8-5'))
         content += btn('quest', 'Invite Kaveri · topman', 'seal', crew.length >= 2)
+      const { pets, locals, seamen } = seekers(s, ui)
       content += '<h4>At the rail</h4>'
-      for (const type of ['parrot', 'monkey']) {
-        const p = animal(s, s.port, type)
-        if (!aboard(s, p.key)) content += btn('pet:' + type, p.name + ' · ' + roles[type][0])
-      }
+      for (const { p, open } of pets) content += btn(open, p.name + ' · ' + roles[p.role][0])
       content += '<h4>From this port</h4>'
-      for (const a of Object.values(actors).filter((a) => a.port === s.port && !aboard(s, a.key))) {
-        if (a.key === '8-5' && s.ship.trade.passenger) continue
-        const p = localPerson(s, a.key)
-        if (p)
-          content += btn(
-            'meet:' + a.key,
-            p.name + ' · ' + a.craft + ' · would sign on as ' + roles[p.role][0].toLowerCase(),
-          )
-      }
-      // One seaman for each berth is enough to choose from.
-      const ashore = new Map()
-      for (const p of ui.walkers ?? []) if (!aboard(s, p.key) && !ashore.has(p.role)) ashore.set(p.role, p)
-      if (ashore.size) content += '<h4>Seamen looking for a berth</h4>'
-      for (const p of ashore.values()) content += btn('walk:' + p.key, p.name + ' · ' + p.craft)
+      for (const { p, open } of locals)
+        content += btn(
+          open,
+          p.name + ' · ' + p.craft + ' · would sign on as ' + roles[p.role][0].toLowerCase(),
+        )
+      if (seamen.length) content += '<h4>Seamen looking for a berth</h4>'
+      for (const { p, open } of seamen) content += btn(open, p.name + ' · ' + p.craft)
     }
   }
   return '<div class="crewSheet">' + content + '</div>'
 }
+// The crew page in Helm. People are faces first. Choosing one opens what they
+// do and what they cost. The rest waits behind "More about".
+const badges = {
+  pilot: 'compass',
+  carpenter: 'adze',
+  cook: 'bowl',
+  gunner: 'gun',
+  purser: 'book',
+  topman: 'sail',
+  parrot: 'feather',
+  monkey: 'leaf',
+}
+const bust = (p) =>
+  `<span class="bust">${face(p)}${p.role ? `<i class="rank">${cut(badges[p.role])}</i>` : ''}</span>`
+const disc = (p, open, on, note = roles[p.role][0]) =>
+  `<button type="button" data-a="co:${open}" class="disc" aria-pressed="${!!on}">${bust(p)}<b>${p.name}</b><small>${note}</small></button>`
+const more = (label, lines) =>
+  `<details class="more"><summary>${label}</summary>${lines
+    .filter(Boolean)
+    .map((t) => '<p>' + t + '</p>')
+    .join('')}</details>`
+
+function sailorCard(s, ui, p) {
+  const f = s.company,
+    here = aboard(s, p.key),
+    pet = !p.wage,
+    full = f.crew.length >= 2,
+    land = s.port >= 0 && !s.skiff && !s.country
+  const friend = pet ? f.fed[p.key] : f.friends[p.key] || s.bourse?.people[p.key]?.trust > 0
+  const need = pet ? 4 : 8,
+    short = s.ship.food < need + (pet ? 1 : 4)
+  const mood = p.loyalty > 1 ? 'Loyal' : p.loyalty > 0 ? 'Settling in' : 'Restless'
+  let act = '',
+    hint = ''
+  if (!here) {
+    act = friend
+      ? btn(pet ? 'feed:' + p.role : 'invite:' + p.key, pet ? 'Invite aboard' : 'Ask to join', 'seal', full)
+      : btn(
+          pet ? 'feed:' + p.role : 'share:' + p.key,
+          (pet ? 'Share fruit · ' : 'Share supper · ') + need + ' food',
+          'seal',
+          short,
+        )
+    hint =
+      friend && full
+        ? 'Both berths are taken.'
+        : !friend && short
+          ? 'You have ' + Math.floor(s.ship.food) + ' food left.'
+          : friend
+            ? ''
+            : pet
+              ? p.name + ' is wary of strangers.'
+              : 'Eat together first, then ask.'
+  }
+  const o = orderNote(s, p)
+  const facts = [
+    !pet && p.craft && p.craft[0].toUpperCase() + p.craft.slice(1) + ', from ' + port(p.port) + '.',
+    o &&
+      '<b>' +
+        o.name +
+        '</b>' +
+        (here && o.key ? ' · key ' + o.key + ' at sea' : ', an order at sea') +
+        '. ' +
+        o.gain +
+        (o.cost ? ' ' + o.cost : '') +
+        ' Lasts ' +
+        o.lasts +
+        ' s, then ' +
+        o.rest +
+        ' s of rest.',
+    here &&
+      (p.voyages
+        ? p.voyages + (p.voyages === 1 ? ' passage' : ' passages') + ' with you.'
+        : 'No passages with you yet.'),
+    here &&
+      !pet &&
+      (p.visited
+        ? 'Has been to ' + port(p.wish) + ' with you.'
+        : 'Wants to see ' + port(p.wish) + '. Take them there and the wage falls by 1.'),
+  ]
+  return `<article class="sailorCard">${bust(p)}<div><h2>${p.name}</h2><p class="job">${roles[p.role][0]}${here && !pet ? ' · ' + mood : ''}</p></div>
+ <p class="use">${roles[p.role][1]}</p>
+ <p class="cost">${p.wage ? '<b>' + p.wage + '</b> silver a passage' : 'No wage'}</p>
+ ${act || hint ? `<div class="doing">${act}${hint ? '<small>' + hint + '</small>' : ''}</div>` : ''}
+ ${here && !pet ? conversation(p, 'What do you need?', ui.talking) : ''}
+ ${more('More about ' + p.name, facts)}
+ ${here && land ? btn('part:' + p.key, 'Leave ashore in ' + port(s.port), 'quiet') : ''}</article>`
+}
+function muster(s, ui) {
+  const f = s.company,
+    land = s.port >= 0 && !s.skiff && !s.country,
+    deck = ui.tab === 'deck',
+    guest = deck ? ui.guest : null
+  const you = { hero: s.id, kit: s.kit, name: people[s.id].name.split(' ')[0] }
+  const berths = [0, 1].map((i) =>
+    f.crew[i]
+      ? disc(f.crew[i], 'focus:' + f.crew[i].key, guest?.key === f.crew[i].key)
+      : '<div class="disc free"><span class="bust"></span><b>Free berth</b></div>',
+  )
+  let card = ''
+  if (guest) card = sailorCard(s, ui, guest)
+  else if (deck)
+    card = `<article class="sailorCard you"><div><h2>On deck</h2><p class="job">${outfits.hullType[currentFit(s.ship.trade, 'hullType')][0]}</p></div>
+ <div class="doing">${btn('aft', 'Walk aft') + btn('bow', 'Walk forward')}<button data-a="bag">Cargo</button>${land ? '<button data-a="yard">Shipwright</button>' : ''}</div></article>`
+  const ask = (action, p, note) =>
+    `<div class="caller">${bust(p)}<span><b>${p.name}</b><small>${note}</small></span>${btn(action, 'Welcome aboard', 'seal', f.crew.length >= 2)}</div>`
+  let ashore = '<p class="aside">You can take on crew in port.</p>'
+  if (land) {
+    const { pets, locals, seamen, kaveri } = seekers(s, ui)
+    const special =
+      (f.rescued
+        ? ask(
+            'rescue',
+            f.rescued,
+            'Rescued at sea · ' +
+              roles[f.rescued.role][0].toLowerCase() +
+              ' · ' +
+              f.rescued.wage +
+              ' silver a passage',
+          )
+        : '') +
+      (kaveri && !aboard(s, '8-5') ? ask('quest', localPerson(s, '8-5'), 'Wants to join · topman') : '')
+    // One person for each job, the port's own people first.
+    const jobs = new Set(locals.map(({ p }) => p.role))
+    const spare = seamen.filter(({ p }) => !jobs.has(p.role))
+    ashore = `<section>${special}<h4>In ${port(s.port)} today</h4><div class="faces">${[
+      ...locals,
+      ...spare,
+      ...pets,
+    ]
+      .filter(({ p }) => !(kaveri && p.key === '8-5'))
+      .map(({ p, open }) => disc(p, open, guest?.key === p.key))
+      .join('')}</div></section>`
+  }
+  const pay = wages(s)
+  return `<div class="crewSheet muster"><div class="berths">${disc(you, 'deck', deck && !guest, 'You') + berths.join('')}<p>${pay ? '<b>' + pay + '</b> silver<br>a passage' : f.crew.length ? 'No wages' : ''}</p></div>${card}${ashore}</div>`
+}
 function conversation(c, label, open = false) {
   return `<details class="parleyNote" ${open ? 'open' : ''}><summary>Talk to ${c.name}</summary><p>${safe(c.reply || label)}</p><form id="captainTalk"><input aria-label="Speak to ${c.name}" required maxlength="360" placeholder="Ask about the voyage…"><button class="seal">Send</button></form><small>Live speech sends your words and voyage details to OpenAI.</small></details>`
 }
-export function book(game) {
+export function book(game, faces = false) {
   const ui = game.book,
     s = game.s,
     f = s.company,
     local = listed(s)
   let body = ''
   const crew = ['crew', 'deck'].includes(ui.tab)
-  if (crew) body = roster(s, ui)
+  if (crew) body = (faces ? muster : roster)(s, ui)
   else if (ui.tab === 'signed') {
     body =
       '<div class="paper"><small>Up to three promises</small><h2>In your name</h2>' +
@@ -334,7 +485,7 @@ export function book(game) {
       '<aside><small>' +
       (all ? 'Thirty ships' : s.port < 0 ? 'Alongside' : 'In harbour') +
       '</small>' +
-      list.map((q) => ask(s, q, q === c)).join('') +
+      list.map((q) => ask(s, q, q === c, faces)).join('') +
       '</aside>'
     let right =
       '<p>Meet a captain at the quay or pull alongside a moving sail to hail them.</p>' +
@@ -354,7 +505,7 @@ export function book(game) {
               ' · day ' +
               last.day +
               (last.to != null ? ' · bound for ' + port(last.to) : '')
-      const intro = `<div class="signature">${ship}<div><small>${port(c.home)} · ${c.temper} · ${relation(c)}</small><h2>${c.name} <i>of the ${c.ship}</i></h2><p>${details}</p></div></div>`
+      const intro = `<div class="signature">${faces ? face(master(c)) : ship}<div><small>${port(c.home)} · ${c.temper}${faces && relation(c) === 'Unacquainted' ? '' : ' · ' + relation(c)}</small><h2>${c.name} <i>of the ${c.ship}</i></h2><p>${details}</p></div></div>`
       const tasks = offers(s, c)
       const profile = vessel(s, c)
       const priority = c.loss

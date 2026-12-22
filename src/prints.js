@@ -1,4 +1,4 @@
-// Small two-colour cuts for Calico. The shapes inherit ink from the page.
+// Small two-colour cuts. The shapes inherit ink from the page.
 export { pieceCut, pieceView, trialScene } from './pieceArt.js'
 const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const plate = (box, content, cls = '') =>
@@ -19,6 +19,8 @@ const marks = {
   leaf: 'M12 21Q11 8 21 4q0 12-9 13M3 6q11 1 9 11Q4 16 3 6Zm9 12-5-8m5 7 5-6',
   close: 'M5 5l14 14M19 5 5 19',
   sail: 'M2 16q11 3 20-1l-4 5H6ZM12 17V2L4 13l8 1m3-9 5 8-5 1Z',
+  adze: 'M4 21 15.4 8.4M11.6 5.2Q17 1 22 9.4q-3.7-1.7-6 1.2Z',
+  gun: 'M2 13 17 6l3 5-15 8ZM7 17a3.4 3.4 0 1 0 6.7-.6M20.5 5l1.8-1.8M22 8h1.6M17.6 3.6 17 1.6',
   compass: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0Zm5 5 2-7 6-3-2 7Zm2-7 4 4',
   bellows: 'M5 20V7l14-3v13M5 11l14-3M5 17c-7-1-5 7 0 3m14-6c-7-1-5 7 0 3',
   controls: 'M7 14h6m-3-3v6m6-5v.1m2 3v.1M9 7h6q5-2 6 5l1 6q0 4-6-1H8q-6 5-6 1l1-6q1-7 6-5Z',

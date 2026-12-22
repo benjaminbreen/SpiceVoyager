@@ -2,9 +2,9 @@ import { trade, placeAt } from './townActs.js'
 import { daylight, hourOf } from './daylight.js'
 import { canSight, newSight, tickSight, keepSight } from './starSight.js'
 import { underway, passagePose, tickGale, drawSight, holdButton } from './passageView.js'
-import { book, bookAction, captainTalk, marketCall } from './companyBook.js'
+import { book, bookAction, atRail, captainTalk, marketCall } from './companyBook.js'
 import { appearance, passerby } from './appearance.js'
-import { pedestrian, advanceFleet } from './company.js'
+import { strangers, advanceFleet } from './company.js'
 import { marketAction } from './trade.js'
 import { changeFit } from './hold.js'
 import { defaultBuyer } from './commerce.js'
@@ -43,7 +43,8 @@ import {
   tones,
   switcher,
 } from './windrose.js'
-import { helmActive, dressHelm, helmSet, helmOptions, mountHelm } from './helm.js'
+import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, mountHelm } from './helm.js'
+import { develop } from './portraits.js'
 import { impact, jolt, settle, shakeLevels, stall } from './impact.js'
 import { giveOrder } from './orders.js'
 import { mountOrders } from './ordersUI.js'
@@ -259,7 +260,7 @@ function title() {
   $('hud').classList.remove('fighting')
   $('rival0').hidden = $('rival1').hidden = true
   document.body.classList.remove('submerged', 'indoors', 'below')
-  $('start').innerHTML = titleStage(id, save, btn)
+  $('start').innerHTML = (helmActive() ? helmTitle : titleStage)(id, save, btn)
 }
 function startInPort(s, i) {
   const p = ports[i],
@@ -641,7 +642,10 @@ function open(k) {
     root.dataset.panel = k
     root.classList.remove('underway')
     root.hidden = false
-    root.innerHTML = book(game)
+    const held = root.contains(document.activeElement) && document.activeElement.dataset.a
+    root.innerHTML = book(game, helmActive())
+    if (game.onDeck && helmActive()) game.onDeck.visitors = atRail(s)
+    if (held) root.querySelector(`[data-a="${held}"]`)?.focus({ preventScroll: true })
     const form = root.querySelector('#captainTalk')
     if (form)
       form.onsubmit = (e) => {
@@ -858,30 +862,24 @@ function click(a) {
       saveGame()
       return open('passages')
     }
-    const walkers = game.book
-      ? []
-      : view.remote?.i === game.s.port
-        ? view.remote.traffic.filter((p) => p.root.visible).map((p) => pedestrian(game.s, p.look))
-        : game.s.port >= 0 && game.s.port < 3
-          ? [4, 5, 6].map((model, j) => {
-              const port = game.s.port,
-                craft = ['boatman', 'fish seller', 'merchant'][j]
-              return {
-                ...pedestrian(game.s, appearance({ port, model, key: port + '-street-' + j, craft })),
-                craft,
-              }
-            })
-          : []
+    const looks = []
     if (!game.book && game.s.port >= 0) {
-      if (view.working?.root.visible)
-        for (const npc of view.working.hands) {
-          if (npc.look.port === game.s.port) walkers.push(pedestrian(game.s, npc.look))
-        }
       const i = game.s.port
+      if (view.remote?.i === i) for (const p of view.remote.traffic) p.root.visible && looks.push(p.look)
+      else if (i < 3)
+        ['boatman', 'fish seller', 'merchant'].forEach((craft, j) =>
+          looks.push({
+            ...appearance({ port: i, model: 4 + j, key: i + '-street-' + j, craft }),
+            craft,
+          }),
+        )
+      if (view.working?.root.visible)
+        for (const npc of view.working.hands) npc.look.port === i && looks.push(npc.look)
       if (i >= 3)
         for (let slot = 0; slot < ([5, 6].includes(i) ? 1 : 3); slot++)
-          walkers.push(pedestrian(game.s, passerby(i, slot, true, game.s.seed, true)))
+          looks.push(passerby(i, slot, true, game.s.seed, true))
     }
+    const walkers = strangers(game.s, looks)
     const result = bookAction(game, a.slice(3), walkers)
     if (!result) return flash('Return to the ship or step outside first')
     if (result === 'save') {
@@ -1200,8 +1198,8 @@ function click(a) {
       ?.focus({ preventScroll: true })
     return
   }
-  if (a === 'prev' || a === 'next') {
-    id = (id + (a === 'prev' ? 2 : 1)) % 3
+  if (a === 'prev' || a === 'next' || a.startsWith('hero-')) {
+    id = a.startsWith('hero-') ? Number(a.slice(5)) : (id + (a === 'prev' ? 2 : 1)) % 3
     game.s.id = id
     title()
   } else if (a === 'continue') start(true)
@@ -2377,6 +2375,7 @@ function frame(now) {
   identify(now)
   shadeTone()
   if (playing) hud(pose)
+  develop(view.r)
   requestAnimationFrame(frame)
 }
 apply()

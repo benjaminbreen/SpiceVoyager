@@ -1,11 +1,15 @@
-// Helm, the fourth interface. Windrose stays underneath: the body keeps
-// data-layout='windrose' and gains data-hud='helm'. This file adds the sea
-// instruments and the feedback layer and does nothing in the other interfaces.
+// Helm, the interface the game opens in. Windrose stays underneath: the body
+// keeps data-layout='windrose' and gains data-hud='helm'. This file adds the
+// title screen, the sea instruments and the feedback layer.
 import { windAngle, wrap } from './world.js'
 import { reading } from './squalls.js'
 import { swell, capacity } from './passage.js'
 import { coins, horizon } from './windArt.js'
-import { regionOf } from './coasts.js'
+import { regionOf, allPorts as ports } from './coasts.js'
+import { people } from './world.js'
+import { face } from './portraits.js'
+import { cut } from './prints.js'
+import { nightKey } from './windrose.js'
 
 export const helmActive = () => document.body.dataset.hud === 'helm'
 const lively = () => document.body.dataset.fx !== 'calm' && !still.matches
@@ -40,6 +44,31 @@ export function helmSet(cfg, action) {
   for (const b of document.querySelectorAll(`[data-a^="helm-${key}-"]`))
     b.setAttribute('aria-pressed', String(b.dataset.a === action))
   return true
+}
+
+// The title: the harbour in daylight, who to play, and one way to begin.
+export function helmTitle(id, save, btn) {
+  const h = people[id]
+  const cast = people
+    .map(
+      (p, i) =>
+        `<button type="button" data-a="hero-${i}" aria-pressed="${i === id}" aria-label="Play as ${p.name}">${face({ hero: i })}</button>`,
+    )
+    .join('')
+  const go = (action, label, main) =>
+    `<button type="button" data-a="${action}" class="${main ? 'main' : ''}">${label}${main ? cut('right') : ''}</button>`
+  return `<div class="hxTitle">
+ <nav class="hxTop">${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav>
+ <header><h1>Monsoon</h1><p>Indian Ocean, 1679</p></header>
+ <section class="hxPlay"><div class="hxCast" role="group" aria-label="Choose who to play">${cast}</div>
+ <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p></div>
+ <nav class="hxGo" aria-label="Voyages">${
+   save
+     ? go('continue', 'Continue', true) +
+       go('atlas', 'New voyage') +
+       `<small>${people[save.id].name} · ${ports[save.port]?.name ?? 'at sea'}</small>`
+     : go('atlas', 'Set sail', true)
+ }</nav></section></div>`
 }
 
 const glyphs = {
@@ -225,8 +254,8 @@ export function helmOptions(cfg) {
    ['calm', 'Calm', 'Notices only'],
  ])}</div>
  <div class="hxRow wide"><span>Typeface</span>${seg('face', [
+   ['signal', 'Signal', 'Clear and sturdy'],
    ['rutter', 'Rutter', 'Garamond titles, narrow capitals'],
-   ['signal', 'Signal', 'Condensed grotesque'],
    ['almanac', 'Almanac', 'Bodoni, as in Windrose'],
  ])}</div>
  <div class="hxDemo" aria-hidden="true"><small>Preview</small><div class="hxShelf">${storesMarkup(false)}<div class="hxRule"></div><div class="hxWay"><div class="hxKnots"><strong>7</strong><small>kn</small></div><span>Full sail</span></div></div></div>

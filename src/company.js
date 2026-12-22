@@ -27,6 +27,11 @@ const names = [
   'Sulaiman Latif Hasan Tun Ibrahim Lim',
   'Jan Cornelis Hendrik Pieter Willem Tan',
 ].map((r) => r.split(' '))
+export const women = new Set(
+  'Francisca Catarina Leonor Inês Safiya Pendo Fatuma Nura Maryam Aisha Shanti Kamala Siti Lela Aminah'.split(
+    ' ',
+  ),
+)
 const hullNames =
   'Sandpiper Pearl Palm Serpent Swallow Mango Sunbird Dolphin Peacock Betel Cormorant Mullet Tern Sparrow Moon Frigatebird Mace Lotus Marlin Shrimp Heron Cinnamon Bamboo Tamarind Conch Kingfisher Whale Coral Orchid'.split(
     ' ',
@@ -301,7 +306,7 @@ export function enrol(s, p) {
   log(s, p.name + ' signed on at ' + place(s.port))
   return true
 }
-export function pedestrian(s, look) {
+function pedestrian(s, look) {
   const n = roll(s, 'pedestrian', look.key),
     port = look.port
   const job = look.key.match(/-watch-(ledger|sling|deck|roof)|-(porter)-/)
@@ -317,7 +322,25 @@ export function pedestrian(s, look) {
     purser: 'ship’s bookkeeper',
     topman: 'rigger',
   }[role]
-  return { ...person(s, look.key, names[port][n % 6], port, role, craft), look }
+  return { ...person(s, look.key, names[port][n % 6], port, role, look.craft ?? craft), look }
+}
+// The seamen met on one street. No two share a name with each other, with the
+// crew or with the port's own people: a name already heard passes to the next.
+export function strangers(s, looks) {
+  const heard = new Set([
+    ...(s.company?.crew ?? []).map((p) => p.name),
+    ...Object.values(actors)
+      .filter((a) => a.port === s.port)
+      .map((a) => a.name),
+  ])
+  return looks.map((look) => {
+    const p = pedestrian(s, look)
+    const pool = [0, 1, 2, 3].flatMap((n) => names[(p.port + n) % 12]),
+      fits = (n) => !heard.has(n) && women.has(n) === (look.id === 5)
+    if (!fits(p.name)) p.name = pool.find(fits) ?? p.name
+    heard.add(p.name)
+    return p
+  })
 }
 export function recruit(s, id, walkers = []) {
   const p = localPerson(s, id) ?? walkers.find((p) => p.key === id),

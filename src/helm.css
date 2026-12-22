@@ -1,6 +1,6 @@
-/* Helm is the fourth interface. It keeps every Windrose rule, because the body
-   still carries data-layout='windrose', and replaces the sea instruments and
-   the feedback layer. Options: data-gauge (dials | bars), data-face
+/* Helm is the interface the game opens in. It keeps every Windrose rule,
+   because the body still carries data-layout='windrose', and replaces the title
+   screen, the sea instruments and the feedback layer. Options: data-gauge (dials | bars), data-face
    (almanac | rutter | signal), data-fx (lively | calm). */
 @font-face {
   font-family: HelmSerif;
@@ -34,14 +34,6 @@
 .helmHUD,
 .hxOptions {
   display: none;
-}
-.chooseLayout {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-@media (max-width: 900px) {
-  .chooseLayout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 body[data-hud='helm'] {
@@ -106,6 +98,307 @@ body[data-hud='helm']:is([data-face='rutter'], [data-face='signal']) {
   }
   & .openRose {
     letter-spacing: 0.16em;
+  }
+}
+
+/* ── Portraits ──────────────────────────────────────────────────────────────
+   A strip of three pictures: at rest, eyes shut, and pleased. */
+.face {
+  display: block;
+  position: relative;
+  flex: none;
+  width: var(--face-size, 4em);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 34% 24%, var(--sky, #f6dfae), var(--dusk, #dd9a63));
+}
+.face[data-back='1'] {
+  --sky: #cdeedd;
+  --dusk: #5fae9f;
+}
+.face[data-back='2'] {
+  --sky: #ffd9c4;
+  --dusk: #d9775b;
+}
+.face[data-back='3'] {
+  --sky: #d5e4fb;
+  --dusk: #7898cf;
+}
+.face[data-back='4'] {
+  --sky: #fbeaa6;
+  --dusk: #d9a83e;
+}
+.face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--face) 0 0 / 300% 100% no-repeat;
+  opacity: 0;
+  transform: translateY(9%) scale(0.94);
+  transform-origin: 50% 100%;
+}
+.face.in::after {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s,
+    transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  animation: hxBlink 9s var(--wait, 0s) steps(1) infinite;
+}
+@keyframes hxBlink {
+  0%,
+  47%,
+  49%,
+  91%,
+  93% {
+    background-position-x: 0;
+  }
+  45.4%,
+  47.6%,
+  91.6% {
+    background-position-x: 50%;
+  }
+}
+button:is(:hover, :focus-visible, [aria-pressed='true'], .chosen) .face.in::after {
+  animation: none;
+  background-position-x: 100%;
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .face.in::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ── Title ──────────────────────────────────────────────────────────────── */
+body[data-hud='helm'] #start:has(.hxTitle) {
+  --side: color-mix(in srgb, var(--ws) 90%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ws) 42%, transparent), transparent 17%),
+    linear-gradient(90deg, var(--side), color-mix(in srgb, var(--ws) 76%, transparent) 30%, transparent 54%);
+  overflow: hidden auto;
+}
+body[data-hud='helm']:has(#start:not([hidden]) .hxTitle) #vignette {
+  display: none;
+}
+body[data-hud='helm'] .hxTitle {
+  --face-size: clamp(56px, 5.6vw, 84px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(16px, 4.4vh, 44px);
+  min-height: 100%;
+  width: min(46vw, 620px);
+  padding: 24px 0 24px max(5vw, env(safe-area-inset-left), 24px);
+  color: var(--deep);
+  & h1 {
+    margin: 0 0 0 -0.03em;
+    font: 750 clamp(56px, min(9.6vw, 19vh), 168px) / 0.86 var(--title);
+    letter-spacing: -0.045em;
+  }
+  & header p {
+    margin: 0.65em 0 0;
+    font: 500 clamp(15px, 1.45vw, 21px) / 1.2 var(--ui);
+  }
+  & .hxTop {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    right: max(2.4vw, env(safe-area-inset-right), 14px);
+    display: flex;
+    gap: 4px;
+    z-index: 2;
+  }
+  & .hxTop button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ws) 62%, transparent);
+  }
+  & .hxTop button:hover {
+    background: var(--ws);
+  }
+  & .hxTop svg {
+    width: 23px;
+    height: 23px;
+  }
+  & .hxTop .tideKey svg {
+    width: 30px;
+    height: 30px;
+  }
+  & .hxPlay {
+    display: grid;
+    gap: clamp(12px, 2.4vh, 22px);
+    justify-items: start;
+  }
+  & .hxCast {
+    display: flex;
+    gap: 14px;
+    margin-left: -4px;
+  }
+  & .hxCast button {
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px transparent;
+    transition:
+      transform 0.3s var(--pop),
+      box-shadow 0.2s;
+  }
+  & .hxCast button .face {
+    transition: filter 0.2s;
+  }
+  & .hxCast button:not([aria-pressed='true'], :hover, :focus-visible) .face {
+    filter: brightness(0.68) saturate(0.8);
+  }
+  & .hxCast button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 3px var(--wax);
+  }
+  & .hxCast button:hover {
+    transform: translateY(-3px);
+  }
+  & .hxWho h2 {
+    margin: 0;
+    display: inline;
+    font: 700 clamp(23px, 2.3vw, 33px) / 1.1 var(--title);
+  }
+  & .hxWho small {
+    margin-left: 0.7em;
+    font: 500 15px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  & .hxWho p {
+    margin: 0.5em 0 0;
+    max-width: 25em;
+    font: 400 clamp(16px, 1.35vw, 19px) / 1.42 var(--type);
+    text-wrap: pretty;
+  }
+  & .hxWho .hxGift {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font: 600 15px/1.3 var(--ui);
+    color: var(--warn);
+  }
+  & .hxGift svg {
+    flex: none;
+    width: 1.35em;
+    height: 1.35em;
+  }
+  & .hxGo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin-top: 6px;
+  }
+  & .hxGo button {
+    min-height: 54px;
+    padding: 0 26px;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 55%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ws) 55%, transparent);
+    font: 650 18px/1 var(--ui);
+    color: var(--deep);
+  }
+  & .hxGo button.main {
+    gap: 14px;
+    min-width: 206px;
+    justify-content: space-between;
+    border-color: transparent;
+    background: var(--wax);
+    color: #1d1512;
+    font: 750 22px/1 var(--title);
+    letter-spacing: -0.01em;
+    transition:
+      transform 0.25s var(--pop),
+      background-color 0.2s;
+  }
+  &:has(.hxTop) .hxGo button.main:hover {
+    background: color-mix(in srgb, var(--wax) 86%, white);
+    color: #1d1512;
+    transform: translateY(-2px);
+  }
+  & .hxGo button.main svg {
+    width: 26px;
+    height: 26px;
+    transition: transform 0.25s var(--pop);
+  }
+  & .hxGo button.main:hover svg {
+    transform: translateX(5px);
+  }
+  & .hxGo small {
+    width: 100%;
+    font: 500 14px/1.3 var(--ui);
+    color: var(--fade);
+  }
+}
+body[data-hud='helm'][data-tone='light'] .hxTitle .hxGo button.main {
+  color: #fff8e8;
+}
+/* A tall or square window: the traveler above, the words below. */
+@media (max-aspect-ratio: 11/10) {
+  body[data-hud='helm'] #start:has(.hxTitle) {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--ws) 66%, transparent), transparent 24%),
+      linear-gradient(
+        0deg,
+        var(--ws) 22%,
+        color-mix(in srgb, var(--ws) 88%, transparent) 36%,
+        transparent 56%
+      );
+  }
+  body[data-hud='helm'] .hxTitle {
+    --face-size: clamp(58px, 9.4vw, 84px);
+    width: 100%;
+    padding: max(22px, env(safe-area-inset-top)) max(5vw, 20px) max(26px, env(safe-area-inset-bottom));
+    justify-content: space-between;
+    & h1 {
+      font-size: clamp(54px, 14vw, 124px);
+    }
+    & header p {
+      margin-top: 0.5em;
+    }
+  }
+}
+@media (max-aspect-ratio: 11/10) and (min-width: 640px) {
+  body[data-hud='helm'] .hxTitle .hxPlay {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    & .hxCast {
+      grid-column: 1 / -1;
+    }
+    & .hxGo {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body[data-hud='helm'] .hxTitle {
+    --face-size: 48px;
+    width: 56vw;
+    gap: 10px;
+    padding-block: 12px;
+    & h1 {
+      font-size: 56px;
+    }
+    & header p {
+      margin: 3px 0 0;
+    }
+    & .hxPlay {
+      gap: 9px;
+    }
+    & .hxWho p {
+      margin-top: 0.3em;
+      font-size: 15px;
+    }
+    & .hxGo button {
+      min-height: 46px;
+    }
   }
 }
 

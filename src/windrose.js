@@ -11,7 +11,7 @@ const button = (key, label, cls = '') =>
 const eyebrow = (str) => `<small class="legend">${str}</small>`
 const place = (s) => (s.port < 0 ? 'At sea' : ports[s.port].name)
 const cash = (n) => `<span class="coinMark">${coins} ${n} silver</span>`
-const nightKey = () =>
+export const nightKey = () =>
   `<button class="tideKey" type="button" data-a="flip-tone" aria-label="Switch light and dark modes" title="Switch light and dark modes">${eclipse}</button>`
 const actions = [
   ['map', 'Port map', 'M', 'Find a person or a place'],

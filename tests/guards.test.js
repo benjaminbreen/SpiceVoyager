@@ -7,10 +7,10 @@ import { measure } from './guards.js'
 // first, and say why in the commit.
 const pins = {
   panels: 63,
-  actions: 81,
+  actions: 77,
   mainLines: 2445,
   gameLines: 953,
-  modules: 175,
+  modules: 176,
   modeFlags: 14,
   paySites: 10,
 }

@@ -734,11 +734,27 @@ export class View {
     // Follow the body with a short obstruction probe. Hold the horizon during airtime.
     if (menu) {
       let narrow = innerWidth < 681 && innerHeight > innerWidth
-      const rose = settings.layout === 'windrose'
+      const rose = settings.layout === 'windrose',
+        tall = innerWidth < innerHeight * 1.1
       let k = narrow ? 5.42 : rose ? 3.75 : 3.16,
         off = narrow || rose ? 0 : Math.min(1.66, cam.aspect * 0.574)
       cam.position.set(0.46 + Math.sin(t * 0.16) * 0.27, 2.63, 9 + k)
       cam.lookAt(-off, 2.185 - (narrow ? 0.676 : 0) + (rose && !narrow ? 0.22 : 0), 9)
+      // Helm stands the traveler beside the words, or above them on a tall
+      // screen, near enough to see the face.
+      if (settings.layout === 'helm') {
+        const near = tall ? 3.3 : 2.75
+        cam.position.set(0.5 + Math.sin(t * 0.16) * 0.2, 2.72, 9 + near)
+        cam.lookAt(0, tall ? 2.32 : 2.3, 9)
+        cam.setViewOffset(
+          innerWidth,
+          innerHeight,
+          innerWidth * (tall ? -0.1 : -0.2),
+          tall ? innerHeight * 0.035 : 0,
+          innerWidth,
+          innerHeight,
+        )
+      }
       this.wasMenu = true
     } else {
       this.shoulder = T.MathUtils.damp(
