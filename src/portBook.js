@@ -1,3 +1,4 @@
+import { goalFor } from './factors.js'
 import { inline } from './world.js'
 import { mapSheet } from './mapSheet.js'
 import { barZ, cutWidth } from './landfall.js'
@@ -90,7 +91,7 @@ export function harbourBook(s, k) {
     title,
     p.sub + ' · ' + p.rule,
     `<div class="portGuide"><section><canvas id="map" width="600" height="424"></canvas>
-    <p>${about}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 0 ? button('track-door-' + lead.a.key, 'Find ' + lead.a.name) : ''}
+    <p>${about}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 0 ? button('track-' + goalFor(lead.a.key), 'Find ' + lead.a.name) : ''}
     ${wanted}
     <p class="caption">${s.port < 0 ? 'Land to visit the port.' : 'Choose a stop on the right to mark the way to it.'}</p></section>
     <section class="directory"><div class="flex">${button('passages', 'Ocean chart')} ${button('track-outward', 'To the pier')}</div>

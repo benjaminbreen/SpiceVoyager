@@ -136,6 +136,15 @@ try {
         preview.click('parley')
         step(2)
       })
+      // The port's merchant has a business ashore and does not sign on.
+      assert.equal(await p.locator('[data-p=meal]').count(), 0)
+      await p.evaluate(() => {
+        preview.click('close')
+        // Arul the boat builder has a ship's trade.
+        preview.game.s.room = { id: 3, x: -1.85, z: -0.8, yaw: 0, heading: 0, side: 1 }
+        preview.game.press('e')
+        step(2)
+      })
       await click('[data-p=meal]')
       await click('[data-p=sign]')
       assert.equal(await p.evaluate(() => preview.game.s.company.crew.length), 1)

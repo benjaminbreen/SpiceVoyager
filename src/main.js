@@ -868,14 +868,11 @@ function open(k) {
   const useWheel = windActive() && k === 'pause'
   const root = $('overlay')
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
-  root.innerHTML =
-    k.startsWith('cave') || k === 'jobDone'
-      ? `<section class="panel dispatchPage" role="dialog" aria-label="${name}"><header class="dispatchHead"><div><small>${sub}</small><h2>${name}</h2></div>${btn('close', 'Close')}</header>${body}</section>`
-      : useWheel
-        ? wheel(game, excursion)
-        : windActive()
-          ? windPage(k, name, sub, body, game, menu, btn('close', 'Close'))
-          : `<section class="panel" role="dialog" aria-label="${name}">${heading}${body}</section>`
+  root.innerHTML = useWheel
+    ? wheel(game, excursion)
+    : windActive()
+      ? windPage(k, name, sub, body, game, menu, btn('close', 'Close'))
+      : `<section class="panel" role="dialog" aria-label="${name}">${heading}${body}</section>`
   if (useWheel) wheelKey = connectWheel(root, click)
   $('overlay').hidden = false
   $('overlay').dataset.panel = k

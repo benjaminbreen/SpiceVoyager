@@ -20,6 +20,16 @@ for (const d of districts)
     actors[person.key] = person
   }
 for (const port of [0, 1, 2]) for (const person of housesOf(port)) actors[person.key] = person
+// A person's trade decides whether they deal in rare goods. Merchants, brokers,
+// druggists, jewellers and their like buy and sell them. A rice grower or a
+// water carrier does not, so nobody is sent to one for a pearl or a bezoar.
+export const dealer = (a) =>
+  /merchant|broker|dealer|trader|factor\b|agent|apothecar|dispens|drug|compounder|jewel|goldsmith|pearl driller|perfumer|aromatic|incense|aloe|shroff|shipowner|chandler|outfitter|Jesuit|Company (warehouse )?clerk/i.test(
+    a.craft,
+  )
+// Where a marked route leads for a person.
+export const goalFor = (k) =>
+  k.endsWith('-m') ? 'stall-' + actors[k].port : k === '1-b' ? 'garden' : 'door-' + k
 export const commodities = {
   pearl: 'Gulf pearl',
   cinnamon: 'Cinnamon',

@@ -1116,27 +1116,6 @@ body[data-theme='imprint'] {
     sans-serif;
   padding: 0.44em 0.86em;
 }
-.balanceTrack {
-  display: block;
-  width: 100%;
-  height: 11px;
-  border-radius: 7px;
-  position: relative;
-  background: linear-gradient(90deg, #37221b 38%, #7ff1ae 38% 77%, #37221b 77%);
-  border: 2px solid #fff3cc;
-  box-shadow: 0 2px 8px #261611a1;
-}
-.balanceTrack:after {
-  content: '';
-  position: absolute;
-  left: var(--phase);
-  background: #fff9dc;
-  width: 5px;
-  height: 25px;
-  top: -9px;
-  border: 1px solid #381c12;
-  border-radius: 4px;
-}
 
 .indoors #compass,
 #breath,
@@ -1169,71 +1148,21 @@ body[data-theme='imprint'] {
   display: grid;
   gap: 0.54em;
 }
-.houseEntry .row {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  padding: 0.7em 0.97em;
-  text-align: left;
-}
-.houseEntry i {
-  font-size: 0.85em;
-  color: var(--sea);
-}
-.houseEntry p {
-  margin: 0.4em 0.8em 0.8em;
-}
 .dial {
   width: min(33vh, 67vw);
   height: auto;
   margin: auto;
   display: block;
 }
-.bandPicker,
 .swatches {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.49em;
 }
-.bandPicker button {
-  padding: 0.37em 0.99em;
-  font-size: 0.91em;
-}
 .swatches > div {
   width: 49%;
   text-align: center;
-}
-.stamps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  border: 4px double #ffe7bf;
-  background: #efd3a1;
-}
-.stamps :is(i, button) {
-  display: block;
-  aspect-ratio: 1;
-  padding: 0;
-  background: #232f53;
-  color: #efd7aa;
-  border-radius: 0;
-  border: none;
-}
-.stamps svg {
-  width: 100%;
-  height: auto;
-}
-.stamps .madder {
-  background: #a03025;
-  color: #fff0d1;
-}
-.stamps .cursor {
-  outline: 3px solid #a3f6bc;
-  z-index: 1;
-}
-.stamps button:hover {
-  filter: brightness(1.5);
 }
 #overlay[data-panel='host'] {
   background: linear-gradient(90deg, transparent, #170e19a6);
@@ -1265,9 +1194,6 @@ body[data-theme='imprint'] {
     top: 15%;
     width: 47vw;
   }
-  .bandPicker button {
-    padding: 0.51em 0.74em;
-  }
 }
 
 #overlay[data-panel='work'] .panel {
@@ -1275,9 +1201,6 @@ body[data-theme='imprint'] {
 }
 #overlay[data-panel='work'] .panel p {
   margin: 0.57em 0;
-}
-.bandPicker + .bandPicker {
-  margin-top: 0.54em;
 }
 .wind b {
   font: 1.35em Archivo;
@@ -1344,9 +1267,6 @@ body:has(#overlay[data-panel='host']:not([hidden])) #hud {
 }
 .trek b {
   font-size: 1.16em;
-}
-.ramble {
-  margin-top: 0.55em;
 }
 
 #overlay:is(
@@ -1778,44 +1698,6 @@ body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
   }
 }
 
-.kiteGauge i {
-  width: min(26vw, 245px);
-  height: 10px;
-  position: relative;
-  background: linear-gradient(to right, #ae8f7e 34%, #ffa869 34% 73%, #63efbc 73%);
-}
-.kiteGauge b {
-  position: absolute;
-  height: 20px;
-  top: -5px;
-  width: 4px;
-  background: #fff;
-  box-shadow: 0 1px 4px #301716;
-}
-.kiteRun #bar button:not(:last-child),
-.kiteRun #compass {
-  display: none;
-}
-.kiteRun #status,
-.kiteRun #tools {
-  font-variant-numeric: tabular-nums;
-}
-.kiteRun .kiteGauge strong {
-  width: 2.6em;
-}
-@media (pointer: coarse) {
-  .kiteRun #tools {
-    display: none;
-  }
-}
-
-.kiteRun #hint .kiteSplit {
-  position: absolute;
-  bottom: calc(100% + 0.36em);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.88em;
-}
-
 #touch #run {
   left: max(2.35em, calc(env(safe-area-inset-left) + 0.9em));
   bottom: calc(max(1.2em, env(safe-area-inset-bottom)) + 7.42em);
@@ -2124,11 +2006,6 @@ body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
 }
 .freight .tag {
   margin: 0.5em 0;
-}
-.receiptLine {
-  padding: 0.55em 0;
-  color: var(--sea);
-  font: 1.17em Caslon;
 }
 #overlay[data-panel='crossing'] {
   background: linear-gradient(#1b17257d, #0718189e);
@@ -2506,16 +2383,6 @@ body[data-layout='windrose'] #overlay:is([data-panel='passages'], [data-panel='a
     max-height: 36vh;
   }
 }
-
-#overlay .benchSheet {
-  max-width: 42rem;
-  margin: 0 auto;
-}
-#overlay .workScale {
-  display: block;
-  width: min(100%, 360px);
-  margin: 0 auto;
-}
 #overlay .swatches {
   display: flex;
   gap: 5px;
@@ -2593,11 +2460,6 @@ body[data-layout='windrose'] #overlay:is([data-panel='passages'], [data-panel='a
 }
 #overlay .referrals button:hover {
   text-decoration: underline;
-}
-#overlay .benchSheet .swatches button svg {
-  width: 100%;
-  height: auto;
-  min-height: 24px;
 }
 
 /* The cargo tally */

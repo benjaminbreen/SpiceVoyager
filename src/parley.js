@@ -6,7 +6,7 @@ import { windActive, exchangeStage } from './windrose.js'
 import { parleyPage } from './calico.js'
 import { cut, pieceView } from './prints.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
-import { actors, contactAt, dayOf, titleOf, stoneIds } from './factors.js'
+import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
   brief,
   mentioned,
@@ -61,10 +61,9 @@ const errors = {
 let code = ''
 const visit = (k) => {
   const a = actors[k]
-  const goal = k.endsWith('-m') ? 'stall-' + a.port : k === '1-b' ? 'garden' : 'door-' + k
   return (
     '<button class="callOn" data-a="track-' +
-    goal +
+    goalFor(k) +
     '">' +
     esc(a.name) +
     ' · ' +

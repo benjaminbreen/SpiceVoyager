@@ -1127,8 +1127,7 @@ body[data-layout='windrose'] #overlay {
     margin: 0.8em 0;
   }
   & .panel button.trek,
-  & .panel .callOn,
-  & .panel .houseEntry button.row {
+  & .panel .callOn {
     display: block;
     text-align: left;
     width: 100%;
@@ -1157,9 +1156,6 @@ body[data-layout='windrose'] #overlay {
     font-size: 0.98em;
     line-height: 1.28;
     margin-top: 0.4em;
-  }
-  & .panel .houseEntry button.row {
-    display: flex;
   }
   & .panel button:is(.trek, .callOn):hover {
     color: var(--wax);
@@ -1307,29 +1303,6 @@ body[data-layout='windrose'] #overlay {
   & [data-a='load-1'],
   & button[data-a^='load-'] {
     white-space: nowrap;
-  }
-  & .quayTitle {
-    display: none;
-  }
-  & .lotList {
-    display: flex;
-    margin: 0.9em 0 1.15em;
-    gap: 0.66em;
-  }
-  & .lotList > div {
-    flex: 1;
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    min-height: 5.9em;
-    gap: 0.31em;
-    background: transparent;
-    font: 550 0.79em var(--ui);
-    border: 1px solid var(--rule);
-  }
-  & .lotList > .emptyLot {
-    border-style: dashed;
-    color: var(--fade);
   }
   & .cargoCut {
     width: 3.14em;
@@ -2768,9 +2741,6 @@ body[data-layout='windrose'] {
       font-size: 0.88em;
       margin: 0.38em 0;
     }
-    & #start .autos {
-      gap: 0;
-    }
     & #start .knack {
       font-size: 1em;
     }
@@ -3190,9 +3160,6 @@ body[data-layout='windrose'] #overlay[data-panel='caveTrial'] {
     max-height: 100dvh;
     padding: 1.6em 1.5em;
     overflow: auto;
-  }
-  & .trialTitle h2 {
-    font-size: 1.82em;
   }
 }
 @media (max-height: 550px) and (min-aspect-ratio: 1.46) {

@@ -74,7 +74,6 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
     storm: menu ? 0 : squall(s),
     wading: outside ? game.wading || 0 : 0,
     inside: !!s.room,
-    dispatch: game.progress?.timeLeft != null,
     speed: Math.abs(game.speed),
     creep: outside && !!game.creep,
     gust: sea && game.boost > 0,

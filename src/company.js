@@ -1,6 +1,6 @@
 import { vouch } from './goodname.js'
 import { entries, localKeys, homeOf } from './gazetteer.js'
-import { actors } from './factors.js'
+import { actors, dealer } from './factors.js'
 import { lane } from './seaLanes.js'
 import { goodsForSale } from './trade.js'
 import { supply, deliver, priceAt } from './commerce.js'
@@ -76,22 +76,23 @@ function person(s, key, name, port, role, craft) {
     loyalty: 1,
   }
 }
+// A local signs on only if their trade is a ship's trade, and in that berth.
+// A merchant or a dealer in rare goods has a business ashore and does not.
+const berths = [
+  ['carpenter', /carpenter|builder|wright/],
+  ['pilot', /pilot|boatman|navigator|sailor|canoe|ferryman|lighter/],
+  ['cook', /cook|baker|victualler/],
+  ['gunner', /guard|gunner/],
+  ['purser', /bookkeeper|scribe|letter writer/],
+  ['topman', /sail cutter|sailmaker|palm climber|rigger/],
+]
+export const berth = (a) =>
+  a.key.endsWith('-m') || dealer(a) ? null : (berths.find(([, trade]) => trade.test(a.craft))?.[0] ?? null)
 export function localPerson(s, id) {
   const a = actors[id]
-  if (!a) return
-  const role =
-    id === '8-5'
-      ? 'topman'
-      : /pilot|boat|navigator|sailor/.test(a.craft)
-        ? 'pilot'
-        : /carpenter|builder|wright/.test(a.craft)
-          ? 'carpenter'
-          : /cook|baker|fish/.test(a.craft)
-            ? 'cook'
-            : /broker|book|merchant|factor/.test(a.craft)
-              ? 'purser'
-              : human[roll(s, id, 'craft') % 6]
-  return person(s, id, a.name, a.port, role, a.craft)
+  // Kaveri's berth is the one offered in the Madras night boat deal.
+  const role = a && (id === '8-5' ? 'topman' : berth(a))
+  return role ? person(s, id, a.name, a.port, role, a.craft) : undefined
 }
 export function animal(s, port, type) {
   const key = type + '-' + port
@@ -304,17 +305,18 @@ export function pedestrian(s, look) {
   const n = roll(s, 'pedestrian', look.key),
     port = look.port
   const job = look.key.match(/-watch-(ledger|sling|deck|roof)|-(porter)-/)
-  const jobs = {
-    ledger: ['tally clerk', 'purser'],
-    sling: ['stevedore', 'carpenter'],
-    deck: ['boatman', 'pilot'],
-    roof: ['cloth sorter', 'topman'],
-    porter: ['caravan porter', 'cook'],
-  }
-  const [craft, role] = jobs[job?.[1] ?? job?.[2]] ?? [
-    ['hawker', 'porter', 'weaver', 'sailmaker', 'clerk'][(n >>> 9) % 5],
-    human[(n >>> 5) % 6],
-  ]
+  // People on the street who will sign on are seamen between ships. What
+  // they are doing when met suggests the berth, and the trade named fits it.
+  const jobs = { ledger: 'purser', sling: 'carpenter', deck: 'pilot', roof: 'topman', porter: 'cook' }
+  const role = jobs[job?.[1] ?? job?.[2]] ?? human[(n >>> 5) % 6]
+  const craft = {
+    pilot: 'boatman',
+    carpenter: 'ship’s carpenter',
+    cook: 'ship’s cook',
+    gunner: 'gunner',
+    purser: 'ship’s bookkeeper',
+    topman: 'rigger',
+  }[role]
   return { ...person(s, look.key, names[port][n % 6], port, role, craft), look }
 }
 export function recruit(s, id, walkers = []) {
@@ -324,7 +326,7 @@ export function recruit(s, id, walkers = []) {
   return enrol(s, p)
 }
 export function share(s, id, walkers = []) {
-  const a = actors[id] ?? walkers.find((p) => p.key === id)
+  const a = localPerson(s, id) ?? walkers.find((p) => p.key === id)
   const f = company(s)
   if (
     !f ||

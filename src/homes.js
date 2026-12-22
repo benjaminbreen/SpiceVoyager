@@ -4,7 +4,7 @@
 import { makerLot } from './makers.js'
 import { household } from './neighbours.js'
 import { exchange } from './exchange.js'
-import { titleOf } from './factors.js'
+import { titleOf, dealer } from './factors.js'
 import { button, note, group, row } from './parts.js'
 import { roadWatched } from './road.js'
 
@@ -38,7 +38,7 @@ export function homePage(s, k) {
         )
   const p = exchange(s).people[a.key]
   const wants =
-    k === 'folio' || !p
+    k === 'folio' || !p || !dealer(a)
       ? ''
       : note(
           a.name +

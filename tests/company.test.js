@@ -106,10 +106,20 @@ test('Exchange a dated report for a specialist. A captain will not buy the same 
   assert.equal(crew.fulfil(s, n.id, 'news'), false)
   assert.ok(!crew.fulfil(s, j.id, 'news'))
 })
-test('Every named resident can join after supper, keep their profile and rejoin later', () => {
+test('A resident with a ship’s trade can join after supper, keep their profile and rejoin later', () => {
+  const berths = {}
   for (const a of Object.values(actors)) {
     const s = game(a.port).s
+    const berth = a.key === '8-5' ? 'topman' : crew.berth(a)
     assert.ok(!crew.recruit(s, a.key))
+    // A merchant, a dealer or someone with a trade ashore is not for hire.
+    if (!berth) {
+      assert.equal(crew.localPerson(s, a.key), undefined, a.craft)
+      assert.ok(!crew.share(s, a.key), a.craft)
+      continue
+    }
+    assert.equal(crew.localPerson(s, a.key).role, berth)
+    berths[a.craft] = berth
     assert.ok(crew.share(s, a.key))
     assert.ok(crew.recruit(s, a.key), a.key)
     const p = s.company.crew[0]
@@ -120,6 +130,11 @@ test('Every named resident can join after supper, keep their profile and rejoin 
     assert.ok(crew.recruit(s, a.key))
     assert.equal(s.company.crew[0].voyages, 4)
   }
+  assert.equal(berths['river pilot'], 'pilot')
+  assert.equal(berths['sewn boat builder'], 'carpenter')
+  assert.equal(berths['garrison cook'], 'cook')
+  assert.equal(berths['bookkeeper'], 'purser')
+  for (const k of ['9-m', '9-5', '1-0', '0-5']) assert.equal(crew.berth(actors[k]), null, actors[k].craft)
 })
 test('Solo start, two companion berths, no feeding at sea, supplies recovered on arrival', () => {
   const g = game(),

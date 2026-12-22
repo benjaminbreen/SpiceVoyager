@@ -5,7 +5,8 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 ## Before adding anything
 
 - Check the change against the seven rules in `DESIGN.md`. If it needs a new system, screen type, reward or unnamed role, stop and ask Ben.
-- New merchants, goods, offices and commissions are data in the shared model (`src/cast.js`, `src/deals.js`). Do not write a new module with its own state, screen and vocabulary.
+- New merchants, goods, offices and commissions are data in the shared model (`src/cast.js`, `src/neighbours.js`, `src/deals.js`). Do not write a new module with its own state, screen and vocabulary.
+- A person's trade decides what they offer. A maker of one of the port's goods sells a lot at the door (`makes` in `src/neighbours.js`). A merchant, broker, druggist or jeweller deals in rare goods (`dealer` in `src/factors.js`). A pilot, boat builder or cook may sign on as crew (`berth` in `src/company.js`). Add a person as a row with a trade. Do not give anyone an offer their trade does not explain, and do not write a rule for one port.
 - Prefer removing and merging to adding. If something is replaced, delete what it replaces in the same change.
 - Player-facing text follows the Words table in `DESIGN.md`. Run `npm run script -- aceh --screen merchant` (any port, any screen) and read the text of the screens you touched.
 
@@ -22,7 +23,7 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 - `npm run test:browser` runs every browser suite in turn, at desktop and phone size, and takes about 20 minutes. `npm run test:browser -- bar helm` runs the ones you name. Run the ones for the area you changed.
 - A suite that tests something that was cut is deleted with it. Do not leave failing suites in `tests/`.
 - The ports from Mozambique to Batavia draw their own scene in `src/portView.js`. Something added to the scene in `src/view.js` does not show there.
-- `?port=<slug>` in the address starts an unsaved game in that port, for checking. Add `&stall=0` to stand at the merchant's stall or `&visit=5` to stand at an inland workshop's door.
+- `?port=<slug>` in the address starts an unsaved game in that port, for checking. Add `&stall=0` to stand at the merchant's stall or `&visit=5` to stand at an inland house's door.
 - `tests/live-trade.mjs` calls the paid dialogue service. Do not run it unasked.
 - One session edits the game at a time. Commit finished work. Do not leave it uncommitted for another session to find.
 - The dev server runs on port 5178.

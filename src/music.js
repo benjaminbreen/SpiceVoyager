@@ -1,7 +1,7 @@
 import { play, tone, space } from './instruments.js'
 import { theme, tracks } from './score.js'
 
-const levels = { original: 1.65, chase: 0.86, storm: 0.92, house: 1.1, dive: 1.13 }
+const levels = { original: 1.65, chase: 0.86, storm: 0.92, house: 1.1 }
 export const trackLevel = (name) => levels[name] ?? 1
 
 // Keep the original 32-step tune, including its shift on the third pass.
@@ -59,7 +59,7 @@ export function bar(out, samples, name, count, time, motion = 1) {
   const pass = Math.floor(count / part.tune.length) % 3
   const quiet = pass === 2
   const brisk = name === 'chase' || name === 'storm'
-  const intimate = name === 'house' || name === 'dive' || name === 'cave'
+  const intimate = name === 'house'
   const second = i >= part.tune.length / 2
   const lift = (second ? 1.07 : 0.94) * (quiet ? 0.8 : 1)
   const hit = (voice, pitch, t, d, v, pan, bend) =>
@@ -67,15 +67,11 @@ export function bar(out, samples, name, count, time, motion = 1) {
 
   // The bass bow crosses the barline. The upper strings enter in answer.
   if (name !== 'house' || second) hit('cello', chord[0], time, length + 0.38, intimate ? 0.124 : 0.205, -0.17)
-  if ((second || name === 'sail' || name === 'ending' || name === 'dive') && !quiet) {
+  if ((second || name === 'sail' || name === 'ending') && !quiet) {
     const harmony = chord[3]
     hit('viola', harmony, time + 0.075, length + 0.24, intimate ? 0.09 : 0.136, 0.37)
     if (name === 'ending' || (second && name === 'sail'))
       hit('viola', chord[4], time + pulse, length - pulse + 0.25, 0.1, -0.49)
-  }
-  if (name === 'dive') {
-    tone(out, chord[0] + 12, time, length + 0.5, 0.041, 'sine', 0.75)
-    tone(out, chord[4] + 12, time + pulse * 2, length, 0.013, 'sine', 0.86)
   }
   if (!quiet && (name === 'sail' || name === 'storm' || name === 'ending')) {
     const call = name === 'sail' && i % 8 >= 4
@@ -95,11 +91,6 @@ export function bar(out, samples, name, count, time, motion = 1) {
     const v = j === 0 ? 0.192 : j % 3 === 0 ? 0.153 : 0.115
     const at = time + j * pulse + (j % 2 ? 0.014 : 0)
     hit(pick, pitch, at, brisk ? 0.36 : intimate ? 1.98 : 1.05, v, -0.43)
-    if (name === 'cave' && j === 0) {
-      hit('zither', chord[4] + 12, at + 2.5 * pulse, 1.4, 0.081, 0.62)
-      hit('zither', chord[4] + 12, at + 3 * pulse, 1.3, 0.033, -0.53)
-    }
-    if (name === 'dive') hit('harp', pitch + 12, at + 1.5 * pulse, 2.3, v * 0.42, 0.56)
   }
   if (part.drums && (!quiet || brisk) && (brisk || i % 8 !== 7)) {
     const energy = brisk ? 1.02 : (second ? 0.89 : 0.74) * (0.58 + 0.42 * motion)
@@ -136,7 +127,7 @@ export function bar(out, samples, name, count, time, motion = 1) {
         hit(lead, note, t, hold * pulse + 0.68, v * (lead === 'zither' ? 0.94 : 1.16), 0.21)
         if (name === 'sindh' && hold >= 3) hit(lead, note, t + pulse * 0.55, 0.49, v * 0.46, 0.26)
       }
-      if (name === 'dive' || (name === 'goa' && j === 0)) tone(out, note + 12, t + 0.008, 1.68, 0.021)
+      if (name === 'goa' && j === 0) tone(out, note + 12, t + 0.008, 1.68, 0.021)
       if (name === 'ending' && hold >= 2) hit('harp', note, t, 1.22, 0.19, -0.24)
       prev = note
     }
@@ -168,14 +159,7 @@ export class Music {
     // Crossing the edge of a roof or veering in and out of whale range
     // shouldn't restart the band with every step.
     const transient = desired === 'wild' || this.name === 'wild' || this.name === 'chase'
-    const immediate =
-      !this.name ||
-      choice !== this.choice ||
-      !transient ||
-      scene.dive ||
-      scene.inside ||
-      scene.ending ||
-      scene.menu
+    const immediate = !this.name || choice !== this.choice || !transient || scene.inside || scene.menu
     if (desired !== this.name && (immediate || now - this.since > 1.25)) {
       if (this.channel) this.channel.gain.setTargetAtTime(0, now, 0.23)
       const gain = (this.channel = this.ctx.createGain())
@@ -189,8 +173,7 @@ export class Music {
     this.choice = choice
     if (this.next < now) this.next = now + 0.025
     if (this.next < now + 0.55) {
-      const motion =
-        choice !== 'auto' || scene.ending || scene.gust ? 1 : Math.min(1, scene.speed / (scene.sea ? 10 : 6))
+      const motion = choice !== 'auto' || scene.gust ? 1 : Math.min(1, scene.speed / (scene.sea ? 10 : 6))
       this.next += bar(this.channel, this.samples, this.name, this.count++, this.next, motion)
       this.position[this.name] = this.count
     }

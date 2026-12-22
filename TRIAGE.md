@@ -44,6 +44,9 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | 20 | "A longer line" given by a host after visits | Merge | The coir climbing line is bought with the rest of the outfit | done |
 | 21 | "Work a watch" at the landmark for a pilot and stores | Merge | The landmark is where the port's officer sits. His page says who he is and what duty he takes, and sells a pilot and full stores for a fee | done |
 | 22 | "Sea chart" and "House book" menu entries | Merge | Both opened the same page. It is one entry, "Port map", on M | done |
+| 23 | Every named resident for hire as crew, in a berth drawn at random | Merge | A person's trade decides. A river pilot signs on as pilot and a boat builder as carpenter. Merchants, dealers and people with a trade ashore are not for hire. The crew book lists one seaman for each berth, not every figure in the street | done |
+| 24 | Word going round naming anyone at random as wanting a rare good | Merge | Only people whose trade is dealing are named | partly. See DESIGN.md, Still to decide, 10 |
+| 25 | Sound for the ending, the pearl dive, the caves and the trial, and 417 lines of styles for screens that were cut | Cut | | done |
 
 ## Standing
 
@@ -95,5 +98,4 @@ Found during the work and not done.
 
 - The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns on the first street engine, with towers and a hoist, a free well and a supply boat. Their people, house pages, port map and makers are now shared with the other nine.
 - Calico and Classic have their own versions of several screens.
-- Sound and music code still has branches for the ending, the dive, the caves and the trial.
 - The travelers on the title have a one-line description each and no merchant's footing.

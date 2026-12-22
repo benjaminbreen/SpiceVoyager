@@ -290,17 +290,17 @@ function roster(s, ui) {
       for (const a of Object.values(actors).filter((a) => a.port === s.port && !aboard(s, a.key))) {
         if (a.key === '8-5' && s.ship.trade.passenger) continue
         const p = localPerson(s, a.key)
-        content += btn('meet:' + a.key, p.name + ' · ' + roles[p.role][0])
+        if (p)
+          content += btn(
+            'meet:' + a.key,
+            p.name + ' · ' + a.craft + ' · would sign on as ' + roles[p.role][0].toLowerCase(),
+          )
       }
-      if (ui.walkers?.length) content += '<h4>Street and waterfront</h4>'
-      const common = new Map()
-      for (const p of ui.walkers ?? [])
-        if (!aboard(s, p.key)) {
-          const label = p.name + ' · ' + p.craft,
-            seen = common.get(label) || 0
-          common.set(label, seen + 1)
-          content += btn('walk:' + p.key, label + (seen ? ' · ' + roles[p.role][0] : ''))
-        }
+      // One seaman for each berth is enough to choose from.
+      const ashore = new Map()
+      for (const p of ui.walkers ?? []) if (!aboard(s, p.key) && !ashore.has(p.role)) ashore.set(p.role, p)
+      if (ashore.size) content += '<h4>Seamen looking for a berth</h4>'
+      for (const p of ashore.values()) content += btn('walk:' + p.key, p.name + ' · ' + p.craft)
     }
   }
   return '<div class="crewSheet">' + content + '</div>'
@@ -514,7 +514,7 @@ export function sailorCall(s, id) {
   const f = s.company
   const here = aboard(s, id)
   const trust = f.friends[id] || s.bourse.people[id].trust >= 1
-  return `<div class="crewInvite"><span>${roles[a.role][0]} · ${here ? 'Already aboard' : a.wage + ' silver per passage'}<small>${roles[a.role][1]}</small></span>${here ? '' : '<button data-p="' + (trust ? 'sign' : 'meal') + '" ' + (f.crew.length >= 2 || (!trust && s.ship.food < 12) ? 'disabled' : '') + '>' + (f.crew.length >= 2 ? 'Crew full' : trust ? 'Ask to join' : 'Share supper · 8 food') + '</button>'}</div>`
+  return `<div class="crewInvite"><span>${here ? a.name + ' is aboard as your ' + roles[a.role][0].toLowerCase() : a.name + ' would sign on as your ' + roles[a.role][0].toLowerCase() + ' · ' + a.wage + ' silver a passage'}<small>${roles[a.role][1]}</small></span>${here ? '' : '<button data-p="' + (trust ? 'sign' : 'meal') + '" ' + (f.crew.length >= 2 || (!trust && s.ship.food < 12) ? 'disabled' : '') + '>' + (f.crew.length >= 2 ? 'Crew full' : trust ? 'Ask to join' : 'Share supper · 8 food') + '</button>'}</div>`
 }
 
 export async function captainTalk(g, form, save, redraw) {

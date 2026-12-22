@@ -49,7 +49,7 @@ export class Ambience {
     this.water = this.layer(noise, 1.13, 0.29)
     this.drops = this.layer(patter(ctx, noise), 1)
     this.nextBird = ctx.currentTime + between(2.5, 6)
-    this.nextCreak = this.nextWave = this.nextBreath = this.nextSpark = 0
+    this.nextCreak = this.nextWave = this.nextSpark = 0
   }
 
   layer(buffer, rate, pan) {
@@ -128,15 +128,6 @@ export class Ambience {
     return voice.frequency
   }
 
-  bubbles(t, strength) {
-    const pan = between(-0.6, 0.6)
-    for (let i = 0; i < 6; i++) {
-      const f = between(180, 780)
-      const v = strength * between(0.02, 0.046)
-      this.voice(t + between(0, 0.42), pan + between(-0.23, 0.23), v, 0.002, 0.134 - f / 11000, f, f * 1.6)
-    }
-  }
-
   creak(t, strength) {
     const pan = between(-0.61, 0.61)
     const f = between(220, 380)
@@ -172,41 +163,29 @@ export class Ambience {
   }
 
   mix(scene, t, motion) {
-    const { sea, storm, inside, dive, menu, paused, shore, falls, wild } = scene
+    const { sea, storm, inside, menu, paused, shore, falls, wild } = scene
     const breeze = 0.86 + Math.sin(t * 0.72) * 0.11 + Math.sin(t * 1.71) * 0.07
     const level = paused ? 0.46 : menu ? 0.74 : 1
-    const weather = dive ? 0 : storm * (inside ? 0.34 : 1)
+    const weather = storm * (inside ? 0.34 : 1)
     const spray = motion * (1 - 0.48 * weather) + falls
 
     if (!this.surf && this.samples.surf) this.surf = this.layer(this.samples.surf, 1)
     const coast = sea ? 0.11 + shore * 0.09 : 0.038 + shore * 0.162
-    const surf = inside ? 0.045 : dive ? 0.15 : menu ? 0.2 : coast
-    this.surf?.(level * surf, dive ? 235 : inside ? 1200 : 13000)
+    const surf = inside ? 0.045 : menu ? 0.2 : coast
+    this.surf?.(level * surf, inside ? 1200 : 13000)
     const wind = inside ? 0.028 : sea ? 0.17 : wild ? 0.14 : 0.084
-    const windLevel = dive ? 0.39 : wind + (sea ? 0.16 : 0.23) * weather + 0.13 * spray
-    this.wind(level * breeze * windLevel, dive ? 98 : 180 + 186 * weather)
+    const windLevel = wind + (sea ? 0.16 : 0.23) * weather + 0.13 * spray
+    this.wind(level * breeze * windLevel, 180 + 186 * weather)
     const swim = 0.08 + 0.095 * Math.min(1, scene.speed / 5)
-    this.water(
-      level * (dive ? swim : 0.11 * spray + 0.072 * weather + swim * (scene.wading || 0) * 0.76),
-      dive ? 210 : 1070,
-    )
+    this.water(level * (0.11 * spray + 0.072 * weather + swim * (scene.wading || 0) * 0.76), 1070)
     this.drops(level * (weather * 0.22 + falls * 0.11), inside ? 1420 : 6500)
   }
 
   tick(scene) {
-    const { sea, storm, inside, dive, menu, paused, wild, whale, whalePan } = scene
+    const { sea, storm, inside, menu, paused, wild, whale, whalePan } = scene
     const t = this.ctx.currentTime
     const motion = sea ? Math.min(1, Math.abs(scene.speed) / 16) : 0
     this.mix(scene, t, motion)
-    if (scene.cave && !paused && t >= this.nextCreak) {
-      this.creak(t, 0.54)
-      this.nextCreak = t + between(5, 12)
-    }
-    if (!menu && dive !== this.diving && this.diving != null) {
-      this.voice(t, 0, 0.62, 0.057, 1.24, dive ? 1140 : 280, dive ? 85 : 2400, 0.85)
-      this.bubbles(t + 0.1, 0.95)
-      this.nextBreath = t + between(1.9, 3.8)
-    }
     if (sea && !this.sailing && !menu) {
       this.creak(t, 1.3)
       this.nextCreak = t + between(3.6, 9.4)
@@ -217,7 +196,6 @@ export class Ambience {
     }
     this.spout = whale > 0
     this.sailing = sea
-    this.diving = dive
     if (menu || paused) return
 
     if (scene.fire && t >= this.nextSpark) {
@@ -236,10 +214,6 @@ export class Ambience {
         )
       this.nextSpark = t + between(0.14, 0.48)
     }
-    if (dive && t >= this.nextBreath) {
-      this.bubbles(t, 0.5)
-      this.nextBreath = t + between(1.9, 3.8)
-    }
     if (sea && t >= this.nextWave) {
       const pan = between(-0.89, 0.89)
       const strength = 0.19 + 0.22 * motion + 0.13 * storm
@@ -251,7 +225,7 @@ export class Ambience {
       this.creak(t, between(0.76, 1.1))
       this.nextCreak = t + between(3.6, 9.4)
     }
-    if (!inside && !sea && !dive && storm < 0.23 && t >= this.nextBird) {
+    if (!inside && !sea && storm < 0.23 && t >= this.nextBird) {
       this.bird(t, scene.port)
       this.nextBird = t + between(wild ? 6 : 11, wild ? 16 : 26)
     }

@@ -9,6 +9,7 @@ import { exchange, brief, mentioned, localLead } from '../src/exchange.js'
 import { walkTo } from './tradePilot.js'
 import { makerLot, buyFromMaker } from '../src/makers.js'
 import { homePage } from '../src/homes.js'
+import { actors, dealer } from '../src/factors.js'
 import { localKeys } from '../src/gazetteer.js'
 import { navigation, station, goodsForSale } from '../src/trade.js'
 
@@ -183,4 +184,27 @@ test('a lot is sold at the door only by someone whose trade is that good', () =>
       assert.match(a.craft, trades[good], a.name + ' at ' + a.place + ' sells ' + good)
     }
   assert.equal(makers, 21)
+})
+test('word going round names only people whose trade is dealing in rare goods', () => {
+  for (let port = 0; port < 12; port++) {
+    const s = start(port).s
+    for (let day = 0; day < 12; day++, s.ship.day++) {
+      const { a, text } = localLead(s, port)
+      assert.equal(a.port, port)
+      assert.ok(dealer(a), a.name + ' · ' + a.craft)
+      assert.match(text, /is looking for .* and wants it by day \d+\.$/)
+    }
+  }
+  // A rice grower, a water carrier and a fort mason are not sent for pearls.
+  for (const k of ['9-5', '3-6', '3-7']) assert.ok(!dealer(actors[k]), actors[k].craft)
+  for (const k of ['9-m', '1-1', '7-1', '6-2']) assert.ok(dealer(actors[k]), actors[k].craft)
+})
+test('a house page says what its resident is looking for only if they are a dealer', () => {
+  for (let port = 0; port < 12; port++)
+    for (const a of housesOf(port)) {
+      const s = start(port).s
+      s.room = { id: a.id, x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
+      s.country = a.country
+      assert.equal(/is looking for/.test(homePage(s, 'host')[2]), dealer(a), a.name + ' · ' + a.craft)
+    }
 })

@@ -177,7 +177,6 @@ export const tracks = { ...parts, original: { title: 'The Western Sea · Origina
 export function theme(scene, playing, choice) {
   if (Object.hasOwn(tracks, choice)) return choice
   if (scene.menu) return 'original'
-  if (scene.ending) return 'ending'
   if (scene.inside) return 'house'
   if (scene.chase || scene.roof) return 'chase'
   if (scene.storm > (playing === 'storm' ? 0.34 : 0.61)) return 'storm'

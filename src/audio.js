@@ -97,17 +97,17 @@ export class Sound {
 
   mix(scene) {
     const t = this.ctx.currentTime
-    const quiet = scene.paused && !scene.ending && !scene.settings
-    const level = this.cfg.music ? (this.cfg.musicLevel / 75) * (scene.trial ? 0.06 : quiet ? 0.61 : 1) : 0
+    const quiet = scene.paused && !scene.settings
+    const level = this.cfg.music ? (this.cfg.musicLevel / 75) * (quiet ? 0.61 : 1) : 0
     if (this.level !== level) {
       this.level = level
       this.musicLevel.gain.setTargetAtTime(level, t, level ? 0.09 : 0.012)
     }
-    const cutoff = scene.dive ? 1450 : scene.inside ? 6900 : 16000
+    const cutoff = scene.inside ? 6900 : 16000
     if (this.cutoff !== cutoff) {
       this.cutoff = cutoff
       this.filter.frequency.setTargetAtTime(cutoff, t, 0.12)
-      this.room.gain.setTargetAtTime(scene.inside ? 0.88 : scene.dive ? 1.2 : 0.29, t, 0.12)
+      this.room.gain.setTargetAtTime(scene.inside ? 0.88 : 0.29, t, 0.12)
     }
   }
 
@@ -141,11 +141,9 @@ export class Sound {
     }
     if (kind === 'pluck') {
       const pitch = steps[value % steps.length]
-      const pearl = scene.dive && scene.chain && scene.chain % 4 === 0
       play(out, this.samples, 'harp', pitch, t, 0.86, 0.32, 0.09)
       tone(out, pitch + 12, t, 0.52, 0.105, 'sine', 0.007)
       tone(out, pitch + 24, t + 0.055, 0.36, 0.047)
-      if (pearl) this.fire('chime')
       return
     }
     const notes = cues[kind]
@@ -179,11 +177,6 @@ export class Sound {
     this.mix(scene)
     this.ambience.tick(scene)
     const t = this.ctx.currentTime
-    if (scene.dive && scene.air < 6 && !scene.paused && t >= (this.beat || 0)) {
-      this.beat = t + 0.5 + Math.max(0, scene.air) * 0.069
-      tone(this.effects, 39, t, 0.25, 0.14, 'sine', 0.025)
-      tone(this.effects, 35, t + 0.14, 0.19, 0.095)
-    }
     if (this.level && (scene.menu || this.samples.instruments || t > 1))
       this.music.tick(scene, this.cfg.soundtrack)
   }

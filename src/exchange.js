@@ -1,12 +1,12 @@
 import { freightTerms, validFreight, bindReservation } from './bargains.js'
 import { carried, consignments } from './consignments.js'
-import { province, housesOf } from './neighbours.js'
+import { province } from './neighbours.js'
 import { allPorts as ports } from './coasts.js'
 import { lane } from './seaLanes.js'
 import { entries } from './gazetteer.js'
 import { goodsForSale, requestFor } from './trade.js'
 import { rng, goods, people } from './world.js'
-import { actors, commodities, dayOf, stoneIds, tokens, titleOf, validReply } from './factors.js'
+import { actors, commodities, dayOf, stoneIds, tokens, titleOf, validReply, dealer } from './factors.js'
 import {
   appraise,
   attempt,
@@ -650,16 +650,27 @@ export function localLead(s, i) {
   const day = dayOf(s)
   const r = rng((s.seed + i * 883 + Math.floor(day / 2) * 911) >>> 0)
   const w = exchange(s)
-  const options = (i < 3 ? housesOf(i) : province(i).people).map((a) => {
-    const p = w.people[a.key]
-    const own = amount(s, 'you', p.need) > 0
-    const urgency = Math.max(0, 8 - (p.deadline - day))
-    const weight = urgency + (own ? 4 : 0) + (p.stock[p.need] ? 0 : 2) + r() * 4
-    return { a, p, weight }
-  })
+  // Word goes round about the port's dealers: its merchant and whoever else trades in rare goods.
+  const options = names
+    .filter((k) => actors[k].port === i && dealer(actors[k]))
+    .map((k) => {
+      const a = actors[k]
+      const p = w.people[k]
+      const own = amount(s, 'you', p.need) > 0
+      const urgency = Math.max(0, 8 - (p.deadline - day))
+      const weight = urgency + (own ? 4 : 0) + (p.stock[p.need] ? 0 : 2) + r() * 4
+      return { a, p, weight }
+    })
   const { a, p } = options.sort((a, b) => b.weight - a.weight)[0]
   const text =
-    a.name + ' at ' + a.place + ' needs ' + titleOf(p.need).toLowerCase() + ' by day ' + p.deadline + '.'
+    a.name +
+    ', ' +
+    a.craft +
+    ', is looking for ' +
+    titleOf(p.need).toLowerCase() +
+    ' and wants it by day ' +
+    p.deadline +
+    '.'
   return { a, text }
 }
 // Keep dialogue referrals tied to streets and trusted character IDs. Model

@@ -6,9 +6,9 @@ import { measure } from './guards.js'
 // Raising one means a new screen, handler or way to be paid: read DESIGN.md
 // first, and say why in the commit.
 const pins = {
-  panels: 64,
+  panels: 63,
   actions: 81,
-  mainLines: 2541,
+  mainLines: 2538,
   gameLines: 953,
   modules: 176,
   modeFlags: 14,
