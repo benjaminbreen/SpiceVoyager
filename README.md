@@ -12,9 +12,37 @@ Each kind of help also raises your name in that port. Known from 1, workshops ta
 
 After each job the slip suggests a nearby one of another kind. Select it to mark the way. The marker moves by itself unless you are on an errand or have picked another place. Select the seals to see your name and the list of landmarks. In the overseas ports the port guide shows your name too.
 
+People greet you by your name in the port. Where you are watched they fold their arms and turn away. Strangers glance, acquaintances nod, friends wave, and people who count you as one of their own bow and then wave. Once you are known, one person near the market calls you over in each call. Depending on the port and your stores they hand you a bundle to carry, tell you what sells elsewhere, or give you water and rice. After your letter is sealed they call again with something for the road.
+
+A bundle earns the errand seal. Take it to the named person. It pays more for a longer run, with 6 silver extra if it arrives whole before the count runs out. A hard landing, a roll, a blow or a swim knocks it and costs 3 silver. You cannot swing the staff while you carry it.
+
+When the letter is sealed, you and everyone nearby celebrate.
+
+Press **T** to sit down, or stand still for ten seconds. Resting ashore restores your health. Once in each call you overhear what one of the local goods fetches in another port. Move to stand up.
+
 Press **E** beside a landmark to look it over. The lookout labels landmarks. Select a label to mark one.
 
-`goodname.js` holds the rules, `leads.js` chooses the suggestions, `letterUI.js` draws the slip and pages, and `gaze.js` moves the camera back from a landmark. `tests/goodname.test.js` checks the rules and walks the suggestions in all twelve ports.
+`goodname.js` holds the rules, `leads.js` chooses the suggestions, `letterUI.js` draws the slip and pages, and `gaze.js` moves the camera back from a landmark. `tests/goodname.test.js` checks the rules and walks the suggestions in all twelve ports. `manners.js` holds the greetings, favours, bundle and rest, with checks in `tests/manners.test.js`. `acting.js` holds the gestures. `townActs.js` draws the people and goods around them.
+
+## Bargaining
+
+In **Twelve ports**, open the market with goods of your own to sell and choose **Bargain**. Signed orders and carried freight are left out because their price is already agreed. The buyer weighs the goods or feels the cloth, then shows what they are thinking with their hands.
+
+| What the buyer does | Your answer | Key |
+|---|---|---|
+| Leans in and handles the goods | Hold your price | 1 |
+| Rubs their chin | Show the goods | 2 |
+| Folds their arms and looks away | Offer betel, or coffee at Mocha and Muscat | 3 |
+
+Each right answer raises the price by 5 to 7 percent. A wrong one takes back 3 percent, but never below the asking price. A second wrong answer ends the talk and the sale closes at the price you have reached. In a port that is watching you, the first one does. Where you are trusted there is a fourth round. From the third round a buyer may start one gesture and settle into another.
+
+Shake hands at any point to sell at the price shown. The buyer counts out the silver, and when you step back porters carry the goods away. Each port bargains once in a call. **Sell** still sells at the asking price without any talk.
+
+The first two bargains describe each gesture in words and have no time limit. After that you have eight seconds to answer. If somebody told you what sells in this port and you bring it, you start 5 percent up.
+
+The covered handshake follows Jean-Baptiste Tavernier, who describes sellers and buyers agreeing prices by touch under a cloth for all kinds of goods. See his [Travels in India](https://archive.org/stream/travelsinindia00tavegoog/travelsinindia00tavegoog_djvu.txt), book 2, chapter 15. The gestures before the handshake and the percentages are invented for play.
+
+`haggle.js` holds the rules and `haggleUI.js` draws the page. Run `npm run test:bargain` to check the rules, then play a bargain, a bundle and a rest in every port on desktop and phone.
 
 ## Captains and crew
 
@@ -146,6 +174,8 @@ Sending a line makes one model request. Walking, inspecting, trading at posted p
 | Leave a house or surface | R | Y |
 | Cabinet | B | Pause menu |
 | Outfit | G | Pause menu |
+| Sit and rest | T, or stand still for ten seconds | Stand still for ten seconds |
+| Answer a buyer | 1, 2 or 3 | D-pad and A |
 | Pause | Escape | Menu |
 
 On touch screens tap Run to toggle sprinting. Use the stick, drag the view, and tap the action buttons. On the character screen use the arrows to change travelers. With a controller use the directional pad, A to continue and Y to start fresh.

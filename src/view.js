@@ -1,4 +1,5 @@
 import { gaze } from './gaze.js'
+import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage } from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
 import { localId } from './gazetteer.js'
@@ -547,7 +548,7 @@ export class View {
       this.torch.intensity = 5.1
       this.torch.position.set(s.x, s.y + 1.85, s.z)
     }
-    syncCargo(this, this.scene, street, s)
+    syncCargo(this, this.scene, street, s, game.haggle && stage(s.port).mid)
     this.phase = s.renderStride ?? game.stride
     this.puffs.visible = !sea && !game.wading && !s.trial && !menu
     if (this.puffs.visible) {
@@ -581,6 +582,7 @@ export class View {
         this.sand.attributes.position.needsUpdate = true
       }
     }
+    if (!menu) shoulderLoad(this, game, s)
     this.people.forEach(({ actor, animate }, i) => {
       actor.visible = s.id === i
       if (!actor.visible) return
@@ -611,6 +613,7 @@ export class View {
           clock: s.holding ? s.time : street?.clock,
           bump: street?.bump,
           game,
+          act: sea || menu ? null : heroPlay(game),
         },
       )
     })
@@ -648,9 +651,19 @@ export class View {
         npc.actor.position.set(v.x, y + 0.034, v.z)
         npc.actor.rotation.y = a.yaw
         const dialog = npc === (game.dialog?.market ? this.sellers[s.port] : this.monk) ? game.dialog : null
+        const dealing = i === 3 && game.haggle && stage(s.port).buyer
+        if (dealing) {
+          npc.actor.position.set(dealing.x, floor(s.port, dealing.x, dealing.z) + 0.034, dealing.z)
+          npc.actor.rotation.y = dealing.yaw
+        }
+        const act = dealing
+          ? buyerPlay(game)
+          : dialog || a.shock || a.flee > 0
+            ? null
+            : manner(game, 'street-' + i, v.x, v.z, a.yaw)
         if (
           !npc.distant(
-            !dialog && (wide > 0.27 || dist(s, v) > (light ? 5.75 : 18)),
+            !dialog && (wide > 0.27 || dist(s, v) > (light ? 5.75 - (dealing ? 0 : (this.guests || 0) * 1.6) : 18)),
             t,
             a.phase,
             Math.min(1, a.speed * 0.32),
@@ -665,7 +678,7 @@ export class View {
             0,
             false,
             false,
-            dialog ? { dialog } : a,
+            dialog ? { dialog } : { ...a, act },
           )
         const blob = this.shades[i]
         blob.visible = true
@@ -673,6 +686,14 @@ export class View {
       })
     }
     this.hamlets(s, t, light, this.locals, this.sellers, this.shades)
+    townActs(this, this.scene, game, s, t, dt, {
+      light,
+      wide,
+      hidden: menu || sea || inside || !!game.dialog || !!game.yard || !!game.fight || !!game.kites || !!s.trial,
+      hero,
+      buyer: this.sellers[s.port],
+      y: (x, z) => floor(s.port, x, z) + 0.03,
+    })
     if (goa && s.port === 1 && !street && vv < -18 && Math.abs(u) < 52 && wide < 0.3) {
       // Reuse the port character rigs between the harbor and the inland settlement.
       const lanes = [
@@ -703,7 +724,7 @@ export class View {
         const fleeing = crowdPose(game, 'velha-' + j, q)
         const f = fleeing ? t * 15 : t * 5.6 + 3 * j,
           m = fleeing ? 0.93 : d < 2.9 ? 0 : speed
-        if (!actor.distant(d > (light ? 8.8 : 18), t, f, m))
+        if (!actor.distant(d > (light ? 8.8 - (this.guests || 0) * 2.4 : 18), t, f, m))
           actor.animate(t + j, f, m, false, 0, 0, false, false, { greet: d < 3 })
         this.shades[j].visible = true
         this.shades[j].position.copy(q.position)
@@ -1173,6 +1194,7 @@ export class View {
     }
     const sight = !menu && game.view
     gaze(this, cam, sight, sight && landHeight(s.port, sight.X, sight.Z), dt)
+    if (!menu) stageView(this, cam, game, dt)
     if (watching) {
       const f = game.watch,
         a = s.heading + 0.94 + 0.93 * f,

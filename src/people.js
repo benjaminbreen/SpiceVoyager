@@ -1,3 +1,4 @@
+import { performances } from './acting.js'
 import { distantWalker } from './distant'
 import { glove, speech, complexion } from './portrait'
 import { performer, reach as solveArm } from './gesture'
@@ -719,6 +720,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     pole,
   }
   const perform = performer(rig),
+    play = performances(rig),
     wear = dress(rig, id, seed, sculpt)
   let hold = 0,
     bank = 0,
@@ -889,6 +891,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     pole.rotation.order = 'YXZ'
     pole.rotation.set(0.21 + 0.97 * energy + sw * 2.56 + air * 0.66, slash * 1.94, -0.19)
     perform(t, dt, step, motion, run, jump, roll, sea)
+    play(motion?.act, t, dt, run)
     rig.settle?.()
   }
   // Blend in joint space so a fast entry or a retreating wave never snaps the arms.

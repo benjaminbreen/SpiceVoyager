@@ -43,7 +43,7 @@ export function passer(scene, look) {
   return {
     root,
     look,
-    move(t, phase, speed, near, glance = 0, pose) {
+    move(t, phase, speed, near, glance = 0, pose, motion) {
       if (!near) {
         distant ??= distantWalker(root, skin, coat, hair, sash, look)
         distant.root.scale.fromArray(look.scale)
@@ -59,7 +59,7 @@ export function passer(scene, look) {
       if (worker) worker.actor.visible = near
       root.userData.detailed = near
       if (!near) return
-      worker.animate(t, phase, speed)
+      worker.animate(t, phase, speed, false, 0, 0, false, false, motion)
       worker.rig.head.rotation.y += glance
       pose?.(worker.rig)
     },

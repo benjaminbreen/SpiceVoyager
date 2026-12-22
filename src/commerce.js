@@ -165,7 +165,7 @@ export function accounts(s, to, order, only = null) {
   const counts = {},
     rows = []
   for (const lot of t.lots) {
-    if (only != null && only !== lot.id) continue
+    if (typeof only === 'function' ? !only(lot) : only != null && only !== lot.id) continue
     const n = counts[lot.key] || 0
     const amount = quoteRow(s, lot, to, n, locked)
     if (!amount) continue

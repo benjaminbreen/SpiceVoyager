@@ -1,0 +1,211 @@
+// Bargaining at the scales. The buyer says nothing useful. Their hands do.
+// Read the gesture, answer it, then close the price by touch under a cloth.
+// Jean-Baptiste Tavernier describes the covered handshake for goods of every kind
+// (Travels in India, Ball's translation, book 2, chapter 15).
+import { allPorts as ports } from './coasts.js'
+import { portPlan } from './portPlan.js'
+import { actors } from './factors.js'
+import { rng } from './world.js'
+import { station, invoice, requestFor, goodsForSale } from './trade.js'
+import { settle } from './commerce.js'
+import { visit, regard, rankIn } from './goodname.js'
+const { min, max, round, floor } = Math
+
+export const tells = {
+  keen: {
+    answer: 'hold',
+    text: [
+      'turns the goods over a second time',
+      'leans in and will not put it down',
+      'keeps both hands on it',
+    ],
+  },
+  doubt: {
+    answer: 'show',
+    text: ['rubs their chin', 'tilts their head and frowns at it', 'looks for the flaw'],
+  },
+  restless: {
+    answer: 'treat',
+    text: ['folds their arms and looks down the road', 'taps a foot', 'glances back at the other sellers'],
+  },
+}
+export const treat = (i) => (i === 5 || i === 6 ? 'coffee' : 'betel')
+export const moves = (i) => ({
+  hold: 'Hold your price',
+  show: 'Show the goods',
+  treat: 'Offer ' + treat(i),
+})
+// Cloth is felt between the fingers. Everything else goes on the hand balance.
+const woven = (k) => /cloth|cotton|chintz|yarn|silk|calico|muslin|sash/i.test(goodsForSale[k][0])
+const steps = [0.05, 0.06, 0.07, 0.07]
+const yours = (lot) => !lot.hire && !lot.reserved
+export const lots = (s) => s.ship.trade.lots.filter((l) => yours(l) && l.from !== s.port)
+const bill = (s) => invoice(s, s.port, yours)
+const priced = (s, v, rate) => {
+  const own = v.rows.reduce((n, r) => n + r.amount, 0)
+  const extra = rate > 0 ? max(1, round(own * rate)) : 0
+  return { ...v, premium: v.premium + extra, cash: v.cash + extra, profit: v.profit + extra, bargain: extra }
+}
+export function canHaggle(s) {
+  if (!s.openVoyage || !station(s) || !lots(s).length) return false
+  const v = bill(s)
+  return v.count > 0 && s.coins + v.cash >= 0
+}
+// A house bargains once in a call. After that the price is the price.
+export const mayHaggle = (s) => canHaggle(s) && !visit(s).dealt
+export function openHaggle(s) {
+  if (!mayHaggle(s)) return null
+  const r = visit(s),
+    rank = rankIn(s, s.port),
+    tip = regard(s).tip
+  const known = tip?.to === s.port && lots(s).some((l) => l.key === tip.key) ? (tip.who ?? 'the quay') : null
+  const roll = rng(s.seed * 31 + s.port * 877 + s.ship.trade.legs * 4513 + (s.bargains || 0) * 97)
+  const kinds = Object.keys(tells),
+    rounds = []
+  const count = rank >= 3 ? 4 : 3
+  for (let n = 0; n < count; n++) {
+    let kind
+    do kind = kinds[floor(roll() * 3)]
+    while (n > 1 && kind === rounds[n - 1].kind && kind === rounds[n - 2].kind)
+    // Later on, a good buyer starts one gesture and settles into another.
+    const feint = n > 1 && roll() < 0.6 ? kinds.filter((k) => k !== kind)[floor(roll() * 2)] : null
+    rounds.push({ kind, feint, line: floor(roll() * 3) })
+  }
+  return {
+    port: s.port,
+    who: actors[s.port + '-m'].name,
+    woven: woven(lots(s)[0].key),
+    keys: lots(s).map((l) => l.key),
+    rounds,
+    n: 0,
+    won: 0,
+    misses: 0,
+    patience: rank === 0 ? 1 : 2,
+    rate: known ? 0.05 : 0,
+    known,
+    rank,
+    learning: (s.bargains || 0) < 2,
+    phase: 'greet',
+    t: 0,
+    clock: 0,
+    asked: bill(s).cash,
+    gate: r.key,
+  }
+}
+export const offered = (s, h) => (h.sold ? h.sold.cash : priced(s, bill(s), h.rate).cash)
+const lengths = { greet: 2.9, answer: 1.35, clasp: 1.7, count: 1.9 }
+// A learner sees the gesture until they answer.
+export const tellTime = (h) =>
+  h.learning ? Infinity : [2.6, 2.3, 2, 1.8][h.n] + (h.rounds[h.n]?.feint ? 0.7 : 0)
+export const limit = (h) => (h.learning ? Infinity : 8)
+const enter = (h, phase) => {
+  h.phase = phase
+  h.t = 0
+}
+// What the buyer is showing right now.
+export function showing(h) {
+  if (h.phase !== 'tell') return null
+  const q = h.rounds[h.n]
+  if (h.t > tellTime(h)) return null
+  return q.feint && h.t < 0.95 ? q.feint : q.kind
+}
+export function reply(s, h, move) {
+  if (h.phase !== 'tell') return null
+  visit(s).dealt = true
+  const right = tells[h.rounds[h.n].kind].answer === move
+  h.last = { move, right }
+  ;(h.marks ??= []).push(right)
+  if (right) {
+    h.rate = min(0.24, h.rate + steps[h.won++])
+  } else {
+    h.misses++
+    h.rate = max(0, h.rate - 0.03)
+  }
+  h.n++
+  enter(h, 'answer')
+  return right
+}
+export function shake(s, h) {
+  if (!['tell', 'greet', 'answer'].includes(h.phase) || h.sold) return false
+  if (visit(s).key !== h.gate || !canHaggle(s)) return false
+  const v = priced(s, bill(s), h.rate)
+  if (!settle(s, v, requestFor(s, s.port))) return false
+  h.sold = { cash: v.cash, over: v.bargain, count: v.count }
+  s.bargains = (s.bargains || 0) + 1
+  if (h.known) regard(s).tip = null
+  enter(h, 'clasp')
+  return true
+}
+export function haggleTick(s, h, dt) {
+  h.t += dt
+  h.clock += dt
+  if (h.phase === 'greet' && h.t > lengths.greet) {
+    enter(h, 'tell')
+    return 'tell'
+  }
+  if (h.phase === 'tell' && h.t > limit(h)) {
+    reply(s, h, 'silence')
+    return 'late'
+  }
+  if (h.phase === 'answer' && h.t > lengths.answer) {
+    if (h.n >= h.rounds.length || h.misses >= h.patience) return shake(s, h) ? 'clasp' : 'stop'
+    enter(h, 'tell')
+    return 'tell'
+  }
+  if (h.phase === 'clasp' && h.t > lengths.clasp) {
+    enter(h, 'count')
+    return 'count'
+  }
+  if (h.phase === 'count' && h.t > lengths.count) {
+    enter(h, 'done')
+    return 'done'
+  }
+}
+
+// Both parties stand in front of the stall, side on to the camera.
+export function stage(i) {
+  if (i < 3) {
+    const { x, z } = ports[i].market,
+      y = 1.24
+    return {
+      y,
+      hero: { x: x - 0.62, z: z + 2.15, yaw: Math.PI / 2 },
+      buyer: { x: x + 0.62, z: z + 2.15, yaw: -Math.PI / 2 },
+      out: 1,
+      mid: { x, z: z + 2.15 },
+      back: { x, z: z - 3.4, side: 3.1 },
+    }
+  }
+  const q = portPlan(i).stops[0]
+  return {
+    y: 1.36,
+    hero: { x: q.x + 0.62, z: q.z + 0.75, yaw: -Math.PI / 2 },
+    buyer: { x: q.x - 0.62, z: q.z + 0.75, yaw: Math.PI / 2 },
+    out: -1,
+    mid: { x: q.x, z: q.z + 0.75 },
+    back: { x: q.x, z: q.z + 7.4, side: 3.7 },
+  }
+}
+const reaction = { keen: 'nod', doubt: 'nod', restless: 'nod' }
+export function buyerActs(h) {
+  if (h.phase === 'greet') return [{ name: h.t < 0.95 ? 'salaam' : h.woven ? 'keen' : 'weigh' }]
+  if (h.phase === 'tell') {
+    const k = showing(h)
+    return k ? [{ name: k }] : [{ name: 'ponder' }]
+  }
+  if (h.phase === 'answer') return [{ name: h.last.right ? reaction.keen : 'recoil' }]
+  if (h.phase === 'clasp') return [{ name: 'clasp' }]
+  if (h.phase === 'count') return [{ name: 'count' }]
+  return [{ name: 'salaam' }]
+}
+// Your staff stays out of the way for the whole bargain.
+export const heroActs = (h) => heroMoves(h).map((a) => ({ ...a, bare: true }))
+function heroMoves(h) {
+  if (h.phase === 'greet') return [{ name: h.t < 0.95 ? 'salaam' : 'wares' }]
+  if (h.phase === 'answer')
+    return [{ name: { hold: 'hold', show: 'show', treat: 'treat' }[h.last.move] ?? 'ponder' }]
+  if (h.phase === 'clasp') return [{ name: 'clasp' }]
+  if (h.phase === 'count') return [{ name: 'palm' }]
+  if (h.phase === 'done') return [{ name: h.sold?.over > 0 ? 'pleased' : 'salaam' }]
+  return [{ name: 'wares' }]
+}

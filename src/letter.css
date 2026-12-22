@@ -11,6 +11,9 @@ body #hud #letterSlip {
   text-align: right;
   pointer-events: none;
 }
+body #hud #letterSlip .slipInner {
+  display: contents;
+}
 body #hud #letterSlip[hidden] {
   display: none;
 }
@@ -246,4 +249,269 @@ body #overlay[data-panel='sight'] .flex {
   body #hud #letterSlip {
     top: calc(var(--top, 1em) + 11em);
   }
+}
+/* A bargain. The two of you fill the screen and the page is a strip below. */
+body #overlay[data-panel='haggle'] {
+  background: linear-gradient(#0000 60%, #150d0055);
+  backdrop-filter: none;
+}
+body #overlay[data-panel='haggle'] .panel,
+body #overlay[data-panel='haggle'] .panel.windPage.minorPage {
+  position: absolute;
+  inset: auto auto max(1.1em, env(safe-area-inset-bottom)) 50%;
+  translate: -50% 0;
+  transform: none;
+  width: min(1060px, 95vw);
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: 62dvh;
+  margin: 0;
+  padding: 0.8em 1.3em 1em;
+  display: block;
+  overflow: auto;
+  color: #2c2019;
+  background: #fbf3dcf7;
+  box-shadow: 0 0.6em 2em #150d0055;
+}
+body #overlay[data-panel='haggle'] .windPage::before,
+body #overlay[data-panel='haggle'] .windPage::after,
+body #overlay[data-panel='haggle'] .frontTitle > svg,
+body #overlay[data-panel='haggle'] .pageCrown {
+  display: none;
+}
+body #overlay[data-panel='haggle'] .frontTitle,
+body #overlay[data-panel='haggle'] .leafBody {
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  mask-image: none;
+}
+body:has(#overlay[data-panel='haggle']:not([hidden])) #hud {
+  visibility: hidden;
+}
+/* The strip carries the buyer's name itself. */
+body #overlay[data-panel='haggle'] .panel > h2,
+body #overlay[data-panel='haggle'] .panel > .sub,
+body #overlay[data-panel='haggle'] .panel > .head,
+body #overlay[data-panel='haggle'] .frontTitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.haggleTop {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 0 1.3em;
+}
+.haggleWho b {
+  display: block;
+  font: 600 1.55em/1.05 var(--serif, Georgia, serif);
+}
+.haggleWho small {
+  opacity: 0.75;
+}
+.haggle .haggleSay {
+  margin: 0;
+  font-size: 1.14em;
+  line-height: 1.3;
+}
+.haggle .haggleSay em {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hagglePrice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+.hagglePrice b {
+  font: 600 2.1em/1 var(--serif, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+.hagglePrice em {
+  font-style: normal;
+  font-weight: 700;
+  color: #2c6b4f;
+}
+.haggleCord {
+  display: flex;
+  gap: 0.4em;
+}
+.haggleCord i {
+  width: 0.85em;
+  height: 0.85em;
+  border: 0.12em solid #7a4b2f;
+  border-radius: 50%;
+}
+.haggleCord i.now {
+  background: #e8b25a;
+}
+.haggleCord i.won {
+  background: #2c6b4f;
+  border-color: #2c6b4f;
+}
+.haggleCord i.lost {
+  background: linear-gradient(45deg, #0000 40%, #a5342a 40% 60%, #0000 60%);
+  border-color: #a5342a;
+}
+#hagglePatience {
+  display: block;
+  height: 0.2em;
+  margin-block: 0.55em;
+  background: #a5342a;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.haggleMoves {
+  display: grid;
+  grid-template-columns: repeat(3, 1.25fr) minmax(8em, 1fr) minmax(7em, 0.8fr);
+  gap: 0.55em;
+}
+.haggleMoves.over {
+  display: flex;
+}
+body #overlay .haggleMoves button {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: auto;
+  min-height: 3.5em;
+  margin: 0;
+  padding: 0.45em 0.8em;
+  font-size: 0.95em;
+  text-align: left;
+}
+body #overlay .haggleMoves button.move {
+  background: #fffdf5;
+  border: 1px solid #7a4b2f66;
+  color: #2c2019;
+}
+body #overlay .haggleMoves button.move:hover:enabled {
+  background: #f3dfb4;
+}
+body #overlay .haggleMoves button:disabled {
+  opacity: 0.45;
+}
+body #overlay[data-panel='haggle'] .haggleMoves button:not(.move) {
+  background: #fffdf5;
+  border: 1px solid #7a4b2f66;
+  color: #2c2019;
+}
+body #overlay[data-panel='haggle'] .haggleMoves button.main {
+  background: #17322f;
+  color: #fff6de;
+}
+body #overlay .haggleMoves button:not(.move) {
+  justify-content: center;
+  text-align: center;
+}
+.haggleMoves svg {
+  flex: none;
+  width: 1.7em;
+  height: 1.7em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.haggleMoves .move span {
+  flex: 1;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.haggleMoves .move small {
+  display: block;
+  font-size: 0.86em;
+  font-weight: 450;
+  opacity: 0.78;
+}
+.haggleMoves kbd {
+  opacity: 0.5;
+}
+.haggleCall {
+  display: grid;
+  justify-items: start;
+  gap: 0.3em;
+  margin-block: 0.7em;
+}
+@media (pointer: coarse) {
+  .haggleMoves kbd {
+    display: none;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .haggleTop {
+    grid-template-columns: 1fr auto;
+    gap: 0.3em 1em;
+  }
+  .haggle .haggleSay {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    min-height: 2.6em;
+  }
+  .haggle .haggleCord {
+    grid-row: 3;
+  }
+  .haggleMoves {
+    grid-template-columns: 1fr 1fr;
+  }
+  body #overlay .haggleMoves button.move {
+    grid-column: 1 / -1;
+    min-height: 3em;
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  body #overlay[data-panel='haggle'] .panel,
+  body #overlay[data-panel='haggle'] .panel.windPage.minorPage {
+    bottom: max(0.4em, env(safe-area-inset-bottom));
+    padding: 0.4em 0.8em 0.6em;
+    font-size: 0.74em;
+  }
+  #hagglePatience {
+    margin-block: 0.3em;
+  }
+  body #overlay .haggleMoves button {
+    min-height: 44px;
+    padding-block: 0.2em;
+  }
+}
+/* The bundle on your shoulder, under the letter. */
+body #hud #parcelSlip {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.42em 0.7em;
+  background: #fbf0d6f0;
+  color: #3a231a;
+  box-shadow: 0 2px 6px #150d0026;
+}
+body #hud #parcelSlip[hidden] {
+  display: none;
+}
+body #hud #parcelSlip i {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin-left: 0.18em;
+  border-radius: 50%;
+  border: 0.11em solid #97271d;
+}
+body #hud #parcelSlip i.on {
+  background: #97271d;
 }

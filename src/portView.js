@@ -1,4 +1,5 @@
 import { gaze } from './gaze.js'
+import { townActs, heroPlay, buyerPlay, stageView, shoulderLoad, manner, stage } from './townActs.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { impactArt } from './impactArt.js'
@@ -105,6 +106,7 @@ function enter(view, i, country, seed) {
   a.active = true
   return a
 }
+const fleeingFrom = (g, id) => g.fleeing?.[id]?.left > 0
 export function leavePort(view) {
   const a = view.remote
   a.active = false
@@ -196,6 +198,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     hero.actor.position.set(0, 0.646, -1.52).applyQuaternion(ship.quaternion).add(ship.position)
     hero.actor.quaternion.copy(ship.quaternion)
   }
+  shoulderLoad(view, game, s)
   if (!hero.distant(wide > 0.39, t, game.stride, 0))
     hero.animate(
       t,
@@ -212,6 +215,7 @@ export function drawPort(view, game, s, settings, t, dt) {
         clock: s.time,
         lifted: game.liftAt ?? s.time - 1,
         launch: Math.max(0, 0.28 - s.time + (game.castAt ?? -1)),
+        act: sea ? null : heroPlay(game),
       },
     )
   if (!sea) hero.afloat(game, s.time, dt)
@@ -223,6 +227,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   a.shadows[3].visible =
     !sea && !game.swimming && !game.dialog && !game.motion && Math.abs(s.y - a.shadows[3].position.y) < 1.8
   let speaker
+  const spare = (view.guests || 0) * 2.4
   for (const actor of a.traders) actor.actor.visible = false
   for (const j of [0, 1, 2, 4, 5]) a.shadows[j].visible = false
   plan.stops.slice(0, 3).forEach((q, j) => {
@@ -234,15 +239,27 @@ export function drawPort(view, game, s, settings, t, dt) {
     actor.position.set(q.x + 0.91, 1.395, q.z + 4.28)
     actor.rotation.y = d < 4.2 ? Math.atan2(s.x - q.x - 0.91, s.z - q.z - 4.28) : PI
     actor.visible = d < 84
+    // The buyer comes round to the front of the stall to bargain.
+    const dealing = j === 0 && game.haggle && stage(i).buyer
+    if (dealing) {
+      actor.position.set(dealing.x, 1.395, dealing.z)
+      actor.rotation.y = dealing.yaw
+    }
+    const act = dealing
+      ? buyerPlay(game)
+      : active || fleeingFrom(game, 'factor-' + j)
+        ? null
+        : manner(game, 'factor-' + j, actor.position.x, actor.position.z, actor.rotation.y)
     const fleeing = crowdPose(game, 'factor-' + j, actor)
     a.shadows[j].position.set(actor.position.x, 1.394, actor.position.z)
     a.shadows[j].visible = actor.visible
-    if (actor.visible && !npc.distant(!active && (d > (light ? 9 : 20) || wide > 0.31), t, j, 0))
+    if (actor.visible && !npc.distant(!active && !dealing && (d > (light ? 9 - spare : 20) || wide > 0.31), t, j, 0))
       npc.animate(t + j * 0.68, fleeing ? t * 14 : 0, fleeing ? 0.82 : 0, false, 0, 0, false, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
-        greet: d < 4 && !active,
+        greet: d < 4 && !active && !s.openVoyage,
+        act,
       })
   })
   for (const [idx, { q, npc }] of a.locals.entries()) {
@@ -264,12 +281,16 @@ export function drawPort(view, game, s, settings, t, dt) {
     a.shadows[4 + idx].visible = actor.visible && d < 19
     const fleeing = crowdPose(game, 'neighbour-' + q.id, actor)
     a.shadows[4 + idx].position.set(actor.position.x, 1.387, actor.position.z)
-    if (actor.visible && !npc.distant(!active && (wide > 0.31 || d > (light ? 9 : 20)), t, phase, speed))
+    if (actor.visible && !npc.distant(!active && (wide > 0.31 || d > (light ? 9 - spare : 20)), t, phase, speed))
       npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
-        greet: d < 3,
+        greet: d < 3 && !s.openVoyage,
+        act:
+          active || fleeing
+            ? null
+            : manner(game, 'neighbour-' + q.id, actor.position.x, actor.position.z, actor.rotation.y),
       })
   }
   a.carriers?.(plan, s.time, s, light, wide, game.dialog)
@@ -329,7 +350,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     actor.rotation.y = yaw + (shopping === 1 ? -1 : 1) * PI * T.MathUtils.smoothstep(-velocity, -0.14, 0.14)
     const fleeing = crowdPose(game, 'lane-' + j, actor)
     const glance = Math.atan2(s.x - x, s.z - z) - actor.rotation.y
-    const near = wide < 0.28 && dist < (light ? 9 : 17) + (actor.userData.detailed ? 1.2 : 0)
+    const near = wide < 0.28 && dist < (light ? 9 - spare : 17) + (actor.userData.detailed ? 1.2 : 0)
     person.move(
       t + j * 1.37,
       fleeing
@@ -337,8 +358,18 @@ export function drawPort(view, game, s, settings, t, dt) {
         : ((velocity < 0 ? len * 2 - stride : stride) * Math.PI * Math.round(len * 1.81)) / len + j,
       fleeing ? 0.92 : 0.69 * Math.abs(velocity),
       near,
-      Math.sin(glance) * 0.55 * Math.max(0, 1 - dist * 0.23),
+      s.openVoyage ? 0 : Math.sin(glance) * 0.55 * Math.max(0, 1 - dist * 0.23),
+      null,
+      near && !fleeing ? { act: manner(game, 'lane-' + j, x, z, actor.rotation.y) } : null,
     )
+  })
+  townActs(view, scene, game, s, t, dt, {
+    light,
+    wide,
+    hidden: sea || !!game.dialog || !!game.yard,
+    hero,
+    buyer: a.keepers[0],
+    y: () => 1.36,
   })
   a.spray(s, time, sea ? speed : 0, pos, false, light, night, view.r.domElement.height, storm, plan.distance)
   a.rain(t, s, storm)
@@ -431,6 +462,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     )
   }
   gaze(view, cam, game.view, 1.34, dt, 0.46)
+  stageView(view, cam, game, dt)
   view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard

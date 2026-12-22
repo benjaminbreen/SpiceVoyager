@@ -1,5 +1,14 @@
 import { vouch, regard, the } from './goodname.js'
 import { nearSight } from './leads.js'
+import {
+  callAction,
+  answerCall,
+  handOver,
+  parcelOf,
+  parcelTick,
+  restTick,
+  moodTick,
+} from './manners.js'
 import { reportAssault, watchTick, guardPrompt, payWatch } from './watch.js'
 import { cargoTick, cargoAction, handleCargo, dropCargo } from './looseCargo.js'
 import {
@@ -193,6 +202,10 @@ export class Game {
   reportAssault(p) {
     reportAssault(this, p)
   }
+  // A short performance over whatever else the body is doing.
+  emote(name, seconds) {
+    this.emotion = { name, at: this.s.time, until: this.s.time + seconds }
+  }
   notice(text) {
     this.emit('notice', text)
   }
@@ -269,7 +282,11 @@ export class Game {
       const work = quayAction(this.s)
       if (work) return work
     }
-    const load = cargoAction(this)
+    // Both hands are on the bundle.
+    const burden = parcelOf(this.s)
+    const load = burden ? null : cargoAction(this)
+    const call = !this.jumpCount && !this.swimming && callAction(this.s)
+    if (call && call[1] === 'parcel') return call
     if (underfoot(this.s)) return load ?? null
     if (
       load &&
@@ -301,6 +318,7 @@ export class Game {
       if (q?.kind === 'walker')
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
+        if (call) return call
         const view = nearSight(s)
         return view ? ['Look over ' + the(view.name), 'sight', view] : (load ?? null)
       }
@@ -365,7 +383,7 @@ export class Game {
       )
         return [this.sneak < 0.65 ? 'Stay still…' : 'Complete the hunt', 'hunt']
     }
-    const other = this.street?.prompt(this) ?? load
+    const other = call || (burden ? null : this.street?.prompt(this)) || load
     const view = !other && nearSight(s)
     return view ? ['Look over ' + the(view.name), 'sight', view] : (other ?? null)
   }
@@ -384,6 +402,8 @@ export class Game {
     if (what === 'castLoad' || what === 'pickLoad') return handleCargo(this, a)
     if (what === 'hailShip' || what === 'flotsam') return this.emit(what)
     if (what === 'quay') return this.emit('quay')
+    if (what === 'caller') return answerCall(this)
+    if (what === 'parcel') return handOver(this)
     if (what === 'sight' || what === 'portVisit') {
       const r = regard(s),
         key = i?.key ?? s.port + '-home'
@@ -672,6 +692,15 @@ export class Game {
   }
   press(key, aim) {
     if (this.s.life.over) return
+    if (key === 't') {
+      if (this.sitting) this.sitting = null
+      else this.idle = Infinity
+      return
+    }
+    this.idle = 0
+    this.sitting = null
+    if (key === 'f' && !this.fight && parcelOf(this.s) && !this.s.room)
+      return this.notice('Both hands are on the bundle')
     if (this.s.life.wreck) {
       if (key === ' ' || key === 'shift') kickOff(this)
       return
@@ -918,6 +947,9 @@ export class Game {
     if (s.life.over || s.life.wreck) return
     breath(this, dt)
     watchTick(this, dt)
+    restTick(this, dt, input)
+    parcelTick(this)
+    moodTick(this)
     if (
       s.life.over ||
       s.room ||
@@ -1134,6 +1166,7 @@ export class Game {
         this.speed *= s.holding === 'keg' ? 0.72 : 0.92
         if (this.roll) dropCargo(this)
       }
+      if (s.parcel && parcelOf(s)) this.speed *= 0.95
       if (this.swimming) {
         this.speed = swimSpeed(this, mag, input)
         if (!mag) a = s.heading

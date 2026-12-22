@@ -11,6 +11,7 @@ import { actors } from './factors.js'
 import { dayOf } from './factors.js'
 import { visit, regard, the } from './goodname.js'
 import { households } from './households.js'
+import { caller, parcelOf } from './manners.js'
 import { doors } from './world.js'
 const { hypot, abs, max, floor, cos, sin, PI, min } = Math
 
@@ -76,6 +77,14 @@ export function leadMark(s) {
     const p = stations(s).climb
     return { x: p.x, z: p.z, label: 'A way up to the roofs', goal: s.goal, point: p }
   }
+  if (s.goal === 'caller') {
+    const q = caller(s)
+    return q && { x: q.x, z: q.z, label: q.name + ' is calling you', goal: s.goal, point: q.spot }
+  }
+  if (s.goal === 'parcel') {
+    const p = parcelOf(s)
+    return p && { x: p.x, z: p.z, label: 'Bundle for ' + p.name, goal: s.goal, point: p }
+  }
   if (!s.goal?.startsWith('sight-' + s.port + '-')) return
   const q = sightsIn(s.port).find((q) => q.goal === s.goal)
   return q && { x: q.point.x, z: q.point.z, label: q.name, goal: s.goal, point: q.point }
@@ -95,6 +104,9 @@ function options(s, r) {
       'Sell your cargo',
       'the buyers are at the scales now',
     )
+  const call = caller(s)
+  if (call?.kind === 'carry')
+    add('errand', 'caller', call, 'See what ' + call.name + ' wants', call.name + ' is waving you over')
   const { settled, job } = account(s)
   if (!settled)
     add(
@@ -142,7 +154,21 @@ export function speaker(s, seal) {
 export function lead(s) {
   const r = visit(s)
   if (!r) return null
-  if (r.lead && r.lead.kind !== 'sail' && !(r.lead.kind === 'trade' && !s.ship.trade.lots.length))
+  const load = parcelOf(s)
+  if (load)
+    return {
+      kind: 'errand',
+      goal: 'parcel',
+      label: 'Take the bundle to ' + load.name,
+      line: load.name + ' is waiting at ' + the(load.shop),
+      who: load.from,
+    }
+  if (
+    r.lead &&
+    !(r.lead.goal === 'caller' && !caller(s)) &&
+    r.lead.kind !== 'sail' &&
+    !(r.lead.kind === 'trade' && !s.ship.trade.lots.length)
+  )
     return r.lead
   if (r.written)
     return (r.lead = {
@@ -175,6 +201,7 @@ export function follow(s) {
   const free =
     ['auto', 'market', 'quay'].includes(s.goal) ||
     (s.goal === 'roofrun' && done.includes('roof')) ||
+    (s.goal === 'caller' && (done.includes('errand') || !caller(s))) ||
     (s.goal?.startsWith('door-') && done.includes('craft') && !s.errand)
   if (next && free) s.goal = next.goal
   return next

@@ -174,7 +174,7 @@ export function cargo(root, street) {
   }
   return {
     root: group3,
-    draw(street, s) {
+    draw(street, s, apart) {
       arc.visible = !!street.held
       if (arc.visible) {
         const lead = street.carried?.kind === 'jar' ? 0.2 : 0
@@ -186,13 +186,15 @@ export function cargo(root, street) {
           p = o.body.position
         transform.position.copy(p)
         transform.quaternion.copy(o.body.quaternion)
-        transform.scale.setScalar(o.broken ? 0 : o.k)
+        // Barrels are rolled aside while two people bargain on that spot.
+        const aside = apart && dist(p, apart) < 1.9
+        transform.scale.setScalar(o.broken || aside ? 0 : o.k)
         transform.updateMatrix()
         for (const part of parts) part.setMatrixAt(index, transform.matrix)
         const height = street.room ? 0.065 : floor(s.port, p.x, p.z) + 0.042
         shade.position.set(p.x, height, p.z)
         shade.material.opacity = 0.72 / (1 + Math.max(0, p.y - height - o.h) * 2.6)
-        shade.visible = !o.broken && (!!street.room || dist(p, ports[s.port]) < ports[s.port].r - 5)
+        shade.visible = !o.broken && !aside && (!!street.room || dist(p, ports[s.port]) < ports[s.port].r - 5)
       })
       for (const { parts } of batches.values())
         for (const part of parts) part.instanceMatrix.needsUpdate = true
@@ -209,11 +211,11 @@ export function cargo(root, street) {
     },
   }
 }
-export function syncCargo(view, root, street, s) {
+export function syncCargo(view, root, street, s, apart) {
   if (view.street !== street) {
     view.cargo?.dispose()
     view.street = street
     view.cargo = street ? cargo(root, street) : null
   }
-  view.cargo?.draw(street, s)
+  view.cargo?.draw(street, s, apart)
 }

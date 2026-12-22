@@ -293,6 +293,7 @@ export function target(s) {
 }
 function quest(s) {
   let goal = s.goal
+  if (goal === 'caller' || goal === 'parcel') goal = 'auto'
   if (/^(door|stall)-(\d+)/.test(goal) && Number(goal.split('-')[1]) >= 3) goal = 'market'
   const run = s.ship?.run
   if (run && s.port < 0) {

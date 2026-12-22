@@ -8,7 +8,9 @@ import { castLead, crossBar } from './landfall.js'
 import { sandbarPage, pilotCall } from './freightBook.js'
 import { dangerHUD, dangerPage } from './dangerUI.js'
 import { trusted } from './goodname.js'
-import { mountLetter, namePage, namePanel, sightPage } from './letterUI.js'
+import { mountLetter, mountBundle, namePage, namePanel, sightPage } from './letterUI.js'
+import { openHaggle, haggleTick, reply, shake, showing, stage as places } from './haggle.js'
+import { hagglePage, drawHaggle, drawPatience } from './haggleUI.js'
 import { follow, sightsIn } from './leads.js'
 import { recover } from './survival.js'
 import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
@@ -607,6 +609,7 @@ function close() {
     return resume()
   }
   endTalk()
+  endHaggle()
   if (game.s.ship.trade.crossing) return
   if (panel === 'passages' && game.s.port < 0 && offshore(game.s)) {
     game.s.ship.trade.declined = true
@@ -661,6 +664,51 @@ function close() {
   playing = !menu
   touch()
 }
+// Porters clear away whatever was sold, once the page is closed.
+function haulAway(before) {
+  const kept = new Set(game.s.ship.trade.lots),
+    keys = before.filter((l) => !kept.has(l)).map((l) => l.key)
+  if (!keys.length) return
+  if (game.haul?.port !== game.s.port) game.haul = null
+  game.haul = { port: game.s.port, keys: [...(game.haul?.keys ?? []), ...keys] }
+}
+function beginHaggle() {
+  const s = game.s,
+    h = openHaggle(s)
+  if (!h) return open('market')
+  const mark = places(s.port).hero
+  Object.assign(s, { x: mark.x, z: mark.z, heading: Math.PI - mark.yaw, yaw: s.port < 3 ? 0 : Math.PI })
+  game.speed = game.vx = game.vz = 0
+  game.sitting = game.emotion = null
+  h.before = [...s.ship.trade.lots]
+  // Reduced motion also means no clock, and the gestures in words.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) h.learning = true
+  game.haggle = h
+  sound.fire('cloth')
+  open('haggle')
+}
+function endHaggle() {
+  const h = game.haggle
+  if (!h) return
+  game.haggle = null
+  if (h.sold) haulAway(h.before)
+}
+function dealt(h, right) {
+  sound.fire(right ? 'pluck' : 'miss', h.won + 1)
+  drawHaggle(game.s, h)
+}
+function runHaggle(dt) {
+  const h = game.haggle
+  if (!h) return
+  const before = showing(h)
+  const change = haggleTick(game.s, h, dt)
+  drawPatience(h)
+  if (change === 'stop') return open('market')
+  if (change === 'late') return dealt(h, false)
+  if (change === 'clasp') saveGame()
+  if (change) sound.fire({ tell: 'click', clasp: 'cloth', count: 'silver', done: h.sold?.over ? 'chime' : 'paper' }[change])
+  if (change || before !== showing(h)) drawHaggle(game.s, h, !change)
+}
 let watch = 0
 let wheelKey = null,
   heldDial = null
@@ -689,6 +737,7 @@ function open(k) {
   }
   if (k !== 'yard') game.yard = null
   if (k !== 'sight') game.view = null
+  if (k !== 'haggle') endHaggle()
   if (k === 'orders' && (game.motion || game.reel || game.s.trial || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'yard') game.yard ??= { turn: -1.11 }
@@ -1034,6 +1083,8 @@ function open(k) {
    ['Space', 'Jump · at sea tap for a gust, hold to ease the sheet'],
    ['Shift / C', 'Hold to run / creep'],
    ['F / R', 'Swing staff / catch the hoist'],
+   ['T', 'Sit down and rest · move to stand'],
+   ['1 2 3', 'Answer the buyer in a bargain'],
    ['E', 'Talk, gather, sail or land'],
    ['M / B / Esc', 'Chart / cargo / pause'],
  ]
@@ -1047,7 +1098,7 @@ function open(k) {
   } else if (k === 'sources') {
     name = 'History & invention'
     sub = 'Indian Ocean · 1679'
-    body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p><p>Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p><p>Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p><p>A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p>${buttons([['close', 'Return']])}`
+    body = `<p>Robert Knox escaped captivity in the kingdom of Kandy in 1679. Kit’s voyage from Mannar imagines a different life after that escape. All three travelers, Bento and the markets are fictional.</p><p>The sea chart uses approximate geographic positions. Local views compress the waterfronts into walkable districts. Shops and trade partners are fictional. Sindh is in present-day Pakistan. Its mountain trail stands in for an inland journey to wild goat country.</p><p>Expeditions imagine three working days in 1679. In the Gulf of Mannar, local experts and Dutch officials inspected oyster banks before deciding on a fishery. At Goa, customs officers recorded goods and duties. At Lahari Bandar, merchants transferred cargo to river boats for Thatta. The yards, routes, characters, contracts, payment rates and silver amounts are invented for play.</p><p class="caption">Read further in Sanjay Subrahmanyam’s “Noble Harvest from the Sea” and the account of the Indus ports in <i>Sind Through the Centuries</i>. See also Knox’s <i>An Historical Relation</i> (1681) and Garcia da Orta’s <i>Colóquios</i> (Goa, 1563), dialogue 45. The cabinet records which shortcuts the game takes.</p><p>Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes wind coming “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p><p>Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p><p>A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p><p>Closing a sale by touch, with both hands hidden under a cloth, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>${buttons([['close', 'Return']])}`
   } else if (k === 'market' || k === 'bag') {
     let market = k === 'market'
     name = market ? p.name + ' market' : 'Your cabinet'
@@ -1091,6 +1142,8 @@ function open(k) {
       ['close', 'Return'],
     ])}</div>`
     if (printed && market) body += '</section></div>'
+  } else if (k === 'haggle' && game.haggle) {
+    ;[name, sub, body] = hagglePage(s, game.haggle)
   } else if (k === 'sight' && game.view) {
     ;[name, sub, body] = sightPage(s, game.view)
   } else if (k === 'myname' && s.openVoyage && s.port >= 0) {
@@ -1401,6 +1454,18 @@ function click(a) {
     view.pitch = 0.14
     return
   }
+  if (a === 'haggle' && panel === 'market') return beginHaggle()
+  if (panel === 'haggle' && a.startsWith('deal-')) {
+    const h = game.haggle
+    if (a === 'deal-shake') {
+      if (!shake(s, h)) return
+      saveGame()
+      sound.fire('cloth')
+      return drawHaggle(s, h)
+    }
+    const right = reply(s, h, a.slice(5))
+    return right === null ? undefined : dealt(h, right)
+  }
   if (panel === 'market' && a.startsWith('quote-')) {
     const to = Number(a.slice(6))
     if (entries[to] && to !== s.port) {
@@ -1411,10 +1476,12 @@ function click(a) {
   }
   if (panel === 'market' && a.startsWith('book-')) {
     const [, op, id] = a.split('-')
+    const before = [...t.lots]
     if (marketAction(s, op, Number(id), defaultBuyer(s, s.port))) {
       game.nextPort = s.destination
       saveGame()
       sound.fire(op === 'sell' ? 'silver' : 'paper')
+      if (op === 'sell') haulAway(before)
     } else flash('The terms have changed')
     return open('market')
   }
@@ -1453,7 +1520,9 @@ function click(a) {
     return open('market')
   }
   if (a === 'unload' && panel === 'market') {
+    const before = [...t.lots]
     if (sellLots(s)) {
+      haulAway(before)
       sound.fire(t.cleared.back ? 'burst' : 'silver')
       saveGame()
     }
@@ -1888,7 +1957,7 @@ function click(a) {
 document.addEventListener('click', (e) => {
   let a = e.target.closest('[data-a]')?.dataset.a
   if (a) click(a)
-  else if (e.target === $('overlay')) click('close')
+  else if (e.target === $('overlay') && (panel !== 'haggle' || game.haggle?.phase === 'done')) click('close')
 })
 $('compass').onclick = () => {
   $('compass').blur()
@@ -2027,6 +2096,13 @@ function press(k) {
       view.reach = 0
       view.zoom = 1
     }
+  }
+  if (panel === 'haggle') {
+    const h = game.haggle
+    if (/^[1-3]$/.test(k)) return click('deal-' + ['hold', 'show', 'treat'][Number(k) - 1])
+    if (k === 'escape') return close()
+    if (k === 'e') return h.phase === 'done' ? close() : h.won > 0 ? click('deal-shake') : undefined
+    return
   }
   if (panel === 'crossing') {
     if (k === ' ' || k === 'enter') click('skipsea')
@@ -2732,6 +2808,7 @@ const letterSlip = mountLetter($('hud'), (k) => {
   sound.fire(k)
   follow(game.s)
 })
+const bundleSlip = mountBundle()
 let posted = ''
 function hud(pose = game.s) {
   const f = game.s.company
@@ -2760,6 +2837,7 @@ function hud(pose = game.s) {
     }
   }
   letterSlip(game.s, show && !pose.country && pose.port >= 0 && !panel, performance.now())
+  bundleSlip(game.s, show && !panel)
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
   if (windActive() && (game.s.room || game.dive || game.s.below || game.fight || game.kites))
@@ -3261,6 +3339,7 @@ function frame(now) {
   }
   const pose = playing ? display.state(game, acc) : game.s
   if (panel === 'crossing') sailWatch(dt)
+  if (panel === 'haggle') runHaggle(dt)
   mouse.draw(game)
   // Retain a static background while reading. The controller, CSS transitions
   // and sound keep running. Animated scenes still render normally.
@@ -3274,7 +3353,7 @@ function frame(now) {
   const frozen =
     !game.onDeck &&
     panel &&
-    !['crossing', 'sight'].includes(panel) &&
+    !['crossing', 'sight', 'haggle'].includes(panel) &&
     !game.dialog &&
     !game.fitting &&
     !game.yard

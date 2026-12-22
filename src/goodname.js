@@ -18,10 +18,10 @@ export const kinds = {
   wild: 'Country',
 }
 export const ranks = [
-  { at: -99, name: 'Watched', gain: 'The watch asks more to let you go.' },
+  { at: -99, name: 'Watched', gain: 'People turn away, and the watch asks more to let you go.' },
   { at: 0, name: 'Stranger', gain: 'Help out ashore to make a name.' },
-  { at: 1, name: 'Known', gain: 'Workshops take 2 silver off a lot.' },
-  { at: 4, name: 'Trusted', gain: 'The quay pays 3 more. A pilot and full stores cost no day.' },
+  { at: 1, name: 'Known', gain: 'Workshops take 2 silver off a lot. People call you over with errands and news.' },
+  { at: 4, name: 'Trusted', gain: 'The quay pays 3 more. A pilot and full stores cost no day. Buyers bargain for a fourth round.' },
   { at: 6, name: 'One of their own', gain: 'The shipwright mends your hull when you land.' },
 ]
 export const nameIn = (s, i) => standing(s, i)
@@ -43,7 +43,19 @@ export function visit(s) {
   const r = regard(s),
     key = s.port + '.' + s.ship.trade.legs
   if (r.key !== key)
-    Object.assign(r, { key, seals: [], lead: null, written: false, news: null, rank: rankIn(s, s.port) })
+    Object.assign(r, {
+      key,
+      seals: [],
+      lead: null,
+      written: false,
+      news: null,
+      rank: rankIn(s, s.port),
+      // One favour, one bargain, one rumour and one gift in a call.
+      called: false,
+      dealt: false,
+      heard: false,
+      gift: false,
+    })
   return r
 }
 export function vouch(s, kind, who = '') {

@@ -1,4 +1,6 @@
 import { button } from './journal.js'
+import { mayHaggle } from './haggle.js'
+import { actors } from './factors.js'
 import { cargoCut } from './prints.js'
 import { entries, localKeys } from './gazetteer.js'
 import { regionOf } from './coasts.js'
@@ -141,6 +143,12 @@ export function manifestPage(s, canBuy) {
         (local.fee ? 'The first sale pays the passage.' : 'The passage is paid.'),
     )
   body += noteOfSale(t)
+  if (canBuy && mayHaggle(s))
+    body +=
+      '<div class="haggleCall">' +
+      button('haggle', 'Bargain with ' + actors[i + '-m'].name, true) +
+      note('Sells everything of yours. Watch their hands and finish up to a fifth higher.') +
+      '</div>'
   const privateDeal = t.lots.some((l) => l.reserved)
   for (const l of t.lots) {
     const value = local.rows.some((r) => r.lot === l) ? invoice(s, i, l.id).cash : null

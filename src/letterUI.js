@@ -4,6 +4,7 @@ import { localId, entries } from './gazetteer.js'
 import { kinds, ranks, nameIn, rankIn, visit, regard } from './goodname.js'
 import { lead, sightsIn } from './leads.js'
 import { button } from './journal.js'
+import { parcelOf, parcelTime, parcelPay } from './manners.js'
 
 const glyphs = {
   quay: 'M12 4v14M8.5 7h7M5 13c1 4 4 6 7 6s6-2 7-6',
@@ -47,9 +48,12 @@ function headline(s, r) {
 }
 
 export function mountLetter(hud, sound) {
-  const box = document.createElement('div')
+  const box = document.createElement('div'),
+    inner = document.createElement('div')
   box.id = 'letterSlip'
+  inner.className = 'slipInner'
   box.hidden = true
+  box.append(inner)
   hud.append(box)
   let text = '',
     beat = null,
@@ -83,8 +87,27 @@ export function mountLetter(hud, sound) {
       (next
         ? `<button data-a="track-${next.goal}" class="slipNext${s.goal === next.goal ? ' on' : ''}">${s.goal === next.goal ? '◆' : '◇'} ${next.label}</button>`
         : '')
-    if (html !== text) box.innerHTML = text = html
+    if (html !== text) inner.innerHTML = text = html
     box.classList.toggle('open', open)
+  }
+}
+
+// The bundle on your shoulder: who it is for, its state, and the time for a tip.
+export function mountBundle() {
+  const el = document.createElement('div')
+  el.id = 'parcelSlip'
+  el.hidden = true
+  document.getElementById('letterSlip').append(el)
+  let text = ''
+  return (s, show) => {
+    const p = show && parcelOf(s)
+    if (el.hidden === !!p) el.hidden = !p
+    if (!p) return
+    const left = parcelTime(s, p)
+    const html = `<span>${p.name}</span><span role="img" aria-label="${p.sound} of 3 sound">${[0, 1, 2]
+      .map((n) => `<i class="${n < p.sound ? 'on' : ''}"></i>`)
+      .join('')}</span><b>${left > 0 && p.sound === 3 ? left + ' s' : parcelPay(s, p).pay + ' silver'}</b>`
+    if (html !== text) el.innerHTML = text = html
   }
 }
 

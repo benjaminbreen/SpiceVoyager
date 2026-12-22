@@ -12,6 +12,7 @@
     "test:dynamics": "node --test tests/dynamics.test.js && node tests/dynamics.mjs && node tests/dynamics.mjs --phone",
     "test:quay": "node --test tests/quay.test.js && node tests/quay.mjs && node tests/quay.mjs --phone",
     "test:freeport": "node --test tests/freeport.test.js && node tests/freeport.mjs && node tests/freeport.mjs --phone",
+    "test:bargain": "node --test tests/haggle.test.js tests/manners.test.js && node tests/bargain.mjs && node tests/bargain.mjs --phone",
     "test:residents": "node --test tests/appearance.test.js && node tests/residents.mjs && node tests/residents.mjs --phone",
     "test:workshops": "node --test tests/workshops.test.js && node tests/workshops.mjs && node tests/workshops.mjs --phone",
     "test:ports": "node --test tests/ocean-network.test.js tests/atlas-water.test.js && node tests/harbours.mjs && node tests/harbours.mjs --phone",
