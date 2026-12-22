@@ -14,14 +14,11 @@ export function battleHUD(g, view, set, touch, pad) {
     buttons[3] = 'MMB'
     buttons[4] = 'Wheel'
   }
-  const round = 'Round ' + (c.round + 1) + ' / ' + c.waves.length
   set(
     'status',
     '<div class="fightCard"><header>' +
-      round +
-      '<b>' +
-      c.score +
-      '</b></header><div class="vigor">' +
+      (c.stake ? 'They want the ' + c.stake.names : 'Robbers') +
+      '</header><div class="vigor">' +
       Array.from({ length: 8 }, (_, i) => '<i class="' + (i < c.hp ? 'full' : '') + '"></i>').join('') +
       '</div><div class="guardLine"><i id="guardFill"></i></div></div>',
   )
@@ -46,14 +43,14 @@ export function battleHUD(g, view, set, touch, pad) {
     ? c.win
       ? 'Road clear'
       : 'Down'
-    : !c.started
+    : c.elapsed < 4 && !c.round
       ? touch
-        ? 'Move to begin · hold Guard or tap Dodge'
+        ? 'Hold Guard or tap Dodge'
         : mouse
           ? 'Click to strike · hold to charge'
-          : 'Move to begin · hold ' + guard + ' to guard'
+          : strike + ' to strike · hold ' + guard + ' to guard'
       : c.between
-        ? 'Next round · +1 health'
+        ? 'More of them · +1 health'
         : c.counter
           ? (c.flash ? c.msg + ' · ' : '') + (mouse ? 'Click to' : strike) + ' counter'
           : c.flash

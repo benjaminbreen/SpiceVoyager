@@ -43,9 +43,9 @@ function customs(s, i, local) {
       note(
         'The boatmen will bring it ashore after dark, away from the customs house, and you pay no duty on this call. If ' +
           o.name +
-          '’s men see the boat, the watch comes for you. Lose them, or pay a fine of ' +
+          '’s men see the boat, the watch comes for you. Lose them and you keep the duty. If they catch you, the fine is ' +
           fineFor(s, value, i) +
-          ' silver.',
+          ' silver, or a lot of your cargo if you cannot pay.',
       ) + button('land-unseen', 'Land it unseen'),
     )
   )
@@ -298,7 +298,7 @@ function aboard(s, i, to, local, canDeal) {
     rows += button('unpack', 'Return the last lot')
   return group(
     'In your hold · ' + occupied(s) + ' of ' + capacityOf(t) + ' spaces',
-    rows || note('Empty.'),
+    rows || note(occupied(s) ? 'All of it can be sold here. It is listed above.' : 'Empty.'),
     canDeal && rows && !fixed ? 'Fixing a price commits that lot to the named port.' : '',
   )
 }

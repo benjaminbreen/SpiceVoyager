@@ -1,0 +1,161 @@
+// One pass through the game in a real browser: start from the title, deal
+// with a merchant, pay duty, land a cargo unseen, buy from an inland workshop
+// and meet the robbers on the road. `--phone` runs it at a phone's size.
+// Any page error fails the run. Pictures go to playtests/campaign.
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { createServer } from 'vite'
+
+const phone = process.argv.includes('--phone')
+const out = 'playtests/campaign' + (phone ? '-phone' : '')
+await mkdir(out, { recursive: true })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5311, hmr: false },
+  logLevel: 'error',
+})
+await server.listen()
+const base = server.resolvedUrls.local[0]
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+try {
+  const p = await browser.newPage(
+    phone
+      ? { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+      : { viewport: { width: 1280, height: 760 } },
+  )
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.stack ?? e.message))
+  p.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && errors.push(m.text()))
+  await p.addInitScript((light) => {
+    localStorage.setItem(
+      'monsoon.settings',
+      JSON.stringify({ quality: light ? 'Light' : 'Balanced', music: false, sound: 0 }),
+    )
+    // Drive the frame loop by hand so the run does not depend on the clock.
+    const raf = requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (f) => (f.name === 'frame' ? ((window.draw = f), 0) : raf(f))
+    window.ms = 0
+    window.advance = (n = 1) => {
+      for (let j = 0; j < n; j++) window.draw((window.ms += 1000 / 60))
+    }
+  }, phone)
+  await p.route('**/api/parley', (r) => r.fulfill({ json: { enabled: false } }))
+  p.setDefaultTimeout(12000)
+  const open = async (query) => {
+    await p.goto(base + query)
+    await p.waitForFunction(() => window.preview && window.draw)
+    await p.evaluate(() => window.advance(3))
+  }
+  const click = (key) => p.evaluate((key) => window.preview.click(key), key)
+  const text = () => p.evaluate(() => document.querySelector('#overlay').innerText)
+  const state = (f) => p.evaluate(f)
+  const shot = async (name) => {
+    await p.evaluate(() => window.advance(2))
+    await p.screenshot({ path: out + '/' + name + '.jpg', quality: 85 })
+  }
+
+  // From the title to a first purchase.
+  await open('')
+  await shot('01-title')
+  await click('atlas')
+  await click('start-atlas')
+  await p.evaluate(() => window.advance(30))
+  assert.equal(await state(() => window.preview.game.s.coins), 96)
+  assert.ok(await state(() => window.preview.game.s.port >= 0))
+  await shot('02-ashore')
+  // Walked to the merchant's stall.
+  await state(async () => {
+    const { portPlan } = await import('/src/portPlan.js')
+    const s = window.preview.game.s
+    const q = portPlan(s.port).stops[0]
+    Object.assign(s, { x: q.x, z: q.z - 2.3, yaw: Math.PI, heading: Math.PI })
+  })
+  await p.evaluate(() => window.advance(10))
+  assert.equal(await state(() => window.preview.game.action?.[1]), 'market')
+  await click('market')
+  const market = await text()
+  assert.match(market, /BUY FROM/i)
+  assert.match(market, /CARRY FOR/i)
+  await shot('03-merchant')
+  const buy = await p.locator('[data-a^="load-"]').first().getAttribute('data-a')
+  await click(buy)
+  assert.equal(await state(() => window.preview.game.s.ship.trade.lots.length), 1)
+  assert.ok((await state(() => window.preview.game.s.coins)) < 96)
+  await click('close')
+  await p.evaluate(() => window.advance(120))
+
+  // A cargo from Madras landed at Aceh: duty, then the other way.
+  await open('?port=aceh&stall=0')
+  await state(() => {
+    const t = window.preview.game.s.ship.trade
+    t.lots.push({ key: 20, cost: 30, owed: 0, from: 8, id: 91, sailed: true })
+    t.lots.push({ key: 19, cost: 22, owed: 0, from: 8, id: 92, sailed: true })
+  })
+  await click('market')
+  const sale = await text()
+  assert.match(sale, /takes 6 in every hundred as duty/)
+  assert.match(sale, /less \d+ duty/)
+  await shot('04-duty')
+  const coins = await state(() => window.preview.game.s.coins)
+  await click('land-unseen')
+  await p.evaluate(() => window.advance(4))
+  const landed = await state(() => ({
+    customs: !!window.preview.game.s.customs,
+    alarm: !!window.preview.game.s.alarm,
+    panel: window.preview.panel,
+  }))
+  assert.ok(landed.customs)
+  if (landed.alarm) {
+    // Seen: stand still and be fined.
+    await p.evaluate(() => window.advance(600))
+    assert.equal(await state(() => window.preview.game.s.alarm), null)
+    assert.ok((await state(() => window.preview.game.s.coins)) < coins)
+    await shot('05-fined')
+  }
+  await click('market')
+  assert.match(await text(), /came ashore unseen/)
+  await click('unload')
+  assert.equal(await state(() => window.preview.game.s.ship.trade.cleared.duty), 0)
+  await click('close')
+
+  // An inland workshop at Surat, and the road back.
+  await open('?port=surat&visit=5')
+  const road = await state(async () => {
+    const R = await import('/src/road.js')
+    const g = window.preview.game,
+      s = g.s
+    while (!R.robbersOut(s)) s.ship.trade.legs++
+    s.room = { id: 5, x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
+    window.preview.click('host')
+    const page = document.querySelector('#overlay').innerText
+    window.preview.click('maker-buy')
+    window.preview.click('close')
+    s.room = null
+    const at = R.ambush(7)
+    Object.assign(s, { x: at.x + 1, z: at.z + 9, y: 1.36 })
+    for (let i = 0; i < 900 && !g.fight; i++) {
+      s.yaw = Math.atan2(at.x - s.x, s.z - at.z)
+      g.tick(1 / 60, { x: 0, z: 1 })
+    }
+    return { page, fight: !!g.fight, want: g.fight?.stake?.names, lots: s.ship.trade.lots.length }
+  })
+  assert.match(road.page, /Robbers have been seen on the road/)
+  assert.ok(road.fight)
+  assert.equal(road.lots, 1)
+  await p.evaluate(() => window.advance(40))
+  await shot('06-robbers')
+  await p.keyboard.press('Escape')
+  assert.match(await text(), /They want the Gujarat calico/)
+  await shot('07-robbers-paused')
+  await click('road-out')
+  assert.deepEqual(
+    await state(() => [!!window.preview.game.fight, window.preview.game.s.ship.trade.lots.length]),
+    [false, 0],
+  )
+  await p.evaluate(() => window.advance(60))
+  assert.deepEqual(errors, [])
+  console.log('campaign' + (phone ? ' (phone)' : '') + ' ok · pictures in ' + out)
+} finally {
+  await browser.close()
+  await server.close()
+}

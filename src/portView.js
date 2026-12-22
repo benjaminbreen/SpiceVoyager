@@ -22,6 +22,7 @@ import { surfaceAt } from './parkour.js'
 import { plantSun } from './sunShadow.js'
 import { shoreBoats } from './boatArt.js'
 import { carriers } from './carriers.js'
+import { fightArt } from './fightArt.js'
 import { neighbour } from './neighbours.js'
 import { citizen, passer, retire } from './citizen.js'
 import { streetCast } from './appearance.js'
@@ -46,6 +47,8 @@ import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight } from './lamplight.js'
 import { underway, passageCamera } from './passageView.js'
 const { cos, sin, PI, hypot } = Math
+// People on the road keep clear of a robbery.
+const atFight = (game, x, z) => !!game.fight && hypot(x - game.fight.center.x, z - game.fight.center.z) < 11
 const V = T.Vector3
 const tones = Object.fromEntries(
     Object.entries({
@@ -331,7 +334,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     }
     actor.rotation.y = d < 3 ? Math.atan2(s.x - x, s.z - z) : yaw * T.MathUtils.smoothstep(speed, 0, 0.135)
     const phase = ((yaw > 0 ? x - q.x + 2.23 : 6.69 - (x - q.x)) * Math.PI * 16) / 8.92
-    actor.visible = !sea && d < 74
+    actor.visible = !sea && d < 74 && !atFight(game, x, z)
     a.shadows[4 + idx].visible = actor.visible && d < 19
     const fleeing = crowdPose(game, 'neighbour-' + q.id, actor)
     a.shadows[4 + idx].position.set(actor.position.x, 1.387, actor.position.z)
@@ -350,7 +353,9 @@ export function drawPort(view, game, s, settings, t, dt) {
             : manner(game, 'neighbour-' + q.id, actor.position.x, actor.position.z, actor.rotation.y),
       })
   }
-  a.carriers?.(plan, s.time, s, light, wide, game.dialog)
+  a.carriers?.(plan, s.time, s, light, wide, game.dialog, game.fight)
+  if (game.fight) a.rivals ??= fightArt(a.scene)
+  a.rivals?.(game, t)
   a.traffic.forEach((person, j) => {
     const actor = person.root
     const [ax, az, bx, bz, shopping] = plan.walks[j]
@@ -399,6 +404,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     actor.visible =
       !s.company?.crew.some((p) => p.key === person.look.key) &&
       !game.dialog &&
+      !atFight(game, x, z) &&
       dist < (light ? 35 : 84) &&
       wide < 0.54
     if (!actor.visible) return
@@ -437,22 +443,34 @@ export function drawPort(view, game, s, settings, t, dt) {
   const atWall = !!game.motion?.edge
   const tilt = atWall ? (game.motion.kind === 'pull' ? 0.27 : 0.1) : view.pitch
   a.tilt = snap ? tilt : T.MathUtils.damp(a.tilt ?? tilt, tilt, 14, dt)
-  const yaw = game.yard ? -0.84 : s.yaw
-  const pitch = game.yard ? 0.28 : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
+  // In a fight the view rises and swings aside, so the opponent is not hidden behind you.
+  const duel = game.fight,
+    foe = duel?.lock ? duel.target : null
+  const swing = foe ? (cam.aspect < 0.9 ? 0.26 : 0.68) : 0
+  a.orbit = snap ? swing : T.MathUtils.damp(a.orbit || 0, swing, 8, dt)
+  const yaw = game.yard ? -0.84 : s.yaw + a.orbit
+  const pitch = game.yard
+    ? 0.28
+    : duel
+      ? 0.43
+      : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
   const distance =
     (game.yard
       ? 12
-      : launch
-        ? launch.userData.sail
-          ? 7.62
-          : 6.24
-        : sea
-          ? cam.aspect < 0.74
-            ? 17
-            : 14.8
-          : game.motion?.edge
-            ? 5.2
-            : 6.25) * view.zoom
+      : duel
+        ? (cam.aspect < 0.9 ? 8.85 : 6.05) +
+          Math.max(0, (foe ? hypot(foe.x - s.x, foe.z - s.z) : 0) - 3) * 0.34
+        : launch
+          ? launch.userData.sail
+            ? 7.62
+            : 6.24
+          : sea
+            ? cam.aspect < 0.74
+              ? 17
+              : 14.8
+            : game.motion?.edge
+              ? 5.2
+              : 6.25) * view.zoom
   const look = game.yard ? ship.position.clone() : pos.clone()
   if (game.swimming) look.y = 0.43
   else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea || game.yard ? 2.51 : 1.27
@@ -462,6 +480,10 @@ export function drawPort(view, game, s, settings, t, dt) {
   a.lead = snap ? lead : T.MathUtils.damp(a.lead ?? 0, lead, 10, dt)
   look.x += sin(s.heading) * a.lead
   look.z -= cos(s.heading) * a.lead
+  if (foe) {
+    look.x += (foe.x - s.x) * 0.4
+    look.z += (foe.z - s.z) * 0.4
+  }
   const carrying = s.holding || game.castAt > s.time - 0.34
   // Your own sail hides what lies ahead, so the view moves over for a fight or a rescue.
   const aside = carrying

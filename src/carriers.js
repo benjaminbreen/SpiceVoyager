@@ -56,7 +56,7 @@ export function carriers(scene, port, seed) {
     mule: mule(g, j),
     walker: passer(g, passerby(port, j, true, seed, true)),
   }))
-  const update = (plan, t, s, light, wide, dialog) => {
+  const update = (plan, t, s, light, wide, dialog, fight) => {
     g.visible = !!plan.country && !dialog && wide < 0.49
     if (!g.visible) return
     const line = plan.roads[0],
@@ -73,7 +73,11 @@ export function carriers(scene, port, seed) {
       const a = x + f * (nx - x) + (j % 2 ? 0.54 : -0.47),
         b = z + f * (nz - z)
       const d = hypot(s.x - a, s.z - b)
-      const visible = d > (beast ? 1.09 : 0.53) && d < (light ? 36 : 74)
+      // Bearers keep clear of a robbery on the road.
+      const visible =
+        d > (beast ? 1.09 : 0.53) &&
+        d < (light ? 36 : 74) &&
+        !(fight && hypot(fight.center.x - a, fight.center.z - b) < 11)
       const char = beast ? mule : walker
       mule.root.visible = visible && beast
       walker.root.visible = visible && !beast && !s.company?.crew.some((p) => p.key === walker.look.key)

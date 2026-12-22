@@ -10,9 +10,9 @@ const turn = (a, b, rate, dt) => a + wrap(b - a) * (1 - Math.exp(-rate * dt))
 const dec = (a, dt) => max(0, a - dt)
 
 export const roles = [
-  { name: 'Runner', hp: 5, pace: 4.35, wind: 0.58, range: 3.25, rest: 0.68 },
-  { name: 'Shield', hp: 7, pace: 2.55, wind: 0.93, range: 2.45, rest: 1.12 },
-  { name: 'Captain', hp: 9, pace: 3.48, wind: 0.67, range: 2.95, rest: 0.77 },
+  { name: 'Robber', hp: 5, pace: 4.35, wind: 0.58, range: 3.25, rest: 0.68 },
+  { name: 'Shield man', hp: 7, pace: 2.55, wind: 0.93, range: 2.45, rest: 1.12 },
+  { name: 'Their leader', hp: 9, pace: 3.48, wind: 0.67, range: 2.95, rest: 0.77 },
 ]
 // Each entry is a coast. Each group within it is one round.
 const routes = [
@@ -29,6 +29,7 @@ function loseStake(g) {
   if (!c.stake || c.stake.lost) return
   c.stake.lost = true
   t.lots = t.lots.filter((l) => !c.stake.lots.includes(l))
+  g.notice('They take the ' + c.stake.names)
   g.emit('save')
 }
 function clean(g) {
@@ -79,8 +80,6 @@ export function startFight(g, { at, facing, waves, stake = null } = {}) {
     clock: 0,
     elapsed: 0,
     combo: 0,
-    high: 0,
-    score: 0,
     parries: 0,
     evades: 0,
     hits: 0,
@@ -254,7 +253,6 @@ function opening(g, e, dodge) {
   const c = g.fight
   c.counter = 1.05
   c.slow = 0.24
-  c.score += 120
   c.target = e
   c.lock = true
   if (dodge) c.evades++
@@ -350,18 +348,15 @@ function outgoing(g, e) {
   impact(g, e, 'thud', a.counter ? 0.085 : a.strong ? 0.063 : 0.039, high ? 1.52 : low ? 0.35 : 1)
   c.combo++
   c.lastHit = c.clock
-  c.high = max(c.high, c.combo)
-  c.score += damage * 55 + min(c.combo, 10) * 10
   if (a.counter) cue(c, 'Counter ×3')
   if (!e.hp) {
     state(e, 'down', 1.1)
-    c.score += 160
     if (c.target === e) c.target = nearest(c, s)
     if (!c.target) {
       if (c.round + 1 === c.waves.length) end(g, true)
       else {
         c.between = 1.22
-        cue(c, 'Road clear · +1 heart')
+        cue(c, 'More of them · +1 health')
         g.emit('chime')
       }
     }

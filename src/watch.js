@@ -1,11 +1,12 @@
 import { postAt, surfaceHeight } from './habitat.js'
-import { dist, walkable, bearing } from './world.js'
+import { dist, walkable, bearing, inline } from './world.js'
 import { quayObstacle } from './quay.js'
 import { portPlan } from './portPlan.js'
 import { walkPosition } from './country.js'
 import { credit, standing } from './shipping.js'
 import { harm } from './survival.js'
 import { intersects, burst } from './action.js'
+import { goodsForSale } from './trade.js'
 
 const { sin, cos, max, min, abs, PI } = Math
 function pass(s, x, z) {
@@ -49,8 +50,9 @@ export function crowdPose(g, id, actor) {
 }
 // The watch comes for the player. `where` is the place the report came from.
 // `fee` is what the guard takes to stand down, and `loss` what the report costs
-// the player's standing in the port.
-export function callWatch(g, where, { fee, notice, loss = 2 } = {}) {
+// the player's standing in the port. With `seize` the guard is after a fine,
+// not a fight: a merchant who is caught pays it, or loses a lot of cargo.
+export function callWatch(g, where, { fee, notice, loss = 2, seize = false } = {}) {
   const s = g.s
   if (s.port < 0 || s.room || s.life.over) return false
   if (s.alarm && s.alarm.until > s.time) {
@@ -86,12 +88,33 @@ export function callWatch(g, where, { fee, notice, loss = 2 } = {}) {
     mode: 'called',
     timer: 0,
     fee: fee ?? 12 + 3 * max(0, -standing(s, s.port)),
+    seize,
   }
   g.notice(notice ?? 'A witness calls for the watch · flee or face the guard')
   g.emit('save')
   return true
 }
 export const reportAssault = (g, where) => callWatch(g, where)
+function caught(g) {
+  const s = g.s,
+    w = s.alarm,
+    t = s.ship.trade
+  s.alarm = null
+  if (s.coins >= w.fee) {
+    s.coins -= w.fee
+    g.emit('silver')
+    g.notice('Caught · fine of ' + w.fee + ' silver paid')
+  } else {
+    const lot = t.lots.filter((l) => !l.hire).sort((a, b) => b.cost - a.cost)[0]
+    if (lot) t.lots.splice(t.lots.indexOf(lot), 1)
+    g.notice(
+      lot
+        ? 'Caught · the ' + inline(goodsForSale[lot.key][0]) + ' is seized'
+        : 'Caught · they find nothing to take',
+    )
+  }
+  g.emit('save')
+}
 export function payWatch(g) {
   const s = g.s,
     w = s.alarm
@@ -225,6 +248,7 @@ export function watchTick(g, dt) {
   const a = bearing(w, s)
   w.heading = a
   if (d < 1.81 && abs(w.y - s.y) < 1.3 && !g.swimming) {
+    if (w.seize) return caught(g)
     w.mode = 'wind'
     w.timer = 0.61
     g.emit('swing')

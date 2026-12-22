@@ -5,6 +5,7 @@ import { watchSeed } from './quay.js'
 import { portPlan } from './portPlan.js'
 import { startFight } from './combat.js'
 import { goodsForSale } from './trade.js'
+import { inline } from './world.js'
 
 const { hypot, atan2, sin, cos, PI } = Math
 // Robbers are out on about one call in two. The roll is fixed for the call.
@@ -34,10 +35,11 @@ export function ambush(i) {
   }
   return spots.get(i)
 }
+// One of each kind at most in a round.
 const foes = [
   [[0], [1, 0]],
-  [[1], [0, 0]],
-  [[0, 0], [2]],
+  [[1], [0, 2]],
+  [[0, 1], [2]],
 ]
 export function roadTick(g) {
   const s = g.s
@@ -47,7 +49,7 @@ export function roadTick(g) {
   const at = lots.length && ambush(s.port)
   if (!at || hypot(s.x - at.x, s.z - at.z) > 3) return
   s.road = { met: watchSeed(s) }
-  const names = [...new Set(lots.map((l) => goodsForSale[l.key][0].toLowerCase()))].join(' and ')
+  const names = [...new Set(lots.map((l) => inline(goodsForSale[l.key][0])))].join(' and ')
   startFight(g, {
     at,
     facing: atan2(at.x - s.x, s.z - at.z),

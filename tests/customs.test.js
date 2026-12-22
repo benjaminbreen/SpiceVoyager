@@ -103,13 +103,29 @@ test('the officer’s men see some boats and miss others', () => {
   }
   assert.deepEqual([...seen].sort(), [false, true])
 })
-test('a boat that is seen brings the watch, who stand down for the fine', () => {
+test('a boat that is seen brings the watch, who fine a merchant they catch or seize a lot', () => {
+  const still = { x: 0, z: 0 }
   const g = landed(8, 9)
   const s = g.s
   const before = standing(s, 9)
-  assert.ok(callWatch(g, s, { fee: 20, loss: 1, notice: 'seen' }))
+  assert.ok(callWatch(g, s, { fee: 20, loss: 1, seize: true, notice: 'seen' }))
   assert.equal(s.alarm.fee, 20)
   assert.equal(standing(s, 9), before - 1)
+  const coins = s.coins,
+    health = s.life.health
+  for (let i = 0; i < 600 && s.alarm; i++) g.tick(1 / 60, still)
+  assert.equal(s.alarm, null)
+  assert.equal(s.coins, coins - 20)
+  assert.equal(s.life.health, health)
+
+  const poor = landed(8, 9)
+  poor.s.coins = 3
+  const lots = poor.s.ship.trade.lots.length
+  callWatch(poor, poor.s, { fee: 20, loss: 1, seize: true })
+  for (let i = 0; i < 600 && poor.s.alarm; i++) poor.tick(1 / 60, still)
+  assert.equal(poor.s.coins, 3)
+  assert.equal(poor.s.ship.trade.lots.length, lots - 1)
+  assert.equal(poor.s.life.health, health)
 })
 test('the merchant’s screen names the officer and the share, and offers the other way', () => {
   const { s } = landed(8, 9)

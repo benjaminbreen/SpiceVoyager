@@ -1127,7 +1127,8 @@ function click(a) {
     callWatch(game, s, {
       fee: fine,
       loss: 1,
-      notice: officerOf(s.port).name + '’s men saw the boat · lose the watch or pay ' + fine + ' silver',
+      seize: true,
+      notice: officerOf(s.port).name + '’s men saw the boat · lose the watch or be fined ' + fine + ' silver',
     })
     return
   }
@@ -2511,8 +2512,7 @@ document.querySelector('.sightSkip').addEventListener('click', endSight)
 function frame(now) {
   // The first RAF timestamp can predate the end of scene construction.
   const elapsed = now - (last ?? now)
-  const wall = clamp(elapsed / 1000, 0, 0.1)
-  const dt = wall
+  const dt = clamp(elapsed / 1000, 0, 0.1)
   last = now
   pad.sample(panel ? 'panel' : menu ? 'title' : 'play', press, click)
   if (playing && !view.site) {
@@ -2531,9 +2531,9 @@ function frame(now) {
     }
   }
   if (game.dialog) game.dialog.time += dt
-  settle(wall)
+  settle(dt)
   thunder(game.s)
-  adapt(wall)
+  adapt(dt)
   if (!playing) {
     display.owner = null
     acc = 0
