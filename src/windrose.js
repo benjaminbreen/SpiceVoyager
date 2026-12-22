@@ -43,7 +43,7 @@ export function wheel(game, excursion) {
   <div class="rimTop">${nightKey()}<div>${eyebrow('Day ' + dayOf(s) + ' · 1679')}<strong>${place(s)}</strong></div>${cash(s.coins)}</div>
   <div class="windWheel" aria-label="Choose an action">${face}${wedges}${button('close', 'Resume', 'hub')}</div>
   <div class="wheelCaption" aria-live="polite">Tap the centre to resume</div>
-  <nav class="rimFoot">${button('title', excursion ? 'End outing' : 'Save & title')}${s.botica ? button('new-ledger', 'Start a fresh trade') : ''}</nav>
+  <nav class="rimFoot">${button('title', excursion ? 'End outing' : 'Save & title')}</nav>
  </section>`
 }
 // The printed sectors respond over their full arc, including the space between labels.
@@ -156,7 +156,7 @@ export function connectWheel(el, click) {
   }
 }
 
-export function titleStage(id, save, btn, ongoing) {
+export function titleStage(id, save, btn) {
   const h = people[id]
   const entries = [
     ...(save
@@ -356,17 +356,12 @@ export function exchangeStage({
   const item = w.stones[focus],
     last = p.history.at(-1),
     news = p.heard.at(-1)
-  const opening = s.botica && !w.turn && w.day === 1 && a.key === '1-0' && item?.owner === 'you'
   const lead =
     a.line && !news
       ? '“' + a.line + '”'
       : news
         ? actors[news.from].name + ' has sent ' + a.name + ' word about ' + titleOf(news.subject, w) + '.'
-        : opening
-          ? 'A dealer sold you this as a ' +
-            label(item).toLowerCase() +
-            '. Find out what it is before you sell it on.'
-          : a.name + ' wants ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+        : a.name + ' wants ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
   const cases =
     active.length > 1
       ? `<div class="caseChoice">${active.map((k) => op('lot-' + k, label(w.stones[k]) + (w.stones[k].owner === 'you' ? ' · yours' : ' · ' + a.name + '’s'), k === focus ? 'on' : '')).join('')}</div>`
@@ -378,12 +373,10 @@ export function exchangeStage({
         ? 'Household work'
         : source === 'market'
           ? 'Market'
-          : s.botica
-            ? ''
-            : 'Other business'
+          : 'Other business'
   const offer = deal(s, p, w, status.enabled)
   const openingText = `<div class="openingText">${eyebrow(a.line ? a.place : 'At the counter')}<p>${lead}</p>
- <small>${opening || a.line ? 'Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + ' &nbsp; / &nbsp; ' : ''}Knows ${p.links.map((k) => actors[k].name).join(' and ')}</small></div>`
+ <small>${a.line ? 'Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + ' &nbsp; / &nbsp; ' : ''}Knows ${p.links.map((k) => actors[k].name).join(' and ')}</small></div>`
   const talk =
     mode !== 'talk'
       ? ''

@@ -1,7 +1,7 @@
 import { household } from './neighbours.js'
 import { foreign } from './gazetteer.js'
-import { closeup } from './studio'
-import { syncCargo, contact } from './cargo'
+import { closeup } from './studio.js'
+import { syncCargo, contact } from './cargo.js'
 import * as T from 'three'
 import {
   group,
@@ -21,10 +21,10 @@ import {
   gold,
   bake,
   V,
-} from './mesh'
-import { rng, TAU, clamp } from './world'
+} from './mesh.js'
+import { rng, TAU, clamp } from './world.js'
 import { citizen } from './citizen.js'
-import { reef } from './reef'
+import { reef } from './reef.js'
 const { cos, sin } = Math
 const cedar = '#843923',
   bone = '#ffda8c'

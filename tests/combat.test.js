@@ -8,7 +8,7 @@ const still = { x: 0, z: 0 }
 function match(seed = 12, i = 0) {
   const g = new Game(newRun(i, seed))
   g.s.port = i
-  startFight(g, true)
+  startFight(g, { waves: [[0], [1, 0], [2, 1]] })
   return g
 }
 function step(g, n, input = still) {
@@ -18,11 +18,9 @@ function until(g, done, pilot = () => still) {
   for (let i = 0; i < 3600 && !done(); i++) g.tick(1 / 60, pilot(g))
   assert.ok(done(), 'Condition not reached in a minute of game time')
 }
-test('Practice waits for movement, a moving target can be released and reacquired', () => {
+test('A target can be released and taken up again', () => {
   const g = match(),
     c = g.fight
-  step(g, 60)
-  assert.equal(c.elapsed, 0)
   g.press('q')
   assert.equal(c.lock, false)
   g.press('q')
@@ -82,25 +80,6 @@ test('A timed lateral dodge creates a counter and a recovery window', () => {
   g.press('shift')
   step(g, 8)
   assert.ok(c.cool < cd)
-})
-test('No reward on defeat. Retrying preserves the original trail position and awards wool once', () => {
-  const g = new Game(newRun(2, 87))
-  const s = g.s,
-    home = { x: s.x, y: s.y, z: s.z }
-  s.hikes = [1, 0, 0]
-  startFight(g)
-  until(g, () => g.fight.finished)
-  assert.equal(s.hikes[0], 1)
-  assert.equal(s.coins, 0)
-  startFight(g)
-  until(g, () => g.fight.finished, fightPilot)
-  assert.equal(s.hikes[0], 2)
-  assert.equal(s.earned, 35)
-  step(g, 100)
-  assert.equal(s.earned, 35)
-  leaveFight(g)
-  assert.equal(dist(home, g.s), 0)
-  assert.equal(s.y, home.y)
 })
 test('The full circuit stays on the trail and ends with all opponents down', () => {
   for (let i = 0; i < 3; i++) {

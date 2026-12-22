@@ -331,8 +331,7 @@ function strike(g, o) {
   const s = g.s,
     a = g.attack,
     r = shapes[o.kind].r
-  if (!a || a.utility || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(o) || !intersects(s, a, o, r, r))
-    return
+  if (!a || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(o) || !intersects(s, a, o, r, r)) return
   a.hit.add(o)
   const yaw = bearing(s, o) + (a.aim?.dir ?? 0) * 0.12
   const speed = min(16, (a.strong || a.aim?.charged ? 760 : 455) / (shapes[o.kind].mass + 3))

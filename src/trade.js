@@ -87,48 +87,6 @@ export const outposts = banks.map((list, i) =>
     .map(([u, v, , , , , name], j) => ({ ...site(i, u, v), i, j, name, key: i + '-' + j })),
 )
 for (const p of overseas) outposts.push([])
-export function markers(q) {
-  return [
-    [-10, 3],
-    [1, 10],
-    [10, 1],
-  ].map(([x, z], j) => ({ x: q.x + x, z: q.z + z, j }))
-}
-export function taskMarker(s) {
-  const t = s.ship.trade,
-    w = t.work,
-    q = outposts[s.port]?.[t.stop - 1]
-  if (!q || s.goal !== 'anchorage' || w?.key !== q.key) return
-  return markers(q).find((p) => !(w.mask & (1 << p.j)))
-}
-function tide(s, j) {
-  return sin(s.time * 2.75 + j * 1.9)
-}
-export function taskLabel(s, p) {
-  const k = s.ship.trade.work?.key
-  if (k === '1-1') return tide(s, p.j) < 0.06 ? 'Ebb · open sluice' : 'Flood · wait for ebb'
-  return {
-    '0-0': 'Lift oyster basket',
-    '0-1': 'Take a chank',
-    '0-2': 'Carry the salt',
-    '1-0': 'Coil mooring rope',
-    '1-2': 'Recover timber',
-  }[k]
-}
-export function settleMarker(g) {
-  const s = g.s,
-    p = taskMarker(s)
-  if (!p || distance(p, s) > 2.25 || g.jumpCount) return false
-  if (s.ship.trade.work.key === '1-1' && tide(s, p.j) >= 0.06) {
-    g.notice('Wait until the tide turns')
-    return false
-  }
-  s.ship.trade.work.mask |= 1 << p.j
-  g.emit('pluck', p.j + 2)
-  g.notice(p.j === 2 ? 'Return to the keeper' : p.j + 1 + ' of 3 · follow the next marker')
-  g.emit('save')
-  return true
-}
 export const at = (i, x, d) => ({ x: ports[i].x + x, z: ports[i].z + ports[i].sign * d })
 // The coastal run to Goa comes upriver from the west, then turns into the quay.
 export function channel(i, side, d) {
@@ -235,7 +193,6 @@ export function ensureTrade(s) {
     profit: 0,
     charts: [],
     calls: {},
-    clear: [],
     lifetime: 0,
     guide: {},
     demand: {},
@@ -265,10 +222,6 @@ export function ensureTrade(s) {
   return h.trade
 }
 export const farPort = (i) => (i === 0 ? 1 : 0)
-export function location(s) {
-  const i = regionOf(s)
-  return outposts[i].find((q) => distance(s, q) < 4.2)
-}
 export function station(s) {
   return s.port >= 0 && !s.country && !s.room && distance(s, ports[s.port].market) < 4.1
 }
@@ -597,7 +550,6 @@ export function advancePassage(g) {
   if (!t.charts.includes(key)) t.charts.push(key)
   t.crossing = null
   t.declined = false
-  t.stop = null
   g.local = null
   g.vx = g.vz = g.boost = g.cool = g.rudder = g.heel = 0
   g.speed = 5
@@ -701,7 +653,7 @@ export function roadstead(g, dt) {
   }
   const open = offshore(s)
   if (!open) t.declined = false
-  if (open && !t.declined && !t.crossing && !a && !(t.stop && s.goal === 'anchorage')) {
+  if (open && !t.declined && !t.crossing && !a) {
     t.declined = true
     g.speed = 0
     g.emit('passages')
@@ -728,17 +680,6 @@ export function navigation(s) {
     const spot = markFor(s, portPlan(i, s.country))
     return { ...spot, label: spot.label ?? p.contacts[0][2], goal: s.goal }
   }
-  if (!t.approach && t.stop && s.goal === 'anchorage') {
-    const q = outposts[i][t.stop - 1]
-    if (q) {
-      if (s.port < 0) return fairway(s, i, { ...q, goal: s.goal, label: q.name }, reefs[i])
-      const marker = taskMarker(s)
-      if (marker) return { ...marker, goal: s.goal, label: q.name + ' · ' + (marker.j + 1) + ' / 3' }
-      if (s.port >= 0 && ((!s.moor && distance(s, q) > 52) || distance(s, q) > 95))
-        return { ...(s.moor?.beach ?? p.dock), goal: s.goal, label: 'Board for ' + q.name }
-      return { ...q, goal: s.goal, label: q.name }
-    }
-  }
   if (s.port >= 0) {
     if (s.goal === 'market' && !s.moor)
       return { ...p.market, label: 'Trade at the striped stall', goal: s.goal }
@@ -763,31 +704,4 @@ export function navigation(s) {
     return fairway(s, i, { ...p.dock, label: 'Return to ' + p.name, goal: s.goal }, reefs[i])
   if (s.goal === 'outward')
     return fairway(s, i, { ...gate(i), label: 'Open sea · choose passage', goal: s.goal }, reefs[i])
-}
-export function callAt(g) {
-  const s = g.s,
-    t = s.ship.trade,
-    q = location(s)
-  if (!q || t.calls[q.key] === t.legs || t.work?.key !== q.key || t.work.mask !== 7) return false
-  t.calls[q.key] = t.legs
-  if (!t.clear.includes(q.key)) t.clear.push(q.key)
-  if (t.work.bonus) s.bag.pearl = (s.bag.pearl || 0) + t.work.bonus
-  if (q.j === 0) t.guide[s.port] = true
-  if (q.j === 1) {
-    s.bag.pearl = (s.bag.pearl || 0) + 1
-  }
-  if (q.j === 2) {
-    s.ship.food = 100
-    s.ship.water = s.ship.gear.tank ? 150 : 100
-    s.ship.hull = 100
-  }
-  s.coins += 12
-  s.earned += 12
-  vouch(s, 'wild', q.name)
-  t.stop = null
-  t.work = null
-  s.goal = 'outward'
-  g.emit('silver')
-  g.emit('save')
-  return true
 }

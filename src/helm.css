@@ -1127,50 +1127,6 @@ body[data-hud='helm'] {
     height: auto;
     animation: hxFadeIn 0.6s 0.25s both;
   }
-  /* Prize card: the game fills #prize, Helm stamps it and files it in the menu. */
-  & #hud #prize {
-    top: auto;
-    bottom: 19%;
-    background: var(--ws);
-    color: var(--deep);
-    border: 0;
-    box-shadow: 0 6px 26px #0004;
-    padding: 0.8em 1.5em 0.8em 0.8em;
-    border-radius: 0;
-    overflow: visible;
-  }
-  & #hud #prize .tag {
-    font: 675 0.66em/1.4 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
-    color: var(--wax);
-  }
-  & #hud #prize strong {
-    display: block;
-    font: var(--title-wt) 1.7em/1.05 var(--title);
-    letter-spacing: var(--title-track);
-  }
-  & #prize .hxStamp {
-    position: absolute;
-    right: -1.05em;
-    top: -1.05em;
-    width: 2.75em;
-    height: 2.75em;
-    background: var(--wax);
-    color: var(--ws);
-    display: grid;
-    place-items: center;
-    animation: hxStamp 0.34s cubic-bezier(0.5, 0, 0.7, 0.4) 0.34s both;
-  }
-  & #prize .hxStamp svg {
-    width: 1.1em;
-    height: 1.1em;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
   & .openRose.bump svg {
     animation: hxRoseBump 0.7s var(--twist);
   }
@@ -1314,9 +1270,6 @@ body[data-hud='helm'].underSail {
     & .hxSplat {
       top: 38%;
       scale: 0.78;
-    }
-    & #hud #prize {
-      bottom: 34%;
     }
   }
 }
@@ -1668,13 +1621,6 @@ body[data-hud='helm'] {
     transform: scaleX(0);
   }
 }
-@keyframes hxStamp {
-  from {
-    scale: 2.6;
-    opacity: 0;
-    rotate: -24deg;
-  }
-}
 @keyframes hxRoseBump {
   30% {
     scale: 1.22;
@@ -1731,7 +1677,7 @@ body[data-hud='helm'][data-fx='calm'] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  body[data-hud='helm'] :is(.helmHUD, .hxDemo, #prize) :is(*, *::before, *::after) {
+  body[data-hud='helm'] :is(.helmHUD, .hxDemo) :is(*, *::before, *::after) {
     animation-duration: 0.01s !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;

@@ -9,7 +9,6 @@ import {
   inland,
   site,
   trail,
-  paths,
   ports,
   shore,
   falls,
@@ -45,23 +44,10 @@ export const clearings = [
   [58, 12],
   [78, 8],
 ]
-export const stages = [
-  'Find the shepherd’s fire',
-  'Recover the wool bundle',
-  'Return to the fire',
-  'Search the rock passage',
-  'Climb to the lookout',
-  'Trail complete',
-]
 export const location = (i, uv) => {
   const p = site(i, ...uv)
   p.y = height(i, ...uv)
   return p
-}
-export const thief = (i, t) => {
-  const u = 69 + 9 * Math.sin(t * 0.49 + i),
-    v = trail(i, u) + 2.4 * Math.cos(t * 0.49 + i)
-  return location(i, [u, v])
 }
 const shellSites = []
 export function shells(i) {
@@ -268,78 +254,6 @@ export function vegetation(i) {
   return (plots[i] = planted[i].filter(
     (q) => !onSight(i, q.x - ports[i].x, q.z - ports[i].z, 1 + q.space * 0.6),
   ))
-}
-export function stage(s, i = s.port) {
-  return s.hikes?.[i] ?? 0
-}
-export function route(s, i) {
-  const k = stage(s, i)
-  const [u, v] = camp[i]
-  const p =
-    k === 1
-      ? thief(i, s.time)
-      : k === 3
-        ? location(i, cave[i])
-        : k === 4
-          ? location(i, lookout[i])
-          : k === 5
-            ? ports[i].market
-            : location(i, [u, v + 1.8])
-  return {
-    ...p,
-    label:
-      k === 5 ? 'Trail complete · back to market' : k === 3 && !i ? 'Find the castaway’s chest' : stages[k],
-    hint: 'E',
-    goal: 'hike' + i,
-  }
-}
-export function fieldAction(g) {
-  const s = g.s,
-    i = s.port
-  if (i < 0 || s.room) return
-  if (!s.survey?.includes(i) && dist(s, location(i, outerEnd[i])) < 3.3)
-    return ['Open the route chest', 'survey']
-  const k = stage(s)
-  if (k < 5 && dist(s, route(s, i)) < (k === 1 ? 2.56 : 3.3))
-    return [
-      [
-        'Talk to the shepherd',
-        'Challenge the bandits',
-        'Give back the wool',
-        'Open the cache',
-        'Mark the lookout',
-      ][k],
-      'trek',
-    ]
-  if (k < 3 && dist(s, location(i, cave[i])) < 2.8) return ['Read the mark on the chest', 'seal']
-}
-export function progress(g) {
-  const s = g.s,
-    i = s.port
-  s.hikes ??= [0, 0, 0]
-  let n = ++s.hikes[i]
-  s.goal = 'hike' + i
-  if (n === 2) {
-    s.coins += 35
-    s.earned += 35
-  }
-  if (n === 3) {
-    s.coins += 30
-    s.earned += 30
-  }
-  if (n >= 4) g.reward('pearl')
-  g.emit('chime')
-  g.notice(
-    [
-      '',
-      '“A bandit took my wool! Catch up and challenge the gang.”',
-      'Bundle recovered · 35 silver',
-      '“Here’s the key. Follow the track.” · 30 silver',
-      'A pearl! Look for the pennant on the ridge.',
-      paths[i] + ' · second pearl earned',
-    ][n],
-  )
-  g.emit('save')
 }
 export function outpost(i) {
   return { ...location(i, outerEnd[i]), label: outerNames[i], goal: 'outer' + i, hint: 'E' }

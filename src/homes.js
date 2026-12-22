@@ -2,6 +2,7 @@
 // they make, and one lot a day at the maker's price.
 import { makerLot } from './makers.js'
 import { button, note, group, row } from './parts.js'
+import { roadWatched } from './road.js'
 
 export function homePage(s, k) {
   const b = makerLot(s),
@@ -25,7 +26,15 @@ export function homePage(s, k) {
     a.craft + ' · ' + a.place + ' · you have ' + s.coins + ' silver',
     '<div class="freight bills">' +
       intro +
-      group('Buy from ' + a.name, offer) +
+      group(
+        'Buy from ' + a.name,
+        offer +
+          (a.country && roadWatched(s)
+            ? note(
+                'Robbers have been seen on the road back to the gate. What you buy here you carry past them.',
+              )
+            : ''),
+      ) +
       '</div><div class="flex">' +
       button('map', 'District') +
       button('close', 'Step back') +

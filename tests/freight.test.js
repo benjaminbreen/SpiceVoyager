@@ -65,10 +65,10 @@ const inward = (g) => {
 test('Loading the same voyage deep or light changes the landing, proceeds and clock', () => {
   for (const [count, op, profit] of [
     [0, null, 10],
-    [1, 'boats', 19],
-    [2, 'boats', 16],
-    [1, 'wait', 8],
-    [2, 'wait', -2],
+    [1, 'boats', 16],
+    [2, 'boats', 10],
+    [1, 'wait', 6],
+    [2, 'wait', -5],
   ]) {
     const g = start(),
       s = g.s
@@ -76,7 +76,7 @@ test('Loading the same voyage deep or light changes the landing, proceeds and cl
     for (let n = 0; n < count; n++) assert.ok(buy(s, 20))
     assert.equal(draft(s), 3.5 + count * 1.5)
     const forecast = schedule(s, 9, false)
-    assert.equal(forecast.profit, [10, 34, 46][count])
+    assert.equal(forecast.profit, [10, 31, 40][count])
     inward(g)
     const a = s.ship.trade.approach
     assert.equal(a.tide, 0)

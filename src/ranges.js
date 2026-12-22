@@ -19,13 +19,12 @@ import {
   dark,
   gold,
   surface,
-} from './mesh'
-import { ports, site, camp, cave, height, landHeight } from './coasts'
-import { stage, location, thief, shells, lookout, rings } from './field'
-import { dist, people, rng, wrap, squall } from './world'
-import { traveller } from './people'
-import { waveHeight } from './ocean'
-import { contact } from './cargo'
+} from './mesh.js'
+import { ports, site, camp, cave, height, landHeight } from './coasts.js'
+import { location, shells, lookout, rings } from './field.js'
+import { dist, rng, wrap, squall } from './world.js'
+import { waveHeight } from './ocean.js'
+import { contact } from './cargo.js'
 const { sin, cos, abs, PI, max, min, hypot } = Math
 
 function beast(root, pig, index) {
@@ -305,7 +304,6 @@ function finds(scene, i) {
   g.add(m)
   const obj = new T.Object3D()
   return (s, t) => {
-    cache.visible = stage(s, i) < 4
     flag.rotation.y = 0.26 * sin(t * 3) + 0.39
     g.visible = s.port === i || s.port < 0
     if (!g.visible) return
@@ -330,14 +328,9 @@ export function ranges(scene) {
   const villages = ports.flatMap((_, i) => [outskirts(scene, i), hookPosts(scene, i)])
   const light = new T.PointLight(0xff6829, 0, 7, 1.61)
   scene.add(light)
-  const bandit = traveller(scene, people[0], 4, 75)
-  const sack = group(bandit.actor, 0, 1.16, -0.26)
-  oval(sack, surface('linen', '#f9e5bb'), 0, 0, 0, 0.271, 0.324, 0.22)
-  ring(sack, wood, 0, 0.25, 0, 0.13, 0.024).rotation.x = PI / 2
-  bake(sack)
   const flying = fish(scene),
     flamingos = lagoon(scene)
-  return (s, t, states, combat) => {
+  return (s, t, states) => {
     for (const f of villages) f(s)
     light.intensity = 0
     for (const f of herd) f(s, t, states)
@@ -345,14 +338,6 @@ export function ranges(scene) {
     for (const f of objects) f(s, t)
     flying(s, t)
     flamingos(s, t)
-    bandit.actor.visible = !combat && s.port >= 0 && stage(s) === 1
-    if (bandit.actor.visible) {
-      const a = thief(s.port, s.time),
-        b = thief(s.port, s.time + 0.1)
-      bandit.actor.position.set(a.x, a.y, a.z)
-      bandit.actor.rotation.y = Math.atan2(b.x - a.x, b.z - a.z)
-      bandit.animate(t, s.time * 10, 0.81)
-    }
   }
 }
 

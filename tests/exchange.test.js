@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { Game } from '../src/game.js'
-import { newRun, target, priest, ports } from '../src/world.js'
+import { newRun, target, ports } from '../src/world.js'
 import { actors, stoneIds, validReply } from '../src/factors.js'
 import {
   exchange,
@@ -60,21 +60,14 @@ function advance(s, n) {
   exchange(s)
 }
 
-test('Separate travelers can play without forced discoveries or campaign endings', () => {
+test('Each traveler starts with the same set of dealers and a way to the market', () => {
   const { game, s, w } = setup()
   assert.deepEqual(w, setup().w)
   assert.notDeepEqual(w, setup(45).w)
   assert.equal(Object.keys(w.people).length, 18)
   assert.equal(target(s).goal, 'market')
-  s.goal = 'garden'
-  assert.equal(target(s).z, priest.z)
   s.goal = 'stall-1'
   assert.equal(target(s).x, ports[1].market.x)
-  s.earned = 700
-  s.sold = { bark: 1, bezoar: 1, cinnamon: 1, ambergris: 1 }
-  s.visited = [0, 1, 2]
-  assert.equal(game.finish(), false)
-  assert.equal(s.done, false)
   assert.ok(s.seed)
 })
 

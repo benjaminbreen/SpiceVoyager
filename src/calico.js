@@ -36,7 +36,7 @@ export function switcher(layout) {
       block('layout-classic', 'Classic', cut('compass'), 'Original layouts', layout === 'classic'),
   )
 }
-export function cover(id, save, btn, ongoing) {
+export function cover(id, save, btn) {
   const h = people[id]
   const row = (key, title, caption, icon, main = false) =>
     `<button data-a="${key}" class="voyage${main ? ' featured' : ''}">${cut(icon)}<span>${title}<small>${caption}</small></span>${cut('right')}</button>`
@@ -149,9 +149,7 @@ function conversation(s, a, p, w, studyCase) {
           ' from ' +
           actors[news.from].name +
           '.'
-        : s.botica && w.turn === 0 && w.day === 1 && a.key === '1-0' && studyCase && s.coins === 115
-          ? 'A dealer sold you this piece. Find out what it is before you sell it on.'
-          : a.name + ' is looking for ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
+        : a.name + ' is looking for ' + titleOf(p.need) + ' by day ' + p.deadline + '.'
   return `<div class="briefing">${rubric(studyCase ? 'At the counter' : 'Local trade')}<p>${lead}</p>
  ${studyCase}
  <div class="fineLines">${a.line || news || lead.startsWith('A dealer') ? type('linePair', rubric('Wants') + titleOf(p.need) + ' by day ' + p.deadline) : ''}
@@ -206,9 +204,7 @@ export function parleyPage({
       ? act('normal', 'Household work', 'textAction', 'house')
       : source === 'market'
         ? act('normal', 'Market', 'textAction', 'stock')
-        : s.botica
-          ? ''
-          : act('normal', 'Other business', 'textAction', 'paper')
+        : act('normal', 'Other business', 'textAction', 'paper')
   return `<section class="panel counter leaf" role="dialog" aria-label="Private trade with ${escape(a.name)}" data-leaf="${mode}" aria-busy="${busy}">
  <div class="sitter"><div class="placeMark">${cut('port')}<span>${ports[s.port].name} · 1679<em>${escape(a.place)}</em></span></div>
  <div class="signature"><div class="craft">${rosette} ${escape(a.craft)}</div><h2>${a.name}</h2></div></div>

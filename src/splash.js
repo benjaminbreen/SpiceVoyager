@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { rng, squall } from './world.js'
 import { waveHeight } from './tide.js'
-import { handheld } from './mesh'
+import { handheld } from './mesh.js'
 import { softPuffs } from './dustArt.js'
 
 // Use one instance pool for all contacts, including falling droplets from earlier strokes.

@@ -89,6 +89,7 @@ export function noteOfSale(t) {
           v.debt +
           ' · passage −' +
           v.fee +
+          (v.duty ? ' · duty −' + v.duty : '') +
           bonus +
           ' · in hand ' +
           plus(v.cash),

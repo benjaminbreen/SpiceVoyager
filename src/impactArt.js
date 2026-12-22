@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { sweep } from './action.js'
 import { nearby } from './wildlife.js'
-import { handheld } from './mesh'
+import { handheld } from './mesh.js'
 import { dustArt } from './dustArt.js'
 import { floor } from './world.js'
 

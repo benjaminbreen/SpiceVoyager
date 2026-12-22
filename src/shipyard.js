@@ -4,10 +4,10 @@ import { pennant } from './vessels.js'
 import { approachMark, channel } from './trade.js'
 import { draft, occupied } from './hold.js'
 import { Color, Vector3, Mesh, CylinderGeometry, MeshBasicMaterial } from 'three'
-import { group, box, cyl, ring, rod, cloth, bake } from './mesh'
-import { dyes } from './passage'
-import { waveHeight } from './ocean'
-import { ports, dist, squall } from './world'
+import { group, box, cyl, ring, rod, cloth, bake } from './mesh.js'
+import { dyes } from './passage.js'
+import { waveHeight } from './ocean.js'
+import { ports, dist, squall } from './world.js'
 
 function post(scene, sign) {
   const g = group(scene)
@@ -264,17 +264,6 @@ export function rigging(scene, ship) {
       p1.set(cast.x, -0.1, cast.z).lerp(p0, 1 - f)
       p1.y += age < 0.53 ? Math.sin(Math.PI * f) * 3 : 0
       span()
-    }
-    if (s.port < 0 && r && r.leg <= Math.ceil(r.points.length / 2)) {
-      const k = Math.ceil(r.points.length / 2) - 1
-      const p = r.points[k],
-        q = r.points[k - 1]
-      const a = Math.atan2(p.x - q.x, q.z - p.z)
-      const x = p.x - 11 * Math.cos(a),
-        z = p.z - 11 * Math.sin(a)
-      tender.visible = dist(s, p) < 110
-      tender.position.set(x, waveHeight(x, z, t, squall(s)), z)
-      tender.rotation.set(0.08 * Math.cos(t * 2), Math.PI - a, 0.1 * Math.sin(t))
     }
     for (const [j, pair] of gates.entries()) {
       const a = h.trade?.approach

@@ -1,6 +1,6 @@
-import { handheld, group, surface, box, cyl, path, rod, cloth, ring, bake } from './mesh'
-import { waveHeight } from './ocean'
-import { fleetBerths } from './world'
+import { handheld, group, surface, box, cyl, path, rod, cloth, ring, bake } from './mesh.js'
+import { waveHeight } from './ocean.js'
+import { fleetBerths } from './world.js'
 
 const sum = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k)
 const rope = '#674530',

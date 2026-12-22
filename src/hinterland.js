@@ -1,9 +1,9 @@
 import { stands } from './solids.js'
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
-import { box, group, mesh, bake, cyl, rod, ring, cloth, oval, surface, wood, cream, brass } from './mesh'
-import { height, site, terrace, outerEnd, falls } from './coasts'
-import { rng, dist, TAU } from './world'
+import { box, group, mesh, bake, cyl, rod, ring, cloth, oval, surface, wood, cream } from './mesh.js'
+import { height, site, terrace, falls } from './coasts.js'
+import { rng, dist, TAU } from './world.js'
 const { sin, cos, PI, abs } = Math
 function local(scene, i) {
   const p = site(i, 0, 0)
@@ -274,31 +274,13 @@ export function farther(scene) {
   for (let i = 0; i < 3; i++) {
     const root = local(scene, i)
     const animate = i === 2 ? gate(root) : ponds(root, i)
-    const [u, v] = outerEnd[i]
-    const chest = group(root, u, height(i, u, v), v)
-    box(chest, surface('teak', '#dfac73'), 0, 0.4, 0, 1.38, 0.82, 0.84)
-    for (const a of [-1, 1]) box(chest, brass, a * 0.49, 0.42, 0, 0.089, 0.89, 0.898)
-    for (const a of [-1, 1]) box(chest, cream, a * 0.7, 0.39, 0, 0.064, 0.18, 0.18)
-    cyl(chest, wood, 0, 2.18, -0.66, 0.049, 0.07, 4.38)
-    cloth(
-      chest,
-      '#c73722',
-      [
-        [0, 4.37, -0.66],
-        [0, 3.45, -0.66],
-        [-1.8, 3.58, -0.37],
-      ],
-      [[0, 1, 2]],
-    )
-    bake(chest)
-    roots.push({ i, root, animate, chest, p: site(i, 224, 6) })
+    roots.push({ root, animate, p: site(i, 224, 6) })
   }
   return (s, t) => {
     for (const f of greens) f(s)
-    for (const { root, animate, chest, i, p } of roots) {
+    for (const { root, animate, p } of roots) {
       root.visible = dist(s, p) < 101
       if (!root.visible) continue
-      chest.visible = !s.survey?.includes(i)
       animate?.(t)
     }
   }

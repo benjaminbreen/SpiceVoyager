@@ -1,13 +1,13 @@
 import { performances } from './acting.js'
-import { distantWalker } from './distant'
-import { glove, speech, complexion } from './portrait'
-import { performer, reach as solveArm } from './gesture'
+import { distantWalker } from './distant.js'
+import { glove, speech, complexion } from './portrait.js'
+import { performer, reach as solveArm } from './gesture.js'
 import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
-import { dress } from './costume'
+import { dress } from './costume.js'
 import * as T from 'three'
-import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake } from './mesh'
-import { rng, TAU, clamp } from './world'
+import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake } from './mesh.js'
+import { rng, TAU, clamp } from './world.js'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',
   cord = '#b48158',

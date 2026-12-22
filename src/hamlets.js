@@ -1,8 +1,8 @@
 import { stands } from './solids.js'
 import { Vector3 } from 'three'
-import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path } from './mesh'
-import { height, site, lanes, lodge } from './coasts'
-import { rng, dist } from './world'
+import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path } from './mesh.js'
+import { height, site, lanes, lodge } from './coasts.js'
+import { rng, dist } from './world.js'
 const timber = '#643626',
   shell = '#f7dcac',
   ink = '#372225',

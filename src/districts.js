@@ -1,5 +1,5 @@
-import { group, rod, cloth, cyl, box, oval, path, rand, cream, wood } from './mesh'
-import { TAU } from './world'
+import { group, rod, cloth, cyl, box, oval, path, rand, cream, wood } from './mesh.js'
+import { TAU } from './world.js'
 const { sin, cos } = Math
 function fishing(g, x, z, r, k = 1) {
   const q = group(g, x, 0, z)

@@ -232,15 +232,6 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         titleOf(p.need) +
         '</p>' +
         '<p class="caption">' +
-        (s.botica &&
-        w.turn === 0 &&
-        w.day === 1 &&
-        id === '1-0' &&
-        s.coins === 115 &&
-        focus &&
-        w.stones[focus].owner === 'you'
-          ? 'A dealer sold you this piece. Find out what it is before you sell it on. '
-          : '') +
         'On hand · ' +
         esc(describe(inventory(s, 'you'), w)) +
         '</p>' +
@@ -448,9 +439,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
           ? btn('normal', 'Household work')
           : source === 'market'
             ? btn('normal', 'Market')
-            : s.botica
-              ? ''
-              : btn('normal', 'Other business')) +
+            : btn('normal', 'Other business')) +
         btn('journal', 'House book') +
         btn('settings', 'Settings') +
         '<i>' +

@@ -66,7 +66,7 @@ export function recover(s) {
     loss: null,
     day: h.day + 1,
   })
-  Object.assign(h.trade, { crossing: null, lock: null, approach: null, stop: null })
+  Object.assign(h.trade, { crossing: null, lock: null, approach: null })
   Object.assign(l, { over: null, health: 100, breath: 100, wreck: null, limp: 0, safe: s.time + 5 })
   delete s.holding
   for (const group of [s.waters?.loose, s.waters?.inland])
@@ -172,7 +172,7 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
       }
       Object.assign(h.trade, { lots: [], passenger: null, letter: null, surf: null })
     }
-    Object.assign(h.trade, { approach: null, lock: null, crossing: null, stop: null })
+    Object.assign(h.trade, { approach: null, lock: null, crossing: null })
   }
   const free = bearing(s, shore)
   for (const side of [5.35, -5.35, 2.9, -2.9, 0]) {

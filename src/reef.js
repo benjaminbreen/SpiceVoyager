@@ -1,7 +1,7 @@
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
-import { group, swatch, surface, mesh, cyl, rod, oval, cloth, cream, bake } from './mesh'
-import { rng, TAU } from './world'
+import { group, swatch, surface, mesh, cyl, rod, oval, cloth, cream, bake } from './mesh.js'
+import { rng, TAU } from './world.js'
 const { sin, cos } = Math
 export function reef() {
   const scene = new T.Scene(),

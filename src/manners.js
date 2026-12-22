@@ -3,7 +3,7 @@
 import { allPorts as ports, landHeight } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { postAt } from './habitat.js'
-import { doors, walkable, dist, priest, tracks } from './world.js'
+import { doors, walkable, dist, priest } from './world.js'
 import { goodsForSale } from './trade.js'
 import { priceAt } from './commerce.js'
 import { entries, localKeys } from './gazetteer.js'
@@ -72,14 +72,7 @@ export function callSpot(s) {
   if (spots.has(key)) return spots.get(key)
   const keep = [stations(s).clerk, stations(s).boat, stations(s).climb]
   const market = i < 3 ? ports[i].market : portPlan(i).stops[0]
-  if (i < 3)
-    keep.push(
-      market,
-      ports[i].tower,
-      ports[i].dock,
-      ...doors[i],
-      ...(i === 1 ? [priest] : i === 2 ? tracks : []),
-    )
+  if (i < 3) keep.push(market, ports[i].tower, ports[i].dock, ...doors[i], ...(i === 1 ? [priest] : []))
   else keep.push(...portPlan(i).stops, ...portPlan(i).places)
   // In front of the stall, where you come out with your hands free. Try the
   // open side first and work round.

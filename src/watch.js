@@ -47,14 +47,17 @@ export function crowdPose(g, id, actor) {
   table.set(id, { x: p.x, y: p.y, z: p.z, port: s.port, country: !!s.country, time: s.time })
   return n
 }
-export function reportAssault(g, where) {
+// The watch comes for the player. `where` is the place the report came from.
+// `fee` is what the guard takes to stand down, and `loss` what the report costs
+// the player's standing in the port.
+export function callWatch(g, where, { fee, notice, loss = 2 } = {}) {
   const s = g.s
-  if (s.port < 0 || s.room || s.life.over) return
+  if (s.port < 0 || s.room || s.life.over) return false
   if (s.alarm && s.alarm.until > s.time) {
     s.alarm.until = s.time + 28
-    return
+    return true
   }
-  credit(s, s.port, -2)
+  credit(s, s.port, -loss)
   const heading = bearing(where, s)
   let spot
   for (const radius of [8, 5, 3]) {
@@ -82,11 +85,13 @@ export function reportAssault(g, where) {
     step: 0,
     mode: 'called',
     timer: 0,
-    fee: 12 + 3 * max(0, -standing(s, s.port)),
+    fee: fee ?? 12 + 3 * max(0, -standing(s, s.port)),
   }
-  g.notice('A witness calls for the watch · flee or face the guard')
+  g.notice(notice ?? 'A witness calls for the watch · flee or face the guard')
   g.emit('save')
+  return true
 }
+export const reportAssault = (g, where) => callWatch(g, where)
 export function payWatch(g) {
   const s = g.s,
     w = s.alarm
@@ -113,7 +118,7 @@ export function guardPrompt(s) {
 }
 function strike(g, id, p) {
   const a = g.attack
-  if (!a || a.utility || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(id)) return false
+  if (!a || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(id)) return false
   const chest = { x: p.x, y: p.y + 0.89, z: p.z }
   if (!intersects(g.s, a, chest, 0.36, 0.74)) return false
   a.hit.add(id)

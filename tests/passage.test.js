@@ -21,4 +21,3 @@ test('Reef in a squall to catch rain and fish while preserving the hull', () => 
   assert.ok(s.ship.water > 32 && s.ship.food > 32)
   assert.equal(s.ship.hull, 100)
 })
-

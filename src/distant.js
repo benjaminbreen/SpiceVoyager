@@ -1,5 +1,5 @@
-import { group, oval, rod, cyl, box, bake, cloth } from './mesh'
-import { homes, ports } from './world'
+import { group, oval, rod, cyl, box, bake, cloth } from './mesh.js'
+import { homes, ports } from './world.js'
 // Beyond the piers each town is one mesh. Preserve street widths and roof profiles.
 export function skyline(scene, i) {
   const g = group(scene, ports[i].x, 0, ports[i].z)

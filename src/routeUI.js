@@ -8,17 +8,7 @@ import { shore } from './atlasShore.js'
 import { allPorts as ports, regionOf } from './coasts.js'
 import { button } from './journal.js'
 import { gauges } from './ledger.js'
-import {
-  goodsForSale,
-  requestFor,
-  invoice,
-  schedule,
-  outposts,
-  location,
-  station,
-  offshore,
-  farPort,
-} from './trade.js'
+import { goodsForSale, requestFor, invoice, schedule, station, offshore, farPort } from './trade.js'
 const signed = (n) => (n >= 0 ? '+' + n : String(n))
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
 const pin = ([x, y]) => [(x - 31) * 10, (31 - y) * 10].map((n) => +n.toFixed(1))
@@ -54,99 +44,18 @@ export function oceanChart(i, to, f = 0) {
    .join('')}
  <g id="pinShip" visibility="${i === to ? 'hidden' : 'visible'}" transform="translate(${pin(lane(i, to).path[0])})" fill="#561c1a" stroke="#fff9d6" stroke-width="1.6"><path d="M-13 -2L13 -2L8 5H-8Z M-2 -23V-4H-11Z M1 -19L12 -4H1Z"/></g></svg>`
 }
-const tales = [
-  [
-    'Mari · pearl diver',
-    'The shell heaps mark the old sorting floors. Bring me the three baskets the tide scattered. My brother will guide your next crossing.',
-  ],
-  [
-    'Arul · shell cutter',
-    'We work the thick lip of a chank. Find three good shells along the strand and I’ll trade you a pearl.',
-  ],
-  [
-    'Selvi · fish curer',
-    'We split the fish here and salt them before they go inland. Collect the three salt baskets. I can spare a few jars and mend your hull.',
-  ],
-  [
-    'Antão · ferryman',
-    'The chapel steps used to be our ferry landing. Find the three mooring ropes and I’ll send a pilot with you.',
-  ],
-  [
-    'Luzia · bund keeper',
-    'The bund keeps brackish water out of the rice plots. Open each of the three gates on the ebb. Watch for the change from flood to ebb.',
-  ],
-  [
-    'Domingos · boatbuilder',
-    'Laterite comes downriver on barges. Bring me three offcuts for the slip and I’ll see to your boat and your stores.',
-  ],
-]
-export function stationPage(s) {
-  const q = location(s),
-    t = s.ship.trade
-  if (!q) return ['Anchorage', 'Coast', button('close', 'Back')]
-  const [person, text] = tales[q.i * 3 + q.j],
-    done = t.calls[q.key] === t.legs,
-    all = t.work?.key === q.key && t.work.mask === 7
-  return [
-    q.name,
-    person,
-    '<p>' +
-      text +
-      '</p><div class="tag">12 silver · ' +
-      ['Pilot for one crossing', 'Gulf pearl', 'Full repairs and provisions'][q.j] +
-      '</div><div class="flex">' +
-      (q.key === '0-0' && !done && !all
-        ? button('dive-camp', 'Dive instead · surface with 5 oysters for an extra pearl')
-        : '') +
-      (done
-        ? button('track-outward', 'Return to sea', true)
-        : button(
-            all ? 'collect-call' : 'begin-call',
-            all
-              ? 'Collect wages'
-              : q.key === '1-1'
-                ? 'Tend the gates'
-                : q.key === '0-0'
-                  ? 'Gather baskets'
-                  : 'Start work',
-            true,
-          )) +
-      button('close', 'Leave') +
-      '</div>',
-  ]
-}
-export function stopsPage(s) {
-  const i = regionOf(s),
-    t = s.ship.trade
-  return (
-    '<div class="flex">' +
-    button('track-outward', 'Open sea', true) +
-    button('track-market', 'Home pier') +
-    button('passages', 'Ocean chart') +
-    '</div>' +
-    outposts[i]
-      .map(
-        (q) =>
-          '<button class="trek" data-a="moor-' +
-          q.j +
-          '"><b>' +
-          q.name +
-          (t.clear.includes(q.key) ? ' ✓' : '') +
-          '</b><span>' +
-          ['Local pilot', 'Shell trade', 'Repair & refill'][q.j] +
-          ' · ' +
-          Math.round(Math.hypot(s.x - q.x, s.z - q.z)) +
-          ' paces</span></button>',
-      )
-      .join('')
-  )
-}
+// The three ways off the local chart.
+export const stopsPage = () =>
+  '<div class="flex">' +
+  button('track-outward', 'Open sea', true) +
+  button('track-market', 'Home pier') +
+  button('passages', 'Ocean chart') +
+  '</div>'
 export function routePage(g, k) {
   const s = g.s,
     h = s.ship,
     t = h.trade,
     i = regionOf(s)
-  if (k === 'station') return stationPage(s)
   if (k === 'hail')
     return [
       'The water boat',

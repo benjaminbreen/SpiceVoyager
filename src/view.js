@@ -33,52 +33,34 @@ import { fallView } from './fallView.js'
 import { beachTime } from './landscape.js'
 import { fightArt } from './fightArt.js'
 import { impactArt } from './impactArt.js'
-import { animal } from './wildlife.js'
-import { Chase } from './chase'
-import { seaSpray } from './spray'
-import { hamlets } from './hamlets'
+import { Chase } from './chase.js'
+import { seaSpray } from './spray.js'
+import { hamlets } from './hamlets.js'
 import { aboardView } from './crewArt.js'
-import { rigging } from './shipyard'
-import { skyline } from './distant'
-import { handheld } from './mesh'
-import { tailor, closeup } from './studio'
+import { rigging } from './shipyard.js'
+import { skyline } from './distant.js'
+import { handheld } from './mesh.js'
+import { tailor, closeup } from './studio.js'
 import { ground, surfaceAt } from './parkour.js'
-import { landscape } from './landscape'
+import { landscape } from './landscape.js'
 import { coastMarks } from './coastMarks.js'
-import { ranges } from './ranges'
-import { lanes, inland, cave, landHeight } from './coasts'
-import { breeze, walker } from './ground'
-import { syncCargo, contact, lay } from './cargo'
-import { makeRain } from './weather'
+import { ranges } from './ranges.js'
+import { lanes, inland, cave, landHeight } from './coasts.js'
+import { breeze, walker } from './ground.js'
+import { syncCargo, contact, lay } from './cargo.js'
+import { makeRain } from './weather.js'
 import { squallArt } from './squallArt.js'
 import { surveyor, solidsAt } from './solids.js'
 import { impact, sway } from './impact.js'
-import { squall } from './world'
-import { drawInside } from './rooms'
-import { traveller } from './people'
-import { places } from './places'
+import { squall } from './world.js'
+import { drawInside } from './rooms.js'
+import { traveller } from './people.js'
+import { places } from './places.js'
 import * as T from 'three'
-import { group, mesh, cyl, rod, oval, ring, path, cloth, cream, dark, bake, toon, V } from './mesh.js'
-import {
-  solved,
-  ports,
-  people,
-  scales,
-  priest,
-  tracks,
-  whale,
-  waves,
-  clamp,
-  TAU,
-  dist,
-  has,
-  floor,
-  homes,
-  wrap,
-  target,
-} from './world.js'
+import { group, cyl, rod, oval, ring, path, cloth, cream, bake, toon, V } from './mesh.js'
+import { ports, people, priest, whale, clamp, TAU, dist, floor, homes, wrap, target } from './world.js'
 import { makeLand } from './land.js'
-import { boat, floatHull, shipping } from './vessels'
+import { boat, floatHull, shipping } from './vessels.js'
 import { ocean, waveHeight } from './ocean.js'
 function wildlife(scene) {
   const fish = group(scene)
@@ -199,39 +181,7 @@ function wildlife(scene) {
       }
   }
   bake(fluke)
-  const goatModel = group(scene)
-  oval(goatModel, '#ac6a37', 0, 0.81, 0, 0.34, 0.43, 0.81)
-  oval(goatModel, '#e4be8a', 0, 0.71, 0.025, 0.33, 0.34, 0.78)
-  rod(goatModel, '#98512c', [0, 0.85, 0.37], [0, 1.46, 0.7], 0.345, 0.213)
-  oval(goatModel, '#a16838', 0, 1.41, 0.82, 0.21, 0.23, 0.38)
-  oval(goatModel, dark, 0, 1.34, 1.122, 0.15, 0.119, 0.09)
-  for (let s of [-1, 1]) {
-    path(
-      goatModel,
-      '#3a2525',
-      [
-        [s * 0.1, 1.51, 0.69],
-        [s * 0.22, 1.97, 0.29],
-        [s * 0.28, 1.91, -0.16],
-        [s * 0.28, 1.62, -0.32],
-      ],
-      0.054,
-    )
-    oval(goatModel, dark, s * 0.18, 1.46, 0.91, 0.043)
-    for (let z of [-0.45, 0.46])
-      rod(goatModel, '#5a2e20', [s * 0.19, 0, z], [s * 0.19, 0.76, z - 0.08], 0.066, 0.108)
-  }
-  bake(goatModel)
-  goatModel.rotation.y = 0.88
-  let prints = tracks.map((p, i) => {
-    let g = group(scene, p.x, i === 2 ? 4.86 : 1.35, p.z)
-    for (let k = 0; k < 5; k++)
-      for (let a of [-1, 1])
-        oval(g, '#632c13', a * 0.093 + 0.26 * (k % 2), 0, k * 0.45 - 0.92, 0.074, 0.032, 0.151)
-    bake(g)
-    return g
-  })
-  return { fish, goatModel, prints, fluke, blow }
+  return { fish, fluke, blow }
 }
 const lowSun = new V()
 export class View {
@@ -297,10 +247,6 @@ export class View {
     this.torch = new T.PointLight(0xffac46, 0, 9, 1.35)
     scene.add(this.torch)
     this.sailorShadow = contact(scene, 0.68)
-    this.flotsam = group(scene, waves[4].x, 0.31, waves[4].z)
-    oval(this.flotsam, '#fae3ad', 0, 0, 0, 0.73, 0.43, 0.61, true)
-    this.beam = ring(scene, '#ffc540', 0, 1, 0, 1.3, 0.058)
-    this.beam.rotation.x = -Math.PI / 2
     this.highlight = ring(scene, '#ffc429', 0, 1, 0, 1.24, 0.039)
     this.highlight.rotation.x = -Math.PI / 2
     this.rope = cyl(scene, '#ffcf60', 0, 0, 0, 0.036, 0.036, 1)
@@ -332,9 +278,6 @@ export class View {
       return g
     })
     this.spray = seaSpray(scene)
-    this.dust = Array.from({ length: 23 }, () =>
-      mesh(scene, new T.OctahedronGeometry(0.068), new T.MeshBasicMaterial({ color: 0xffdd60 })),
-    )
     this.phase = 0
     this.t = 0
     this.pitch = 0.34
@@ -359,10 +302,6 @@ export class View {
     this.r.setSize(innerWidth, innerHeight, false)
     this.cam.aspect = innerWidth / innerHeight
     this.cam.updateProjectionMatrix()
-  }
-  burst(g) {
-    this.born = this.t
-    this.origin = new V(g.s.x, g.s.y + 1, g.s.z)
   }
   project(x, y, z) {
     let p = new V(x, y, z).project(this.cam)
@@ -443,7 +382,7 @@ export class View {
       light,
       Math.max(storm, darkness),
     )
-    this.ranges(s, sea ? waterClock : t, game.herd, game.fight)
+    this.ranges(s, sea ? waterClock : t, game.herd)
     if (game.fight) this.rivals ??= fightArt(this.scene)
     this.rivals?.(game, t)
     this.landmarks(s, t)
@@ -735,9 +674,8 @@ export class View {
       game,
     )
     lifeArt(this, this.scene, game, s, waterClock, wide, light, storm, menu || watching || game.fight)
-    let w = whale(s),
-      wf = waves[Math.min(4, s.trail + 1)]
-    this.fish.visible = s.trail < 4
+    const w = whale(s),
+      wf = w.to
     let breath = (t * TAU) / 4
     this.fish.position.set(
       w.x,
@@ -758,23 +696,12 @@ export class View {
       waterClock,
       speed,
       source,
-      t % 4 < 1.49 && s.trail < 4 && dist(s, w) < 53,
+      t % 4 < 1.49 && dist(s, w) < 53,
       light,
       night ? 1 : darkness,
       this.r.domElement.height,
       storm,
     )
-    this.dust.forEach((m, i) => {
-      let age = t - this.born
-      m.visible = age < 1
-      if (m.visible) {
-        let a = i * 2.4
-        m.position
-          .copy(this.origin)
-          .add(new V(Math.sin(a) * 2 * age, age * (3 + (i % 6)) - 6 * age * age, Math.cos(a) * 2 * age))
-        m.scale.setScalar(1 - age)
-      }
-    })
     this.seabirds.forEach((o, i) => {
       let a = i + t * (0.13 + i * 0.003)
       o.position.set(
@@ -787,33 +714,8 @@ export class View {
       o.rotation.z = 0.24 * Math.sin(a)
       o.userData.flap(t)
     })
-    this.goatModel.visible = false
-    if (!has(s, 'bezoar') && dist(s, ports[2]) < 60) {
-      const a = animal(s, 2, -1, 0, s.time, game.herd, game.fear)
-      this.goatModel.visible = a.health > 0
-      this.goatModel.rotation.y = a.dir
-      this.goatModel.position.set(a.x, a.y + a.jump, a.z)
-    }
-    this.prints.forEach((o, i) => (o.visible = s.hunt === i))
-    this.flotsam.visible = s.trail === 4 && !has(s, 'ambergris')
-    this.flotsam.position.y = 0.24 + waveHeight(waves[4].x, waves[4].z, waterClock, storm)
-    this.flotsam.rotation.y = t
-    this.rings[1].visible = !!s.botica || solved(s)
-    this.chests[0].visible = !s.opened
-    this.chests[1].visible = !s.botica && !s.letter
-    this.rings[0].visible = s.weighed
-    this.balance.rotation.z = T.MathUtils.damp(
-      this.balance.rotation.z,
-      clamp((s.mass - s.weight) * 0.106, -0.35, 0.35),
-      8,
-      dt,
-    )
-    this.slider.position.x = T.MathUtils.damp(this.slider.position.x, 0.22 + s.weight * 0.21, 12, dt)
-    this.pan.rotation.z = -this.balance.rotation.z
-    this.beam.visible = !menu && !s.weighed && s.port === 0 && target(s).goal === 'cinnamon'
-    this.beam.position.set(scales.x, 1.39, scales.z)
     let goal = target(s)
-    this.highlight.visible = !sea && !menu && dist(s, goal) < 40 && !(goal.goal === 'cinnamon' && !s.weighed)
+    this.highlight.visible = !sea && !menu && dist(s, goal) < 40
     if (game.fight) this.highlight.visible = false
     if (this.highlight.visible)
       this.highlight.position.set(goal.x, sea ? 0.32 : floor(s.port, goal.x, goal.z) + 0.14, goal.z)

@@ -1,6 +1,7 @@
 import { vouch, letterGain, spendLetter } from './goodname.js'
 import { entries, homeOf, localKeys, foreign } from './gazetteer.js'
 import { fullHold } from './hold.js'
+import { dutyOn } from './customs.js'
 
 // Buyers for each export. A house turns over a finite number of lots, then
 // the player can take the re-exporter's lower price or keep sailing.
@@ -188,7 +189,10 @@ export function accounts(s, to, order, only = null) {
     (order?.signed && rows.some((r) => r.lot.key === order.key && !r.lot.hire && !r.lot.reserved)
       ? order.bonus
       : 0)
-  const cash = gross + premium - debt - fee
+  // Freight is its owner's to answer for at the customs house.
+  const taxed = sum((r) => (r.lot.hire ? 0 : r.amount)),
+    duty = sum((r) => (r.lot.hire ? 0 : dutyOn(s, r.amount, to)))
+  const cash = gross + premium - debt - fee - duty
   return {
     rows,
     count: rows.length,
@@ -197,6 +201,8 @@ export function accounts(s, to, order, only = null) {
     debt,
     fee,
     gross,
+    taxed,
+    duty,
     premium,
     letter,
     cash,

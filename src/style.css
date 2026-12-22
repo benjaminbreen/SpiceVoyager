@@ -829,30 +829,6 @@ h1 {
     margin: 0.28em 0;
   }
 }
-#prize {
-  position: absolute;
-  top: 18%;
-  left: 50%;
-  display: flex;
-  gap: 1em;
-  opacity: 0;
-  align-items: center;
-  background: linear-gradient(100deg, var(--ink), var(--panel));
-  color: var(--light);
-  border: 1px solid var(--gold);
-  box-shadow:
-    0 5px 22px #0004,
-    inset 0 0 0 3px var(--ink);
-  padding: 0.68em 1.42em 0.68em 0.8em;
-  white-space: nowrap;
-  border-radius: var(--radius);
-  text-shadow: none;
-  transform: translateX(-50%);
-}
-#prize strong {
-  font-size: 1.42em;
-  font-weight: 400;
-}
 body[data-theme='paper'] .panel {
   background:
     repeating-linear-gradient(0deg, #7946150b 0 1px, transparent 1px 5px),

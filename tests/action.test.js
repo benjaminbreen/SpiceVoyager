@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
-import { newRun, bearing, dist, scales } from '../src/world.js'
+import { newRun, bearing, dist } from '../src/world.js'
 import { animal } from '../src/wildlife.js'
 function play(x, z) {
   const g = new Game(newRun(1, 140))
@@ -101,14 +101,6 @@ test('Pedestrians recoil, flee and return to the square', () => {
   step(g, 450)
   assert.equal(a.flee, 0)
   assert.ok(dist(home, a.body.position) < 5)
-})
-test('The balance can still be adjusted without striking anyone', () => {
-  const g = play(scales.x, scales.z + 1.5)
-  g.s.weighed = false
-  g.press('f')
-  step(g, 17)
-  assert.ok(g.attack.utility && g.s.weight === 1)
-  assert.equal(g.attack.hit.size, 0)
 })
 test('An animal can be hit once per swing and recovers after leaving the encounter', () => {
   const g = play(0, 0)

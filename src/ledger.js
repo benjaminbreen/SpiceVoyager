@@ -1,7 +1,7 @@
 import { draft, occupied, capacityOf, outfits, currentFit, canFit, fitCost } from './hold.js'
 import { allPorts as ports } from './coasts.js'
 import { reading } from './squalls.js'
-import { swell, capacity, trims, dyes, fittings } from './passage'
+import { swell, capacity, trims, dyes, fittings } from './passage.js'
 function button(id, label, main = false, disabled = false) {
   return (
     '<button data-a="' +

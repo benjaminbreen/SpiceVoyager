@@ -1,6 +1,6 @@
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
-import { rng } from './world'
+import { rng } from './world.js'
 export function makeRain(scene) {
   const r = rng(659),
     v = []

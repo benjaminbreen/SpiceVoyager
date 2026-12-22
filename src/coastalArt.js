@@ -4,8 +4,7 @@ import { group, box, rod, oval, bake, cyl, ring, wood, cream, surface } from './
 import { boat, floatHull } from './vessels.js'
 import { dist, rng } from './world.js'
 import { regionOf, landHeight, ports } from './coasts.js'
-import { reefs, outposts, traffic, markers, channel } from './trade.js'
-import { citizen } from './citizen.js'
+import { reefs, outposts, traffic, channel } from './trade.js'
 
 const { sin, cos, PI } = Math
 function roof(root, y, w, d, goa) {
@@ -131,27 +130,7 @@ function makeStop(scene, q) {
   const y = landHeight(q.i, q.x, q.z)
   const hub = stands(group(scene, q.x, y, q.z))
   racks(hub, q)
-  const spots = markers(q).map(({ x, z }, j) => {
-    const g = group(scene, x, landHeight(q.i, x, z), z)
-    if (q.i === 1 && q.j === 2) {
-      for (let n = 0; n < 3; n++)
-        box(g, surface('teak', '#d99762'), 0, 0.1 + n * 0.19, 0, 1.46, 0.17, 0.53).rotation.y = 0.27 * n
-    } else if (q.i === 1 && q.j === 1) {
-      for (const a of [-1, 1]) box(g, wood, a * 0.65, 0.68, 0, 0.18, 1.51, 0.3)
-      for (let k = 0; k < 4; k++) box(g, wood, 0, 0.21 + k * 0.28, 0, 1.32, 0.26, 0.2)
-      ring(g, '#b37837', 0, 1.32, 0.24, 0.41, 0.062)
-    } else if (q.i ? q.j === 0 : q.j === 1) {
-      for (let n = 0; n < 5; n++)
-        ring(g, q.i ? '#c38c54' : cream, 0, 0.085 + n * 0.074, 0, 0.34 - n * 0.034, 0.082).rotation.x = PI / 2
-    } else {
-      cyl(g, surface('cane', '#ce9058', 2, 1), 0, 0.39, 0, 0.54, 0.39, 0.78)
-      ring(g, wood, 0, 0.79, 0, 0.53, 0.051).rotation.x = PI / 2
-      for (let k = 0; k < 6; k++) oval(g, cream, 0.3 * cos(k), 0.82, 0.3 * sin(k), 0.158, 0.09, 0.14, true)
-    }
-    bake(g)
-    return g
-  })
-  return { hub, spots }
+  return hub
 }
 export function coastArt(scene) {
   const boats = [boat(scene, 0.66, 1), boat(scene, 0.85, 2)]
@@ -179,9 +158,6 @@ export function coastArt(scene) {
       bake(g)
       return g
     }),
-  )
-  const hosts = [0, 1].map((port) =>
-    citizen(scene, { port, key: port + '-dock', model: 4 + port, craft: 'pilot' }),
   )
   const jobs = new Map()
   const pennants = outposts.flat().map((q) => {
@@ -217,27 +193,14 @@ export function coastArt(scene) {
         floatHull(b, t, q.angle, 0, storm)
       }
       for (const [k, g] of stones[j].entries()) g.visible = j === i && dist(s, reefs[j][k]) < 274
-      hosts[j].actor.visible = false
     }
     for (const { q, g } of pennants) {
       const d = dist(q, s)
       g.visible = q.i === i && d < 147
       const show = g.visible && d < (light ? 41 : 102)
       if (show && !jobs.has(q)) jobs.set(q, makeStop(scene, q))
-      const stop = jobs.get(q)
-      if (!stop) continue
-      stop.hub.visible = show
-      stop.spots.forEach((spot, j) => {
-        const checked = tr.work?.key === q.key && tr.work.mask & (1 << j)
-        spot.visible = show && (q.key === '1-1' || !checked)
-        if (q.key === '1-1') spot.scale.y = checked ? 0.33 : 1 + 0.1 * sin(s.time * 2.75 + j * 1.9)
-      })
-      if (!show || d > 34) continue
-      const npc = hosts[i]
-      npc.actor.visible = true
-      npc.actor.position.copy(stop.hub.position)
-      npc.actor.rotation.y = Math.atan2(s.x - q.x, s.z - q.z)
-      npc.animate(t, 0, 0, false, 0, 0, false, false, { greet: d < 7 })
+      const hub = jobs.get(q)
+      if (hub) hub.visible = show
     }
   }
 }

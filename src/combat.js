@@ -1,7 +1,8 @@
 import { slowSky } from './squalls.js'
 import { harm } from './survival.js'
 import { bearing, clamp, dist, floor, wrap, rng } from './world.js'
-import { clearings, location, progress } from './field.js'
+import { clearings, location } from './field.js'
+import { surfaceHeight } from './habitat.js'
 import { burst, intersects, duration } from './action.js'
 const { sin, cos, abs, min, max, hypot, PI } = Math
 const ease = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
@@ -19,7 +20,17 @@ const routes = [
   [[1], [0, 2]],
   [[0, 1], [2]],
 ]
-const circuit = [[0], [1, 0], [2, 1]]
+// The older western ports and the newer ones keep their ground in different places.
+export const ground = (s, x, z) => (s.port < 3 ? floor(s.port, x, z) : surfaceHeight(s.port, x, z, s.country))
+// The robbers take what the fight was over.
+function loseStake(g) {
+  const c = g.fight,
+    t = g.s.ship.trade
+  if (!c.stake || c.stake.lost) return
+  c.stake.lost = true
+  t.lots = t.lots.filter((l) => !c.stake.lots.includes(l))
+  g.emit('save')
+}
 function clean(g) {
   g.hit =
     g.recoil =
@@ -44,20 +55,24 @@ function clean(g) {
   g.creep = false
   g.impacts.length = 0
 }
-export function startFight(g, practice = false) {
+// A staff fight on open ground. `at` is the middle of the ground, `facing`
+// the way the player looks at the start, `waves` the opponents of each round,
+// and `stake` the lots the fight is over, with their names.
+export function startFight(g, { at, facing, waves, stake = null } = {}) {
   const s = g.s
   if (s.port < 0 || s.room || g.local?.held) return
   const { x, y, z, yaw, heading } = s
   const back = g.fight?.back ?? { x, y, z, yaw, heading }
   clean(g)
-  const center = location(s.port, clearings[s.port])
+  const center = at ?? location(s.port, clearings[s.port])
   g.fight = {
     rand: rng(9789 + s.seed * 977 + s.port * 345),
     back,
-    practice,
+    stake,
     center,
+    facing: facing ?? [0.47, -1.4, 1.99][s.port] ?? 0,
     round: 0,
-    waves: practice ? circuit : routes[s.port],
+    waves: waves ?? routes[s.port] ?? routes[0],
     hp: 8,
     meter: 1,
     lock: true,
@@ -88,7 +103,6 @@ export function startFight(g, practice = false) {
     evadeBuffer: 0,
     guardBuffer: 0,
     foes: [],
-    started: !practice,
   }
   spawn(g)
   g.emit('road')
@@ -97,11 +111,11 @@ export function startFight(g, practice = false) {
 function spawn(g) {
   const c = g.fight,
     s = g.s
-  const a = [0.47, -1.4, 1.99][s.port]
+  const a = c.facing
   const at = (r, side) => {
     const x = c.center.x + sin(a) * r + cos(a) * side,
       z = c.center.z - cos(a) * r + sin(a) * side
-    return { x, z, y: floor(s.port, x, z) }
+    return { x, z, y: ground(s, x, z) }
   }
   Object.assign(s, at(-2.1, 0), { yaw: a, heading: a })
   c.foes = c.waves[c.round].map((type, i) => {
@@ -159,9 +173,11 @@ function spawn(g) {
   c.wait = 0
   s.yaw = s.heading = bearing(s, c.target)
 }
+// Walking away before it is settled gives the robbers what they came for.
 export function leaveFight(g) {
   const c = g.fight
   if (!c) return
+  if (!c.win) loseStake(g)
   Object.assign(g.s, c.back)
   g.fight = g.previewAim = g.windup = null
   clean(g)
@@ -207,7 +223,7 @@ function move(g, p, dx, dz) {
   const scale = min(1, 5.65 / max(0.001, hypot(x, z)))
   p.x = c.center.x + x * scale
   p.z = c.center.z + z * scale
-  p.y = floor(g.s.port, p.x, p.z)
+  p.y = ground(g.s, p.x, p.z)
 }
 function inertia(g, p, b, dt) {
   move(g, p, b.pushX * dt, b.pushZ * dt)
@@ -368,10 +384,7 @@ function end(g, win) {
   c.result = win ? 'win' : 'loss'
   c.outro = 0.82
   c.win = win
-  if (win) {
-    c.score += c.hp * 55 + max(0, Math.round(600 - c.elapsed * 8))
-    if (!c.practice) progress(g)
-  }
+  if (!win) loseStake(g)
 }
 function hero(g, dt, input) {
   const s = g.s,
@@ -556,11 +569,6 @@ export function fightTick(g, dt, input) {
   const c = g.fight,
     s = g.s
   if (c.finished) return
-  if (!c.started) {
-    if (!(input.x || input.z || input.guard || g.windup || c.attackBuffer || c.evadeBuffer || c.guardBuffer))
-      return
-    c.started = true
-  }
   c.elapsed += c.result ? 0 : dt
   if (c.freeze > 0) {
     c.freeze = dec(c.freeze, dt)
@@ -602,8 +610,8 @@ export function fightTick(g, dt, input) {
     if (c.result) {
       c.outro = dec(c.outro, dt)
       if (!c.outro) {
-        if (!c.practice && !c.win) {
-          harm(g, 60, 'Defeated on the bandit road')
+        if (!c.win) {
+          harm(g, 30, 'Beaten by robbers on the road')
           if (s.life.over) return
         }
         c.finished = true

@@ -62,7 +62,7 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
   }
   const [u, v] = inland(port, s.x, s.z),
     wild = outside && Math.hypot(u, v) > 24,
-    w = !menu && !s.room && s.trail < 4 ? whale(s) : null,
+    w = !menu && !s.room ? whale(s) : null,
     distance = w ? dist(s, w) : Infinity,
     spout = t % 4 < 1.4 && distance < 38
   const scene = {
@@ -71,7 +71,6 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
     menu,
     paused: !!panel,
     settings: panel === 'settings',
-    ending: panel === 'ending' || panel === 'record',
     storm: menu ? 0 : squall(s),
     wading: outside ? game.wading || 0 : 0,
     inside: !!s.room,
@@ -81,7 +80,7 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
     gust: sea && game.boost > 0,
     roof: outside && (!!game.motion?.r || (s.y > 4.7 && !!surfaceAt(port, s.x, s.z))),
     wild,
-    chase: !!s.skiff?.watch || !!game.fight || (wild && s.hikes?.[port] === 1) || (sea && distance < 13),
+    chase: !!s.skiff?.watch || !!game.fight,
     shore: 1 - smooth(3, 34, Math.abs(edge)),
     falls: 0,
     fire: 0,

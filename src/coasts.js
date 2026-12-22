@@ -81,7 +81,6 @@ export function terrace(u) {
     1.22 * smooth(237, 239, u)
   )
 }
-export const paths = ['Palmyra strand', 'The monsoon falls', 'The ibex pass']
 export const camp = [
   [49, 9],
   [48, 9],

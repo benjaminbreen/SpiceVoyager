@@ -100,7 +100,10 @@ for (const { port, name, people } of districts) {
       assert.ok(buyFromMaker(s))
       assert.ok(!buyFromMaker(s))
       assert.equal(s.coins, coins - cost)
-      assert.deepEqual(s.ship.trade.lots[0], { key, cost, owed: 0, from: port })
+      const { road, ...lot } = s.ship.trade.lots[0]
+      assert.deepEqual(lot, { key, cost, owed: 0, from: port })
+      // A lot bought in the country has to be walked back to the gate.
+      assert.equal(road != null, !!a.country)
       const r = new Game(JSON.parse(JSON.stringify(s))).s
       assert.equal(r.room.id, a.id)
       assert.equal(makerLot(r).bought, true)

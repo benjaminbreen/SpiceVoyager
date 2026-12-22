@@ -1,8 +1,7 @@
 import { stands } from './solids.js'
 import { windLines } from './windLines.js'
-import * as T from 'three'
-import { group, surface, box, cyl, rod, oval, ring, brass, wood, gold, bake } from './mesh'
-import { TAU, vanes, solved } from './world.js'
+import { group, surface, box, cyl, rod, oval, ring, brass, wood, gold, bake } from './mesh.js'
+import { TAU } from './world.js'
 function college(g) {
   let h = group(g, -55, 1.15, 935)
   h.scale.y = 1.17
@@ -43,7 +42,6 @@ function college(g) {
       0.021,
     )
 }
-// A brass compass face beneath each vane keeps the puzzle readable from every camera.
 export function places(scene) {
   let g = stands(group(scene))
   college(g)
@@ -54,59 +52,8 @@ export function places(scene) {
     for (let side of [-1, 1]) box(h, wood, side * 0.5, 0.28, 0, 0.13, 0.81, 1.01)
   }
   bake(g)
-  const mirrors = vanes.map(({ x, z }, j) => {
-    let m = group(scene, x, 1.26, z)
-    cyl(m, '#734329', 0, 0.46, 0, 0.29, 0.49, 0.94)
-    for (let y of [0.17, 0.85]) cyl(m, gold, 0, y, 0, 0.48, 0.49, 0.09)
-    let turn = group(m, 0, 1.52, 0)
-    ring(turn, gold, 0, 0, 0, 0.68, 0.11)
-    oval(turn, '#4be4cc', 0, 0, 0, 0.598, 0.59, 0.08)
-    for (let i = 0; i < 8; i++) {
-      let a = (i * TAU) / 8
-      rod(
-        turn,
-        brass,
-        [Math.sin(a) * 0.67, Math.cos(a) * 0.67, 0],
-        [Math.sin(a) * 0.94, Math.cos(a) * 0.94, 0],
-        0.099,
-        0.013,
-      )
-    }
-    bake(turn)
-    let beam = box(
-      turn,
-      new T.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.88 }),
-      0,
-      0,
-      -2,
-      0.076,
-      0.073,
-      4,
-    )
-    let dot = oval(turn, '#fff598', 0, 0, -0.2, 0.24)
-    return { turn, beam, dot }
-  })
-  let line = rod(
-    scene,
-    new T.MeshBasicMaterial({ color: '#ffe373' }),
-    [-46, 2.78, 945],
-    [-42, 7.46, 940],
-    0.067,
-  )
   const gusts = windLines(scene)
   return (s, t) => {
-    mirrors.forEach(({ turn, beam, dot }, i) => {
-      turn.parent.visible =
-        !s.botica && Math.hypot(s.x - turn.parent.position.x, s.z - turn.parent.position.z) < 58
-      let a = (-s.mirrors[i] * Math.PI) / 2
-      turn.rotation.y = a
-      beam.visible = s.asked && (!i || s.mirrors[0] === 1)
-      let l = i === 0 && s.mirrors[0] === 1 ? 7 : 3.21
-      beam.scale.z = l
-      beam.position.z = -l / 2
-      dot.visible = beam.visible
-    })
-    line.visible = solved(s)
     gusts(s, s.time)
   }
 }

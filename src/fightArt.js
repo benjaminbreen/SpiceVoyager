@@ -1,13 +1,14 @@
 import * as T from 'three'
-import { group, rod, oval, cyl, ring, box, surface, bake, cloth } from './mesh'
-import { traveller } from './people'
-import { people, clamp, floor } from './world'
-import { contact } from './cargo'
+import { group, oval, cyl, ring, box, surface, bake } from './mesh.js'
+import { traveller } from './people.js'
+import { people, clamp } from './world.js'
+import { ground } from './combat.js'
+import { contact } from './cargo.js'
 
 const dyes = ['#ad3626', '#157066', '#68233d']
 const bright = ['#ffba72', '#a5ecbf', '#f9977e']
 // Lay each mark on the hill. A flat disc cuts into the path on switchbacks.
-function onTrail(o, port, e, angle, size) {
+function onTrail(o, s, e, angle, size) {
   const geo = o.geometry,
     pos = geo.attributes.position
   const xy = (geo.userData.xy ??= pos.array.slice())
@@ -18,7 +19,7 @@ function onTrail(o, port, e, angle, size) {
       b = xy[3 * i + 1] * size
     const x = a * dx + b * dz,
       z = a * dz - b * dx
-    pos.setXYZ(i, x, floor(port, e.x + x, e.z + z) - e.y + 0.058, z)
+    pos.setXYZ(i, x, ground(s, e.x + x, e.z + z) - e.y + 0.058, z)
   }
   pos.needsUpdate = true
   o.frustumCulled = false
@@ -85,36 +86,10 @@ function rival(parent, type) {
 export function fightArt(scene) {
   const root = group(scene),
     cast = new Map()
-  const posts = group(root)
-  for (let j = 0; j < 14; j++) {
-    const a = (j * Math.PI) / 7
-    const o = group(posts, 6.03 * Math.cos(a), 0, 6.03 * Math.sin(a))
-    rod(o, '#733920', [0, -0.26, 0], [0, 0.79, 0], 0.041)
-    for (let k = 0; k < 2; k++)
-      cloth(
-        o,
-        k ? '#f5e5b9' : '#b73622',
-        [
-          [0, 0.78 - k * 0.155, 0],
-          [0.41, 0.68 - k * 0.155, 0.08],
-          [0, 0.58 - k * 0.155, 0],
-        ],
-        [[0, 1, 2]],
-      )
-    o.rotation.y = a * 0.82
-    bake(o)
-  }
-  let current
   return (g, t) => {
     const c = g.fight
     root.visible = !!c
     if (!c) return
-    if (c !== current) {
-      current = c
-      posts.position.set(c.center.x, 0, c.center.z)
-      for (const o of posts.children)
-        o.position.y = floor(g.s.port, c.center.x + o.position.x, c.center.z + o.position.z)
-    }
     for (const { r, shade, glint, guide } of cast.values())
       r.actor.visible = shade.visible = glint.visible = guide.visible = false
     for (const e of c.foes) {
@@ -158,12 +133,12 @@ export function fightArt(scene) {
         game: proxy,
       })
       glint.visible = !!(c.lock && c.target === e && e.hp)
-      if (glint.visible) onTrail(glint, g.s.port, e, 0, 1)
+      if (glint.visible) onTrail(glint, g.s, e, 0, 1)
       glint.material.opacity = 0.8
       glint.material.color.set(wind ? (e.heavy ? 0xff462e : 0xffcc86) : 0xffffda)
       guide.visible = wind
       if (wind) {
-        onTrail(guide, g.s.port, e, e.heading, 0.39 + f * 0.83)
+        onTrail(guide, g.s, e, e.heading, 0.39 + f * 0.83)
         guide.material.color.set(e.heavy ? 0xff2d0d : 0xffb34c)
         guide.material.opacity = 0.12 + 0.32 * f
       }

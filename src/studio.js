@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, bake, surface, ring, cyl, box, rod, oval } from './mesh'
+import { group, bake, surface, ring, cyl, box, rod, oval } from './mesh.js'
 const { sin, cos, PI } = Math
 export function frameSubject(cam) {
   if (document.querySelector('#overlay')?.hidden) {

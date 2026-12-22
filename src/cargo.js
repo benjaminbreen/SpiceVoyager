@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { handheld, group, mesh, oval, box, cyl, ring, rod, bake, cream, wood, surface } from './mesh'
-import { floor, ports, dist } from './world'
-import { pitchSpeed, releaseY, rise, gravity } from './physics'
+import { handheld, group, mesh, oval, box, cyl, ring, rod, bake, cream, wood, surface } from './mesh.js'
+import { floor, ports, dist } from './world.js'
+import { pitchSpeed, releaseY, rise, gravity } from './physics.js'
 
 let shadeMap
 export function contact(root, r) {

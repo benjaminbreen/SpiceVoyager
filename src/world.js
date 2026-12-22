@@ -1,7 +1,7 @@
 import { placeMark } from './landmarks.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
-import { outpost, route, trunk } from './field.js'
+import { outpost, trunk } from './field.js'
 import { ports, landHeight, solid, inland } from './coasts.js'
 import { households } from './households.js'
 import { weather } from './squalls.js'
@@ -93,11 +93,8 @@ export const goods = {
   },
 }
 export { ports } from './coasts.js'
-export const scales = pt(-5, 2),
-  priest = pt(-46, 950),
-  goat = pt(-15, -1135)
-export const tracks = [pt(-17, -1115), pt(-10, -1123), pt(-27, -1130)]
-export const waves = [pt(22, -30), pt(29, -48), pt(19, -67), pt(-4, -74), pt(-21, -67)]
+// Bento, a Jesuit of the college, keeps to its garden in Goa.
+export const priest = pt(-46, 950)
 export const homes = [
   [
     [-11, 6.5, 6.6, 5.7, 1.15],
@@ -208,14 +205,10 @@ export function newRun(id, seed) {
     id,
     atlas: 3,
     seed,
-    mirrors: [(2 + (seed % 3)) % 4, 1 + (seed % 3)],
     room: null,
     notes: [],
     visits: [],
     gusts: [],
-    mass: 2 + (seed % 5),
-    weight: 0,
-    weighed: false,
     port: 0,
     x: 0,
     z: 9,
@@ -227,25 +220,13 @@ export function newRun(id, seed) {
     visited: [0],
     bag: {},
     sold: {},
-
-    opened: false,
-    asked: false,
-    letter: false,
-    hunt: 0,
-    trail: 0,
-    found: [],
     time: 0,
     upgrade: 0,
-    done: false,
-    goal: 'auto',
+    goal: 'market',
     wind: random() * TAU,
     bonus: Math.floor(random() * 3),
   }
 }
-export function qualifies(s) {
-  return [s.earned >= 300, s.visited.length >= 3 && s.sold.ambergris, s.sold.bark && s.sold.bezoar][s.id]
-}
-export const has = (s, k) => s.bag[k] || s.sold[k]
 export function price(s, k) {
   return Math.round(
     goods[k].price *
@@ -261,11 +242,15 @@ export function price(s, k) {
       (s.port === s.bonus ? 1.2 : 1),
   )
 }
+// A whale works a slow circuit off Mannar. `to` is the point it is making for.
+const whaleRun = [pt(22, -30), pt(29, -48), pt(19, -67), pt(-4, -74), pt(-21, -67)]
 export function whale(s) {
-  const a = waves[Math.min(3, s.trail)],
-    b = waves[Math.min(4, s.trail + 1)],
-    f = Math.min(1, s.tail || 0)
-  return pt(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f)
+  const u = (s.time / 48) % whaleRun.length,
+    j = Math.floor(u),
+    a = whaleRun[j],
+    to = whaleRun[(j + 1) % whaleRun.length],
+    f = u - j
+  return { x: a.x + (to.x - a.x) * f, z: a.z + (to.z - a.z) * f, to }
 }
 export function target(s) {
   if (s.life?.wreck) return { ...s.life.wreck.shore, goal: 'survive', label: 'Swim to shore' }
@@ -282,10 +267,8 @@ export function target(s) {
   if (led) return led
   if (s.skiff) return { ...s.skiff.home, goal: 'mooring', label: 'Return to the landing' }
   if (s.port >= 3 || (s.port < 0 && s.foreignSea >= 3)) return navigation(s)
-  const visit = s.goal === 'garden' || s.goal?.startsWith('stall-')
-  const local =
-    s.port < 0 && visit && regionOf(s) === (s.goal === 'garden' ? 1 : Number(s.goal.split('-')[1]))
-  const route = navigation((s.botica && s.goal === 'auto') || local ? { ...s, goal: 'market' } : s)
+  const local = s.port < 0 && s.goal?.startsWith('stall-') && regionOf(s) === Number(s.goal.split('-')[1])
+  const route = navigation(local ? { ...s, goal: 'market' } : s)
   if (route) return route
   const pt = quest(s)
   if (s.port < 0 && Math.abs(pt.z - s.z) > 500) {
@@ -297,12 +280,9 @@ function quest(s) {
   let goal = s.goal
   if (goal === 'caller' || goal === 'parcel') goal = 'auto'
   if (/^(door|stall)-(\d+)/.test(goal) && Number(goal.split('-')[1]) >= 3) goal = 'market'
-  if (goal === 'garden' || goal?.startsWith('stall-')) {
-    const i = goal === 'garden' ? 1 : Number(goal.split('-')[1])
-    if (s.port === i)
-      return goal === 'garden'
-        ? { ...priest, label: 'Bento · College garden', hint: 'E', goal }
-        : { ...ports[i].market, label: 'Visit the market', hint: 'E', goal }
+  if (goal?.startsWith('stall-')) {
+    const i = Number(goal.split('-')[1])
+    if (s.port === i) return { ...ports[i].market, label: 'Visit the market', hint: 'E', goal }
     if (s.port >= 0)
       return {
         ...(s.moor?.beach ?? ports[s.port].dock),
@@ -312,9 +292,9 @@ function quest(s) {
       }
     return { ...ports[i].dock, goal, label: 'Land at ' + ports[i].name, hint: 'E' }
   }
-  if (goal?.startsWith('hike') || goal?.startsWith('outer')) {
+  if (goal?.startsWith('outer')) {
     const i = Number(goal.slice(-1))
-    if (s.port === i) return goal.startsWith('outer') ? outpost(i) : route(s, i)
+    if (s.port === i) return outpost(i)
     if (s.port >= 0)
       return {
         ...(s.moor?.beach ?? ports[s.port].dock),
@@ -338,48 +318,11 @@ function quest(s) {
       }
     return { ...ports[port], label: 'Land at ' + ports[port].name, hint: 'E', goal }
   }
-  if (goal === 'auto') {
-    if (s.port === 0 && !s.opened) goal = 'cinnamon'
-    else if (s.port === 1 && !has(s, 'bark')) goal = 'bark'
-    else if (s.port === 2 && !has(s, 'bezoar')) goal = 'bezoar'
-    else if (s.port >= 0 && Object.values(s.bag).some(Boolean)) goal = 'market'
-    else goal = ['ambergris', 'bark', 'bezoar', 'cinnamon'].find((k) => !has(s, k)) || 'market'
-  }
-  let i = { cinnamon: 0, bark: 1, bezoar: 2, ambergris: -1, market: s.port < 0 ? 0 : s.port }[goal]
-  if (s.port >= 0 && s.port !== i)
-    return { ...(s.moor?.beach ?? ports[s.port].dock), label: 'Board your boat', hint: 'E', goal }
-  if (s.port < 0 && i >= 0) return { ...ports[i].dock, label: 'Land at ' + ports[i].name, hint: 'E', goal }
-  let t = (p, label, hint) => ({ ...p, label, hint, goal })
-  if (goal === 'market') return t(ports[i].market, 'Trade at the striped stall', 'E')
-  if (goal === 'cinnamon')
-    return !s.weighed
-      ? t(
-          scales,
-          s.weight === s.mass ? 'Lock the balance' : 'Balance the cinnamon',
-          s.weight === s.mass ? 'E' : 'F',
-        )
-      : t(ports[0].tower, 'Reach the spice chest', 'E')
-  if (goal === 'ambergris')
-    return s.trail >= 4
-      ? t(waves[4], 'Recover the ambergris', 'E')
-      : t(whale(s), 'Follow the whale · ' + s.trail + '/4', '')
-  if (goal === 'bark' && s.asked && !s.letter && !solved(s)) {
-    let east = s.mirrors[0] === 1
-    return t(vanes[east ? 1 : 0], east ? 'Turn the second mirror north' : 'Turn the first mirror east', 'F')
-  }
-  if (goal === 'bark')
-    return !s.asked || s.letter
-      ? t(priest, 'Speak to Father Bento', 'E')
-      : t(ports[1].tower, 'Recover the sealed letter', 'E')
-  return s.hunt < 3
-    ? t(tracks[s.hunt], 'Read spoor ' + (s.hunt + 1) + ' of 3', 'E')
-    : t(goat, 'Track the wild goat · walk slowly', 'E')
+  // With nothing else in hand the way leads to the merchant of the port.
+  const i = s.port < 0 ? regionOf(s) : s.port
+  if (s.port < 0) return { ...ports[i].dock, label: 'Land at ' + ports[i].name, hint: 'E', goal: 'market' }
+  return { ...ports[i].market, label: 'Trade at the striped stall', hint: 'E', goal: 'market' }
 }
-
-// The two vanes point along cardinal directions. The first receives light from the college.
-export const vanes = [pt(-53, 945), pt(-46, 945)]
-export const solved = (s) => s.mirrors[0] === 1 && s.mirrors[1] === 0
-export const allSold = (s) => ['cinnamon', 'ambergris', 'bark', 'bezoar'].every((k) => s.sold[k])
 export const fleetBerths = [
   [-18, -19, 0.76, 1],
   [8, 27, 0.54, 2],

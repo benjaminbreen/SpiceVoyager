@@ -10,13 +10,46 @@ import { goodsForSale, invoice, schedule, requestFor, bid } from './trade.js'
 import { defaultBuyer, freight, reservationPrice, supply } from './commerce.js'
 import { merchantOf } from './cast.js'
 import { ledger } from './deals.js'
-import { houseLot, sealFee } from './house.js'
+import { houseLot, sealFee, ownSale } from './house.js'
+import { officerOf } from './cast.js'
+import { rate as dutyRate, landedUnseen, fineFor } from './customs.js'
 import { barReport, resin, noteOfSale, fort, ort, shore, label, port, plus } from './freightBook.js'
 import { button, note, fold, group, row } from './parts.js'
 import { ranks, rankIn, mayIntroduce } from './goodname.js'
 
 const act = (op, id, text, main = false) => button('book-' + op + '-' + id, text, main)
 const buyer = (i) => merchantOf(i).name
+
+// What the player could sell here that the harbour officer takes a share of.
+export const dutiable = (s, i = s.port, local = invoice(s, i)) =>
+  local.taxed + (carried(s) && s.quay.lot.id !== i ? quoteDeck(s, i) : 0)
+// The officer's share of what is sold here, and the way round it.
+function customs(s, i, local) {
+  const o = officerOf(i)
+  const value = dutiable(s, i, local)
+  if (!o || !value) return ''
+  if (landedUnseen(s, i)) return note('This cargo came ashore unseen. You pay no duty on it.')
+  return (
+    note(
+      o.name +
+        ', the ' +
+        o.craft +
+        ', takes ' +
+        dutyRate(i) +
+        ' in every hundred as duty. The prices here are what you keep.',
+    ) +
+    fold(
+      'Land the cargo unseen',
+      note(
+        'The boatmen will bring it ashore after dark, away from the customs house, and you pay no duty on this call. If ' +
+          o.name +
+          '’s men see the boat, the watch comes for you. Lose them, or pay a fine of ' +
+          fineFor(s, value, i) +
+          ' silver.',
+      ) + button('land-unseen', 'Land it unseen'),
+    )
+  )
+}
 
 // What the player holds that this merchant will take.
 function selling(s, i, local) {
@@ -47,9 +80,10 @@ function selling(s, i, local) {
     rows += row(
       c.name,
       'You paid ' + s.quay.lot.paid + ' in ' + port(s.quay.lot.id) + '.',
-      button('house-sell', 'Sell · ' + plus(quoteDeck(s, i))),
+      button('house-sell', 'Sell · ' + plus(ownSale(s, i).cash)),
     )
   if (!rows) return ''
+  rows = customs(s, i, local) + rows
   const o = requestFor(s, i)
   if (o?.aboard)
     rows += o.signed
@@ -65,6 +99,7 @@ function selling(s, i, local) {
       'Sales ' +
         local.gross +
         (local.fee ? ', less ' + local.fee + ' for the passage' : '') +
+        (local.duty ? ', less ' + local.duty + ' duty' : '') +
         (local.debt ? ', less ' + local.debt + ' owed' : '') +
         (local.premium ? ', plus ' + local.premium + ' in extras' : '') +
         '.',
@@ -245,7 +280,7 @@ function aboard(s, i, to, local, canDeal) {
             port(lot.to) +
             '.'
           : 'Not sealed.'),
-      canDeal && lot.id === i ? button('house-sell', 'Sell back · ' + plus(quoteDeck(s, i))) : '',
+      canDeal && lot.id === i ? button('house-sell', 'Sell back · ' + plus(ownSale(s, i).cash)) : '',
     )
   }
   if (t.letter)

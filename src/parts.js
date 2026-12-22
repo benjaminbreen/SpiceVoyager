@@ -24,5 +24,3 @@ export const row = (name, line, act = '', art = null) =>
   '</small></div>' +
   act +
   '</div>'
-export const silver = (n) => n + ' silver'
-export const signed = (n) => (n >= 0 ? '+' + n : '−' + Math.abs(n))

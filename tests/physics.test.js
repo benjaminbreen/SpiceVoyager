@@ -55,4 +55,3 @@ test('A glancing approach gives Bento room to step aside', () => {
   assert.ok(a.body.position.x < a.x - 0.16)
   assert.ok(!events.some(([k, v]) => k === 'thud' && v === 3))
 })
-

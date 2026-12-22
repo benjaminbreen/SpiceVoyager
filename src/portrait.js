@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mesh, group, bake, oval } from './mesh'
+import { mesh, group, bake, oval } from './mesh.js'
 const { sin, cos, PI, abs, max } = Math
 const skinMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide })
 // Each pose uses the same rings. The GPU blends the three phalanges and the

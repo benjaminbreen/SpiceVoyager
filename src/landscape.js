@@ -19,14 +19,14 @@ export function beachTime(g, s, t) {
     else v.w = 0
   }
 }
-import { farther } from './hinterland'
+import { farther } from './hinterland.js'
 import { scatter } from './field.js'
 import * as T from 'three'
-import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock } from './mesh'
-import { rng, dist } from './world'
-import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts'
-import { vegetation, flora, location } from './field'
-import { breeze, walker } from './ground'
+import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock } from './mesh.js'
+import { rng, dist } from './world.js'
+import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts.js'
+import { vegetation, flora, location } from './field.js'
+import { breeze, walker } from './ground.js'
 
 const { sin, cos, abs, hypot, max, min } = Math
 function soil(i) {

@@ -1,7 +1,7 @@
 import { receiveSun } from './goaLight.js'
 import * as T from 'three'
-import { clearOfBuildings, homes, rng, TAU } from './world'
-import { mesh, swatch, handheld } from './mesh'
+import { clearOfBuildings, homes, rng, TAU } from './world.js'
+import { mesh, swatch, handheld } from './mesh.js'
 
 // Paint in ground coordinates once. A separate mask keeps the paving inside the streets.
 export function ground(base, p, i) {

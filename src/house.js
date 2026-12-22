@@ -4,6 +4,7 @@
 import { fullHold } from './hold.js'
 import { watchSeed } from './quay.js'
 import { consignments, carried, quoteDeck } from './consignments.js'
+import { dutyOn } from './customs.js'
 
 // Sealing costs this much more than the plain price.
 export const sealFee = 4
@@ -21,18 +22,25 @@ export function houseLot(s, i = s.port) {
     extra: 18 + ((roll >> 4) & 7) - ((roll >> 9) & 3),
   }
 }
+// What the merchant's own cargo brings here. A cargo sold back where it was
+// bought never passed the customs house.
+export function ownSale(s, i = s.port) {
+  const value = quoteDeck(s, i)
+  const duty = s.quay.lot.id === i ? 0 : dutyOn(s, value, i)
+  return { value, duty, cash: value - duty }
+}
 export function houseDeal(s, action) {
   if (!(s.port >= 0) || s.room || s.country || s.skiff) return false
   const i = s.port
   const q = (s.quay ??= {})
   if (action === 'sell') {
     if (!carried(s)) return false
-    const value = quoteDeck(s, i)
-    s.coins += value
-    if (s.ship.trade.profit != null) s.ship.trade.profit += value - q.lot.paid
-    s.earned += Math.max(0, value - q.lot.paid)
+    const { cash, duty } = ownSale(s, i)
+    s.coins += cash
+    if (s.ship.trade.profit != null) s.ship.trade.profit += cash - q.lot.paid
+    s.earned += Math.max(0, cash - q.lot.paid)
     delete q.lot
-    return 'Sold · +' + value + ' silver'
+    return 'Sold · +' + cash + ' silver' + (duty ? ' after ' + duty + ' duty' : '')
   }
   if (action !== 'buy' && action !== 'sealed') return false
   const { good, price, taken, to, extra } = houseLot(s)

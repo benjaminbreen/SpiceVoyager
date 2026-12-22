@@ -717,51 +717,5 @@ export function mountHelm(hud) {
         settle()
       }, 2700)
     },
-    // The game has filled #prize and started its own fade. Lively feedback
-    // replaces that with a stamp and a flight into the menu rose.
-    prize(el) {
-      if (!helmActive() || !lively()) return
-      el.getAnimations().forEach((a) => a.cancel())
-      const stamp = document.createElement('i')
-      stamp.className = 'hxStamp'
-      stamp.style.clipPath = star(12, 40)
-      stamp.innerHTML = tick
-      el.append(stamp)
-      const rose = hud.querySelector('.openRose'),
-        target = rose?.querySelector('svg')
-      let dx = 0,
-        dy = -40,
-        home = false
-      if (seen(target)) {
-        const a = el.getBoundingClientRect(),
-          b = target.getBoundingClientRect()
-        dx = b.x + b.width / 2 - (a.x + a.width / 2)
-        dy = b.y + b.height / 2 - (a.y + a.height / 2)
-        home = true
-      }
-      const at = (x, y, turn, k) => `translate(calc(-50% + ${x}px),${y}px) rotate(${turn}deg) scale(${k})`
-      el.animate(
-        [
-          { opacity: 0, transform: at(0, 26, 0, 0.86), offset: 0 },
-          { opacity: 1, transform: at(0, 0, 0, 1.04), offset: 0.1 },
-          { opacity: 1, transform: at(0, 0, 0, 1), offset: 0.14 },
-          { opacity: 1, transform: at(0, 0, 0, 1), offset: 0.215 },
-          { opacity: 1, transform: at(0, 3, -1.6, 1), offset: 0.24 },
-          { opacity: 1, transform: at(0, 0, 0, 1), offset: 0.28 },
-          { opacity: 1, transform: at(0, 0, 0, 1), offset: 0.79 },
-          {
-            opacity: 1,
-            transform: home ? at(dx * 0.4, dy * 0.7 - 30, 0, 0.6) : at(0, -14, 0, 1),
-            offset: 0.92,
-          },
-          {
-            opacity: home ? 0.2 : 0,
-            transform: home ? at(dx, dy, 0, 0.12) : at(0, dy, 0, 1),
-            offset: 1,
-          },
-        ],
-        { duration: 2920 },
-      ).onfinish = () => home && replay(rose, 'bump')
-    },
   }
 }

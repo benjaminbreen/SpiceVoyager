@@ -1,0 +1,59 @@
+// Robbers on the inland road. A lot bought from a workshop in the country is
+// carried back to the town gate on foot, and on some calls robbers wait on
+// that road for it. See DESIGN.md, "Robbers on the road".
+import { watchSeed } from './quay.js'
+import { portPlan } from './portPlan.js'
+import { startFight } from './combat.js'
+import { goodsForSale } from './trade.js'
+
+const { hypot, atan2, sin, cos, PI } = Math
+// Robbers are out on about one call in two. The roll is fixed for the call.
+export const robbersOut = (s, i = s.port) => i >= 3 && (watchSeed(s, i) >>> 11) % 2 === 0
+// True until the robbers of this call have been met.
+export const roadWatched = (s, i = s.port) => robbersOut(s, i) && s.road?.met !== watchSeed(s, i)
+// Mark a lot as carried on the inland road during this call.
+export const carryInland = (s, lot) => (lot.road = watchSeed(s))
+const carried = (s) => s.ship.trade.lots.filter((l) => l.road === watchSeed(s))
+// Once through the gate the goods are in the town and out of reach.
+export function passGate(s) {
+  for (const l of s.ship.trade.lots) delete l.road
+}
+
+// Where they wait: the first stretch of the main road from the gate with
+// clear ground all round it.
+const spots = new Map()
+export function ambush(i) {
+  if (!spots.has(i)) {
+    const plan = portPlan(i, true)
+    const clear = ([x, z]) =>
+      Array.from({ length: 12 }, (_, k) => (k * PI) / 6).every((a) =>
+        plan.free(x + 5.2 * sin(a), z + 5.2 * cos(a)),
+      )
+    const at = plan.roads[0].slice(5, 16).find(clear)
+    spots.set(i, at ? { x: at[0], z: at[1] } : null)
+  }
+  return spots.get(i)
+}
+const foes = [
+  [[0], [1, 0]],
+  [[1], [0, 0]],
+  [[0, 0], [2]],
+]
+export function roadTick(g) {
+  const s = g.s
+  if (!s.country || s.port < 3 || s.room || g.fight || s.alarm || s.life.over) return
+  if (!roadWatched(s)) return
+  const lots = carried(s)
+  const at = lots.length && ambush(s.port)
+  if (!at || hypot(s.x - at.x, s.z - at.z) > 3) return
+  s.road = { met: watchSeed(s) }
+  const names = [...new Set(lots.map((l) => goodsForSale[l.key][0].toLowerCase()))].join(' and ')
+  startFight(g, {
+    at,
+    facing: atan2(at.x - s.x, s.z - at.z),
+    waves: foes[watchSeed(s) % foes.length],
+    stake: { lots, names },
+  })
+  g.notice('Robbers on the road · they want the ' + names)
+  g.emit('save')
+}

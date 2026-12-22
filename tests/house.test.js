@@ -6,6 +6,7 @@ import { entries } from '../src/gazetteer.js'
 import { stations, hitsLighter, workBoat, quayObstacle } from '../src/quay.js'
 import { carried, quoteDeck, rate } from '../src/consignments.js'
 import { houseLot, houseDeal, sealFee } from '../src/house.js'
+import { dutyOn } from '../src/customs.js'
 import { fullHold, occupied } from '../src/hold.js'
 
 function fresh(i, seed = 1679) {
@@ -48,7 +49,7 @@ test('A sealed cargo costs more and pays more only at its named port on the next
   s.port = to
   const coins = s.coins
   assert.ok(houseDeal(s, 'sell'))
-  assert.equal(s.coins, coins + plain)
+  assert.equal(s.coins, coins + plain - dutyOn(s, plain))
 })
 
 test('A full hold or an empty purse buys nothing', () => {

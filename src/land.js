@@ -1,6 +1,6 @@
 import { stands } from './solids.js'
-import { ground } from './ground'
-import { district, facade } from './districts'
+import { ground } from './ground.js'
+import { district, facade } from './districts.js'
 import {
   group,
   surface,
@@ -18,7 +18,7 @@ import {
   bake,
   rand,
 } from './mesh.js'
-import { ports, scales, homes, TAU } from './world.js'
+import { ports, homes, TAU } from './world.js'
 function house(g, i, [x, z, w, d, a], idx) {
   let h = group(g, x, 1.16, z)
   h.rotation.y = a
@@ -192,11 +192,7 @@ export function makeLand(scene) {
   const bases = [],
     houseMeshes = [],
     awnings = []
-  let rings = [],
-    balance,
-    slider,
-    pan,
-    chests = []
+  let rings = []
   ports.forEach((p, i) => {
     let base = stands(group(scene, p.x, 0, p.z)),
       g = group(base),
@@ -283,48 +279,9 @@ export function makeLand(scene) {
     }
     bake(hook)
     rings.push(hook)
-    let chest = group(base, t.position.x, 4.86, t.position.z + 1.05)
-    if (i !== 2) {
-      box(chest, surface('teak', '#d4b298'), 0, 0.37, 0, 1.49, 0.74, 0.88)
-      box(chest, i ? '#157c76' : '#b43921', 0, 0.79, 0, 1.55, 0.258, 0.911)
-      for (let xx of [-0.55, 0.55, 0]) box(chest, gold, xx, 0.465, 0, 0.111, 0.93, 0.95)
-      bake(chest)
-    }
-    chests.push(chest)
-    if (!i) {
-      const { x, z } = scales
-      let stand = group(g, x, 1.28, z)
-      for (let j of [-1, 1]) rod(stand, wood, [0, 0, j * 0.61], [0, 2.07, 0], 0.117, 0.078)
-      box(stand, wood, 0, 0.07, 0, 0.68, 0.131, 1.6)
-      balance = group(base, x, 3.35, z)
-      box(balance, '#8c3521', 0.24, 0, 0, 3.46, 0.2, 0.2)
-      for (let j = 0; j < 8; j++) box(balance, cream, 0.22 + j * 0.21, 0, 0, 0.029, 0.22, 0.221)
-      oval(balance, gold, 0, 0, 0, 0.17, 0.17, 0.185)
-      slider = group(balance, 0.22, 0, 0)
-      box(slider, brass, 0, 0, 0, 0.21, 0.32, 0.32)
-      cyl(slider, gold, 0, -0.31, 0, 0.12, 0.25, 0.4)
-      pan = group(balance, -1.29, 0, 0)
-      for (let j = 0; j < 3; j++)
-        rod(
-          pan,
-          cream,
-          [0, 0, 0],
-          [0.52 * Math.cos((j * TAU) / 3), -0.95, 0.52 * Math.sin((j * TAU) / 3)],
-          0.019,
-        )
-      cyl(pan, brass, 0, -1, 0, 0.58, 0.41, 0.14)
-      for (let j = 0; j < 9; j++)
-        rod(
-          pan,
-          j % 2 ? '#aa4721' : '#d38038',
-          [-0.53, -0.87 + Math.floor(j / 3) * 0.11, ((j % 3) - 1) * 0.14],
-          [0.53, -0.87 + Math.floor(j / 3) * 0.11, ((j % 3) - 1) * 0.14],
-          0.063,
-        )
-    }
     bake(g)
   })
-  return { bases, rings, balance, slider, pan, chests, houseMeshes, awnings }
+  return { bases, rings, houseMeshes, awnings }
 }
 
 // Split cane shades, exposed rafters, printed hangings and recessed doors.

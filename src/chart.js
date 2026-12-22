@@ -2,9 +2,9 @@ import { portChart } from './portBook.js'
 import { lots, precincts, cloisters, customs } from './velha.js'
 import { regionOf } from './coasts.js'
 import { outposts, reefs, gate, traffic, approachMark } from './trade.js'
-import { doors, ports, whale, has, dist, TAU, bearing, target } from './world'
-import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts'
-import { lookout } from './field'
+import { doors, ports, dist, TAU, bearing, target } from './world.js'
+import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts.js'
+import { lookout } from './field.js'
 import { mapSheet } from './mapSheet.js'
 import { squalls } from './squalls.js'
 const relief = mapSheet((c, i, west, north, width, depth) => {
@@ -311,7 +311,7 @@ function drawSurface(canvas, s, large, localScale) {
     for (const [j, q] of [...outposts[region], { ...gate(region), name: 'Open sea' }].entries()) {
       if (!large && dist(s, q) > 140) continue
       const [x, y] = map(q)
-      disc(x, y, 5, s.ship.trade.clear.includes(q.key) ? '#9cf6be' : '#ffe9ae', '#361e18')
+      disc(x, y, 5, '#ffe9ae', '#361e18')
       if (large) {
         c.font = '15px Caslon'
         c.fillStyle = '#fff5df'
@@ -365,8 +365,6 @@ function drawSurface(canvas, s, large, localScale) {
         disc(...map(q), 7, q === p.market ? '#f68c74' : '#fffad6', '#193b3a')
     }
   }
-  if (region === 0 && (s.port < 0 || large))
-    if (!has(s, 'ambergris')) disc(...map(whale(s)), 8, '#a8fffa', '#264054')
   if (s.moor) disc(...map(s.moor.beach), 6, '#80ffff', '#18382d')
   if (!large) {
     c.restore()

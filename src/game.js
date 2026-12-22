@@ -23,10 +23,10 @@ import { tenderAction, tenderPress, takeTender, driveTender } from './smallboats
 import { neighbour } from './neighbours.js'
 import { foreign, localId } from './gazetteer.js'
 import { portPlan, spotAt } from './portPlan.js'
-import { showSample, taskMarker, settleMarker, taskLabel } from './trade.js'
+import { showSample } from './trade.js'
 import { advanceStores } from './commerce.js'
 import { castLead, lighterOffer, quayWatch } from './landfall.js'
-import { ensureTrade, landed, offshore, roadstead, location, traffic, outposts } from './trade.js'
+import { ensureTrade, landed, offshore, roadstead, traffic, outposts } from './trade.js'
 import { regionOf } from './coasts.js'
 import {
   bed,
@@ -40,7 +40,8 @@ import {
   swimSpeed,
   strideContact,
 } from './swimming.js'
-import { startFight, fightPress, fightTick } from './combat.js'
+import { fightPress, fightTick } from './combat.js'
+import { roadTick, passGate } from './road.js'
 import { actionStep, beginSwing, burst } from './action.js'
 import { capacity, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
 import { site } from './coasts.js'
@@ -58,38 +59,12 @@ import {
   surfaceAt,
 } from './parkour.js'
 import { bank, pushToSea, landHeight } from './coasts.js'
-import { fieldAction, progress, grapple, landing } from './field.js'
+import { grapple, landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
 import { nearestDoor, surfing } from './world.js'
 import { orderOn, giveOrder } from './orders.js'
-import { strike } from './exchange.js'
-import { label } from './lots.js'
-import {
-  vanes,
-  solved,
-  allSold,
-  currents,
-  ports,
-  pt,
-  clamp,
-  dist,
-  walkable,
-  floor,
-  scales,
-  tracks,
-  goat,
-  priest,
-  whale,
-  waves,
-  price,
-  qualifies,
-  has,
-  target,
-  bearing,
-  towards,
-  wrap,
-} from './world.js'
+import { currents, ports, pt, clamp, dist, walkable, floor, target, bearing, towards, wrap } from './world.js'
 export class Game {
   constructor(save, emit = () => {}) {
     this.s = save
@@ -139,9 +114,6 @@ export class Game {
           }
         }
     }
-    save.weighed ??= save.opened || save.hit === 3
-    save.mass ??= 2 + (save.seed % 5)
-    save.weight ??= save.weighed ? save.mass : 0
     save.visits ??= []
     save.notes ??= []
     this.emit = emit
@@ -161,8 +133,6 @@ export class Game {
     this.cool = 0
     this.reel = null
     this.feet = 0
-    this.sneak = 0
-    this.fear = 0
     if (localId(save) < 3) restoreWater(this)
     else {
       resetWater(this)
@@ -198,31 +168,10 @@ export class Game {
     return (
       !s.room &&
       s.port >= 0 &&
-      (s.port !== 0 || s.weighed) &&
-      (s.botica || s.port !== 1 || solved(s)) &&
       dist(s, ports[s.port].tower) < this.range &&
       dist(s, ports[s.port].tower) > 3.12 &&
       !this.reel
     )
-  }
-  // Now and then a find is heavy enough to keep apart from the common run.
-  // The word comes a moment late so the ordinary message for the find is read first.
-  strike(key) {
-    const lot = strike(this.s, key, this.s.port >= 0 ? ports[this.s.port].name : 'sea')
-    if (lot) {
-      const text = 'A great piece · ' + label(lot).toLowerCase() + ' · kept apart · show it to a dealer'
-      setTimeout(() => this.notice(text), 2600).unref?.()
-      this.emit('save')
-    }
-    return lot
-  }
-  reward(key) {
-    let s = this.s
-    s.bag[key] = (s.bag[key] || 0) + 1
-    this.strike(key)
-    if (s.goal === key) s.goal = 'auto'
-    this.emit('burst', key)
-    this.emit('save')
   }
   get action() {
     if (this.s.life.over || this.s.life.wreck) return null
@@ -293,16 +242,9 @@ export class Game {
     if (s.room) return roomAction(s)
     if (this.reel) return null
     if (this.street?.held) return this.street.prompt(this)
-    const item = i >= 0 && taskMarker(s)
-    if (item && dist(s, item) < 2.25) return [taskLabel(s, item), 'shoreWork']
-    if (i >= 0 && location(s)) return [location(s).name, 'station']
-    const field = fieldAction(this)
-    if (field) return field
     const door = nearestDoor(s)
     if (door && dist(s, door) < 1.64) return ['Enter ' + door.title, 'door', door.id]
     if (i < 0) {
-      if (s.trail === 4 && !has(s, 'ambergris') && dist(s, waves[4]) < 6)
-        return ['Scoop up ambergris', 'ambergris']
       const area = regionOf(s)
       if (!s.ship.trade.approach) {
         if (offshore(s)) return ['Plot an ocean passage', 'passages']
@@ -322,23 +264,6 @@ export class Game {
     if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
     if (dist(s, p.dock) < 7.7) return ['Set sail', 'sail']
     if (dist(s, p.market) < 3.8) return ['Visit the market', 'market']
-    if (i === 0 && !s.weighed && dist(s, scales) < (s.id === 2 ? 4.6 : 3.35))
-      return ['Lock the balance', 'weigh']
-    if (i === 0 && dist(s, p.tower) < 2.8 && !s.opened) return ['Open spice chest', 'cinnamon']
-    if (i === 1 && (s.botica || s.bourse || !has(s, 'bark'))) {
-      if (dist(s, priest) < 3.2) return ['Talk to Bento', 'priest']
-      if (dist(s, p.tower) < 2.8 && s.asked && solved(s) && !s.letter) return ['Take the letter', 'letter']
-    }
-    if (i === 2 && !has(s, 'bezoar')) {
-      if (s.hunt < 3 && dist(s, tracks[s.hunt]) < 2.9) return ['Inspect tracks', 'track']
-      if (
-        s.hunt === 3 &&
-        !this.fear &&
-        !(this.herd.tracked && s.time - this.herd.tracked.when < (this.herd.tracked.health ? 3 : 14)) &&
-        dist(s, goat) < 4.8
-      )
-        return [this.sneak < 0.65 ? 'Stay still…' : 'Complete the hunt', 'hunt']
-    }
     const other = call || this.street?.prompt(this) || load
     if (!other && wayUp(s)) return ['Climb to the roofs', 'ladder']
     const view = !other && nearSight(s)
@@ -378,6 +303,7 @@ export class Game {
       if (what === 'workshop') return welcome(this, i)
       if (what === 'country') {
         s.country = !s.country
+        if (!s.country) passGate(s)
         const exit = portPlan(s.port, s.country).places.find((q) => q.kind === 'pass')
         Object.assign(s, {
           x: exit.x,
@@ -432,9 +358,6 @@ export class Game {
       return this.emit('save')
     }
     switch (what) {
-      case 'shoreWork':
-        return settleMarker(this)
-      case 'station':
       case 'passages':
       case 'hail':
         return this.emit(what)
@@ -443,18 +366,6 @@ export class Game {
         this.notice('Fresh water stowed')
         this.emit('save')
         return
-      case 'survey':
-        s.survey ??= []
-        s.survey.push(s.port)
-        s.goal = 'market'
-        this.notice('Route marked')
-        this.finish()
-        return
-      case 'trek':
-        if (s.hikes?.[s.port] === 1) return startFight(this)
-        return progress(this)
-      case 'seal':
-        return this.notice('A shepherd’s crook · seek the fire on the trail')
       case 'lift':
       case 'toss':
         return this.street.lift(this)
@@ -486,7 +397,6 @@ export class Game {
           })
         s.moor = null
         s.yaw = s.heading
-        if (s.goal === 'market' && !offBeach && !s.ship.trade.lots.length) s.goal = 'auto'
         this.speed = 1
         if (s.goal === 'returnPier') s.goal = 'market'
         this.emit('travel', ports[s.ship.from].sub)
@@ -509,69 +419,11 @@ export class Game {
         if (!s.visited.includes(i)) s.visited.push(i)
         this.emit('travel', p.name)
         landed(this)
-
-        if (beach && s.goal !== 'anchorage') {
-          const q = outposts[i].find((q) => dist(s, q) < 95)
-          if (q) {
-            s.ship.trade.stop = q.j + 1
-            s.goal = 'anchorage'
-          }
-        }
         reachPort(this, i)
-        this.finish()
         break
       }
       case 'market':
         this.emit('market')
-        break
-      case 'weigh':
-        if (s.mass !== s.weight) {
-          this.notice(
-            s.weight < s.mass
-              ? 'Too light · tap F to slide the weight'
-              : 'Too heavy · slide past the end to reset',
-          )
-          break
-        }
-        s.weighed = true
-        this.emit('burst', 'weight')
-        this.emit('save')
-        this.notice('Hoist released · press R to swing up')
-        break
-      case 'cinnamon':
-        if (s.weighed) {
-          s.opened = true
-          this.reward('cinnamon')
-        } else this.notice('Balance the cinnamon at the scales first.')
-        break
-      case 'ambergris':
-        this.reward('ambergris')
-        break
-      case 'priest':
-        this.emit('talk')
-        break
-      case 'letter':
-        s.letter = true
-        this.notice('A seal from Bahia · bring it to Bento')
-        this.emit('chime')
-        break
-      case 'track':
-        s.hunt++
-        this.emit('chime')
-        this.notice(
-          [
-            '',
-            'Fresh tracks along the ridge',
-            'A tuft of hair · grapple to the high rocks',
-            'Wild goat ahead · hold C to creep or stop at a distance',
-          ][s.hunt],
-        )
-        break
-      case 'hunt':
-        if (this.sneak >= 0.65) {
-          this.reward('bezoar')
-          this.emit('goat')
-        }
         break
     }
     if (what === 'land' || what === 'sail') {
@@ -583,43 +435,6 @@ export class Game {
       this.jumpCount = 0
     }
     this.emit('save')
-  }
-  talk() {
-    let s = this.s
-    if (s.port !== 1 || dist(s, priest) > 3.2 || has(s, 'bark')) return
-    s.asked = true
-    if (s.letter) this.reward('bark')
-    else this.notice('Strike the brass mirrors · east, then north')
-    this.emit('save')
-  }
-  sell(k) {
-    let s = this.s
-    if (!s.bag[k] || s.port < 0) return
-    let value = price(s, k) * s.bag[k]
-    s.earned += value
-    s.coins += value
-    s.sold[k] = (s.sold[k] || 0) + s.bag[k]
-    delete s.bag[k]
-    if (s.goal === 'market') s.goal = 'auto'
-    this.emit('chime')
-    this.emit('save')
-  }
-  finish() {
-    if (this.s.botica) return false
-    if (allSold(this.s) && !this.s.record) {
-      this.s.record = this.s.time
-      this.s.done = true
-      this.emit('record')
-      this.emit('save')
-      return true
-    }
-    if (!this.s.done && qualifies(this.s)) {
-      this.s.done = true
-      this.emit('ending')
-      this.emit('save')
-      return true
-    }
-    return false
   }
   press(key, aim) {
     if (this.s.life.over) return
@@ -691,7 +506,7 @@ export class Game {
     if (s.port >= 3 && (key === 'f' || key === 'r')) {
       if (key === 'f' && this.swing <= 0) {
         if (aim?.prop) s.heading = aim.yaw
-        beginSwing(this, false, aim)
+        beginSwing(this, aim)
       }
       if (key === 'r') {
         s.goal = 'outward'
@@ -758,14 +573,6 @@ export class Game {
         this.emit('hook')
         return
       }
-      if (s.port === 0 && !s.weighed) {
-        this.notice('Balance the cinnamon to release the hoist')
-        return
-      }
-      if (!s.botica && s.port === 1 && !solved(s)) {
-        this.notice(s.asked ? 'Light the tower to raise its hook' : 'Speak to Bento about the tower')
-        return
-      }
       if (!this.canHook) {
         this.notice('Move within ' + Math.floor(this.range) + ' paces of a hoist')
         return
@@ -776,43 +583,13 @@ export class Game {
       this.roll = 0
       this.emit('hook')
     }
-    if (key === 'f' && this.swing > 0 && this.swing < 0.19 && this.attack && !this.attack.utility) {
+    if (key === 'f' && this.swing > 0 && this.swing < 0.19 && this.attack) {
       this.attack.queued = true
       this.attack.queuedAim = aim
     }
     if (key === 'f' && this.swing <= 0 && !this.roll) {
-      const reach = s.id === 2 ? 4.6 : 3.35
-      const utility =
-        (s.port === 0 && !s.weighed && dist(scales, s) < reach) ||
-        (s.port === 1 && s.asked && !solved(s) && vanes.some((v) => dist(s, v) < reach))
       if (aim?.prop) s.heading = aim.yaw
-      beginSwing(this, utility && !aim?.prop, aim)
-      if (aim?.prop) return
-      if (s.port === 1 && s.asked && !solved(s)) {
-        const j = vanes.findIndex((v) => dist(s, v) < (s.id === 2 ? 4.6 : 3.35))
-        if (j < 0) return
-        s.heading = bearing(s, vanes[j])
-        s.mirrors[j] = (s.mirrors[j] + 1) % 4
-        this.emit('mirror')
-        let dir = ['North', 'East', 'South', 'West'][s.mirrors[j]]
-        if (solved(s)) {
-          this.emit('burst', 'light')
-          this.notice('The hoist is ready at the tower')
-        } else {
-          this.notice(
-            dir + ' · ' + (s.mirrors[0] === 1 ? 'aim the second mirror north' : 'aim the first mirror east'),
-          )
-          this.emit('pluck', j + 1)
-        }
-        this.emit('save')
-        return
-      }
-      if (s.port !== 0 || s.weighed || dist(scales, s) >= (s.id === 2 ? 4.6 : 3.35)) return
-      s.heading = bearing(s, scales)
-      s.weight = (s.weight + 1) % 8
-      this.emit('scale')
-      this.emit('pluck', s.weight)
-      this.emit('save')
+      beginSwing(this, aim)
     }
   }
   get street() {
@@ -841,6 +618,7 @@ export class Game {
     if (s.life.over || s.life.wreck) return
     breath(this, dt)
     watchTick(this, dt)
+    roadTick(this)
     restTick(this, dt, input)
     // The day goes on ashore, and quickly while you sit and watch it.
     if (s.openVoyage && s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
@@ -975,17 +753,6 @@ export class Game {
           this.notice('Fair wind · gust recharged')
         }
       })
-      let w = whale(s)
-      if (!has(s, 'ambergris') && s.trail < 4 && dist(s, w) < 13) {
-        s.tail = (s.tail || 0) + (dt * 6.9) / dist(waves[s.trail], waves[s.trail + 1])
-        if (s.tail >= 1) {
-          s.trail++
-          s.tail = 0
-          this.emit('pluck', s.trail)
-          this.emit('save')
-          if (s.trail === 4) this.notice('A pale mass drifts in the wake · collect it with E')
-        }
-      }
     } else {
       const legs = recovery(this, dt)
       if (legs < 0.05) mag = 0
@@ -995,14 +762,7 @@ export class Game {
       if (slipping) a = s.heading
       else if (s.holding || this.local?.carried)
         s.heading += wrap(s.yaw - s.heading) * (1 - Math.exp(-dt * 22))
-      else if (
-        mag &&
-        !this.roll &&
-        this.attack &&
-        !this.attack.aim?.prop &&
-        !this.attack.utility &&
-        this.attack.phase < 0.18
-      )
+      else if (mag && !this.roll && this.attack && !this.attack.aim?.prop && this.attack.phase < 0.18)
         s.heading += wrap(a - s.heading) * (1 - Math.exp(-dt * 45))
       else if (mag && !this.roll && (!this.swing || this.swing < 0.094))
         s.heading += wrap(a - s.heading) * (1 - Math.exp(-dt * 21))
@@ -1187,15 +947,6 @@ export class Game {
       }
       airborne(this, dt, mag)
       balance(this, dt)
-      if (s.port === 2 && s.hunt === 3 && !has(s, 'bezoar')) {
-        let d = dist(s, goat)
-        if (d < 4 && this.speed > 3 && !this.fear) {
-          this.fear = 2.5
-          this.emit('goat')
-          this.notice('Spooked! Stay still and let it return.')
-        }
-        this.sneak = d < 4.8 && !this.fear && this.speed < 3 ? this.sneak + dt : 0
-      }
     }
   }
 }

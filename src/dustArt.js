@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { handheld } from './mesh'
+import { handheld } from './mesh.js'
 import { soil } from './streetArt.js'
 import { surfaceAt } from './parkour.js'
 import { floor, rng, squall } from './world.js'

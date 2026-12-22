@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { falls, ports, site } from '../src/coasts.js'
 import { roofs, tile } from '../src/parkour.js'
 import { soundScene } from '../src/soundscape.js'
-import { newRun, waves } from '../src/world.js'
+import { newRun, whale } from '../src/world.js'
 import { underSquall } from './squall-helper.js'
 
 const run = () => ({ s: newRun(0, 1), speed: 0 })
 
-test('A squall is heard where it stands, and finishing a voyage only scores the ending screen', () => {
+test('A squall is heard where it stands, and a pause is heard as a pause', () => {
   const g = run()
   g.s.time = 24
   assert.equal(soundScene(g).storm, 0)
@@ -16,10 +16,6 @@ test('A squall is heard where it stands, and finishing a voyage only scores the 
   assert.equal(soundScene(g, true).storm, 0)
   assert.equal(soundScene(g).storm, 1)
   assert.equal(soundScene(g, false, 'pause').paused, true)
-  g.s.done = true
-  assert.equal(soundScene(g, false, 'ending').ending, true)
-  assert.equal(soundScene(g, false, 'record').ending, true)
-  assert.equal(soundScene(g).ending, false)
 })
 
 test('Port sounds follow the pier, roof and room', () => {
@@ -69,18 +65,16 @@ test('Pool splashes and the roar of each waterfall fade into the forest', () => 
   assert.equal(soundScene(g).falls, 0)
 })
 
-test('The spout follows the view clock and pans with camera yaw', () => {
+test('The whale’s spout follows the view clock and pans with camera yaw', () => {
   const g = run()
-  Object.assign(g.s, { port: -1, x: waves[0].x - 10, z: waves[0].z, time: 3 })
+  g.s.time = 3
+  const w = whale(g.s)
+  Object.assign(g.s, { port: -1, x: w.x - 10, z: w.z })
   assert.equal(soundScene(g).whale, 0)
   const spray = () => soundScene(g, false, '', 4.5)
-  assert.ok(spray().chase)
   assert.equal(spray().whale, 1 - 10 / 38)
   assert.equal(spray().whalePan, 1)
   g.s.yaw = Math.PI
   assert.equal(spray().whalePan, -1)
-  g.s.trail = 4
-  assert.equal(spray().whale, 0)
   assert.equal(spray().chase, false)
 })
-

@@ -1,7 +1,7 @@
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
-import { rng } from './world'
-import { waveHeight } from './ocean'
+import { rng } from './world.js'
+import { waveHeight } from './ocean.js'
 
 // The whale breath and the two bow sheets share one transparent particle draw.
 export function seaSpray(scene) {

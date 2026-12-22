@@ -30,8 +30,12 @@ test('The original tune retains its timing, rests, bass change and third repeat'
   const context = {
     createGain: () => ({ gain: param, connect() {} }),
     createOscillator: () => ({
-      frequency: {}, connect: target => target, stop() {},
-      start(t) { notes.push([t, this.frequency.value, this.type]) },
+      frequency: {},
+      connect: (target) => target,
+      stop() {},
+      start(t) {
+        notes.push([t, this.frequency.value, this.type])
+      },
     }),
   }
   let t = 0
@@ -46,16 +50,18 @@ test('The original tune retains its timing, rests, bass change and third repeat'
 })
 
 test('Automatic cues respect scene priority, weather thresholds and manual selection', () => {
-  assert.deepEqual([0, 1, 2].map(port => theme({port})), ['mannar', 'goa', 'sindh'])
-  assert.equal(theme({menu: true}), 'original')
-  assert.equal(theme({port: 0, wild: true}), 'wild')
-  assert.equal(theme({port: 1, roof: true}), 'chase')
-  assert.equal(theme({sea: true, storm: 0.5}, 'sail'), 'sail')
-  assert.equal(theme({sea: true, storm: 0.5}, 'storm'), 'storm')
-  assert.equal(theme({sea: true, storm: 0.32}, 'storm'), 'sail')
-  assert.equal(theme({storm: 1, inside: true}), 'house')
-  assert.equal(theme({inside: true, ending: true}), 'ending')
-  assert.equal(theme({chase: true}, 'chase', 'original'), 'original')
-  assert.equal(theme({menu: true}, 'sail', 'goa'), 'goa')
+  assert.deepEqual(
+    [0, 1, 2].map((port) => theme({ port })),
+    ['mannar', 'goa', 'sindh'],
+  )
+  assert.equal(theme({ menu: true }), 'original')
+  assert.equal(theme({ port: 0, wild: true }), 'wild')
+  assert.equal(theme({ port: 1, roof: true }), 'chase')
+  assert.equal(theme({ sea: true, storm: 0.5 }, 'sail'), 'sail')
+  assert.equal(theme({ sea: true, storm: 0.5 }, 'storm'), 'storm')
+  assert.equal(theme({ sea: true, storm: 0.32 }, 'storm'), 'sail')
+  assert.equal(theme({ storm: 1, inside: true }), 'house')
+  assert.equal(theme({ inside: true, ending: true }), 'ending')
+  assert.equal(theme({ chase: true }, 'chase', 'original'), 'original')
+  assert.equal(theme({ menu: true }, 'sail', 'goa'), 'goa')
 })
-

@@ -50,16 +50,15 @@ export function sweep(n, f, aim) {
     weight: smooth(f / 0.23) * smooth((1 - f) / 0.29),
   }
 }
-export function beginSwing(g, utility, aim) {
+export function beginSwing(g, aim) {
   const s = g.s
-  const n = utility ? 1 : s.time < (g.nextChain || 0) ? (g.chain % 3) + 1 : 1
+  const n = s.time < (g.nextChain || 0) ? (g.chain % 3) + 1 : 1
   g.swing = duration
   g.chain = n
-  g.nextChain = utility ? 0 : s.time + 0.79
+  g.nextChain = s.time + 0.79
   g.attack = {
     n,
     hit: new Set(),
-    utility,
     aim,
     phase: 0,
     rush: g.sprint > 0.62 && g.speed > 6,
@@ -136,8 +135,7 @@ function contact(g, street, p, id, r, h, kind) {
     g.emit('thud', 3)
     if (!health) {
       burst(g, p, 'dust')
-      if (id === 'tracked' && s.hunt === 3) g.reward('bezoar')
-      else if (s.ship.food < 100) {
+      if (s.ship.food < 100) {
         s.ship.food = Math.min(100, s.ship.food + 5)
         g.notice('Provisions +5')
       }
@@ -180,7 +178,7 @@ export function actionStep(g, dt) {
   }
   a.before = a.phase
   a.phase = 1 - g.swing / duration
-  if (a.utility || a.phase < 0.21 || a.phase > 0.74) return
+  if (a.phase < 0.21 || a.phase > 0.74) return
   if (a.before < 0.46 && a.phase >= 0.46 && !g.jumpCount) {
     const dx = sin(s.heading),
       dz = -cos(s.heading)

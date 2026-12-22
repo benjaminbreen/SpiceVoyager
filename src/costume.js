@@ -1,6 +1,6 @@
 import { localDress } from './drapery.js'
 import * as T from 'three'
-import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, cream } from './mesh'
+import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, cream } from './mesh.js'
 const { sin, cos, PI } = Math
 const bronze = surface('brass', '#e5ac59'),
   leather = '#693828'

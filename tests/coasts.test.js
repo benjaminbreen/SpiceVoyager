@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { site, ports, inland, landHeight, bank, trail, camp, cave, heights } from '../src/coasts.js'
-import { vegetation, rings, location, lookout, trunk, stage, thief } from '../src/field.js'
+import { vegetation, rings, location, lookout, trunk } from '../src/field.js'
 import { newRun, walkable, dist, bearing, clearOfBuildings, doors, homes } from '../src/world.js'
 for (const [i, port] of ports.entries()) {
   const open = (uv) => new Game({ ...newRun(0, 42), port: i, goal: 'hike' + i, ...location(i, uv) })
@@ -44,56 +44,6 @@ for (const [i, port] of ports.entries()) {
       assert.ok(walkable(i, q.x, q.z, q.y))
     }
   })
-  test(
-    port.name +
-      ' walk from the outskirts, pursue the thief and take the trail through the cache to the lookout',
-    () => {
-      const g = open([22, trail(i, 22)]),
-        s = g.s
-      function walk(p, r = 0.32) {
-        for (let j = 0; j < 600; j++) {
-          let q = typeof p === 'function' ? p() : p
-          if (dist(s, q) < r) return
-          s.yaw = bearing(s, q)
-          g.tick(1 / 60, { x: 0, z: 1 })
-        }
-        assert.fail('Stuck at ' + inland(i, s.x, s.z) + ' approaching ' + JSON.stringify(p))
-      }
-      function follow(a, b) {
-        for (let u = a; u <= b; u++) {
-          let v = trail(i, u)
-
-          walk(site(i, u, v))
-        }
-      }
-      function act(k) {
-        assert.equal(g.action?.[1], 'trek')
-        g.press('e')
-        assert.equal(stage(s), k)
-      }
-      follow(23, camp[i][0])
-      act(1)
-      walk(() => thief(i, s.time), 2.3)
-      assert.equal(g.action?.[1], 'trek')
-      g.press('e')
-      assert.ok(g.fight)
-      assert.equal(stage(s), 1)
-      for (let j = 0; j < 3600 && !g.fight.finished; j++) g.tick(1 / 60, fightPilot(g))
-      assert.ok(g.fight.finished && g.fight.win)
-      leaveFight(g)
-      assert.equal(stage(s), 2)
-      walk(site(i, ...camp[i]), 0.9)
-      act(3)
-      follow(camp[i][0], cave[i][0])
-      act(4)
-      follow(cave[i][0], lookout[i][0])
-      walk(site(i, ...lookout[i]))
-      act(5)
-      assert.equal(s.bag.pearl, 2)
-      assert.equal(s.earned, 65)
-      assert.equal(g.action, null)
-    },
-  )
   test(port.name + ' remote landing and embarkation', () => {
     const g = open([19, 0]),
       s = g.s

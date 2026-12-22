@@ -1,5 +1,5 @@
-import { group, oval, box, rod, cyl, surface, bake, cream } from './mesh'
-import { contact } from './cargo'
+import { group, oval, box, rod, cyl, surface, bake, cream } from './mesh.js'
+import { contact } from './cargo.js'
 import { passer } from './citizen.js'
 import { passerby } from './appearance.js'
 const { sin, cos, atan2, hypot, PI } = Math
