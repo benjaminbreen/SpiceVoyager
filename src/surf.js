@@ -418,7 +418,13 @@ void main(){
  }
 
  vec2 tilt=swell+small;
- vec3 n=normalize(vec3(-tilt.x,1.,-tilt.y));
+ // A slope that leans away from the eye shows little of itself. Drawn at its
+ // full width it would mirror far too much of the sky.
+ float run=length(eye.xz);
+ vec2 toEye=eye.xz/max(.02,run);
+ float away=max(0.,dot(tilt,toEye)),steep=4.5*away*run/max(.02,eye.y);
+ vec2 facing=tilt-toEye*away*steep/(1.+steep);
+ vec3 n=normalize(vec3(-facing.x,1.,-facing.y));
  float cosine=max(dot(eye,n),.02);
  // Slopes that change faster than the picture can follow count as roughness.
  vec2 dx=dFdx(small),dy=dFdy(small);
