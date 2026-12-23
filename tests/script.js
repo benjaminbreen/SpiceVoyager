@@ -94,7 +94,8 @@ export function script() {
     for (const [state, prepare] of states) {
       const g = start(port)
       prepare(g.s)
-      add(port, 'merchant', state, page(merchantPage(g.s)))
+      add(port, 'merchant', state, page(merchantPage(g.s, true)))
+      add(port, 'merchant in Windrose', state, page(merchantPage(g.s)))
       if (state.startsWith('after buying')) {
         add(port, 'deals', state, page(dealsPage(g.s)))
         add(port, 'cargo', state, words(cargoPage(g.s)))

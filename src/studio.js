@@ -22,6 +22,31 @@ export function frameSubject(cam) {
   const dx = narrow ? 0 : Math.min(300, innerWidth * 0.232)
   cam.setViewOffset(innerWidth, innerHeight, dx, narrow ? innerHeight * 0.225 : 0, innerWidth, innerHeight)
 }
+// Helm's conversation: near enough to read the face, and to one side of the
+// words. `side` is the way the speaker's counter opens, along z.
+export const talking = () => {
+  const o = document.querySelector('#overlay')
+  return document.body.dataset.hud === 'helm' && o?.dataset.panel === 'parley' && !o.hidden
+}
+export function talkView(cam, npc, side = 1) {
+  const p = npc.actor.position,
+    k = npc.actor.scale.y,
+    tall = innerWidth < innerHeight,
+    short = innerHeight < 536,
+    y = p.y + 1.47 * k
+  cam.position.set(p.x + 0.2 * side, y + 0.05, p.z + side * (tall || short ? 1.6 : 1.34) * k)
+  cam.lookAt(p.x, y, p.z)
+  cam.fov = 42
+  cam.setViewOffset(
+    innerWidth,
+    innerHeight,
+    tall ? 0 : innerWidth * -0.17,
+    innerHeight * (tall ? 0.19 : short ? 0.17 : 0.11),
+    innerWidth,
+    innerHeight,
+  )
+  npc.actor.rotation.y = (side < 0 ? Math.PI : 0) + 0.16
+}
 export function closeup(cam, npc, stall = false) {
   const p = npc.actor.position,
     scale = npc.actor.scale.y,

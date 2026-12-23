@@ -1,6 +1,6 @@
 import { household } from './neighbours.js'
 import { foreign } from './gazetteer.js'
-import { closeup } from './studio.js'
+import { closeup, talking, talkView } from './studio.js'
 import { syncCargo, contact } from './cargo.js'
 import * as T from 'three'
 import {
@@ -711,7 +711,8 @@ export function drawInside(view, game, t, dt) {
     cam.fov = cam.aspect < 1 ? 57 : 49
     if (game.dialog) {
       a.actor.visible = false
-      closeup(cam, room.host)
+      if (talking()) talkView(cam, room.host)
+      else closeup(cam, room.host)
     }
   }
   cam.updateProjectionMatrix()

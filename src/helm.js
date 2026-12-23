@@ -9,6 +9,7 @@ import { regionOf, allPorts as ports } from './coasts.js'
 import { people } from './world.js'
 import { face } from './portraits.js'
 import { cut } from './prints.js'
+import { button } from './parts.js'
 import { nightKey } from './windrose.js'
 
 export const helmActive = () => document.body.dataset.hud === 'helm'
@@ -70,6 +71,11 @@ export function helmTitle(id, save, btn) {
      : go('atlas', 'Set sail', true)
  }</nav></section></div>`
 }
+
+// The heading of a page about one person: their face, what you have to spend,
+// and the way into conversation.
+export const crest = (person, name, line, silver, link) =>
+  `<div class="hxCrest">${face(person)}<div><h2>${name}</h2><p>${line.replace(/ · .*/, '<span class="where">$&</span>')}</p></div><strong>${silver}<small>silver</small></strong>${link && button('parley', link.includes('Settle') ? 'Settle' : 'Talk')}</div>`
 
 const glyphs = {
   water:
@@ -295,10 +301,12 @@ export function mountHelm(hud) {
  <div class="hxWay"><div class="hxKnots"><strong>0</strong><small>kn</small><span class="hxLift">gust</span></div>
  <button class="hxTrim" type="button" data-a="hx:trim" aria-label="Change sail trim (F)" title="Change sail trim (F)"><kbd>F</kbd><span>Full sail</span><i class="hxReefs"><i></i><i></i><i></i></i></button>
  </div></div>
+<div class="hxWeather"><p class="hxSquall" hidden></p>
+ <div class="hxVane"><span class="hxDial"><span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17V3M5 8l5-5 5 5"/></svg></span></span><i class="hxCloud" hidden></i><div><strong></strong><small></small></div></div>
+ 
  <button class="hxSwell" type="button" data-a="hx:gust" data-s="wait" aria-label="Gust (Space)">
  <kbd>Space</kbd><svg viewBox="0 0 210 26" aria-hidden="true"><path class="sea" d="${path}"/><path class="zone" pathLength="100" d="${path}"/><path class="wake" d=""/><path class="pin" d="M0 -6 L5 0 L0 6 L-5 0Z"/></svg>
- <strong>Gust</strong><span class="hxChain"></span></button>
- <div class="hxVane"><span class="hxDial"><span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17V3M5 8l5-5 5 5"/></svg></span></span><i class="hxCloud" hidden></i><div><strong></strong><small></small><em hidden></em></div></div>
+ <strong>Gust</strong><span class="hxChain"></span></button></div>
  </div>
  <div class="hxNotices" role="status" aria-live="polite"></div><div class="hxSplats"></div>`
   hud.append(root)
@@ -327,7 +335,7 @@ export function mountHelm(hud) {
     needle = q('.hxDial svg'),
     vaneHead = q('.hxVane strong'),
     vaneNote = q('.hxVane small'),
-    vaneCell = q('.hxVane em'),
+    vaneCell = q('.hxSquall'),
     cloud = q('.hxCloud')
   const rail = () => hud.querySelector('.windHUD')
   const purse = () => hud.querySelector('.landName .coinMark')
@@ -629,10 +637,10 @@ export function mountHelm(hud) {
     vane.classList.toggle('lee', air.state === 'lee')
     const near = air.near
     const sight = near
-      ? 'Squall ' + near.where + (near.crossing ? ' · ' + Math.ceil(near.eta) + ' s' : ' · passing')
+      ? `Squall <span>${near.where}</span> · ${near.crossing ? Math.ceil(near.eta) + ' s' : 'passing'}`
       : ''
     if (sight !== cell) {
-      vaneCell.textContent = cell = sight
+      vaneCell.innerHTML = cell = sight
       vaneCell.hidden = cloud.hidden = !sight
       vaneCell.classList.toggle('warn', !!near?.crossing)
     }

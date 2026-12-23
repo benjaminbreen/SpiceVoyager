@@ -27,7 +27,7 @@
   font-family: HelmGrotText;
   src: url(/art/bricolage-grotesque-latin-wdth-normal.woff2) format('woff2');
   font-weight: 200 800;
-  font-stretch: 88%;
+  font-stretch: 100%;
   font-display: swap;
 }
 
@@ -402,6 +402,441 @@ body[data-hud='helm'][data-tone='light'] .hxTitle .hxGo button.main {
   }
 }
 
+/* ── Pages ──────────────────────────────────────────────────────────────────
+   Titles and labels in the title face, reading text in Newsreader. Six sizes:
+   14, 16, 18, 21, 28 and the page title. Capitals are kept for instruments. */
+body[data-hud='helm'] #overlay {
+  & :is(.small, .tag, .legend, .rubric) {
+    font: 600 14px/1.35 var(--ui);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--fade);
+  }
+  & .tag {
+    margin: 1.3em 0 0.4em;
+    font: 700 18px/1.2 var(--title);
+    letter-spacing: -0.01em;
+    color: var(--deep);
+  }
+  & .caption {
+    font: 450 15px/1.45 var(--ui);
+  }
+  & .panel h2,
+  & .panel h3 {
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+  & button.main {
+    background: var(--wax);
+    color: #1d1512;
+    border: 0;
+    border-radius: 3px;
+    font: 720 16px/1.2 var(--ui);
+    min-height: 46px;
+    padding: 0.6em 1.25em;
+  }
+  & button.main:hover {
+    background: color-mix(in srgb, var(--wax) 86%, white);
+    color: #1d1512;
+  }
+  /* Every other action has an outline a finger can hit. */
+  & .panel :is(.row, .grid, .flex, .cargoLine, .billRoute, details) button:not(.main),
+  & .bills > button:not(.main),
+  & .stockLine button:not(.main) {
+    min-height: 44px;
+    padding: 0.5em 0.95em;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 42%, transparent);
+    border-radius: 3px;
+    font: 640 15px/1.2 var(--ui);
+  }
+  & .panel :is(.row, .grid, .flex, .cargoLine, .billRoute, details) button:not(.main):hover,
+  & .bills > button:not(.main):hover {
+    border-color: var(--wax);
+  }
+  & details > summary {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    font: 600 16px/1.25 var(--ui);
+    color: var(--deep);
+    list-style: none;
+    cursor: pointer;
+  }
+  & details > summary::-webkit-details-marker {
+    display: none;
+  }
+  & details > summary::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin: -4px 5px 0 auto;
+    border: solid var(--fade);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    transition: rotate 0.2s;
+  }
+  & details[open] > summary::after {
+    rotate: 225deg;
+    margin-top: 4px;
+  }
+}
+body[data-hud='helm'] #overlay .panel .frontTitle .legend {
+  font-size: 15px;
+}
+/* Nothing on a page is smaller than 12px. */
+body[data-hud='helm'] #overlay .panel :is(small, label, kbd, figcaption),
+body[data-hud='helm']
+  #hud
+  :is(
+    .bearingRail b,
+    .bearingRail em,
+    .landName small,
+    .coinMark,
+    kbd,
+    .openRose span,
+    #papersCall,
+    .hxLand small
+  ) {
+  font-size: max(12px, 0.8em);
+}
+@media (pointer: coarse) {
+  body[data-hud='helm'] #overlay .panel {
+    & :where(button:not(.hxGauge), summary, select, input:not([type='checkbox'], [type='radio'])) {
+      min-height: 44px;
+      font-size: max(13px, 0.86em);
+    }
+    & .pageCrown :is(.round, .tideKey) {
+      width: 44px;
+      height: 44px;
+    }
+    & .stageHead button {
+      min-width: 44px;
+    }
+  }
+  body[data-hud='helm'] #hud #papersCall {
+    min-height: 44px;
+  }
+}
+body[data-hud='helm'][data-tone='light'] #overlay .stage {
+  --head: 96%;
+}
+body[data-hud='helm'][data-tone='light'] #overlay button.main {
+  color: #fff8e8;
+}
+body[data-hud='helm'] .chooseLayout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A tag above a heading is its label, not a heading of its own. */
+body[data-hud='helm'] #overlay .tag:has(+ :is(h2, h3)) {
+  margin-bottom: 0.2em;
+  font: 550 15px/1.35 var(--ui);
+  letter-spacing: 0;
+  color: var(--fade);
+}
+body[data-hud='helm']
+  #overlay
+  :is(
+    [data-a^='destination-'],
+    [data-a^='embark-'],
+    [data-a^='dye-'],
+    [data-a^='outfit-'],
+    [data-a='spin'],
+    [data-a='flag']
+  ):not(.main, .chosen, .selected, .on) {
+  border: 1.5px solid color-mix(in srgb, var(--deep) 34%, transparent);
+  border-radius: 3px;
+}
+body[data-hud='helm'] #overlay[data-panel='yard'] small {
+  font: 450 14px/1.35 var(--ui);
+  color: var(--fade);
+}
+
+/* A page about one person. */
+body[data-hud='helm'] #overlay .hxCrest {
+  --face-size: 76px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 16px;
+  & h2 {
+    margin: 0;
+    font: 700 clamp(26px, 2.5vw, 34px) / 1.05 var(--title);
+  }
+  & p {
+    margin: 4px 0 0;
+    font: 500 15px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  & strong {
+    font: 720 26px/1 var(--title);
+    font-variant-numeric: tabular-nums lining-nums;
+    text-align: right;
+  }
+  & strong small {
+    display: block;
+    margin-top: 3px;
+    font: 500 14px/1 var(--ui);
+    color: var(--fade);
+  }
+  & > button {
+    min-height: 46px;
+    padding: 0 1.2em;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 42%, transparent);
+    border-radius: 3px;
+    font: 680 16px/1 var(--ui);
+  }
+  & > button:hover {
+    border-color: var(--wax);
+  }
+}
+/* A narrow page leaves the port out: the scene behind already shows it. */
+@container (max-width: 420px) {
+  body[data-hud='helm'] #overlay .hxCrest {
+    --face-size: 56px;
+    column-gap: 11px;
+    & .where {
+      display: none;
+    }
+    & strong {
+      font-size: 22px;
+    }
+    & > button {
+      padding: 0 0.85em;
+    }
+  }
+}
+body[data-hud='helm'] #overlay:is([data-panel='market'], [data-panel='yard'], [data-panel='host']) {
+  & .panel.scenePage {
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-right: max(3.2vw, env(safe-area-inset-right), 20px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  & .pageCrown {
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(1.4vw, env(safe-area-inset-right), 10px);
+    left: auto;
+    z-index: 3;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  & .pageCrown .tideKey {
+    display: none;
+  }
+  & .frontTitle {
+    container-type: inline-size;
+    margin: 0 52px 12px 0;
+    padding: 0;
+  }
+  & .leafBody {
+    padding: 4px 14px 20px 2px;
+    mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+  }
+}
+body[data-hud='helm'] #overlay[data-panel='market'] {
+  & .freight {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  & .bills > .tag:first-child {
+    margin-top: 0.2em;
+  }
+  & .bills .billRoute {
+    margin-top: 1.1em;
+    padding: 0 0 8px;
+    font-size: 1em;
+  }
+  & .bills .billRoute .tag {
+    margin: 0;
+  }
+  & .bills .cargoLine {
+    gap: 14px;
+    padding: 9px 0;
+  }
+  & .bills .cargoLine b {
+    font: 680 17px/1.2 var(--ui);
+  }
+  & .bills .cargoLine small {
+    font: 450 15px/1.35 var(--ui);
+    color: var(--fade);
+    opacity: 1;
+    margin-top: 2px;
+  }
+  & .bills .cargoLine button {
+    flex: none;
+    min-width: 132px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .bills .cargoCut {
+    width: 40px;
+    height: 40px;
+  }
+  & .bills details {
+    border-bottom: 1px solid var(--rule);
+  }
+  & .bills .caption {
+    margin: 0.5em 0;
+  }
+}
+
+/* Conversation: the speaker fills the picture, the words sit under them. */
+body[data-hud='helm'] #overlay[data-panel='parley'] {
+  & .stage[data-leaf='talk'] {
+    background:
+      linear-gradient(
+        0deg,
+        var(--ws) 20%,
+        color-mix(in srgb, var(--ws) 88%, transparent) 36%,
+        transparent 56%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--ws) 66%, transparent), transparent 40%),
+      linear-gradient(180deg, color-mix(in srgb, var(--ws) var(--head, 62%), transparent), transparent 18%);
+  }
+  & .stageHead button {
+    font: 620 15px/1 var(--ui);
+  }
+  & .stage .stageHead .legend {
+    font: 500 14px/1.2 var(--ui);
+  }
+  & .stageHead .coinMark {
+    font: 680 16px/1 var(--ui);
+  }
+  & .speaker h2 {
+    font: 700 28px/1 var(--title);
+    letter-spacing: -0.025em;
+  }
+  & .stage[data-leaf='talk'] .speaker {
+    top: 30%;
+  }
+  & .stage[data-leaf='talk'] .speaker h2 {
+    font: 720 clamp(40px, 6vw, 92px) / 1 var(--title);
+    letter-spacing: -0.04em;
+  }
+  & .stage[data-leaf='talk'] .speaker .legend {
+    font: 550 16px/1.3 var(--ui);
+    color: var(--deep);
+  }
+  & .openingText p,
+  & .lastWord blockquote {
+    font: 450 clamp(21px, 2vw, 28px) / 1.28 var(--type);
+    letter-spacing: -0.01em;
+  }
+  & .openingText small:not(.legend),
+  & .lineState,
+  & .pen .lineState {
+    font: 500 14px/1.45 var(--ui);
+  }
+  & .lastWord summary {
+    font: 550 14px/1 var(--ui);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  & .pen .relic {
+    font: 600 15px/1.2 var(--ui);
+    min-height: 44px;
+  }
+  & .stage .tabs button {
+    min-height: 48px;
+    font: 620 16px/1.2 var(--ui);
+  }
+  & .tabs kbd {
+    font: 600 14px/1 var(--ui);
+  }
+  & .lineIn button.main {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  & .stockLine strong {
+    font: 680 17px/1.2 var(--ui);
+  }
+  & .stockLine small {
+    font: 450 14px/1.4 var(--ui);
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  body[data-hud='helm'] {
+    & #overlay .hxCrest {
+      --face-size: 46px;
+    }
+    & #overlay .hxCrest h2 {
+      font-size: 21px;
+    }
+    & #overlay .hxCrest p {
+      margin: 1px 0 0;
+      font-size: 14px;
+    }
+    & #overlay[data-panel='market'] .panel.scenePage {
+      padding-top: 10px;
+    }
+    & #overlay[data-panel='market'] .pageCrown {
+      top: 6px;
+    }
+    & #overlay[data-panel='market'] .frontTitle {
+      margin: 0 54px 6px 0;
+    }
+    & #overlay[data-panel='market'] .bills .cargoLine {
+      padding: 6px 0;
+      gap: 11px;
+    }
+    & #overlay[data-panel='market'] .bills .cargoLine button {
+      min-width: 116px;
+    }
+    & #overlay[data-panel='parley'] .stage[data-leaf='talk'] .speaker h2 {
+      font-size: 38px;
+    }
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body[data-hud='helm'] {
+    & #overlay[data-panel='market'] .bills .cargoLine button {
+      min-width: 118px;
+    }
+    & #overlay[data-panel='market']:has(.scenePage) .panel.scenePage {
+      padding-top: 4dvh;
+      & .frontTitle {
+        margin: 0 52px 10px 0;
+        padding: 0;
+      }
+    }
+    & #overlay[data-panel='market'] .pageCrown {
+      top: 3.4dvh;
+    }
+    /* The name sits just above the words, clear of the face. */
+    & #overlay[data-panel='parley'] .stage[data-leaf='talk'] {
+      & .speaker {
+        position: static;
+        translate: none;
+        align-items: baseline;
+        width: auto;
+        margin-top: auto;
+        padding: 0;
+        flex: none;
+      }
+      & .speaker h2 {
+        font-size: 42px;
+      }
+      & .scroll {
+        margin-top: 0;
+      }
+      & .conversation {
+        padding: 0;
+        width: 100%;
+      }
+    }
+    & #overlay[data-panel='parley'] .stage .tabs button {
+      min-height: 44px;
+      font-size: 15px;
+      opacity: 1;
+    }
+  }
+}
+
 /* ── Stores gauges. Shared by the HUD and the settings preview. ─────────── */
 body[data-hud='helm'] {
   & .hxShelf {
@@ -497,17 +932,13 @@ body[data-hud='helm'] {
   & .hxGauge b {
     display: flex;
     align-items: baseline;
-    font: 640 0.8em/1 var(--ui);
+    font: 640 max(12px, 0.85em) / 1 var(--ui);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
     white-space: nowrap;
   }
   & .hxGauge b small {
     display: none;
     font: inherit;
-    font-size: 0.82em;
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
     margin-right: 0.35em;
   }
   & .hxGauge b span {
@@ -777,7 +1208,7 @@ body[data-hud='helm'] {
   }
   & .helmHUD kbd {
     display: inline-block;
-    font: 675 0.7em/1 var(--ui);
+    font: 675 12px/1 var(--ui);
     padding: 0.42em 0.6em;
     background: var(--deep);
     color: var(--ws);
@@ -814,6 +1245,60 @@ body[data-hud='helm'] {
     justify-items: start;
     padding-top: 1px;
   }
+  & .hxSea .hxWay {
+    display: flex;
+    align-items: center;
+    gap: 0.9em;
+    padding: 0;
+  }
+  & .hxSea .hxKnots {
+    position: relative;
+    height: auto;
+    min-width: 3.1em;
+  }
+  & .hxSea .hxLift {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    margin: 0;
+  }
+  & .hxSea .hxWay {
+    min-height: 3em;
+  }
+  & .hxSea .hxStores {
+    align-items: start;
+  }
+  & .hxSea .hxRule {
+    display: none;
+  }
+  /* Full stores are three small marks. A store shows its figure and grows when
+     it is low, when it is changing and when it is pointed at. */
+  & .hxSea .hxGauge[data-level='ok']:not([data-flow], .hit, .gain, :hover, :focus-visible) {
+    & b {
+      display: none;
+    }
+    & .hxGlyph,
+    & .hxBar {
+      opacity: 0.86;
+    }
+  }
+  &[data-gauge='dials'] .hxSea .hxGauge {
+    align-content: start;
+    justify-content: center;
+    & svg {
+      grid-area: 1 / 1;
+    }
+    & svg.hxGlyph {
+      position: static;
+      place-self: center;
+    }
+  }
+  & .hxSea .hxGauge[data-level='ok'] svg.hxRing {
+    scale: 0.8;
+  }
+  & .hxSea .hxGauge svg.hxRing {
+    transition: scale 0.3s var(--twist);
+  }
   & .hxKnots {
     display: flex;
     align-items: baseline;
@@ -831,13 +1316,11 @@ body[data-hud='helm'] {
     animation: hxKick 0.5s var(--pop);
   }
   & .hxKnots small {
-    font: 650 0.68em var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    font: 600 max(12px, 0.85em) var(--ui);
     color: var(--fade);
   }
   & .hxLift {
-    font: 650 0.72em var(--ui);
+    font: 650 max(12px, 0.8em) var(--ui);
     color: var(--good);
     margin-left: 0.2em;
     opacity: 0;
@@ -850,23 +1333,24 @@ body[data-hud='helm'] {
     display: flex;
     align-items: center;
     gap: 0.55em;
-    padding: 0;
-    font: 620 0.74em/1 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
-    text-shadow: inherit;
+    min-height: 2.6em;
+    padding: 0 0.8em 0 0.5em;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 42%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ws) 62%, transparent);
+    font: 620 max(13px, 0.86em) / 1 var(--ui);
+    text-shadow: none;
     color: var(--deep);
+  }
+  & button.hxTrim:hover {
+    border-color: var(--wax);
   }
   & .hxTrim:hover span {
     color: var(--wax);
   }
-  & .hxTrim kbd {
-    font-size: 0.95em;
-    letter-spacing: 0;
-  }
   & .hxTrim span {
     display: inline-block;
-    min-width: 5.2em;
+    min-width: 4.9em;
     text-align: left;
   }
   & .hxTrim span.roll {
@@ -897,12 +1381,36 @@ body[data-hud='helm'] {
   & .hxReefs i.on {
     background: currentColor;
   }
-  /* Crest meter: where the eyes are, with its key on it. */
-  & button.hxSwell {
+  /* Wind, gust and the nearest squall in one place, below the ship. */
+  & .hxWeather {
     position: absolute;
-    left: 50%;
-    bottom: calc(var(--bottom) + 2px);
-    translate: -50% 0;
+    /* Under the ship, and never over the port's name and your silver. */
+    left: max(calc(50% - 13em), 28.5em);
+    bottom: var(--bottom);
+    display: grid;
+    grid-template-columns: auto auto;
+    background: color-mix(in srgb, var(--ws) 88%, transparent);
+    color: var(--deep);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  & .hxSquall {
+    grid-column: 1 / -1;
+    width: 0;
+    min-width: 100%;
+    margin: 0;
+    padding: 0.55em 1em;
+    border-bottom: 1px solid var(--rule);
+    font: 600 max(12px, 0.88em) / 1.2 var(--ui);
+    white-space: nowrap;
+  }
+  & .hxSquall.warn {
+    color: var(--wax);
+  }
+  /* Crest meter, with its key on it. */
+  & button.hxSwell {
+    border-left: 1px solid var(--rule);
+    min-height: 3em;
     display: flex;
     align-items: center;
     gap: 0.7em;
@@ -910,7 +1418,7 @@ body[data-hud='helm'] {
     font: inherit;
     font-size: 1em;
     color: var(--deep);
-    background: color-mix(in srgb, var(--ws) 88%, transparent);
+    background: none;
     transition: background-color 0.2s;
   }
   & .hxSwell:hover {
@@ -938,7 +1446,7 @@ body[data-hud='helm'] {
     transform: scaleX(var(--cool, 0));
   }
   & .hxSwell svg {
-    width: 10.75em;
+    width: 8.4em;
     height: 1.33em;
     display: block;
     overflow: visible;
@@ -971,10 +1479,8 @@ body[data-hud='helm'] {
     opacity: 0.5;
   }
   & .hxSwell strong {
-    font: 660 0.8em/1 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
-    min-width: 3.6em;
+    font: 660 max(14px, 0.95em) / 1 var(--ui);
+    min-width: 2.7em;
     text-align: left;
     font-variant-numeric: tabular-nums;
   }
@@ -1026,15 +1532,13 @@ body[data-hud='helm'] {
 
   /* Wind vane: which way it blows across the deck and what that is worth. */
   & .hxVane {
-    position: absolute;
-    right: var(--edge);
-    bottom: var(--bottom);
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.7em;
-    background: var(--ws);
+    min-width: 9.8em;
     color: var(--deep);
-    padding: 0.5em 1em 0.5em 0.6em;
+    padding: 0.5em 1em 0.5em 0.7em;
     transition:
       background-color 0.3s,
       color 0.3s;
@@ -1065,29 +1569,13 @@ body[data-hud='helm'] {
     gap: 0.2em;
   }
   & .hxVane strong {
-    font: 560 1em/1 var(--type);
+    font: 660 max(14px, 0.95em) / 1.1 var(--ui);
     white-space: nowrap;
   }
   & .hxVane small {
-    font: 650 0.62em/1 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    font: 550 max(12px, 0.82em) / 1.1 var(--ui);
     color: var(--fade);
     white-space: nowrap;
-  }
-  /* The nearest squall: a line of text and a mark on the dial where it bears. */
-  & .hxVane em {
-    font: 650 0.62em/1 var(--ui);
-    font-style: normal;
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
-    white-space: nowrap;
-    padding-top: 0.42em;
-    margin-top: 0.1em;
-    border-top: 1px solid var(--rule);
-  }
-  & .hxVane em.warn {
-    color: var(--wax);
   }
   & .hxCloud {
     position: absolute;
@@ -1116,11 +1604,6 @@ body[data-hud='helm'] {
   & .hxVane.squall {
     background: var(--wax);
     color: var(--ws);
-  }
-  & .hxVane.squall em,
-  & .hxVane.ride em {
-    border-color: color-mix(in srgb, currentColor 45%, transparent);
-    color: inherit;
   }
   & .hxVane.ride small {
     color: inherit;
@@ -1460,7 +1943,10 @@ body[data-hud='helm'].underSail {
 }
 @media not ((max-width: 760px) and (orientation: portrait)) {
   body[data-hud='helm'].underSail #hud #hint {
-    bottom: max(9.8%, calc(var(--bottom) + 3.9em));
+    bottom: max(9.8%, calc(var(--bottom) + 4.2em));
+  }
+  body[data-hud='helm'].underSail #hud:has(.hxSquall:not([hidden])) #hint {
+    bottom: calc(var(--bottom) + 6.3em);
   }
 }
 
@@ -1483,25 +1969,27 @@ body[data-hud='helm'].underSail {
     }
     & button.hxSwell {
       padding-left: 0.82em;
-      min-height: 2.6em;
+      min-height: 44px;
     }
     & .hxGauge::after {
       display: none;
     }
-    /* The wind sits under the shelf, clear of the stick and the pads. */
-    & .hxVane {
-      right: auto;
-      bottom: auto;
-      left: var(--edge);
-      top: calc(var(--top) + 4.7em);
-      padding: 0.3em 0.8em 0.3em 0.4em;
-      font-size: 0.9em;
+    & button.hxTrim {
+      min-height: 44px;
+      padding-inline: 0.8em;
     }
-    &[data-gauge='bars'] .hxVane {
-      top: calc(var(--top) + 4.9em);
+    & .hxSea button.hxGauge {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    & .hxSea .hxStores {
+      gap: 0;
+    }
+    & .hxWeather {
+      left: calc(50% - 11.5em);
     }
     &.underSail #hud .landName {
-      top: calc(var(--top) + 8em);
+      top: calc(var(--top) + 5.4em);
     }
   }
 }
@@ -1513,49 +2001,62 @@ body[data-hud='helm'].underSail {
     & .hxSea .hxShelf {
       gap: 0.9em;
     }
-    /* Second row of the shelf: crest meter, then the wind. */
-    & button.hxSwell {
+    /* A second row under the shelf. The squall is a line beneath the wind. */
+    & .hxWeather {
       left: var(--edge);
-      translate: 0;
+      right: var(--edge);
       bottom: auto;
       top: calc(var(--top) + 5.2em);
-      min-height: 2.5em;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 44px;
+    }
+    & .hxVane {
+      grid-area: 1 / 1;
+      min-width: 0;
+      padding: 0 0.6em;
+    }
+    & .hxVane small,
+    & .hxSquall span {
+      display: none;
+    }
+    & .hxSquall {
+      grid-area: 1 / 1;
+      align-self: end;
+      width: auto;
+      min-width: 0;
+      padding: 0 0 6px 3.75em;
+      border: 0;
+      font-size: 12px;
+    }
+    & .hxWeather:has(.hxSquall:not([hidden])) .hxVane > div {
+      padding-bottom: 15px;
+    }
+    & button.hxSwell {
+      grid-area: 1 / 2;
       gap: 0.5em;
-      padding: 0.3em 0.6em;
+      padding: 0 0.6em;
     }
     & .hxSwell svg {
       width: 6.4em;
     }
-    & .hxSwell strong {
-      min-width: 3em;
-    }
     & .hxChain {
       min-width: 1.1em;
     }
-    & .hxVane {
-      left: calc(var(--edge) + 14.6em);
-      top: calc(var(--top) + 5.2em);
-      min-height: 2.5em;
-    }
-    &[data-gauge='bars'] .hxVane {
-      top: calc(var(--top) + 5.2em);
-    }
-    & .hxVane small,
-    & .hxVane em {
+    & .hxReefs {
       display: none;
     }
     /* The crew button moves down beside the bearing rail, clear of the wind. */
     &.underSail #hud #papersCall {
-      top: calc(var(--top) + 9.6em);
+      top: calc(var(--top) + 10.4em);
     }
     &[data-gauge='bars'] button.hxGauge {
       grid-template-columns: 1.3em 7.4em 1.9em;
     }
     &.underSail #hud .windHUD .bearingRail {
-      top: calc(var(--top) + 7.9em);
+      top: calc(var(--top) + 9.1em);
     }
     &.underSail .hxNotices {
-      padding-top: calc(var(--top) + 12.9em);
+      padding-top: calc(var(--top) + 14em);
     }
     & .hxNotices {
       padding-top: calc(var(--top) + 9.8em);
@@ -1610,10 +2111,8 @@ body[data-hud='helm'] {
   }
   & .hxRow > span {
     flex: none;
-    width: 5.6em;
-    font: 675 0.68em/1.3 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    width: 5em;
+    font: 600 15px/1.3 var(--ui);
     color: var(--fade);
   }
   & .hxSeg {
@@ -1685,9 +2184,7 @@ body[data-hud='helm'] {
     line-height: 1.38;
   }
   & .hxDemo > small {
-    font: 675 0.62em/1 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    font: 600 13px/1 var(--ui);
     color: var(--fade);
   }
   & .hxDemo .hxGauge::after {
@@ -1707,15 +2204,30 @@ body[data-hud='helm'] {
     height: 1.94em;
   }
   & .hxDemo .hxKnots small {
-    font: 650 0.68em var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    font: 600 13px var(--ui);
     color: var(--fade);
   }
   & .hxDemo .hxWay > span {
-    font: 620 0.74em/1 var(--ui);
-    letter-spacing: var(--caps);
-    text-transform: uppercase;
+    font: 620 13px/1 var(--ui);
+  }
+  & #overlay .panel .settingChoice strong {
+    font: 700 20px/1.1 var(--title);
+  }
+  & #overlay .panel .settingChoice small {
+    font: 500 14px/1.2 var(--ui);
+  }
+}
+@media (pointer: coarse) {
+  body[data-hud='helm'] #overlay .panel .hxSeg button {
+    min-height: 44px;
+  }
+  body[data-hud='helm'] #overlay .panel .settingChoice {
+    min-height: 48px;
+  }
+  body[data-hud='helm'] #overlay[data-panel='parley'] .stage .tabs button.otherWork,
+  body[data-hud='helm'] #overlay[data-panel='parley'] .stage .tabs button.houseLink {
+    min-height: 44px;
+    font-size: 14px;
   }
 }
 @media (max-width: 920px) {

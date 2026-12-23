@@ -207,7 +207,8 @@ const transit = [
   'receipt',
 ]
 const portrait = ['host', 'talk', 'kit', 'yard']
-export function page(k, name, sub, body, g, menu, close) {
+// `crest` is a heading with a face in it, where the page has a person to show.
+export function page(k, name, sub, body, g, menu, close, crest = '') {
   const s = g.s
   const full = transit.includes(k)
   const canBrowse = !menu && !g.fight && ['map', 'bag', 'orders'].includes(k)
@@ -221,7 +222,7 @@ export function page(k, name, sub, body, g, menu, close) {
   const center = k === 'crossing'
   return `<section class="panel windPage ${pic ? 'scenePage' : center ? 'watchPage' : full ? 'fullPage' : 'minorPage'}" role="dialog" aria-label="${name}">
  <header class="pageCrown">${k === 'crossing' || k === 'rendezvous' ? '' : nightKey()}${browse}${close}</header>
- <div class="frontTitle">${eyebrow(sub)}<h2>${name}</h2>${pic || center ? '' : (horizon[s.port < 0 ? 3 : s.port] ?? horizon[3])}</div>
+ <div class="frontTitle">${crest || `${eyebrow(sub)}<h2>${name}</h2>`}${pic || center || crest ? '' : (horizon[s.port < 0 ? 3 : s.port] ?? horizon[3])}</div>
  <div class="leafBody">${body}</div></section>`
 }
 

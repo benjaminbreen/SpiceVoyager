@@ -12,6 +12,7 @@ import { sightsIn, idlers } from './landmarks.js'
 import { walkable } from './world.js'
 import { caller, manner } from './manners.js'
 import { stage, buyerActs, heroActs } from './haggle.js'
+import { talking } from './studio.js'
 const { sin, cos, PI, hypot, atan2, min, max, abs } = Math
 const V = T.Vector3
 const ease = T.MathUtils.smoothstep
@@ -439,10 +440,12 @@ export { manner, stage }
 // At the counter the page takes the right of the screen, or the foot of a tall one.
 function counterView(view, cam, game, dt) {
   view.staging = (view.staging || 0) + dt
+  // Helm keeps the page beside the scene until the window is phone-narrow.
   const q = stage(game.s.port),
-    tall = cam.aspect < 0.9,
+    beside = document.body.dataset.hud === 'helm' && innerWidth > 760,
+    tall = cam.aspect < 0.9 && !beside,
     k = ease(view.staging, 0, 0.7)
-  const range = tall ? 4.6 : game.s.port === 2 ? 3.1 : 3.9
+  const range = (tall ? 4.6 : game.s.port === 2 ? 3.1 : 3.9) * (beside ? Math.max(1, 1.25 / cam.aspect) : 1)
   const eye = new V(
     q.mid.x - q.out * 0.62 + 0.1 * sin(game.counter.clock * 0.3),
     q.y + 1.62,
@@ -466,6 +469,11 @@ export function stageView(view, cam, game, dt) {
   const h = game.haggle,
     c = game.counter
   if (!h && !c) {
+    view.staging = 0
+    return
+  }
+  // In conversation the camera is already close to the merchant.
+  if (c && !h && game.dialog && talking()) {
     view.staging = 0
     return
   }

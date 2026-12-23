@@ -40,7 +40,7 @@ import { aboardView } from './crewArt.js'
 import { rigging } from './shipyard.js'
 import { skyline } from './distant.js'
 import { handheld } from './mesh.js'
-import { tailor, closeup } from './studio.js'
+import { tailor, closeup, talking, talkView } from './studio.js'
 import { ground, surfaceAt } from './parkour.js'
 import { landscape } from './landscape.js'
 import { coastMarks } from './coastMarks.js'
@@ -951,7 +951,9 @@ export class View {
     cam.updateProjectionMatrix()
     if (game.dialog) {
       hero.actor.visible = false
-      closeup(cam, game.dialog.market ? this.sellers[s.port] : this.monk, game.dialog.market)
+      const who = game.dialog.market ? this.sellers[s.port] : this.monk
+      if (talking()) talkView(cam, who)
+      else closeup(cam, who, game.dialog.market)
       this.wasMenu = true
     }
     if (game.yard) {

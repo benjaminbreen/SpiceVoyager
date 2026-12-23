@@ -30,7 +30,7 @@ import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
 import { houseDeal } from './house.js'
 import { landUnseen } from './customs.js'
 import { callWatch } from './watch.js'
-import { officerOf } from './cast.js'
+import { officerOf, merchantOf } from './cast.js'
 import { buyFromMaker } from './makers.js'
 import { province } from './neighbours.js'
 import { harbourBook, beginnings, pilotFee } from './portBook.js'
@@ -43,7 +43,7 @@ import {
   tones,
   switcher,
 } from './windrose.js'
-import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, mountHelm } from './helm.js'
+import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, crest, mountHelm } from './helm.js'
 import { develop } from './portraits.js'
 import { impact, jolt, settle, shakeLevels, stall } from './impact.js'
 import { giveOrder } from './orders.js'
@@ -634,7 +634,8 @@ function open(k) {
     p = ports[s.port]
   let name,
     sub = 'Monsoon  /  1679',
-    body = ''
+    body = '',
+    head = ''
   const cash = `${icon('coin')} ${s.coins} silver`
   let buttons = (list) => list.map(([a, b]) => `<button data-a="${a}">${b}</button>`).join('')
   if (k === 'company') {
@@ -746,14 +747,14 @@ function open(k) {
   } else if (k === 'help' || k === 'sources') {
     ;[name, sub, body] = manual(k)
   } else if (k === 'market') {
-    ;[name, sub, body] = merchantPage(s)
-    const deals = openDeals(s).length
+    ;[name, sub, body] = merchantPage(s, helmActive())
+    if (helmActive()) head = crest(merchantOf(localId(s)), name, sub, s.coins, parleyLink(s, k))
     body =
-      parleyLink(s, k) +
+      (head ? '' : parleyLink(s, k)) +
       body +
       '<div class="flex">' +
       (s.company ? marketCall(s) : '') +
-      button('deals', deals ? 'Your deals · ' + deals : 'Your deals') +
+      button('deals', 'Your deals' + (openDeals(s).length ? ' · ' + openDeals(s).length : '')) +
       buttons([
         ['map', 'Port map'],
         ['sources', 'History'],
@@ -797,7 +798,7 @@ function open(k) {
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
   root.innerHTML = useWheel
     ? wheel(game, excursion)
-    : windPage(k, name, sub, body, game, menu, btn('close', 'Close'))
+    : windPage(k, name, sub, body, game, menu, btn('close', 'Close'), head)
   if (useWheel) wheelKey = connectWheel(root, click)
   $('overlay').hidden = false
   $('overlay').dataset.panel = k

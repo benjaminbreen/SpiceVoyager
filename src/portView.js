@@ -35,7 +35,7 @@ import { localId } from './gazetteer.js'
 import { floatHull } from './vessels.js'
 import { squall } from './world.js'
 import { contact } from './cargo.js'
-import { closeup } from './studio.js'
+import { closeup, talking, talkView } from './studio.js'
 import { rainFilm } from './roadSurface.js'
 import { breeze } from './ground.js'
 import { makeRain } from './weather.js'
@@ -495,7 +495,8 @@ export function drawPort(view, game, s, settings, t, dt) {
     ? 59 + Math.min(5, speed * 0.26)
     : 54 + game.sprint * 4.1 + Math.min(1, game.dash * 2) * 3.5
   cam.fov += (lens - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * 9))
-  if (speaker) {
+  if (speaker && talking()) talkView(cam, speaker, -1)
+  else if (speaker) {
     closeup(cam, speaker, true)
     const p = speaker.actor.position
     cam.position.x = 2 * p.x - cam.position.x

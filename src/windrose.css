@@ -77,21 +77,6 @@ button.settingChoice.chosen {
 .windHUD {
   display: none;
 }
-.chooseLayout {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-body:not([data-layout='windrose']) .chooseLayout .settingChoice {
-  gap: 0.4em;
-  --wax: var(--sea);
-  --ws: var(--ink);
-  padding: 0.64em;
-}
-body:not([data-layout='windrose']) .settingChoice strong {
-  font-size: 1.08em;
-}
-body:not([data-layout='windrose']) .settingChoice svg {
-  width: 1.25em;
-}
 @media (max-width: 650px) {
   .chooseLayout .settingChoice svg,
   .chooseLayout .settingChoice small {
