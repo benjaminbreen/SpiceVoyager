@@ -241,6 +241,24 @@ export class Foley {
         const hz = between(190, 790)
         swim.tone(0.035 + i * 0.051, hz, 0.105, 0.029, hz * 1.63)
       }
+    } else if (kind === 'breath') {
+      // A trial of a stone: breath across it,
+      const air = new Gesture(this, -0.12, 1)
+      air.rustle(0.25, 520, 1.1, 0.15, 760, 0.35, 0.6)
+    } else if (kind === 'steep') {
+      // warm water poured over it and two drops after,
+      const water = new Gesture(this, -0.12, 1)
+      water.rustle(0, 700, 0.5, 0.19, 2400, 0.03)
+      water.tone(0.38, 900, 0.09, 0.045, 1500)
+      water.tone(0.63, 760, 0.08, 0.035, 1300)
+    } else if (kind === 'sizzle') {
+      // the hot iron as it touches, a second into the act,
+      const iron = new Gesture(this, -0.12, 1)
+      iron.rustle(1.1, 6200, 1.3, 0.17, 3600, 0.02, 0.7)
+      iron.rustle(1.14, 2100, 0.7, 0.1, 900, 0.01, 2)
+    } else if (kind === 'prick') {
+      // and a pin going in.
+      new Gesture(this, -0.12, 1).tone(0.9, 2400, 0.04, 0.03, 1800)
     } else if (kind === 'gust') {
       const sail = new Gesture(this, -0.26, 1, 0.76)
       sail.rustle(0, 265, 1.54, 0.43, 1740, 0.19)

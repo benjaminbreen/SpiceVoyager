@@ -135,8 +135,37 @@ try {
   const stand = await solid()
   assert.ok(stand && stand[0] === stand[1] && stand[2] >= 100, 'the solid piece is on the page: ' + stand)
   await shot('04a-piece')
+  // The page says what the piece comes to and what it fetches here, and every
+  // trial is a button in view, large enough for a finger.
+  const assay = () =>
+    p.evaluate(() => {
+      const area = document.querySelector('.stage .scroll').getBoundingClientRect()
+      return {
+        head: document.querySelector('.assay .verdict strong')?.textContent,
+        price: document.querySelector('.assay .worth strong')?.textContent,
+        trials: [...document.querySelectorAll('.assay button.trial')].map((b) => {
+          const r = b.getBoundingClientRect()
+          return [b.dataset.p, r.height >= 44, r.bottom <= area.bottom + 1]
+        }),
+        found: [...document.querySelectorAll('.assay .trial.done p')].map((e) => e.textContent),
+      }
+    })
+  const untried = await assay()
+  assert.equal(untried.head, 'Unproved')
+  assert.match(untried.price, /^\d+silver$/)
+  assert.deepEqual(
+    untried.trials,
+    ['weigh', 'blow', 'steep', 'iron'].map((k) => [k, true, true]),
+  )
   await page('weigh')
   await p.waitForTimeout(3800)
+  // The trial that was made is now its finding, and the others are still offered.
+  const weighed = await assay()
+  assert.match(weighed.found[0], /on the balance/)
+  assert.deepEqual(
+    weighed.trials.map((t) => t[0]),
+    ['blow', 'steep', 'iron'],
+  )
   assert.match(await text(), /on the balance/)
   assert.ok(await solid(), 'the solid piece is still on the page after a trial')
   await shot('04b-weighed')

@@ -4,7 +4,8 @@ import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { exchangeStage } from './windrose.js'
 import { cut } from './prints.js'
-import { stagePiece, closeStage } from './pieceStage.js'
+import { stagePiece, closeStage, shownAfter } from './pieceStage.js'
+import { helmActive } from './helm.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
@@ -18,10 +19,11 @@ import {
   inventory,
   quote,
   receive,
+  reckon,
   terms,
   trades,
 } from './exchange.js'
-import { kinds, trials } from './lots.js'
+import { kinds, label, trials } from './lots.js'
 
 const esc = (v) =>
   String(v).replace(
@@ -201,6 +203,8 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (!active.includes(focus)) focus = active[0] ?? null
     if (mode === 'stock' && !trades(s, id)) mode = 'talk'
     root.dataset.motion = root.querySelector('.counter')?.dataset.leaf === mode ? 'still' : 'switch'
+    // A page drawn again in place stays where it was scrolled to.
+    const scrolled = root.dataset.motion === 'still' ? root.querySelector('.scroll')?.scrollTop : 0
     root.innerHTML = exchangeStage({
       s,
       w,
@@ -217,8 +221,16 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       status,
       compose,
       record,
+      helm: helmActive(),
+      scene,
     })
     stagePiece(root, mode === 'inspect' ? w.stones[focus] : null, scene)
+    const page = root.querySelector('.scroll')
+    if (page && scrolled) {
+      page.scrollTop = scrolled
+      // A trial is watched on the piece, at the top of the page.
+      if (scene?.fresh) page.scrollTo({ top: 0, behavior: 'smooth' })
+    }
     if (scene) scene.fresh = false
     if (mode === 'talk' && s.port >= 3) {
       const referrals = mentioned(s, id, p.history.at(-1)?.reply)
@@ -247,8 +259,11 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     keyboard()
     // Restore keyboard navigation when replacing a tab or a list of findings.
     if (focused && !busy && !refocus && document.activeElement === document.body) {
-      const target = Array.from(root.querySelectorAll('[data-p]')).find((b) => b.dataset.p === focused)
-      target?.focus({ preventScroll: true })
+      // A trial that has been made is no longer a button: go on to the next one.
+      const target =
+        Array.from(root.querySelectorAll('[data-p]')).find((b) => b.dataset.p === focused) ??
+        (trials[focused] && root.querySelector('.assay button.trial'))
+      target?.focus?.({ preventScroll: true })
     }
     if (mode === 'talk') {
       const text = root.querySelector('.stage .scroll,.counter .scroll')
@@ -420,19 +435,26 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       scene = null
     }
     if (trials[op]) {
+      const helm = helmActive()
       if (trials[op].own && blade !== op) {
         blade = op
-        message = trials[op].warn
+        // Helm prints the cost on the trial itself.
+        if (!helm) message = trials[op].warn
       } else {
         blade = ''
+        const was = reckon(s, id, focus)?.pay,
+          named = label(w.stones[focus])
         if (inspect(s, id, focus, op)) {
-          scene = { trial: op, fresh: true }
+          scene = { trial: op, fresh: true, was, named, wait: shownAfter(op) }
           if (trials[op].day) {
             s.ship.day = Math.floor(s.ship.day) + 1
             exchange(s)
-            message = 'Day ' + dayOf(s) + ' · dried and weighed again. ' + tidings()
+            message =
+              (helm
+                ? 'The stone dried overnight. It is day ' + dayOf(s) + '. '
+                : 'Day ' + dayOf(s) + ' · dried and weighed again. ') + tidings()
           }
-          play('paper')
+          play(trials[op].sound ?? 'paper')
           save()
         }
       }

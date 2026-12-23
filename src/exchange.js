@@ -620,6 +620,20 @@ export function quote(s, id, key, buy = false, warrant = false) {
   }
   return fair(s, id, o) ? o : null
 }
+// What a single piece comes to across this counter: the price asked if it is
+// theirs, what they would pay if it is the traveler's, and otherwise what a
+// piece like it fetches by what has been tried. bond: their price with the
+// traveler's warranty behind it.
+export function reckon(s, id, t) {
+  const item = s.bourse.stones[t]
+  if (!item?.weight) return null
+  const mine = item.owner === 'you',
+    open = !s.bourse.people[id].offer?.signed
+  const q = open && quote(s, id, t, !mine)
+  if (!q) return { deal: '', pay: Math.round(appraise(item, item.found)) }
+  const bond = mine && quote(s, id, t, false, true)
+  return { deal: mine ? 'sell' : 'buy', pay: Math.abs(q.pay), ...(bond && { bond: bond.pay }) }
+}
 export function ready(s, o) {
   return !!o && s.coins >= Math.max(0, -o.pay) && (!o.takeCount || amount(s, 'you', o.take) >= o.takeCount)
 }

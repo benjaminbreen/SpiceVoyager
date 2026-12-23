@@ -73,24 +73,52 @@ const carriers = [
   'a dealer upriver',
 ]
 
-// A trial marked own alters the piece, so only its owner may try it.
+// tells: what the trial can show, said before it is made. cost: what it
+// takes, in a few words, for a page that prints it on the trial. sound: what
+// is heard as it is made.
 // own: only the owner may do it, because it changes the piece. day: it takes
 // the rest of the day. Water is sure and costs time. The iron is quick.
 // Tavernier gives the two as the ways the cheat is found. The scorch on a
 // sound stone is the game's own.
 export const trials = {
-  weigh: { name: 'Weigh', mark: 'stock' },
-  blow: { name: 'Squeeze and blow', mark: 'breath' },
+  weigh: {
+    name: 'Weigh',
+    mark: 'stock',
+    sound: 'scale',
+    tells: 'The true weight against the weight named.',
+  },
+  blow: {
+    name: 'Squeeze and blow',
+    mark: 'breath',
+    sound: 'breath',
+    tells: 'Air comes through a stone that is paste throughout.',
+  },
   steep: {
     name: 'Steep in warm water',
     mark: 'bowl',
+    sound: 'steep',
     own: true,
     day: true,
+    tells: 'Carries off any paste.',
+    cost: 'Takes until tomorrow.',
     warn: 'Warm water carries off any paste, and the stone must dry before it is weighed again. That takes until tomorrow.',
   },
-  iron: { name: 'Hot bodkin', mark: 'bodkin', own: true, warn: 'The iron scorches even a sound stone.' },
-  pin: { name: 'Try with a pin', mark: 'pin' },
-  light: { name: 'Hold to the light', mark: 'light' },
+  iron: {
+    name: 'Hot bodkin',
+    mark: 'bodkin',
+    sound: 'sizzle',
+    own: true,
+    tells: 'Paste fries under it.',
+    cost: 'Scorches even a sound stone.',
+    warn: 'The iron scorches even a sound stone.',
+  },
+  pin: {
+    name: 'Try with a pin',
+    mark: 'pin',
+    sound: 'prick',
+    tells: 'True ambergris gives oil at the pin hole. Gypsum gives dust.',
+  },
+  light: { name: 'Hold to the light', mark: 'light', tells: 'Its water and its shape.' },
 }
 
 const parts = ['', '¼', '½', '¾']
@@ -358,12 +386,94 @@ export const claims = (lot) =>
     : [
         !lot.found.includes('weigh') && !lot.steeped && 'the weight',
         lot.kind === 'pearl' && !lot.found.includes('light') && 'a white water and a round shape',
-        lot.kind === 'bezoar' && !lot.found.includes('blow') && !lot.steeped && 'stone throughout',
+        // The iron settles it one way or the other, as water does.
+        lot.kind === 'bezoar' &&
+          !lot.found.includes('blow') &&
+          !lot.steeped &&
+          !lot.marked &&
+          'stone throughout',
         lot.kind === 'ambergris' &&
           lot.colour === 'pale grey' &&
           !lot.found.includes('pin') &&
           'nothing mixed in',
       ].filter(Boolean)
+
+// What the trials so far come to, as a heading and a line. tone is 'less' when
+// a trial has gone against the piece, 'open' while something rests on the
+// seller's word or cannot be seen, and 'sound' when nothing is left to doubt.
+// A stone that shed false coats in water is sound: what is left is proved.
+export function verdict(lot) {
+  const k = lot.kind,
+    has = (t) => lot.found.includes(t),
+    open = claims(lot)
+  const say = (tone, head, ...lines) => ({ tone, head, text: lines.filter(Boolean).join(' ') })
+  if (!lot.weight) return say('less', 'Paste', 'It went to nothing in the warm water.')
+  const short =
+    has('weigh') &&
+    lot.said > lot.weight &&
+    'It is ' + weightOf(k, lot.said - lot.weight) + ' short of the weight named.'
+  const word = open.length && 'On the seller’s word: ' + open.join(', ') + '.'
+  const tone = short ? 'less' : open.length ? 'open' : 'sound'
+  const unproved = (...lines) =>
+    say(short ? 'less' : 'open', short ? 'Short weight' : 'Unproved', short, word, ...lines)
+  if (k === 'bezoar') {
+    const burn = lot.marked && 'It carries a burn from the iron.'
+    if (lot.steeped)
+      return lot.shed
+        ? say(
+            'sound',
+            'A true stone under false coats',
+            weightOf(k, lot.shed) + ' of coating came away in the water.',
+            burn,
+          )
+        : say('sound', 'A sound stone', 'Warm water took nothing from it.', burn)
+    if (has('blow') && lot.flaw === 'paste')
+      return say('less', 'Paste', 'Air comes through it. It is no stone.', short)
+    if (lot.fried)
+      return say(
+        'less',
+        'A mixture',
+        'It fried under the hot iron. Warm water would show what stone is under the coats.',
+        short,
+      )
+    if (lot.marked)
+      return say(tone, 'A sound stone', 'The hot iron would not enter, and left its scorch.', short, word)
+    // The doubt no free trial settles is named once the free trials are made.
+    return unproved(!open.length && 'Paste under the coats shows only in warm water or under the hot iron.')
+  }
+  if (k === 'pearl') {
+    if (!has('light')) return unproved(!open.length && 'It has not been held to the light.')
+    const fine = lot.water === 'white' && lot.shape === 'round'
+    return say(fine ? tone : 'less', fine ? 'A fine pearl' : 'A lesser pearl', looks(lot), short, word)
+  }
+  if (has('pin') && lot.flaw === 'gypsum')
+    return say('less', 'Mixed with gypsum', 'It is white because of the gypsum in it.', short)
+  if (open.includes('nothing mixed in')) return unproved('A piece this white may be mixed with gypsum.')
+  return say(
+    tone,
+    'True ambergris',
+    {
+      'pale grey': 'Pale grey: the nearer to white the better.',
+      veined: 'Veined white and grey, among the best.',
+      black: 'Black, the worst sort.',
+    }[lot.colour],
+    short,
+    word,
+  )
+}
+
+// A trial that could tell nothing new. Water settles the weight and the
+// paste, and a stone the iron would not enter is sound.
+const idle = (lot, k) =>
+  (k === 'weigh' && lot.steeped) ||
+  (k === 'blow' && (lot.steeped || (lot.marked && !lot.fried))) ||
+  (k === 'steep' && lot.marked && !lot.fried)
+// The trials of a piece in a fixed order, each as it stands: done, open to
+// try, or barred because only the owner may alter the piece.
+export const bench = (lot, mine) =>
+  kinds[lot.kind].trials
+    .filter((k) => lot.found.includes(k) || (trialsFor(lot).includes(k) && !idle(lot, k)))
+    .map((k) => ({ key: k, done: lot.found.includes(k), barred: !mine && !!trials[k].own }))
 
 // A dealer's piece the traveler has not finished checking is priced as described.
 export const unchecked = (lot, holder) => !!lot && lot.owner === holder && claims(lot).length > 0

@@ -19,11 +19,13 @@ import {
   measure,
   trialsFor,
   attempt,
+  bench,
   finding,
   label,
   provenance,
   state,
   sworn,
+  verdict,
 } from '../src/lots.js'
 import { pieceCut, pieceLook, pieceView } from '../src/pieceArt.js'
 
@@ -352,6 +354,136 @@ test('The page says what still rests on the seller’s word', () => {
     ),
     '',
   )
+})
+
+test('The trials come to a verdict in a heading and a line', () => {
+  const dealt = (kind, over) => ({
+    ...mint(() => 0.99, { id: 'A', owner: '1-0', kind, weight: 8 }),
+    said: 8,
+    ...over,
+  })
+  const tried = (lot, ...keys) => {
+    for (const k of keys) {
+      assert.ok(attempt(lot, k), k)
+      lot.found.push(k)
+    }
+    return verdict(lot)
+  }
+  // Nothing tried: the seller's word, and the doubt no eye can settle.
+  let lot = dealt('bezoar')
+  assert.deepEqual(verdict(lot), {
+    tone: 'open',
+    head: 'Unproved',
+    text: 'On the seller’s word: the weight, stone throughout.',
+  })
+  assert.deepEqual(tried(lot, 'weigh', 'blow'), {
+    tone: 'open',
+    head: 'Unproved',
+    text: 'Paste under the coats shows only in warm water or under the hot iron.',
+  })
+  // The balance goes against it.
+  lot = dealt('bezoar', { said: 10 })
+  assert.deepEqual(
+    [tried(lot, 'weigh').tone, verdict(lot).head, verdict(lot).text.split('.')[0]],
+    ['less', 'Short weight', 'It is 2 drams short of the weight named'],
+  )
+  // Water proves a sound stone, and proves what is left of a padded one.
+  assert.deepEqual(tried(dealt('bezoar'), 'steep'), {
+    tone: 'sound',
+    head: 'A sound stone',
+    text: 'Warm water took nothing from it.',
+  })
+  lot = dealt('bezoar', { flaw: 'padded', core: 5 })
+  assert.deepEqual(tried(lot, 'iron'), {
+    tone: 'less',
+    head: 'A mixture',
+    text: 'It fried under the hot iron. Warm water would show what stone is under the coats.',
+  })
+  assert.deepEqual(tried(lot, 'steep'), {
+    tone: 'sound',
+    head: 'A true stone under false coats',
+    text: '3 drams of coating came away in the water. It carries a burn from the iron.',
+  })
+  // The iron proves a sound stone, so nothing of its substance rests on the seller's word.
+  lot = dealt('bezoar')
+  assert.deepEqual(tried(lot, 'iron'), {
+    tone: 'open',
+    head: 'A sound stone',
+    text: 'The hot iron would not enter, and left its scorch. On the seller’s word: the weight.',
+  })
+  assert.equal(tried(lot, 'weigh').tone, 'sound')
+  // Paste throughout: breath finds it, and water leaves nothing.
+  lot = dealt('bezoar', { flaw: 'paste', core: 0 })
+  assert.equal(tried(lot, 'blow').head, 'Paste')
+  assert.deepEqual(tried(lot, 'steep'), {
+    tone: 'less',
+    head: 'Paste',
+    text: 'It went to nothing in the warm water.',
+  })
+  // A pearl is unproved until the light, then fine or lesser.
+  lot = dealt('pearl', { water: 'white', shape: 'round' })
+  assert.equal(verdict(lot).head, 'Unproved')
+  assert.deepEqual(tried(lot, 'weigh', 'light'), {
+    tone: 'sound',
+    head: 'A fine pearl',
+    text: 'White water and round.',
+  })
+  assert.deepEqual(
+    [tried(dealt('pearl', { water: 'yellowish', shape: 'baroque' }), 'light').tone, 'A lesser pearl'],
+    ['less', verdict({ ...dealt('pearl', { water: 'yellowish', shape: 'baroque' }), found: ['light'] }).head],
+  )
+  // Only pale ambergris can hide gypsum, and the pin finds it.
+  lot = dealt('ambergris', { colour: 'pale grey', heft: 'heavy', flaw: 'gypsum' })
+  assert.match(verdict(lot).text, /nothing mixed in\. A piece this white may be mixed with gypsum\.$/)
+  assert.deepEqual([tried(lot, 'pin').tone, verdict(lot).head], ['less', 'Mixed with gypsum'])
+  lot = dealt('ambergris', { colour: 'black', heft: 'light' })
+  assert.deepEqual(tried(lot, 'weigh'), {
+    tone: 'sound',
+    head: 'True ambergris',
+    text: 'Black, the worst sort.',
+  })
+  // A traveler's own find rests on nobody's word.
+  assert.equal(
+    verdict(
+      mint(rng(5), { owner: 'you', kind: 'pearl', own: true, weight: 12, place: 'Goa', by: 'your own find' }),
+    ).text,
+    'It has not been held to the light.',
+  )
+})
+
+test('Each trial is offered once, in a fixed order, and only while it can tell something', () => {
+  const keys = (lot, mine = true) =>
+    bench(lot, mine).map((r) => r.key + (r.done ? ':done' : r.barred ? ':barred' : ''))
+  const lot = mint(() => 0.99, { id: 'A', owner: 'you', kind: 'bezoar', weight: 8 })
+  assert.deepEqual(keys(lot), ['weigh', 'blow', 'steep', 'iron'])
+  // Water and the iron change the piece, so they are its owner's alone.
+  assert.deepEqual(keys(lot, false), ['weigh', 'blow', 'steep:barred', 'iron:barred'])
+  // A trial that has been made keeps its place as a finding.
+  lot.found.push('blow')
+  assert.deepEqual(keys(lot), ['weigh', 'blow:done', 'steep', 'iron'])
+  // A stone the iron would not enter is sound: breath and water have nothing to add.
+  const sound = { ...lot, found: [] }
+  attempt(sound, 'iron')
+  sound.found.push('iron')
+  assert.deepEqual(keys(sound), ['weigh', 'iron:done'])
+  // A fried one may still hold a stone, and water would show it.
+  const mixed = { ...lot, found: [], flaw: 'padded', core: 5 }
+  attempt(mixed, 'iron')
+  mixed.found.push('iron')
+  assert.deepEqual(keys(mixed), ['weigh', 'blow', 'steep', 'iron:done'])
+  // Water settles the weight and the paste together.
+  attempt(mixed, 'steep')
+  mixed.found.push('steep')
+  assert.deepEqual(keys(mixed), ['steep:done', 'iron:done'])
+  assert.deepEqual(keys(mint(() => 0.99, { id: 'B', owner: 'you', kind: 'pearl', weight: 8 })), [
+    'weigh',
+    'light',
+  ])
+  // Every trial says what it can show, and the two that alter the piece say what they cost.
+  for (const [k, t] of Object.entries(trials)) {
+    assert.ok(t.tells, k)
+    assert.equal(!!t.cost, !!t.own, k)
+  }
 })
 
 test('Every piece has its own portrait, and it does not give away what is hidden', () => {

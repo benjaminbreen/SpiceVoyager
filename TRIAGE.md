@@ -48,6 +48,7 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | 24 | All 117 named people holding a stock of rare goods and wanting another, drawn at random (a rice grower "wants ambergris by day 6") | Merge | Only the 46 whose trade is dealing keep a stock and a want. The other 71 talk, and sell a piece only if they hold one. A save from before is put right when it loads | done. The dialogue service's replies to them were not read. See DESIGN.md, Still to decide, 10 |
 | 25 | Sound for the ending, the pearl dive, the caves and the trial, and 417 lines of styles for screens that were cut | Cut | | done |
 | 26 | Flat drawings of each trial on the Examine page (balance, bowl, bodkin, pin, light) | Merge | The page shows the piece as a solid model that is turned by dragging, and each trial is played on the model and leaves its mark there. The flat drawing of the piece stays for the small pictures in lists | done |
+| 27 | On Helm's Examine page: a row of trial buttons under the piece, a separate list of findings, a label of what had been done to the piece, a footnote on what cannot be undone, and a quotation always shown | Merge | One list. Each trial is a button that names what it shows and what it costs, and becomes its finding when made. A verdict line says what the findings come to, with this counter's price beside it. A trial that could tell nothing new is not offered. The quotation is in a fold. Windrose keeps the older page | done |
 
 ## Standing
 

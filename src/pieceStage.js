@@ -795,13 +795,21 @@ function make() {
   // Tip the piece about the line across the screen, whichever way the table is turned.
   const q = new T.Quaternion(),
     axis = V()
+  // Once the piece has been handled, the page stops saying how.
+  const used = () => {
+    if (handled) return
+    handled = true
+    stand.parentElement?.setAttribute('data-turned', '')
+  }
   const turn = (dx, dy) => {
+    used()
     st.yawTo += dx
     if (st.free)
       st.tiltTo.premultiply(q.setFromAxisAngle(axis.copy(X).applyAxisAngle(Y, -st.yawTo), dy)).normalize()
     kick()
   }
   const zoom = (f) => {
+    used()
     st.distTo = clamp(st.distTo * f, st.near, st.far)
     kick()
   }
@@ -945,6 +953,11 @@ function build(st, look, trial) {
 }
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+let handled = false
+// Seconds into its act at which a trial has shown its answer. The page holds
+// the finding back until then.
+export const shownAfter = (trial) =>
+  calm() ? 0 : ({ weigh: 2, blow: 1.5, steep: 1.9, light: 1.6, iron: 1.9, pin: 1.3 }[trial] ?? 0)
 // Put the solid piece where the drawing stands on the page. With no piece, or
 // no drawing to replace, the stage is left off the page.
 export function stagePiece(root, lot, scene) {
@@ -962,6 +975,7 @@ export function stagePiece(root, lot, scene) {
     'The piece, shown solid. Drag or use the arrow keys to turn it. Scroll, pinch or press plus and minus to look closer.',
   )
   svg.replaceWith(stand)
+  stand.parentElement?.toggleAttribute('data-turned', handled)
   // Each piece is left as it was last turned, and a trial does not turn it.
   const same = st.id === look.id,
     set = st.set

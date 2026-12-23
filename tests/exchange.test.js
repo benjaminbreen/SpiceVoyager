@@ -14,6 +14,7 @@ import {
   quote,
   conclude,
   errand,
+  reckon,
   send,
   trades,
 } from '../src/exchange.js'
@@ -146,6 +147,35 @@ test('Let the buyer beware: a seller asks on their word until the traveler check
   assert.equal(quote(s, id, 'O', false, true), null)
   put('O', 'you', 'pearl', { water: 'yellowish', shape: 'baroque' })
   assert.ok(quote(s, id, 'O').pay < quote(s, id, 'pearl').pay * 3)
+})
+test('A piece is reckoned at this counter’s price, or by what has been tried', () => {
+  const { s, w } = setup()
+  const put = (k, owner, over) =>
+    (w.stones[k] = { ...mint(() => 0.5, { id: k, owner, kind: 'bezoar', own: true, weight: 8 }), ...over })
+  w.people[id].cash = 5000
+  s.coins = 5000
+  // Theirs: the price asked, which is the price on the Trade page.
+  put('N', id, { said: 10 })
+  assert.deepEqual(reckon(s, id, 'N'), { deal: 'buy', pay: -quote(s, id, 'N', true).pay })
+  // A trial that goes against the piece brings the price down at once.
+  const before = reckon(s, id, 'N').pay
+  inspect(s, id, 'N', 'weigh')
+  assert.ok(reckon(s, id, 'N').pay < before)
+  // The traveler's: what they would pay, as it is and warranted sound.
+  put('O', 'you')
+  const mine = reckon(s, id, 'O')
+  assert.deepEqual(mine, {
+    deal: 'sell',
+    pay: quote(s, id, 'O').pay,
+    bond: quote(s, id, 'O', false, true).pay,
+  })
+  assert.ok(mine.bond > mine.pay)
+  // With no price to be had here, what a piece like it fetches by what has been tried.
+  w.people[id].cash = 0
+  assert.deepEqual(reckon(s, id, 'O'), { deal: '', pay: Math.round(appraise(w.stones.O, [])) })
+  // A lump of paste comes to nothing.
+  put('O', 'you', { weight: 0 })
+  assert.equal(reckon(s, id, 'O'), null)
 })
 test('A warranted stone is paid for in full, and comes back if it sheds its coats', () => {
   const run = (over, coins = 5000) => {

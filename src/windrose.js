@@ -304,9 +304,21 @@ export function mountBridge(hud) {
 // Dialogue and examination share the same exchange state. No second set of offers.
 import { actors, titleOf } from './factors.js'
 import { pieceCut, pieceView, cargoCut } from './prints.js'
-import { ready, inventory, quote, errand } from './exchange.js'
+import { ready, inventory, quote, errand, reckon } from './exchange.js'
 import { asset } from './assets.js'
-import { finding, label, measure, provenance, state, sworn, trials, trialsFor, unchecked } from './lots.js'
+import {
+  bench,
+  finding,
+  label,
+  measure,
+  provenance,
+  state,
+  sworn,
+  trials,
+  trialsFor,
+  unchecked,
+  verdict,
+} from './lots.js'
 const esc = (v) =>
   String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const op = (action, label, cls = '') =>
@@ -362,8 +374,50 @@ const tabList = [
   ['stock', 'Trade'],
   ['book', 'Record'],
 ]
-function specimen(item, a, armed, cases) {
+// Helm's Examine page. The piece stands on the left. Beside it: what the
+// trials so far come to, what the piece fetches at this counter, and each
+// trial as a row that becomes its finding. `fresh` is the trial just made:
+// its finding, the verdict and the price wait until the piece has shown it.
+function assay(item, a, armed, cases, { tally, scene, trades }) {
+  const mine = item.owner === 'you',
+    v = verdict(item),
+    fresh = scene?.fresh ? scene.trial : ''
+  const late = fresh ? ' late' : ''
+  const row = ({ key, done, barred }) => {
+    const t = trials[key],
+      on = armed === key
+    // Water changes the weight, so the balance's line waits with it.
+    return done
+      ? `<div class="trial done${fresh === key || (fresh === 'steep' && key === 'weigh') ? ' late' : ''}">${cut(t.mark)}<p>${esc(finding(item, key))}</p></div>`
+      : barred
+        ? `<div class="trial barred">${cut(t.mark)}<p><b>${t.name}</b><small>For its owner to try.</small></p></div>`
+        : op(
+            key,
+            `${cut(t.mark)}<span><b>${on ? 'Confirm: ' + t.name.toLowerCase() : t.name}</b><small>${t.tells}</small>${t.cost ? ` <em>${t.cost}</em>` : ''}</span>`,
+            'trial' + (on ? ' main' : ''),
+          )
+  }
+  const said = item.found.filter((k) => !trials[k]),
+    name = label(item)
+  // A name the trial has changed gives way to the new one when the answer shows.
+  const title =
+    fresh && scene.named !== name
+      ? `<h3 class="late"><span class="was" aria-hidden="true">${scene.named}</span><span>${name}</span></h3>`
+      : `<h3>${name}</h3>`
+  const was = tally && scene?.was != null && scene.was !== tally.pay ? `<s>${scene.was}</s>` : ''
+  const worth = !tally
+    ? ''
+    : `<div class="worth${late}"><span>${tally.deal ? a.name + (tally.deal === 'sell' ? ' offers' : ' asks') : 'Worth about'}</span><strong>${was}${tally.pay}<small>silver</small></strong>${tally.bond ? `<small>or ${tally.bond} warranted sound</small>` : ''}${tally.deal && trades ? op('stock', 'Trade ' + arrow) : ''}</div>`
+  return `<section class="specimen assay"${scene?.wait ? ` style="--wait:${scene.wait}s"` : ''}>
+ <div class="stand"><div class="proof${late}" data-tone="${v.tone}">${pieceView(item)}</div><small class="turnHint">Drag to turn · scroll or pinch to look closer</small>${cases}</div>
+ <div class="reading"><header>${eyebrow(mine ? 'Your piece' : a.name + '’s piece')}${title}<i>${provenance(item)}</i></header>
+ <div class="verdict${late}" data-tone="${v.tone}"><strong>${v.head}</strong><p>${esc(v.text)}</p></div>${worth}
+ <div class="trialList" role="group" aria-label="Trials">${bench(item, mine).map(row).join('')}${said.map((k) => `<div class="trial done">${cut('inspect')}<p>${esc(finding(item, k))}</p></div>`).join('')}</div>
+ <details class="bookLine"><summary>By the book</summary><p>${esc(measure(item))}</p></details></div></section>`
+}
+function specimen(item, a, armed, cases, helm) {
   if (!item) return '<p>Neither of you has a single piece to examine. Ask who holds one.</p>'
+  if (helm) return assay(item, a, armed, cases, helm)
   const mine = item.owner === 'you'
   const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
   return `<section class="specimen">
@@ -401,6 +455,8 @@ export function exchangeStage({
   status,
   compose,
   record,
+  helm,
+  scene,
 }) {
   const item = w.stones[focus],
     last = p.history.at(-1),
@@ -434,7 +490,7 @@ export function exchangeStage({
       : `<div class="talkGrid"><div class="conversation">
  ${last?.reply ? `<div class="lastWord"><details><summary>Your words</summary><i>${esc(last.player)}</i></details><blockquote>“${esc(last.reply)}”</blockquote></div>` : openingText}
  </div><div class="pen">
- ${offer || (item ? op('inspect', pieceCut(item) + '<span>' + label(item) + ' · ' + state(item) + '</span>' + arrow, 'relic') : '')}
+ ${offer || (item ? op('inspect', pieceCut(item) + '<span>' + label(item) + ' · ' + (helm ? verdict(item).head.toLowerCase() : state(item)) + '</span>' + arrow, 'relic') : '')}
  ${compose()}</div></div>`
   const stock =
     mode !== 'stock'
@@ -445,7 +501,7 @@ export function exchangeStage({
     mode === 'talk'
       ? talk
       : mode === 'inspect'
-        ? specimen(item, a, blade, cases)
+        ? specimen(item, a, blade, cases, helm && { tally: reckon(s, a.key, focus), scene, trades })
         : mode === 'stock'
           ? stock
           : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>Port map</h3>${op('journal', 'Everyone in the port ' + arrow)}</div><div>${record()}</div></div>`
