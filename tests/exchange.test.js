@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { Game } from '../src/game.js'
 import { newRun, target, ports } from '../src/world.js'
-import { actors, dealer, stoneIds, validReply } from '../src/factors.js'
+import { actors, dealer, stoneIds, validReply, wantsOf } from '../src/factors.js'
 import {
   exchange,
   valuation,
@@ -193,6 +193,8 @@ test('A warranted stone is paid for in full, and comes back if it sheds its coat
       ...over,
     }
     p.cash = 5000
+    // She is after pearls, so a bezoar brings no more for being wanted.
+    p.need = 'pearl'
     s.coins = coins
     return { s, w, p }
   }
@@ -562,6 +564,7 @@ test('Only a dealer keeps a stock of rare goods and looks for more', () => {
   for (const [k, p] of Object.entries(w.people)) {
     if (dealer(actors[k])) {
       assert.ok(p.need, actors[k].craft)
+      assert.ok(wantsOf(actors[k]).includes(p.need), actors[k].craft + ' wants ' + p.need)
       assert.ok(Object.keys(p.stock).length, actors[k].craft)
     } else assert.deepEqual([p.need, p.stock], [null, {}], actors[k].craft)
   }
@@ -597,6 +600,17 @@ test('Someone who is not a dealer buys nothing and sells only a piece they hold'
   assert.ok(conclude(s, '1-3', 'settle'))
   assert.equal(w.stones[stone].owner, 'you')
   assert.equal(trades(s, '1-3'), false)
+})
+test('A dealer looks only for what their trade uses, in an old save too', () => {
+  const { s, w, p } = setup()
+  p.need = 'bark'
+  p.offer = null
+  exchange(s)
+  assert.ok(['pearl', 'bezoar'].includes(p.need), 'the goldsmith wants ' + p.need)
+  advance(s, 120)
+  for (const [k, q] of Object.entries(w.people))
+    if (dealer(actors[k]))
+      assert.ok(wantsOf(actors[k]).includes(q.need), actors[k].craft + ' wants ' + q.need)
 })
 test('A save from when everyone held a stock is put right, and a promise made is kept first', () => {
   const { s, w } = setup()

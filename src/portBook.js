@@ -4,6 +4,7 @@ import { mapSheet } from './mapSheet.js'
 import { barZ, cutWidth } from './landfall.js'
 import { province, neighbour, housesOf } from './neighbours.js'
 import { homePage } from './homes.js'
+export { opening } from './homes.js'
 import { localLead } from './exchange.js'
 import { oceanChart } from './routeUI.js'
 import { people } from './world.js'
@@ -26,10 +27,10 @@ const details = [
   'The bridge joins two very different streets. Ships’ stores sit close to the water. The Company’s officers look down over the river from the fortified bank.',
   'Canal boats carry sacks from store to store. Company control of the nutmeg trade rests on the violent conquest of Banda and the forced labour of enslaved people.',
 ]
-export function harbourBook(s, k) {
+export function harbourBook(s, k, helm = false) {
   const i = localId(s),
     p = entries[i]
-  if ((k === 'folio' || k === 'host') && s.room) return homePage(s, k)
+  if ((k === 'folio' || k === 'host') && s.room) return homePage(s, k, helm)
   if (k === 'portVisit') return officerPage(s, i)
   // One row of the directory: a place, who is there, and a button that marks the way.
   const trek = (goal, title, subtitle, a) => {

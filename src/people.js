@@ -6,7 +6,7 @@ import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
 import { dress } from './costume.js'
 import * as T from 'three'
-import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake } from './mesh.js'
+import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake, handheld } from './mesh.js'
 import { rng, TAU, clamp } from './world.js'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',
@@ -35,66 +35,231 @@ function sculpt(parent, color, sections, n = 18, power = 1, fold = 0) {
   for (let i = 1; i < n - 1; i++) tri.push([0, i + 1, i, N, N + i, N + i + 1])
   return cloth(parent, color, points, tri)
 }
+// One lock. The cross section is carried along the curve from ring to ring, so
+// it cannot flip over where the lock points at the viewer.
 function strand(g, col, a, b, c, r) {
-  let q = new T.QuadraticBezierCurve3(...[a, b, c].map((p) => new T.Vector3(...p)))
+  const q = new T.QuadraticBezierCurve3(...[a, b, c].map((p) => new T.Vector3(...p)))
   const ps = [],
-    faces = []
-  const segments = g.userData.street ? 3 : 6
+    faces = [],
+    low = g.userData.street,
+    segments = low ? 3 : handheld ? 6 : 9,
+    n = low || handheld ? 7 : 9
+  const first = q.getTangent(0)
+  let side = new T.Vector3(0, 0, 1).cross(first)
+  if (side.lengthSq() < 0.04) side = new T.Vector3(1, 0, 0).cross(first)
   for (let i = 0; i <= segments; i++) {
-    let f = i / segments,
+    const f = i / segments,
       p = q.getPoint(f),
       v = q.getTangent(f)
-    let side = new T.Vector3(0, 0, 1).cross(v).normalize(),
-      depth = v.clone().cross(side)
-    for (let j = 0; j < 7; j++) {
-      let a = (j * TAU) / 7,
-        w = r * (0.66 + 0.54 * sin(PI * f)) * (1 - f ** 3) + 0.001
+    side.addScaledVector(v, -side.dot(v)).normalize()
+    const depth = v.clone().cross(side)
+    const w = r * (0.66 + 0.54 * sin(PI * f)) * (1 - f ** 3) + 0.001
+    for (let j = 0; j < n; j++) {
+      const angle = (j * TAU) / n
       ps.push(
         p
           .clone()
-          .addScaledVector(side, w * cos(a))
-          .addScaledVector(depth, w * 0.62 * sin(a))
+          .addScaledVector(side, w * cos(angle))
+          .addScaledVector(depth, w * 0.62 * sin(angle))
           .toArray(),
       )
-      let k = i * 7 + j,
-        l = i * 7 + ((j + 1) % 7)
-      if (i) faces.push([k - 7, l - 7, l, k - 7, l, k])
+      const k = i * n + j,
+        l = i * n + ((j + 1) % n)
+      if (i) faces.push([k - n, l - n, l, k - n, l, k])
     }
   }
   return cloth(g, col, ps, faces)
 }
+// A smooth curve through a table of rows, read at any height in the first column.
+function profile(rows) {
+  const slope = rows.map((_, i) => {
+    const a = rows[Math.max(0, i - 1)],
+      b = rows[Math.min(rows.length - 1, i + 1)]
+    return a.map((v, k) => (b[k] - v) / (b[0] - a[0]))
+  })
+  return (y) => {
+    let i = 0
+    while (i < rows.length - 2 && y > rows[i + 1][0]) i++
+    const d = rows[i + 1][0] - rows[i][0],
+      u = clamp((y - rows[i][0]) / d, 0, 1),
+      u2 = u * u,
+      u3 = u2 * u
+    return rows[i].map(
+      (v, k) =>
+        v * (2 * u3 - 3 * u2 + 1) +
+        slope[i][k] * d * (u3 - 2 * u2 + u) +
+        rows[i + 1][k] * (3 * u2 - 2 * u3) +
+        slope[i + 1][k] * d * (u3 - u2),
+    )
+  }
+}
+const bump = (x, sx, y, sy) => Math.exp(-((x / sx) ** 2) - (y / sy) ** 2)
+const boxy = (v) => Math.sign(v) * Math.pow(abs(v), 0.84)
+// How far the features stand out from the plain egg of the head.
+function relief(x, y, nose) {
+  const u = abs(x),
+    [wide, tall, deep] = nose
+  const tip = -0.05 * tall,
+    down = clamp((0.036 - y) / (0.036 - tip), 0, 1),
+    under = smooth(tip - 0.017, tip - 0.002, y)
+  const width = (0.0125 + 0.0075 * down * down) * (0.6 + 0.4 * wide)
+  return (
+    deep * (0.0045 + 0.027 * down ** 1.3) * under * smooth(0.05, 0.02, y) * bump(x, width, 0, 1) +
+    deep * 0.007 * bump(x, 0.0125 * wide, y - tip - 0.002, 0.0115) +
+    deep * 0.0125 * bump(u - 0.0165 * wide, 0.0085, y - tip + 0.004, 0.0085) +
+    // Lids above and below the eye, the brow, the cheekbone and the chin.
+    0.0045 * bump(u - 0.06, 0.036, y - 0.027, 0.008) +
+    0.003 * bump(u - 0.06, 0.03, y + 0.0235, 0.007) +
+    0.0035 * bump(u - 0.055, 0.036, y - 0.042, 0.013) +
+    0.006 * bump(u - 0.086, 0.032, y + 0.042, 0.026) +
+    0.006 * bump(x, 0.032, y + 0.142, 0.016) -
+    0.0035 * bump(x, 0.03, y + 0.1165, 0.0085)
+  )
+}
+// The whole head is one surface. Points crowd toward the features.
+function skullOf(jaw) {
+  return profile([
+    [-0.171, 0.028, 0.038, 0.064],
+    [-0.164, 0.056, 0.061, 0.055],
+    [-0.15, jaw * 0.36 + 0.043, 0.088, 0.037],
+    [-0.106, jaw, 0.112, 0.023],
+    [-0.078, jaw * 0.5 + 0.067, 0.131, 0.013],
+    [-0.045, 0.141, 0.14, 0.01],
+    [-0.024, 0.146, 0.143, 0.008],
+    [0.003, 0.148, 0.142, 0.004],
+    [0.028, 0.148, 0.142, 0.002],
+    [0.051, 0.148, 0.145, 0.006],
+    [0.085, 0.147, 0.147, 0.002],
+    [0.151, 0.12, 0.125, 0],
+    [0.194, 0.066, 0.075, 0],
+    [0.203, 0.01, 0.02, 0],
+  ])
+}
+function visage(parent, skin, skull, nose) {
+  const low = parent.userData.street,
+    n = low ? 18 : handheld ? 36 : 60,
+    step = low ? 0.019 : handheld ? 0.0095 : 0.0056
+  const ys = low ? [-0.171, -0.155, -0.13] : [-0.171, -0.168, -0.162, -0.154, -0.146, -0.137, -0.128]
+  for (let y = -0.119; y < 0.05; y += step) ys.push(y)
+  ys.push(
+    ...(low ? [0.06, 0.11, 0.165, 0.203] : [0.056, 0.072, 0.092, 0.116, 0.142, 0.168, 0.187, 0.198, 0.203]),
+  )
+  const points = [],
+    tri = []
+  ys.forEach((y, j) => {
+    const [, xr, zr, z0] = skull(y)
+    for (let i = 0; i < n; i++) {
+      const v = (2 * i) / n - 1,
+        a = PI * (0.36 * v + 0.64 * v ** 3),
+        x = xr * boxy(sin(a))
+      const front = smooth(0.12, 0.6, cos(a))
+      points.push([x, y, z0 + zr * boxy(cos(a)) + front * relief(x, y, nose)])
+      const p = j * n + i,
+        q = j * n + ((i + 1) % n)
+      if (j) tri.push([p - n, q - n, q, p - n, q, p])
+    }
+  })
+  const top = points.length - n
+  for (let i = 1; i < n - 1; i++) tri.push([0, i + 1, i, top, top + i, top + i + 1])
+  return cloth(parent, skin, points, tri)
+}
+// Hair combed over the skull from a hairline to the crown. The comb marks run
+// toward `knot`, where the hair is tied or falls. `edge` is the hairline: how
+// high it sits at each angle round from the forehead to the nape.
+const hairlines = {
+  drawn: profile([
+    [0, 0.103],
+    [0.45, 0.099],
+    [0.85, 0.073],
+    [1.2, 0.036],
+    [1.55, 0.006],
+    [1.95, -0.055],
+    [2.5, -0.108],
+    [PI, -0.121],
+  ]),
+  short: profile([
+    [0, 0.096],
+    [0.6, 0.101],
+    [0.95, 0.075],
+    [1.12, 0.024],
+    [1.42, 0.012],
+    [1.75, -0.012],
+    [2.3, -0.07],
+    [PI, -0.085],
+  ]),
+}
+function scalp(parent, color, skull, { edge, knot, thick, parted = false, wave = 0 }) {
+  const low = parent.userData.street,
+    n = low ? 16 : handheld ? 44 : 104,
+    m = low ? 4 : handheld ? 8 : 14
+  const marks = low ? 0 : handheld ? 7 : 15
+  const centre = new T.Vector3(0, 0.05, -0.02),
+    axis = new T.Vector3(...knot).sub(centre).normalize(),
+    across = new T.Vector3(1, 0, 0),
+    along = axis.clone().cross(across),
+    points = [],
+    tri = []
+  for (let j = 0; j <= m; j++) {
+    const f = j / m
+    for (let i = 0; i < n; i++) {
+      const a = (TAU * i) / n - PI,
+        from = edge(abs(a))[1],
+        y = from + (0.2025 - from) * sin((f * PI) / 2)
+      const [, xr, zr, z0] = skull(y)
+      const at = new T.Vector3(xr * boxy(sin(a)), y, z0 + zr * boxy(cos(a)))
+      const away = at.clone().sub(centre).normalize()
+      const turn = Math.atan2(away.dot(across), away.dot(along))
+      let rise = 0.003 + (thick - 0.003) * smooth(0, 0.24, f)
+      rise += 0.0042 * smooth(0, 0.2, f) * (marks ? abs(sin(marks * turn + wave * sin(at.y * 41))) - 0.5 : 0)
+      if (parted && at.z > -0.06)
+        rise -= 0.008 * smooth(0.02, 0.2, f) * smooth(-0.06, 0, at.z) * Math.exp(-((at.x / 0.0075) ** 2))
+      at.addScaledVector(away, rise)
+      points.push(at.toArray())
+      const p = j * n + i,
+        q = j * n + ((i + 1) % n)
+      if (j) tri.push([p - n, q - n, q, p - n, q, p])
+    }
+  }
+  const top = points.length - n
+  for (let i = 1; i < n - 1; i++) tri.push([top, top + i, top + i + 1])
+  return cloth(parent, color, points, tri)
+}
+// Hair wound into a knot, with the turns showing.
+function coil(parent, color, x, y, z, r) {
+  const low = parent.userData.street,
+    g = group(parent, x, y, z),
+    n = low ? 8 : 26,
+    m = low ? 4 : 12,
+    points = [],
+    tri = []
+  for (let j = 0; j <= m; j++)
+    for (let i = 0; i < n; i++) {
+      const f = (PI * j) / m,
+        a = (TAU * i) / n
+      const w = r * (1 + (low ? 0 : 0.07 * abs(sin(3.1 * f + a)) - 0.035))
+      points.push([w * 1.08 * sin(f) * cos(a), w * sin(f) * sin(a), w * 0.86 * cos(f)])
+      const p = j * n + i,
+        q = j * n + ((i + 1) % n)
+      if (j) tri.push([p - n, q, q - n, p - n, p, q])
+    }
+  cloth(g, color, points, tri)
+  return g
+}
 function faceModel(parent, s, hair, id, R, variant, look) {
-  const head = group(parent, 0, 0.645, 0.011),
+  const head = group(parent, 0, 0.672, 0.011),
     base = group(head),
     eyes = [],
     brows = [],
     pupils = []
   const masculine = id === 0 || id === 3 || id === 4 || id === 6
-  const jaw = (masculine ? 0.117 : 0.094) * (variant ? 0.88 + (variant % 7) * 0.037 : 1)
+  const jaw = (masculine ? 0.119 : 0.102) * (variant ? 0.88 + (variant % 7) * 0.037 : 1)
   if (variant) head.scale.set(0.92 + (variant % 5) * 0.036, 0.96 + (variant % 3) * 0.042, 1)
   let shadow = new T.Color(s).multiplyScalar(0.61)
-  sculpt(
-    base,
-    s,
-    [
-      [-0.171, 0.024, 0.037, 0.067],
-      [-0.164, 0.051, 0.059, 0.057],
-      [-0.15, 0.072, 0.087, 0.037],
-      [-0.106, jaw, 0.112, 0.023],
-      [-0.078, jaw * 0.53 + 0.061, 0.131, 0.013],
-      [-0.045, 0.141, 0.14, 0.01],
-      [-0.024, 0.146, 0.143, 0.008],
-      [0.003, 0.148, 0.142, 0.004],
-      [0.028, 0.147, 0.142, 0.002],
-      [0.051, 0.148, 0.145, 0.006],
-      [0.085, 0.148, 0.147, 0.002],
-      [0.151, 0.12, 0.125],
-      [0.194, 0.066, 0.075],
-      [0.203, 0.01, 0.02],
-    ],
-    36,
-    0.84,
-  )
+  const skull = skullOf(jaw)
+  const nose = look
+    ? [0.82 + (variant % 7) * 0.067, 0.92 + (variant % 4) * 0.051, 0.83 + (variant % 5) * 0.085]
+    : [masculine ? 1.05 : 0.9, 1, 1]
+  visage(base, s, skull, nose)
   // The outer tips notch into the temples. Only the lids contract when blinking.
   for (let side of [-1, 1]) {
     let ear = group(base, side * 0.146, -0.008, 0.002)
@@ -178,29 +343,9 @@ function faceModel(parent, s, hair, id, R, variant, look) {
       oval(base, shadow, side * x, -0.033 - R() * 0.017, 0.158 - x * x * 2.94, 0.0018)
     }
   }
-  const nose = group(base, 0, 0, 0.145)
-  const width = look ? 0.82 + (variant % 7) * 0.067 : 1
-  nose.scale.set(width, look ? 0.92 + (variant % 4) * 0.051 : 1, look ? 0.83 + (variant % 5) * 0.105 : 1)
-  const bridge = group(nose, 0, 0, -0.145)
-  sculpt(
-    bridge,
-    s,
-    [
-      [-0.064, 0.009, 0.011, 0.147],
-      [-0.058, 0.017, 0.018, 0.151],
-      [-0.05, 0.018, 0.021, 0.154],
-      [-0.043, 0.015, 0.023, 0.153],
-      [-0.036, 0.014, 0.022, 0.15],
-      [-0.014, 0.012, 0.017, 0.145],
-      [0.018, 0.014, 0.009, 0.142],
-      [0.036, 0.019, 0.007, 0.139],
-    ],
-    16,
-  )
-  for (const a of [-1, 1]) {
-    oval(bridge, s, a * 0.014, -0.053, 0.154, 0.009, 0.007, 0.011)
-    oval(bridge, shadow, a * 0.012, -0.058, 0.162, 0.004, 0.0018, 0.003)
-  }
+  const nostril = -0.0605 * nose[1]
+  for (const a of [-1, 1])
+    oval(base, shadow, a * 0.0095 * nose[0], nostril, 0.151 + 0.008 * nose[2], 0.0044, 0.002, 0.0042)
   if (look?.elder) {
     const crease = new T.Color(s).multiplyScalar(0.73)
     for (const side of [-1, 1]) {
@@ -216,7 +361,7 @@ function faceModel(parent, s, hair, id, R, variant, look) {
     }
   }
   if (look && id === 5 && [0, 2, 7, 8].includes(look.port) && variant % 2)
-    oval(bridge, metal, -0.018, -0.047, 0.163, 0.005)
+    oval(base, metal, -0.0195 * nose[0], -0.05, 0.156 + 0.01 * nose[2], 0.0046)
   const { mouth, articulate } = speech(head, s)
   if (id === 0 || id === 3 || id === 6) {
     let col = id === 3 ? '#a39c89' : new T.Color(hair).lerp(new T.Color(s), 0.15)
@@ -241,11 +386,34 @@ function faceModel(parent, s, hair, id, R, variant, look) {
     }
   }
   // Hair mass, overlapping swept locks, and contrasting edge strands.
-  oval(base, hair, 0, 0.091, -0.038, 0.17, 0.147, 0.164)
-  oval(base, hair, 0, 0.01, -0.094, 0.153, 0.159, 0.107)
-  let line = new T.Color(hair).lerp(new T.Color('#c87850'), 0.105)
+  const line = new T.Color(hair).lerp(new T.Color('#c87850'), 0.105)
   const covered = look && ['veil', 'scarf', 'cap', 'brim', 'knot'].includes(look.head)
-  if (!covered)
+  // Townspeople and Dewi comb their hair. Kit and Inês wear theirs loose.
+  const combed = !covered && (look || id === 1),
+    tied = combed && (id === 5 || id === 1)
+  if (covered) {
+    oval(base, hair, 0, 0.091, -0.038, 0.17, 0.147, 0.164)
+    oval(base, hair, 0, 0.01, -0.094, 0.153, 0.159, 0.107)
+  } else
+    scalp(base, hair, skull, {
+      edge: hairlines[tied ? 'drawn' : 'short'],
+      knot: tied ? [0, 0.12, -0.2] : [0.04, 0.24, -0.12],
+      thick: tied ? 0.013 : combed && look?.haircut !== 'curls' ? 0.02 : 0.026,
+      parted: tied,
+      wave: tied ? 0 : 0.7,
+    })
+  // A few short hairs that will not stay down.
+  if (tied && !head.userData.street)
+    for (const side of [-1, 1])
+      strand(
+        base,
+        hair,
+        [side * 0.126, 0.052, 0.082],
+        [side * 0.151, 0.018, 0.077],
+        [side * (0.147 + 0.006 * R()), -0.036 - 0.02 * R(), 0.066],
+        0.0052,
+      )
+  if (!covered && !combed) {
     for (let side of [-1, 1]) {
       for (let i = 0; i < 6; i++) {
         let z = -0.14 + i * 0.047
@@ -259,7 +427,6 @@ function faceModel(parent, s, hair, id, R, variant, look) {
         )
       }
     }
-  if (!covered)
     for (let i = 0; i < 10; i++) {
       let x = (i - 4.4) * 0.029,
         dir = id === 2 ? -1 : 1
@@ -276,39 +443,57 @@ function faceModel(parent, s, hair, id, R, variant, look) {
         0.038,
       )
     }
+  }
   const headdress = group(head)
-  if (look?.haircut === 'curls' && id > 3) {
-    for (let j = 0; j < 14; j++) {
-      const a = (j * TAU) / 14
-      oval(
-        headdress,
-        j % 3 ? hair : line,
-        0.147 * cos(a),
-        0.117 + R() * 0.039,
-        0.157 * sin(a) - 0.026,
-        0.062,
-        0.076,
-        0.059,
-      )
+  if (tied) {
+    coil(headdress, hair, 0, 0.135, -0.2, 0.082)
+    if (id === 1)
+      for (let i = 0; i < 4; i++) {
+        const b = ring(
+          headdress,
+          i === 1 ? '#fc9967' : '#aa3427',
+          0,
+          0.113 + i * 0.017,
+          -0.004,
+          0.158 - i * 0.004,
+          0.0115,
+        )
+        b.rotation.x = PI / 2 - 0.09
+        b.scale.y = 1.04
+      }
+    else if (variant % 3 === 0) {
+      const b = ring(headdress, look.edge, 0, 0.119, -0.004, 0.153, 0.006)
+      b.rotation.x = PI / 2 - 0.16
+      b.scale.y = 1.05
     }
-    if (id === 5) oval(headdress, hair, 0, 0.012, -0.171, 0.117, 0.103, 0.112)
-  } else if (id === 1 || id === 5) {
-    oval(headdress, hair, 0, 0.196, -0.15, 0.115, 0.108, 0.114)
-    for (let i = 0; i < 4; i++) {
-      let b = ring(
-        headdress,
-        i === 1 ? (look?.edge ?? '#fc9967') : (look?.band ?? '#aa3427'),
-        0,
-        0.115 + i * 0.019,
-        0,
-        0.172,
-        0.014,
-      )
-      b.rotation.x = PI / 2 - 0.09
-      b.scale.y = 1.12
+    // A string of flowers round the knot, or a pin through it.
+    if (look && [0, 1, 8].includes(look.port))
+      for (let j = 0; j < 13; j++) {
+        const a = (j * TAU) / 13
+        oval(headdress, '#fff3dc', 0.088 * cos(a), 0.142 + 0.088 * sin(a), -0.176, 0.0145, 0.0145, 0.012)
+      }
+    else {
+      rod(headdress, metal, [-0.12, 0.165, -0.196], [0.137, 0.226, -0.2], 0.003, 0.006)
+      oval(headdress, '#ff9570', 0.137, 0.226, -0.2, 0.0125)
     }
-    rod(headdress, metal, [-0.162, 0.149, -0.146], [0.181, 0.271, -0.15], 0.003, 0.007)
-    oval(headdress, '#ff9570', 0.174, 0.269, -0.15, 0.016)
+  } else if (look?.haircut === 'curls' && id > 3) {
+    if (!covered)
+      for (let j = 0; j < 30; j++) {
+        // Spread evenly over the top and back of the head.
+        const y = 0.1 + 0.112 * ((j + 0.5) / 30),
+          a = j * 2.4,
+          [, xr, zr, z0] = skull(Math.min(0.2, y))
+        oval(
+          headdress,
+          j % 3 ? hair : line,
+          xr * sin(a),
+          y + 0.008,
+          z0 + zr * cos(a) - 0.006,
+          0.034,
+          0.03,
+          0.034,
+        )
+      }
   } else if (id === 2) {
     for (let j = 0; j < 12; j++) {
       let a = (j * TAU) / 12
@@ -324,7 +509,7 @@ function faceModel(parent, s, hair, id, R, variant, look) {
       b.scale.y = 1.14
     }
   } else if (look) {
-    oval(headdress, hair, 0, 0.159, -0.022, 0.162, 0.099, 0.171)
+    if (covered) oval(headdress, hair, 0, 0.159, -0.022, 0.162, 0.099, 0.171)
   } else if (id > 3) {
     let cap = group(headdress, 0, 0.114, -0.016)
     cap.rotation.z = (R() - 0.5) * 0.46
@@ -413,7 +598,18 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     0.94,
     0.038,
   )
-  cyl(shirt, skin, 0, 0.475, 0, 0.079, 0.074, 0.142)
+  sculpt(
+    shirt,
+    skin,
+    [
+      [0.4, 0.112, 0.082],
+      [0.438, 0.083, 0.073, -0.002],
+      [0.47, 0.069, 0.067, -0.004],
+      [0.51, 0.065, 0.066, -0.004],
+      [0.575, 0.068, 0.07, -0.002],
+    ],
+    22,
+  )
   // Loose linen collar and the front opening.
   if (!look)
     for (let s of [-1, 1]) {
@@ -544,6 +740,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
   shirt.scale.x = wide
   let ribbon = group(spine, -0.057, 0.454, -0.102),
     tip = group(ribbon, 0, -0.21, 0)
+  ribbon.visible = !look
   for (let [g, len] of [
     [ribbon, 0.22],
     [tip, 0.205],
@@ -653,8 +850,8 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       1,
       0.067,
     )
-    cyl(sleeve, look?.band ?? coat, 0, -0.225, 0, 0.099, 0.096, 0.047)
-    cyl(sleeve, trim, 0, -0.24, 0, 0.1, 0.097, 0.013)
+    cyl(sleeve, look?.band ?? coat, 0, -0.228, 0, 0.095, 0.091, 0.038, 24)
+    cyl(sleeve, trim, 0, -0.241, 0, 0.0955, 0.0935, 0.01, 24)
     bake(sleeve)
     let cuff = group(lower)
     sculpt(

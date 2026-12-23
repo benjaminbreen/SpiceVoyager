@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, handheld } from './mesh.js'
+import { group, surface, box, ring, oval, cyl, path, cloth, bake, handheld } from './mesh.js'
 import { reach } from './gesture.js'
 const { sin, cos, PI } = Math
 const metal = surface('brass', '#edbd69'),
@@ -193,16 +193,32 @@ export function localDress(rig, p, sculpt) {
           0.007,
         )
     }
-    // Join the front and rear edges over the shoulder.
-    for (let k = 0; k < 6; k++) {
-      const at = (n, s) => [
-        -0.161 + s * 0.088,
-        0.436 + s * 0.034 + 0.033 * sin((n * PI) / 6),
-        0.119 * (1 - n / 3),
-      ]
-      cloth(sash, fabric, [at(k, -1), at(k, 1), at(k + 1, 1), at(k + 1, -1)], [[0, 1, 2, 0, 2, 3]])
-      for (let i of [-1, 1]) rod(sash, edge, at(k, i), at(k + 1, i), 0.007)
-    }
+    // One piece over the shoulder, with the pattern carried on from the front.
+    const over = [],
+      uv = [],
+      tri = []
+    for (let k = 0; k <= 8; k++)
+      for (const s of [-1, 0, 1]) {
+        over.push([
+          -0.161 + s * 0.088,
+          0.438 + s * 0.034 + 0.033 * sin((k * PI) / 8),
+          (0.119 - 0.025 * s * s) * (1 - k / 4),
+        ])
+        uv.push(-0.161 + s * 0.088, 0.438 + s * 0.034 + 0.032 * k)
+        const n = over.length - 1
+        if (k && s < 1) tri.push([n - 3, n - 2, n, n, n - 2, n + 1])
+      }
+    cloth(sash, surface(pattern, clothDye, 2.6, 2), over, tri).geometry.setAttribute(
+      'uv',
+      new T.Float32BufferAttribute(uv, 2),
+    )
+    for (const e of [0, 2])
+      path(
+        sash,
+        edge,
+        over.filter((_, k) => k % 3 === e),
+        0.007,
+      )
   }
   if (cut === 'robe' || cut === 'cross') {
     for (const { lower } of rig.arms) {
@@ -233,7 +249,7 @@ export function localDress(rig, p, sculpt) {
         j === 8 ? metal : j % 3 ? pale : edge,
         0.134 * sin(a),
         0.317 - 0.081 * cos(a),
-        0.06 + 0.119 * cos(a),
+        (cut === 'drape' || cut === 'cross' ? 0.086 : 0.063) + 0.122 * cos(a),
         j === 8 ? 0.023 : 0.011,
       )
     }

@@ -133,7 +133,8 @@ export function script() {
       const h = start(port)
       h.s.room = { id: a.id, x: 0, z: 1.85, yaw: 0, heading: 0, side: 1 }
       h.s.country = a.country
-      add(port, 'house', a.name, page(homePage(h.s, 'host')))
+      add(port, 'house', a.name, page(homePage(h.s, 'host', true)))
+      add(port, 'house in Windrose', a.name, page(homePage(h.s, 'host')))
     }
   }
   return out

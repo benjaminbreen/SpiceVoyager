@@ -49,6 +49,8 @@ Everything in the game is one of these. Each has one definition in the code.
 | A maker's one lot a day at the maker's price. Only a person whose trade is one of the port's goods sells one (`makes` in `src/neighbours.js`) | `src/makers.js`, shown by `src/homes.js` | `tests/workshops.test.js` |
 | The port map: who lives where, and the officer's page with a pilot and stores for a fee | `src/portBook.js` | `tests/voice.test.js` |
 | Who deals in rare goods: merchants, brokers, druggists, jewellers and their like, by trade (`dealer`). Only a dealer keeps a stock, looks for more, and is named in word going round. Anyone else buys nothing and sells only a single piece they happen to hold. The conversation screen with them has no Trade tab unless they hold one | `src/factors.js`, `src/exchange.js` | `tests/exchange.test.js`, `tests/workshops.test.js` |
+| What a dealer looks for follows from their trade (`wantsOf`): a goldsmith wants pearls and bezoars, an apothecary drugs. Goldsmiths mounting bezoars is sourced. The other rows are unchecked | `src/factors.js`, `src/exchange.js` | `tests/exchange.test.js` |
+| What a person says on meeting, in Helm: their name, then what they buy, sell or offer, put together from the rows on the page (`greeting`). A remark about their work is never the first thing said. It is kept in a fold and on the shelf. Windrose keeps its old wording | `src/homes.js` | `tests/workshops.test.js` |
 | Who signs on as crew: a local whose trade is a ship's trade, in that berth (`berth`). A merchant or dealer is not for hire | `src/company.js` | `tests/company.test.js` |
 | Standing in a port and the letter of introduction | `src/goodname.js` | `tests/goodname.test.js` |
 | Customs | `src/customs.js` | `tests/customs.test.js` |

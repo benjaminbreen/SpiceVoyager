@@ -5,8 +5,18 @@ import { allPorts as ports } from './coasts.js'
 import { lane } from './seaLanes.js'
 import { entries } from './gazetteer.js'
 import { goodsForSale, requestFor } from './trade.js'
-import { rng, goods, people } from './world.js'
-import { actors, commodities, dayOf, stoneIds, tokens, titleOf, validReply, dealer } from './factors.js'
+import { rng, goods, people, inline } from './world.js'
+import {
+  actors,
+  commodities,
+  dayOf,
+  stoneIds,
+  tokens,
+  titleOf,
+  validReply,
+  dealer,
+  wantsOf,
+} from './factors.js'
 import {
   appraise,
   attempt,
@@ -46,6 +56,13 @@ const money = (s, id) => (id === 'you' ? s.coins : s.bourse.people[id].cash)
 // for more. Anyone else may hold a single piece, as the warehouse keeper at
 // Goa does, and will sell it. They buy nothing.
 const deals = (id) => dealer(actors[id])
+// The next thing a dealer looks for: something their trade uses, and not what
+// `skip` rules out unless that is all they use.
+const nextWant = (r, id, skip) => {
+  const list = wantsOf(actors[id]),
+    fresh = list.filter((k) => !skip(k))
+  return select(r, fresh.length ? fresh : list)
+}
 const lay = (p) => {
   p.stock = {}
   p.need = null
@@ -164,11 +181,12 @@ export function exchange(s) {
     for (const id of original) {
       const a = actors[id],
         stock = { [a.goods]: 1 + Math.floor(r() * 3) }
-      if (r() < 0.61) stock[select(r, staples)] = 1
-      const need = select(
-        r,
-        staples.filter((t) => !stock[t]),
-      )
+      // Something of their trade is always left to look for.
+      if (r() < 0.61) {
+        const second = select(r, wantsOf(a))
+        if (!stock[second] && wantsOf(a).some((k) => k !== second && !stock[k])) stock[second] = 1
+      }
+      const need = nextWant(r, id, (k) => stock[k])
       const local = select(r, sameTown(id)),
         remote = select(
           r,
@@ -222,10 +240,7 @@ export function exchange(s) {
     for (const id of names) {
       const a = actors[id]
       if (w.people[id]) continue
-      const need = select(
-        r,
-        staples.filter((k) => k !== a.goods),
-      )
+      const need = nextWant(r, id, (k) => k === a.goods)
       const peer = select(
         r,
         names.filter((k) => actors[k].port !== a.port),
@@ -265,7 +280,15 @@ export function exchange(s) {
   }
   // In a save made when everyone held a stock, those who are not dealers
   // put theirs down once any promise to the player is settled.
-  for (const [id, p] of Object.entries(w.people)) if (p.need && !p.offer && !deals(id)) lay(p)
+  // A dealer who was after something their trade has no use for turns to what it does use.
+  for (const [id, p] of Object.entries(w.people)) {
+    if (!p.need || p.offer) continue
+    if (!deals(id)) lay(p)
+    else if (!wantsOf(actors[id]).includes(p.need)) {
+      const list = wantsOf(actors[id])
+      p.need = list.find((k) => !p.stock[k]) ?? list[0]
+    }
+  }
   while (w.day < dayOf(s)) settleDay(s)
   return w
 }
@@ -397,10 +420,7 @@ function settleDay(s) {
         p.stock[p.need]--
         p.cash += Math.round(goods[p.need].price * 0.64)
       }
-      p.need = select(
-        r,
-        staples.filter((k) => k !== p.need),
-      )
+      p.need = nextWant(r, id, (k) => k === p.need)
       p.deadline = w.day + 4 + Math.floor(r() * 9)
     }
     if (r() < 0.19) {
@@ -698,7 +718,7 @@ export function localLead(s, i) {
     ', ' +
     a.craft +
     ', is looking for ' +
-    titleOf(p.need).toLowerCase() +
+    inline(titleOf(p.need)) +
     ' and wants it by day ' +
     p.deadline +
     '.'

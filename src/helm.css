@@ -695,7 +695,7 @@ body[data-hud='helm']
     mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
   }
 }
-body[data-hud='helm'] #overlay[data-panel='market'] {
+body[data-hud='helm'] #overlay:is([data-panel='market'], [data-panel='host']) {
   & .freight {
     border: 0;
     margin: 0;
@@ -1153,20 +1153,20 @@ body[data-hud='helm'] #overlay[data-panel='parley'] .specimen.assay {
       margin: 1px 0 0;
       font-size: 14px;
     }
-    & #overlay[data-panel='market'] .panel.scenePage {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .panel.scenePage {
       padding-top: 10px;
     }
-    & #overlay[data-panel='market'] .pageCrown {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .pageCrown {
       top: 6px;
     }
-    & #overlay[data-panel='market'] .frontTitle {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .frontTitle {
       margin: 0 54px 6px 0;
     }
-    & #overlay[data-panel='market'] .bills .cargoLine {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine {
       padding: 6px 0;
       gap: 11px;
     }
-    & #overlay[data-panel='market'] .bills .cargoLine button {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine button {
       min-width: 116px;
     }
     & #overlay[data-panel='parley'] .stage[data-leaf='talk'] .speaker h2 {
@@ -1271,17 +1271,17 @@ body[data-hud='helm'] #overlay[data-panel='parley'] .specimen.assay {
 }
 @media (max-width: 760px) and (orientation: portrait) {
   body[data-hud='helm'] {
-    & #overlay[data-panel='market'] .bills .cargoLine button {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine button {
       min-width: 118px;
     }
-    & #overlay[data-panel='market']:has(.scenePage) .panel.scenePage {
+    & #overlay:is([data-panel='market'], [data-panel='host']):has(.scenePage) .panel.scenePage {
       padding-top: 4dvh;
       & .frontTitle {
         margin: 0 52px 10px 0;
         padding: 0;
       }
     }
-    & #overlay[data-panel='market'] .pageCrown {
+    & #overlay:is([data-panel='market'], [data-panel='host']) .pageCrown {
       top: 3.4dvh;
     }
     /* The name sits just above the words, clear of the face. */

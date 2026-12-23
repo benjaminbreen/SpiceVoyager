@@ -25,7 +25,7 @@ import {
 import { rng, TAU, clamp } from './world.js'
 import { citizen } from './citizen.js'
 import { reef } from './reef.js'
-const { cos, sin } = Math
+const { cos, sin, PI } = Math
 const cedar = '#843923',
   bone = '#ffda8c'
 function bottle(g, x, y, z, s, color) {
@@ -97,7 +97,8 @@ function window(g, x, w, port) {
 function interior(s) {
   // The older ports' rooms are furnished by port and door, the newer ones by the resident's trade.
   const artisan = s.port >= 3 ? household(s) : null,
-    style = artisan?.kind
+    style = artisan?.kind,
+    jewels = /goldsmith|jewel/.test(household(s).craft)
   const p = !artisan
       ? s.port
       : style === 'cloth' || style === 'loom'
@@ -264,6 +265,31 @@ function interior(s) {
                 true,
               )
             }
+          }
+        }
+      } else if (jewels) {
+        // Locked caskets, gold cups and trays of pearls.
+        for (let l = -2; l <= 2; l++) {
+          const x = l * 0.48
+          if ((l + j + 4) % 3 === 0) {
+            box(h, cedar, x, y + 0.16, 0, 0.38, 0.22, 0.34)
+            const lid = cyl(h, cedar, x, y + 0.27, 0, 0.17, 0.17, 0.38, 14)
+            lid.rotation.z = PI / 2
+            for (const e of [-0.13, 0.13]) box(h, gold, x + e, y + 0.17, 0.172, 0.026, 0.23, 0.012)
+            box(h, gold, x, y + 0.23, 0.176, 0.06, 0.07, 0.014)
+          } else if ((l + j + 4) % 3 === 1) {
+            cyl(h, gold, x, y + 0.058, 0, 0.04, 0.072, 0.03, 18)
+            cyl(h, gold, x, y + 0.11, 0, 0.018, 0.026, 0.09, 12)
+            oval(h, gold, x, y + 0.2, 0, 0.088, 0.066, 0.088)
+            cyl(h, gold, x, y + 0.235, 0, 0.096, 0.086, 0.07, 22)
+            ring(h, brass, x, y + 0.27, 0, 0.096, 0.007).rotation.x = PI / 2
+          } else {
+            const tray = group(h, x, y + 0.17, 0.02)
+            tray.rotation.x = 0.62
+            box(tray, wood, 0, 0, 0, 0.4, 0.04, 0.36)
+            box(tray, ink, 0, 0.022, 0, 0.36, 0.012, 0.32)
+            for (let k = 0; k < 20; k++)
+              oval(tray, cream, ((k % 5) - 2) * 0.068, 0.045, (Math.floor(k / 5) - 1.5) * 0.072, 0.026)
           }
         }
       } else if (p === 1) {
@@ -652,11 +678,16 @@ function interior(s) {
   const host = citizen(scene, artisan ?? s.port + '-' + id)
   host.actor.position.set(-2.64, 0.092, -2.65)
   const shade = contact(scene, 0.71)
+  // The window is behind the host, so a lamp on the visitor's side lights the face.
+  const near = new T.PointLight(0xffd9ae, 0, 5, 1.4)
+  near.position.set(-3.5, 2.1, -0.9)
+  scene.add(near)
   return {
     scene,
     host,
     draw(t, r, dialog) {
       counter.visible = !dialog
+      near.intensity = dialog ? 5 : 2
       beams.forEach((b, i) => (b.material.opacity = 0.049 + sin(t * 1.22 + i * 0.64) * 0.024))
       dust.rotation.y = t * 0.047
       dust.position.y = sin(t * 0.54) * 0.24
