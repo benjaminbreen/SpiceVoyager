@@ -17,6 +17,84 @@ export function group(parent, x = 0, y = 0, z = 0) {
   return o
 }
 export const toon = { value: 0 }
+// What age, weather and daylight do to a made thing, for every solid surface in
+// the game. A flat face of a box may carry `trim`: how far each point lies from
+// two of its sides, and how wide and tall the face is, all in metres. From that
+// the shader rounds the corners to the light and rubs them pale, at no cost in
+// triangles. A width below zero is an opening, and is shaded as a recess.
+const worn = !handheld
+const depth = `
+#ifdef USE_BUMPMAP
+uniform sampler2D bumpMap;uniform float bumpScale;
+// bumpScale is the true depth of the relief in metres, near or far.
+vec2 dHdxy_fwd(){
+ vec2 a=dFdx(vBumpMapUv),b=dFdy(vBumpMapUv);
+ float h=texture2D(bumpMap,vBumpMapUv).g;
+ return bumpScale*vec2(texture2D(bumpMap,vBumpMapUv+a).g-h,texture2D(bumpMap,vBumpMapUv+b).g-h);
+}
+vec3 perturbNormalArb(vec3 at,vec3 n,vec2 dh,float side){
+ vec3 px=dFdx(at),py=dFdy(at),a=cross(py,n),b=cross(n,px);
+ float det=dot(px,a)*side;
+ return normalize(abs(det)*n-sign(det)*(dh.x*a+dh.y*b));
+}
+#endif
+`
+export function age(shader, rub = 1) {
+  if (!worn) return
+  shader.vertexShader =
+    'attribute vec4 trim;varying vec4 vTrim;varying vec3 vGrain;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvTrim=trim;vGrain=position;',
+    )
+  shader.fragmentShader =
+    `varying vec4 vTrim;varying vec3 vGrain;
+float speck(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float mottle(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(speck(i),speck(i+vec3(1,0,0)),f.x),mix(speck(i+vec3(0,1,0)),speck(i+vec3(1,1,0)),f.x),f.y),
+ mix(mix(speck(i+vec3(0,0,1)),speck(i+vec3(1,0,1)),f.x),mix(speck(i+vec3(0,1,1)),speck(i+vec3(1,1,1)),f.x),f.y),f.z);}
+` +
+    shader.fragmentShader
+      .replace('#include <bumpmap_pars_fragment>', depth)
+      .replace(
+        '#include <normal_fragment_begin>',
+        `
+ vec2 inset=min(vTrim.xy,abs(vTrim.zw)-vTrim.xy);
+ float arris=clamp(.13*min(vTrim.z,vTrim.w),.004,.04);
+ float grainSize=max(length(dFdx(vGrain)),length(dFdy(vGrain)));
+ float near=vTrim.z>0.?1.-smoothstep(.45*arris,1.7*arris,grainSize):0.;
+ {
+  float fine=1.-smoothstep(.02,.11,grainSize);
+  float patches=mottle(vGrain*1.9);
+  diffuseColor.rgb*=.93+.14*patches;
+  if(vTrim.z<0.){
+   float in_=min((vTrim.w-vTrim.y)*.8,min(vTrim.x,-vTrim.z-vTrim.x)*1.7);
+   diffuseColor.rgb*=mix(.4,1.,smoothstep(0.,.26,in_));
+  }else if(fine>0.){
+   float chips=mottle(vGrain*13.)*.6+mottle(vGrain*41.)*.4;
+   float bare=near*(1.-smoothstep(.1,.62+1.5*chips*chips,min(inset.x,inset.y)/arris))*smoothstep(.3,.62,chips);
+   float g=dot(diffuseColor.rgb,vec3(.3,.55,.15));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(g*1.25+.055)*vec3(1.07,1.,.87),bare*${rub.toFixed(2)}*.62);
+   diffuseColor.rgb*=1.+fine*.11*(chips-.5);
+  }
+ }
+#include <normal_fragment_begin>`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+ if(near>0.){
+  vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
+  vec2 tx=dFdx(vTrim.xy),ty=dFdy(vTrim.xy);
+  float det=tx.x*ty.y-tx.y*ty.x;
+  if(abs(det)>1e-12){
+   vec3 tu=normalize((px*ty.y-py*tx.y)/det),tv=normalize((py*tx.x-px*ty.x)/det);
+   vec2 lean=clamp(1.-inset/arris,0.,1.)*sign(vTrim.xy*2.-vTrim.zw);
+   normal=normalize(normal+near*(tu*lean.x+tv*lean.y));
+  }
+ }`,
+      )
+}
 const solidColors = new Map(),
   swatches = new WeakMap()
 export function material(color) {
@@ -24,8 +102,12 @@ export function material(color) {
   const cache = color?.isColor ? swatches : solidColors
   if (!cache.has(color)) {
     const mat = new T.MeshStandardMaterial({ color, roughness: 0.95, side: T.DoubleSide })
+    // How much of the colour is kept, how readily the edges rub, how much sky
+    // it mirrors.
+    mat.userData.craft = new T.Vector3(1, 1, 0.5)
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.celWeight = toon
+      shader.uniforms.craft = { value: mat.userData.craft }
       shader.vertexShader =
         'varying vec3 brush;\n' +
         shader.vertexShader.replace(
@@ -33,17 +115,32 @@ export function material(color) {
           '#include <worldpos_vertex>\n brush=position;',
         )
       shader.fragmentShader =
-        'uniform float celWeight; varying vec3 brush;\n' +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+        'uniform float celWeight;uniform vec3 craft;varying vec3 brush;\n' +
+        shader.fragmentShader
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
  vec2 uvB=vec2(brush.x+brush.z*.75,brush.y+brush.z*.43);
  vec2 b=floor(uvB*vec2(22.,65.));
  float n=fract(52.982*fract(dot(b,vec2(.0671,.00584))));
  float d=sin(uvB.y*27.+sin(uvB.x*11.))*sin(uvB.x*37.+sin(uvB.y*55.));
  float detail=1.-smoothstep(.012,.057,length(fwidth(uvB)));
- diffuseColor.rgb*=1.004+detail*(.076*(n-.5)+.025*d);`,
-        )
+ diffuseColor.rgb*=1.004+detail*(.076*(n-.5)+.025*d);
+ diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(1.17,1.02,.86),diffuseColor.rgb,craft.x);`,
+          )
+          // The sky and the ground, seen in whatever is smooth enough to show them.
+          .replace(
+            '#include <lights_fragment_maps>',
+            `#include <lights_fragment_maps>
+#if NUM_HEMI_LIGHTS > 0
+ {
+  vec3 m=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+  float soft=.05+.62*material.roughness;
+  vec3 above=hemisphereLights[0].skyColor*mix(1.5,.72,smoothstep(0.,.75,m.y));
+  radiance+=RECIPROCAL_PI*craft.z*mix(hemisphereLights[0].groundColor*.42,above,smoothstep(-soft,soft,m.y-.09));
+ }
+#endif`,
+          )
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -55,6 +152,7 @@ export function material(color) {
         }
         #include <opaque_fragment>`,
       )
+      age(shader)
     }
     cache.set(color, mat)
   }
@@ -170,14 +268,16 @@ function finish(name) {
     const mat = material(new T.Color(0xffffff))
     mat.vertexColors = true
     if (name === 'glaze' || name === 'brass') {
-      mat.roughness = name === 'glaze' ? 0.21 : 0.31
-      mat.metalness = name === 'glaze' ? 0.04 : 0.39
+      mat.roughness = name === 'glaze' ? 0.17 : 0.27
+      mat.metalness = name === 'glaze' ? 0.04 : 0.72
+      mat.userData.craft.set(1, 0, name === 'glaze' ? 2.1 : 1.9)
     } else if (name) {
       mat.map = swatch(name)
       if (!handheld) mat.bumpMap = mat.map
       mat.bumpScale =
-        { teak: 0.012, masonry: 0.025, tile: 0.023, plaster: 0.012, rock: 0.018, cane: 0.006 }[name] ?? 0.002
-      mat.roughness = name === 'teak' ? 0.62 : 0.91
+        { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
+      mat.roughness = name === 'teak' ? 0.7 : 0.91
+      if (name === 'teak') mat.userData.craft.set(0.56, 1, 0.8)
       if (name === 'rock') {
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {
@@ -198,6 +298,24 @@ function finish(name) {
   }
   return finishes.get(name)
 }
+// A box is one cube, stretched. Its faces come in pairs along x, y and z.
+const sides = [
+    [2, 1],
+    [0, 2],
+    [0, 1],
+  ],
+  size = new T.Vector3()
+function arrises(geom, m, g) {
+  size.copy(m.scale)
+  for (let o = m.parent; o && o !== g; o = o.parent) size.multiply(o.scale)
+  const uv = geom.attributes.uv,
+    out = new Float32Array(uv.count * 4)
+  for (let i = 0; i < uv.count; i++) {
+    const [a, b] = sides[Math.floor(i / 8)].map((k) => Math.abs(size.getComponent(k)))
+    out.set([uv.getX(i) * a, uv.getY(i) * b, a, b], i * 4)
+  }
+  return new T.BufferAttribute(out, 4)
+}
 // Merge by surface. Preserve the source UVs before baking each local transform.
 export function bake(g) {
   g.updateWorldMatrix(true, true)
@@ -211,6 +329,7 @@ export function bake(g) {
       kind = cut?.name || ''
     const p = geom.attributes.position,
       n = p.count
+    if (worn && m.geometry === cube) geom.setAttribute('trim', arrises(geom, m, g))
     if (cut && !['glaze', 'brass'].includes(kind)) {
       const { u, v, plane, offset } = cut
       const uv = geom.attributes.uv || new T.BufferAttribute(new Float32Array(n * 2), 2)
@@ -222,7 +341,8 @@ export function bake(g) {
       geom.setAttribute('uv', uv)
     } else geom.deleteAttribute('uv')
     geom.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, m.matrixWorld))
-    for (let k in geom.attributes) if (!['position', 'normal', 'uv'].includes(k)) geom.deleteAttribute(k)
+    for (let k in geom.attributes)
+      if (!['position', 'normal', 'uv', 'trim'].includes(k)) geom.deleteAttribute(k)
     let colors = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) m.material.color.toArray(colors, i * 3)
     geom.setAttribute('color', new T.BufferAttribute(colors, 3))
@@ -231,7 +351,16 @@ export function bake(g) {
   })
   if (!batches.size) return
   g.clear()
-  for (const [name, list] of batches) mesh(g, mergeGeometries(list), finish(name))
+  for (const [name, list] of batches) {
+    if (list.some((geom) => geom.attributes.trim))
+      for (const geom of list)
+        if (!geom.attributes.trim)
+          geom.setAttribute(
+            'trim',
+            new T.BufferAttribute(new Float32Array(geom.attributes.position.count * 4), 4),
+          )
+    mesh(g, mergeGeometries(list), finish(name))
+  }
 }
 export const gold = '#efae38',
   brass = '#a05622',
