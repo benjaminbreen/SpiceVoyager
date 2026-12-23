@@ -314,7 +314,7 @@ export function finish(name) {
       mat.bumpScale =
         { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
       mat.roughness = name === 'teak' ? 0.7 : 0.91
-      if (name === 'teak') mat.userData.craft.set(0.26, 1, 0.3)
+      if (name === 'teak') mat.userData.craft.set(0.46, 1, 0.3)
       else if (woven.has(name)) mat.userData.craft.y = 0
       if (name === 'rock') {
         const before = mat.onBeforeCompile

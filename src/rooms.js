@@ -128,6 +128,142 @@ function window(g, x, w, port) {
     }
   for (let j of [0, 1]) box(h, wood, 0, j ? 4.11 : 0.503, 0, w, j ? 1.26 : 1, 0.24)
 }
+// What the lattice looks out on: the town in full sun, painted once for each port
+// and a little soft, as it is when the eye is on the room.
+const outlooks = new Map()
+function outlook(port) {
+  if (!outlooks.has(port)) {
+    const c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      R = rng(port * 71 + 5),
+      dry = [2, 5, 6].includes(port),
+      flat = [2, 3, 5, 6, 7].includes(port)
+    const [roof, wall] =
+      port >= 3
+        ? foreign(port).palette
+        : [
+            ['#bd8c4d', '#efe0c0'],
+            ['#b8492c', '#f6ead2'],
+            ['#c9a06c', '#dfba8c'],
+          ][port]
+    c.width = handheld ? 512 : 1024
+    c.height = c.width / 2
+    g.scale(c.width / 1024, c.width / 1024)
+    const wash = (y, h, from, to) => {
+      const paint = g.createLinearGradient(0, y, 0, y + h)
+      paint.addColorStop(0, from)
+      paint.addColorStop(1, to)
+      g.fillStyle = paint
+      g.fillRect(0, y, 1024, h)
+    }
+    const dab = (x, y, r, color, squash = 1, turn = 0) => {
+      g.fillStyle = color
+      g.beginPath()
+      g.ellipse(x, y, r, r * squash, turn, 0, 7)
+      g.fill()
+    }
+    wash(0, 330, dry ? '#83b9d8' : '#69b1dc', dry ? '#f3e6c8' : '#dcefe6')
+    for (let k = 0; k < 46; k++) {
+      const x = R() * 1024
+      dab(x, 170 + 50 * sin(x * 0.011) + R() * 46, 16 + R() * 30, 'rgba(255,255,255,.17)', 0.7)
+    }
+    for (let x = 0; x < 1024; x += 8)
+      dab(x, 326 - 13 * sin(x * 0.009) - 8 * sin(x * 0.023), 26, dry ? '#d3b99a' : '#a5c8bb')
+    wash(326, 186, '#f2dcae', '#dbb87f')
+    const house = (x, y, w, h) => {
+      g.fillStyle = 'rgba(108,74,50,.3)'
+      g.fillRect(x + 8, y - 2, w + h * 0.3, 11)
+      g.fillStyle = new T.Color(wall).lerp(new T.Color('#fffaf0'), 0.25 + 0.4 * R()).getStyle()
+      g.fillRect(x, y - h, w, h)
+      g.fillStyle = 'rgba(120,84,66,.27)'
+      g.fillRect(x + w * 0.76, y - h, w * 0.24, h)
+      g.fillRect(x, y - 7, w, 7)
+      g.fillStyle = roof
+      if (flat) g.fillRect(x - 3, y - h - 5, w + 6, 7)
+      else {
+        g.beginPath()
+        for (const [u, v] of [
+          [-9, 3],
+          [w * 0.16, -h * 0.42],
+          [w * 0.84, -h * 0.42],
+          [w + 9, 3],
+        ])
+          g.lineTo(x + u, y - h + v)
+        g.fill()
+        g.strokeStyle = 'rgba(70,30,20,.2)'
+        for (let k = 1; k < 5; k++) {
+          g.beginPath()
+          g.moveTo(x + w * 0.036 * k - 9, y - h + 3 - h * 0.09 * k)
+          g.lineTo(x + w + 9 - w * 0.036 * k, y - h + 3 - h * 0.09 * k)
+          g.stroke()
+        }
+      }
+      for (let u = 13; u < w - 16; u += 27) {
+        g.fillStyle = '#5b3f35'
+        const door = u > w * 0.4 && u < w * 0.4 + 27
+        g.fillRect(x + u, y - h * (door ? 0.55 : 0.72), 11, h * (door ? 0.55 : 0.3))
+        g.fillStyle = 'rgba(255,250,232,.7)'
+        if (!door) g.fillRect(x + u - 2, y - h * 0.42, 15, 3)
+      }
+    }
+    const tree = (x, y, h) => {
+      g.fillStyle = '#7d5c43'
+      g.fillRect(x - 4, y - h * 0.7, 8, h * 0.7)
+      dab(x + 12, y, h * 0.42, 'rgba(92,66,40,.27)', 0.16)
+      for (let k = 0; k < 330; k++) {
+        const f = k / 330,
+          a = R() * 7,
+          r = Math.sqrt(R()) * h * 0.4
+        const tone = ['#3f6b3c', '#578447', '#7da552', '#aec76a'][Math.floor(f * 3.99)]
+        dab(x + r * cos(a) - f * 6, y - h * 0.72 + r * 0.66 * sin(a) - f * h * 0.13, 5.5, tone, 0.5, R() * 3)
+      }
+    }
+    const palm = (x, y, h) => {
+      const top = [x + h * 0.13, y - h]
+      g.strokeStyle = '#8d6c50'
+      g.lineWidth = 6
+      g.beginPath()
+      g.moveTo(x, y)
+      g.quadraticCurveTo(x, y - h * 0.6, ...top)
+      g.stroke()
+      g.lineWidth = 2.4
+      for (let k = 0; k < 15; k++) {
+        const a = (k * 2.4) % (PI * 2),
+          reach = h * (0.36 + 0.1 * R())
+        g.strokeStyle = ['#4c7a3e', '#6d9a48', '#9dbb5a'][k % 3]
+        for (let t = 0.08; t < 1; t += 0.055) {
+          const px = top[0] + reach * t * cos(a),
+            py = top[1] + reach * (0.36 * t * sin(a) + 0.62 * t * t - 0.16 * t)
+          g.beginPath()
+          g.moveTo(px, py)
+          g.lineTo(px + 5 * cos(a), py + reach * 0.21 * (1.05 - t))
+          g.stroke()
+        }
+      }
+    }
+    for (let k = 0; k < 11; k++) house(k * 98 - 24 + R() * 22, 342, 66 + R() * 26, 40 + R() * 20)
+    for (let k = 0; k < (dry ? 4 : 11); k++) (k % 3 ? palm : tree)(R() * 1024, 352, 96 + R() * 44)
+    for (let k = 0; k < 6; k++) house(k * 190 - 60 + R() * 46, 382, 100 + R() * 34, 66 + R() * 26)
+    for (const [x, h] of dry
+      ? [[436, 150]]
+      : [
+          [405, 178],
+          [640, 214],
+          [250, 190],
+          [830, 200],
+        ])
+      palm(x, 402, h)
+    for (const x of dry ? [610] : [552, 330, 742, 120, 930]) tree(x, 408, 120 + R() * 26)
+    g.fillStyle = 'rgba(255,248,226,.13)'
+    g.fillRect(0, 0, 1024, 512)
+    const map = new T.CanvasTexture(c)
+    map.colorSpace = T.SRGBColorSpace
+    outlooks.set(port, new T.MeshBasicMaterial({ map }))
+  }
+  const m = new T.Mesh(new T.PlaneGeometry(10, 5), outlooks.get(port))
+  m.position.set(0, 1.6, -6.6)
+  return m
+}
 function interior(s) {
   // The older ports' rooms are furnished by port and door, the newer ones by the resident's trade.
   const artisan = s.port >= 3 ? household(s) : null,
@@ -145,7 +281,7 @@ function interior(s) {
     R = rng(s.seed + s.port * 92 + id * 937)
   const scene = new T.Scene(),
     g = group(scene)
-  scene.background = new T.Color(['#ade4dc', '#f5c38f', '#ffd79d'][p])
+  scene.background = new T.Color('#b5d9e4')
   const ink = artisan
     ? foreign(s.port).palette[2]
     : [
@@ -164,66 +300,42 @@ function interior(s) {
   const pilot = artisan ? style === 'rope' : (p === 0 && [1, 5].includes(id)) || (p === 2 && id === 2)
   const dye = artisan ? style === 'cloth' : p === 2 && id === 0
 
-  // Slatted openings look out on a second layer of roofs and foliage.
-  for (let j = 0; j < 14; j++) {
-    let x = R() * 21 - 10
-    box(g, j % 2 ? '#f6d9b4' : '#e9c49b', x, 0.2, -10 - R() * 4, 2 + R() * 3, 2 + R() * 2.6, 2)
-    // A tree is a trunk and many small heads of leaf, the upper ones in the sun.
-    const u = x + R() * 2 - 1,
-      h = 1.7 + R() * 1.3,
-      v = -7 - R() * 2,
-      heads = handheld ? 4 : 13
-    rod(g, '#a98c6c', [u, 0, v], [u, h, v], 0.09, 0.05, 6)
-    for (let k = 0; k < heads; k++) {
-      const a = k * 2.4,
-        out = 0.95 * Math.sqrt(k / heads),
-        up = R() * 0.7
-      oval(
-        g,
-        p === 2
-          ? ['#c98f68', '#dba67c', '#ecc49b'][Math.floor(up * 4.2)]
-          : ['#86a877', '#a5bd84', '#c9d398'][Math.floor(up * 4.2)],
-        u + out * cos(a),
-        h + up + 0.3 * (1 - out),
-        v + out * sin(a),
-        handheld ? 0.7 : 0.4 + 0.16 * R(),
-        handheld ? 0.55 : 0.3 + 0.1 * R(),
-        0.45,
-        true,
-      )
-    }
-  }
+  scene.add(outlook(s.port))
   box(g, '#371e20', 0, -0.172, 0, 10.8, 0.32, 8.84)
-  for (let j = 0; j < 20; j++) {
-    for (let i = 0; i < (p === 1 ? 23 : 3); i++) {
-      const dx = p === 1 ? 0.46 : 3.6
-      const c =
-        p === 1
-          ? ['#a4644c', '#bb7e60', '#97583f']
-          : p === 0
-            ? ['#8a4025', '#954e2e', '#9c5432']
-            : ['#bd7648', '#c27c4d', '#be784a']
-      box(
-        g,
-        p === 0
-          ? surface(
-              'teak',
-              ['#d5b59c', '#f4cfb6', '#ddc7b6'][Math.floor(R() * 3)],
-              i === 1 ? -0.94 : 0.79 + 0.09 * i,
-              0.153,
-              '',
-              ((j + i * 2) % 6) / 6 + 0.006,
-            )
-          : surface(p === 2 ? 'masonry' : 'plaster', c[Math.floor(R() * 3)], 0.57, 0.28, '', j * 0.17),
-        (i - (p === 1 ? 11 : 1)) * dx,
-        -0.024,
-        (j - 9.5) * 0.44,
-        dx - 0.016,
-        0.054,
-        0.428,
-      )
+  // Boards, square tiles, or stone flags.
+  if (p === 2) box(g, surface('masonry', '#b3a698', 3, 2.45), 0, -0.024, 0, 10.8, 0.054, 8.8)
+  else
+    for (let j = 0; j < 20; j++) {
+      for (let i = 0; i < (p === 1 ? 23 : 3); i++) {
+        const dx = p === 1 ? 0.46 : 3.6
+        box(
+          g,
+          p === 0
+            ? surface(
+                'teak',
+                ['#d5b59c', '#f4cfb6', '#ddc7b6'][Math.floor(R() * 3)],
+                i === 1 ? -0.94 : 0.79 + 0.09 * i,
+                0.153,
+                '',
+                ((j + i * 2) % 6) / 6 + 0.006,
+              )
+            : surface(
+                'plaster',
+                ['#a4644c', '#bb7e60', '#97583f'][Math.floor(R() * 3)],
+                0.57,
+                0.28,
+                '',
+                j * 0.17,
+              ),
+          (i - (p === 1 ? 11 : 1)) * dx,
+          -0.024,
+          (j - 9.5) * 0.44,
+          dx - 0.016,
+          0.054,
+          0.428,
+        )
+      }
     }
-  }
   for (let z of [-4, -2, 0, 2, 4]) {
     box(g, dark, 0, 4.53, z, 10.68, 0.22, 0.24)
     for (let a of [-1, 1]) {
