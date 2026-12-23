@@ -183,16 +183,21 @@ export function botanicalAtlas() {
         g.fillRect(x, y, 2 + R() * 12, 1 + R() * 3)
       }
     } else if (id === 12) {
-      g.fillStyle = '#b58a67'
+      // Palm leaf plaited into sheets: each course slants against the last and
+      // is lapped over the one below.
+      g.fillStyle = '#6d4a2c'
       g.fillRect(0, 0, 256, 256)
-      for (let j = 0; j < 33; j++) {
-        const y = j * 8
-        g.fillStyle = j % 3 ? '#7d5736' : '#b08352'
-        g.fillRect(0, y, 256, 6)
-        for (let k = 0; k < 16; k++) {
-          const x = k * 17 + 8 * (j % 2)
-          line(x, y + 1, x + 14, y + 1, 5, '#f8dc91')
+      for (let j = 7; j >= 0; j--) {
+        const y = j * 32,
+          slant = j % 2 ? 22 : -22
+        for (let x = -30; x < 290; x += 6.4) {
+          const tone = R()
+          line(x, y, x + slant, y + 35, 6, tone < 0.2 ? '#a98351' : tone < 0.7 ? '#d6b57c' : '#efd9a4')
+          line(x + 2.6, y, x + 2.6 + slant, y + 35, 0.9, '#6b45277d')
         }
+        g.fillStyle = '#3d241470'
+        g.fillRect(0, y, 256, 4)
+        line(0, y + 32, 256, y + 32, 2, '#f7e6b88c')
       }
     } else if (id === 13) {
       for (let j = 0; j < 25; j++) {

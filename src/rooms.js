@@ -28,7 +28,7 @@ import { rng, TAU, clamp } from './world.js'
 import { citizen } from './citizen.js'
 import { reef } from './reef.js'
 const { cos, sin, PI } = Math
-const cedar = '#843923',
+const cedar = '#7f4a30',
   bone = '#ffda8c'
 const flask = [
   [0, 0],
@@ -186,7 +186,7 @@ function interior(s) {
       const dx = p === 1 ? 0.46 : 3.6
       const c =
         p === 1
-          ? ['#a04832', '#bc613d', '#9a472c']
+          ? ['#a4644c', '#bb7e60', '#97583f']
           : p === 0
             ? ['#8a4025', '#954e2e', '#9c5432']
             : ['#bd7648', '#c27c4d', '#be784a']
