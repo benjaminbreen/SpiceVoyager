@@ -347,7 +347,8 @@ export function mountHelm(hud) {
     return [r.x + r.width / 2 - o.x, r.y + r.height / 2 - o.y]
   }
 
-  let called = false,
+  let landing = null,
+    called = false,
     clock = 0,
     lastT = 0,
     lastGame = null,
@@ -667,10 +668,16 @@ export function mountHelm(hud) {
         if (!sea.hidden) sea.hidden = true
         called = false
         silver = null
+        landing?.leave()
+        landing = null
         return
       }
       if (!called && !sea.hidden) sea.hidden = true
       called = false
+      if (landing && !--landing.frames) {
+        landing.leave()
+        landing = null
+      }
       const s = game.s
       if (game !== lastGame || s !== lastS) {
         lastGame = game
@@ -747,13 +754,15 @@ export function mountHelm(hud) {
         const corner = hud.querySelector('.landName strong')
         if (seen(corner)) replay(corner, 'ink')
       }
-      // Count from the first picture of the place, which can be slow to come.
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          el.remove()
-          settle()
-        }, 2700),
-      )
+      // The first picture of a place can be slow to come. Count from the second.
+      landing = {
+        frames: 2,
+        leave: () =>
+          setTimeout(() => {
+            el.remove()
+            settle()
+          }, 2700),
+      }
     },
   }
 }
