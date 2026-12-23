@@ -160,7 +160,7 @@ export function material(color) {
 }
 const cube = new T.BoxGeometry(),
   ball = new T.SphereGeometry(1, handheld ? 9 : 12, handheld ? 6 : 9),
-  smallBall = new T.SphereGeometry(1, 7, 5),
+  smallBall = new T.SphereGeometry(1, handheld ? 7 : 11, handheld ? 5 : 8),
   rock = new T.DodecahedronGeometry(1, 0),
   unit = new V(0, 1, 0)
 export function mesh(g, geo, col, x = 0, y = 0, z = 0) {
@@ -191,8 +191,8 @@ export function ring(g, c, x, y, z, r, t = 0.03) {
     new T.TorusGeometry(
       r,
       t,
-      g.userData.street ? 3 : handheld ? 4 : 6,
-      g.userData.street ? 12 : handheld ? 16 : 28,
+      handheld ? (g.userData.street ? 3 : 4) : 6,
+      handheld ? (g.userData.street ? 12 : 16) : g.userData.street ? 20 : 28,
     ),
     c,
     x,
@@ -205,6 +205,20 @@ export function rod(g, c, a, b, r = 0.03, r2 = r, n = 7) {
     o = cyl(g, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r2, r, v.length(), n)
   o.quaternion.setFromUnitVectors(unit, v.normalize())
   return o
+}
+// A turned thing: [radius, height] from the foot up.
+export function lathe(g, c, x, y, z, profile, n = 14) {
+  return mesh(
+    g,
+    new T.LatheGeometry(
+      profile.map((p) => new T.Vector2(...p)),
+      n,
+    ),
+    c,
+    x,
+    y,
+    z,
+  )
 }
 export function path(g, c, pts, r = 0.03) {
   return mesh(
@@ -230,7 +244,7 @@ const textures = new Map(),
   finishes = new Map()
 export function swatch(name) {
   if (!textures.has(name)) {
-    const tile = ['rosette', 'ikat', 'pinstripe'].includes(name)
+    const tile = ['rosette', 'ikat', 'pinstripe', 'canvas'].includes(name)
       ? new T.CanvasTexture(weave(name))
       : name === 'sand'
         ? new T.CanvasTexture(grains(handheld ? 256 : 512))

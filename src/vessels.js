@@ -176,7 +176,7 @@ export function boat(root, scale = 1, style = 0) {
       r,
       j === 1 || j === 12
         ? ['#a74829', '#744432', '#31525c'][style]
-        : surface('linen', ['#fff9f6', '#f5e7d5', '#fff7ef'][j % 3], 0.53, 0.32, 'zy'),
+        : surface('canvas', ['#f6e7c8', '#eedbb8', '#f9ecd2'][j % 3], 0.8, 0.8, 'zy'),
     )
     if (!handheld || j % 3 === 0) path(sail, '#b59970', l, 0.008)
     let p = sample(u, 0)

@@ -110,7 +110,7 @@ function festoon(m, x, z, dye, print, y) {
     const p = [a, h, z],
       q = [b, h, z],
       tip = [cx, h - 0.114, z - 0.04]
-    face(c, [a, y, z], [b, y, z], q, p, 'linen', 0.5, 0.26)
+    face(c, [a, y, z], [b, y, z], q, p, 'canvas', 0.5, 0.26)
     face(c, p, q, tip)
     face(
       bronze,
@@ -122,7 +122,16 @@ function festoon(m, x, z, dye, print, y) {
     if (k % 2 === 0) drum(bronze, cx, h - 0.192, z - 0.04, 0.038, 0.099, 0.012, 5)
     for (let l = 0; l < 4; l++) {
       const point = (w, r) => [w, y + r * 0.47 - 0.19 * sin(PI * r) + 0.015 * cos(k * 3), z + 4.44 * r]
-      face(c, point(a, l / 4), point(b, l / 4), point(b, (l + 1) / 4), point(a, (l + 1) / 4), 'linen', 1, 0.5)
+      face(
+        c,
+        point(a, l / 4),
+        point(b, l / 4),
+        point(b, (l + 1) / 4),
+        point(a, (l + 1) / 4),
+        'canvas',
+        1,
+        0.5,
+      )
     }
   }
   box(wood, x, y, z, 6.06, 0.15, 0.15, 'teak')
@@ -209,7 +218,7 @@ export function stall(m, p, q, j) {
             0.51 + random() * 0.09,
             0.128,
             0.5,
-            l % 2 ? 'linen' : print,
+            l % 2 ? 'canvas' : print,
           )
       } else if (kind === 'rope' && k % 3) {
         for (let t = 0; t < 3; t++)
@@ -274,7 +283,7 @@ export function stall(m, p, q, j) {
     if (k === 4 || k === 5) continue
     if (cloth || kind === 'book') {
       for (let n = 0; n < 2 + (k % 3); n++)
-        box(n % 2 ? colors[k % 4] : bone, u, y + n * 0.114, v, 0.618, 0.112, 0.681, n % 2 ? 'linen' : print)
+        box(n % 2 ? colors[k % 4] : bone, u, y + n * 0.114, v, 0.618, 0.112, 0.681, n % 2 ? 'canvas' : print)
       box(dye, u, y, v, 0.046, (2 + (k % 3)) * 0.114, 0.686)
     } else if (kind === 'rope' && k % 2 === 0) {
       for (let l = 0; l < 4; l++)
@@ -338,7 +347,7 @@ export function stall(m, p, q, j) {
           face(k % 2 ? '#ba7536' : '#e5af64', at(t, 0.142), at(b, 0.142), at(b, 0.207), at(t, 0.207))
         }
       } else if (cloth || kind === 'book') {
-        box(n === 0 ? bone : n === 1 ? dye : bronze, u, 3.28 - l, v, 0.22, 0.93, 0.07, n ? 'linen' : print)
+        box(n === 0 ? bone : n === 1 ? dye : bronze, u, 3.28 - l, v, 0.22, 0.93, 0.07, n ? 'canvas' : print)
       } else {
         for (let k = 0; k < 5; k++)
           drum(

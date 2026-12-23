@@ -94,7 +94,7 @@ function fort(k, { w, d }) {
       [8.2, H + 7.5 - n * 0.62, 3.1],
       [8.2, H + 6.9 - n * 0.62, 3.1],
       [5.4, H + 7.08 - n * 0.62, 3.4],
-      'linen',
+      'canvas',
     )
 }
 // Brick, white joints and blue tile, with a court of small domes behind.
@@ -257,7 +257,7 @@ function shrine(k, { w, d }) {
       [x + s * 0.42, h - 0.9, z - 0.18],
       [x + s * 2.1, h - 0.66, z + 0.35],
       null,
-      'linen',
+      'canvas',
     )
   }
 }

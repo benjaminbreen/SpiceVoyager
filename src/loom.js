@@ -14,6 +14,36 @@ export function weave(name) {
   }
   const ink = '#483139',
     mid = '#996354'
+  if (name === 'canvas') {
+    // Plain sailcloth: slubs in the yarn, and the sun and salt of a few seasons.
+    for (let i = 0; i < 46; i++) {
+      const x = rand() * 512,
+        y = rand() * 512,
+        r = 30 + rand() * 90
+      const spot = g.createRadialGradient(x, y, 0, x, y, r)
+      spot.addColorStop(0, i % 3 ? 'rgba(150,112,64,.10)' : 'rgba(255,255,250,.34)')
+      spot.addColorStop(1, 'rgba(255,255,255,0)')
+      g.fillStyle = spot
+      // The cloth repeats, so a stain at one side goes on at the other.
+      for (const u of [-512, 0, 512])
+        for (const v of [-512, 0, 512]) {
+          g.setTransform(1, 0, 0, 1, u, v)
+          g.fillRect(x - r, y - r, 2 * r, 2 * r)
+        }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    for (let i = 0; i < 512; i += 4)
+      for (let j = 0; j < 512; j += 4) {
+        const over = (i + j) % 8 === 0
+        g.fillStyle = `rgba(${over ? '255,250,236' : '92,66,38'},${(over ? 0.1 : 0.09) + rand() * 0.13})`
+        g.fillRect(i, j, over ? 4 : 3, over ? 3 : 4)
+      }
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = 'rgba(98,70,40,.13)'
+      g.fillRect(rand() * 512, Math.floor(rand() * 128) * 4, 16 + rand() * 60, 2)
+    }
+    return c
+  }
   if (name === 'pinstripe') {
     for (let i = 0; i < 512; i += 32) {
       stripe(i, 3, mid)

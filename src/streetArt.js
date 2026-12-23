@@ -559,7 +559,7 @@ export function acrossLanes(m, plan) {
           [1.5, a[1] + 0.1, a[2]],
           [1.5, b[1] + 0.1, b[2]],
           [-1.5, b[1], b[2]],
-          plan.i === 6 ? 'cane' : 'linen',
+          plan.i === 6 ? 'cane' : 'canvas',
           1.4,
           0.7,
         )
@@ -586,7 +586,7 @@ export function acrossLanes(m, plan) {
           [0, p[1], p[2] + w],
           [0.12, p[1] - l, p[2] + w],
           [0.1, p[1] - l, p[2] - w],
-          'linen',
+          'canvas',
           0.6,
           0.6,
         )
@@ -598,7 +598,7 @@ export function acrossLanes(m, plan) {
 export function canopy(m, p, x, z, j) {
   const i = p.id,
     k = kit(m, x, 1.34, z + 3.96)
-  const strips = (colours, y, rise, front, back, w = 7.4, mat = 'linen') => {
+  const strips = (colours, y, rise, front, back, w = 7.4, mat = 'canvas') => {
     const n = 9
     for (let q = 0; q < n; q++) {
       const a = (q / n - 0.5) * w,
@@ -668,9 +668,9 @@ export function canopy(m, p, x, z, j) {
       const a = edge(q),
         b = edge(q + 1),
         mid = (v) => [v[0] * 0.4, 4.5, v[2] * 0.4]
-      k.face(c[q % 4], a, b, mid(b), mid(a), 'linen', 0.6, 0.8)
-      k.face(c[q % 4], mid(a), mid(b), [0, 6.1, 0], null, 'linen')
-      k.face(c[(q + 1) % 4], a, b, [(a[0] + b[0]) / 2, 3.12, (a[2] + b[2]) / 2], null, 'linen')
+      k.face(c[q % 4], a, b, mid(b), mid(a), 'canvas', 0.6, 0.8)
+      k.face(c[q % 4], mid(a), mid(b), [0, 6.1, 0], null, 'canvas')
+      k.face(c[(q + 1) % 4], a, b, [(a[0] + b[0]) / 2, 3.12, (a[2] + b[2]) / 2], null, 'canvas')
     }
     k.spike(gilt, 0, 6, 0, 0.42)
     for (const s of [-1, 1]) k.rod(red, [s * 3.6, 0, -3.3], [s * 3.6, 3.7, -3.3], 0.09)
@@ -714,8 +714,8 @@ export function canopy(m, p, x, z, j) {
       const a = (q / 9 - 0.5) * 7.2,
         b = a + 0.8,
         c = q % 2 ? white : '#31507a'
-      k.face(c, [a, 3.16, -3.7], [b, 3.16, -3.7], [b, 3.86, -1.8], [a, 3.86, -1.8], 'linen', 0.4, 0.6)
-      k.face(c, [a, 3.16, -3.7], [b, 3.16, -3.7], [b, 2.86, -3.72], [a, 2.86, -3.72], 'linen', 0.4, 0.2)
+      k.face(c, [a, 3.16, -3.7], [b, 3.16, -3.7], [b, 3.86, -1.8], [a, 3.86, -1.8], 'canvas', 0.4, 0.6)
+      k.face(c, [a, 3.16, -3.7], [b, 3.16, -3.7], [b, 2.86, -3.72], [a, 2.86, -3.72], 'canvas', 0.4, 0.2)
     }
   }
 }
@@ -749,7 +749,7 @@ export function pitch(m, plan, q) {
       [-1.5, 2.5, 1.4],
     ]
     for (let j = 0; j < 4; j++) {
-      k.face(j % 2 ? b : a, c[j], c[(j + 1) % 4], [0.05, 2.95, 0.4], null, 'linen')
+      k.face(j % 2 ? b : a, c[j], c[(j + 1) % 4], [0.05, 2.95, 0.4], null, 'canvas')
       if (j !== 2) k.rod('#8a6a46', [c[j][0], 0, c[j][2]], c[j], 0.035)
     }
   } else
@@ -857,7 +857,7 @@ export function pitch(m, plan, q) {
           0.68,
           0.12,
           0.44,
-          'linen',
+          'canvas',
         )
     })
   } else if (i === 9) {

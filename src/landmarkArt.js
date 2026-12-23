@@ -1997,7 +1997,7 @@ function customs(k, f) {
         [0.3, 1.1],
       ],
       7,
-      'linen',
+      'canvas',
     )
 }
 // The gate under the pass, where the road leaves for the interior.

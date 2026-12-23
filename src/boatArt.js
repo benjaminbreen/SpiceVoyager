@@ -124,7 +124,7 @@ export function launch(scene, type, guard = false) {
     rod(body, timber, a, b, 0.044)
     rod(body, rope, a, [0, 0.71, -L * 0.79], 0.013)
     rod(body, rope, c, [B, 0.49, -0.18], 0.015)
-    const clothCut = surface('linen', '#ffe6b8', 0.61, 0.5, 'zy')
+    const clothCut = surface('canvas', '#ffe6b8', 0.8, 0.8, 'zy')
     const strip = (p, t) => p.map((v, j) => v + (c[j] - v) * t)
     for (let j = 0; j < 7; j++) {
       const f = j / 7,

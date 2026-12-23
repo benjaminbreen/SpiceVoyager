@@ -29,14 +29,22 @@ const materials = new Map()
 // The pictures are brighter than old timber, coral stone or fired clay. Keep
 // this much of their colour, and tint what is left.
 const grade = {
-  teak: [0.4, 1.3, 1.06, 0.82],
+  teak: [0.4, 1.85, 1.5, 1.15],
   masonry: [0.42, 1.1, 1.03, 0.92],
   tile: [0.76, 1.04, 0.98, 0.92],
   plaster: [0.78, 1.04, 1.02, 0.98],
   thatch: [0.72, 1.06, 1, 0.88],
 }
 // How deep the joints and courses are cut, in metres.
-const cutDepth = { masonry: 0.035, tile: 0.05, plaster: 0.014, teak: 0.012, cane: 0.012, linen: 0.004 }
+const cutDepth = {
+  masonry: 0.035,
+  tile: 0.05,
+  plaster: 0.014,
+  teak: 0.012,
+  cane: 0.012,
+  linen: 0.004,
+  canvas: 0.0015,
+}
 function paint(key) {
   if (materials.has(key)) return materials.get(key)
   if (key === 'glaze' || key === 'brass') return finish(key)
@@ -238,6 +246,9 @@ export function mason(root) {
   // sunk within (-1). See age() in mesh.js.
   function face(c, a, b, d, e, mat = '', u = 1, v = 1, rim = 0) {
     if (handheld && (mat === 'glaze' || mat === 'brass')) mat = ''
+    // Weaving is finer than masonry.
+    if (mat === 'canvas') [u, v] = [u * 1.5, v * 2.5]
+    else if (mat === 'cane' && rim) [u, v] = [u * 4, v * 4]
     const key = cell + mat
     if (!bins.has(key)) bins.set(key, { p: [], rgb: [], uv: [], tri: [], trim: [], turns: [], mat })
     const g = bins.get(key),
@@ -866,7 +877,7 @@ function landmark(m, plan, f) {
       for (let n = -1; n <= 1; n++) {
         const u = x + j * 7.7,
           v = z + n * 12.4
-        box([linen, '#efcf98', '#fff4d9'][n + 1], u, 1.44, v, 6, 0.1, 11.7, 'linen')
+        box([linen, '#efcf98', '#fff4d9'][n + 1], u, 1.44, v, 6, 0.1, 11.7, 'canvas')
         for (let s of [-1, 1]) box(teak, u + s * 3.15, 1.36, v, 0.16, 0.46, 12.1)
       }
     for (let n = -2; n <= 2; n++) drum('#8e472a', x + n * 3, 1.34, z - 20, 1.28, 0.95, 1.36, 10)
@@ -1150,7 +1161,7 @@ function bridge(m, b, i = 8) {
     const edge = width * 0.5 - 0.012 + 0.028 * cos(j * 1.452)
     const h = 1.392 + 0.004 * cos(j * 3.13)
     m.face(
-      tint(boards, (i === 9 ? 2.9 : i === 5 || i === 6 ? 2.5 : 1.95) + 0.25 * sin(j * 11.4)),
+      tint(boards, (i === 9 ? 2 : i === 5 || i === 6 ? 1.75 : 1.4) + 0.2 * sin(j * 11.4)),
       point(-edge, a, h),
       point(edge, a, h),
       point(edge, b, h),
@@ -1393,7 +1404,7 @@ export function portArt(plan) {
       if (rack) {
         for (let side of [-1, 1]) m.box(teak, x + side * 3, 1.32, z, 0.15, 3, 0.15)
         for (let k = 0; k < 3; k++)
-          m.box(k === 1 ? linen : c, x + (k - 1) * 1.9, 2.27, z, 1.81, 1.83, 0.08, 'linen')
+          m.box(k === 1 ? linen : c, x + (k - 1) * 1.9, 2.27, z, 1.81, 1.83, 0.08, 'canvas')
       }
     }
     for (const b of reefs[i])
@@ -1475,12 +1486,12 @@ function foreshore(m, plan) {
   const cane = '#ce9b60',
     rope = '#c88f50'
   const sack = (x, z, y, c) => {
-    drum(c, x, y, z, 0.39, 0.68, 0.51, 9, 'linen')
-    drum(c, x, y + 0.68, z, 0.51, 0.26, 0.21, 9, 'linen')
+    drum(c, x, y, z, 0.39, 0.68, 0.51, 9, 'canvas')
+    drum(c, x, y + 0.68, z, 0.51, 0.26, 0.21, 9, 'canvas')
     drum(teak, x, y + 0.91, z, 0.2, 0.055, 0.19, 8)
   }
   const bale = (x, z, y, c) => {
-    box(c, x, y, z, 1.44, 0.63, 1.14, 'linen')
+    box(c, x, y, z, 1.44, 0.63, 1.14, 'canvas')
     for (let k of [-1, 1]) box(teak, x + k * 0.43, y, z, 0.035, 0.644, 1.166)
   }
   const pot = (x, z, h, c) => {
@@ -1566,7 +1577,7 @@ function foreshore(m, plan) {
         [2 * k + 2, 6, -2],
         [2 * k + 2, 7.72, 5],
         [2 * k, 7.72, 5],
-        'linen',
+        'canvas',
       )
   } else if (i === 6) {
     for (let k of [-1, 1]) {
@@ -1693,7 +1704,7 @@ function frontage(m, plan, q) {
       [u + 0.185, h + 0.25, z],
       [u + 0.185, h - 0.16, v],
       [u - 0.185, h - 0.16, v],
-      'linen',
+      'canvas',
     )
     box(n % 3 ? c : linen, u, h - 0.33, v, 0.37, 0.18, 0.05)
   }
@@ -1702,7 +1713,7 @@ function frontage(m, plan, q) {
       v = z + s * 0.62
     if (['cloth', 'loom', 'books'].includes(a.kind)) {
       for (let l = 0; l < 4; l++)
-        box([trim, linen, tile][(k + l) % 3], u, 1.38 + l * 0.18, v, 0.49, 0.17, 0.89, 'linen')
+        box([trim, linen, tile][(k + l) % 3], u, 1.38 + l * 0.18, v, 0.49, 0.17, 0.89, 'canvas')
     } else if (a.kind === 'rope') {
       for (let l = 0; l < 6; l++) drum('#b57739', u, 1.35 + 0.115 * l, v, 0.27, 0.09, 0.28, 10, 'cane')
     } else {
@@ -1768,7 +1779,16 @@ function landscape(m, plan, R) {
         for (const u of [-8, 8]) box(teak, x + u, 1.34, z + j, 0.11, 2.32, 0.11)
         box(teak, x, 3.52, z + j, 16.15, 0.08, 0.08)
         for (let l = -3; l <= 3; l++)
-          box(i === 8 && l % 3 === 0 ? '#9c3626' : linen, x + 2.1 * l, 1.99, z + j, 1.95, 1.52, 0.06, 'linen')
+          box(
+            i === 8 && l % 3 === 0 ? '#9c3626' : linen,
+            x + 2.1 * l,
+            1.99,
+            z + j,
+            1.95,
+            1.52,
+            0.06,
+            'canvas',
+          )
       }
     } else if (i === 11 || i === 9 || i === 4 || i === 7 || i === 8) {
       for (let u = 1 - w / 2; u < w / 2; u += handheld ? 2.3 : 1.5)

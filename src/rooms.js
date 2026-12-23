@@ -6,6 +6,7 @@ import * as T from 'three'
 import {
   group,
   surface,
+  handheld,
   mesh,
   box,
   oval,
@@ -13,6 +14,7 @@ import {
   cyl,
   ring,
   path,
+  lathe,
   cloth,
   wood,
   cream,
@@ -28,15 +30,47 @@ import { reef } from './reef.js'
 const { cos, sin, PI } = Math
 const cedar = '#843923',
   bone = '#ffda8c'
+const flask = [
+  [0, 0],
+  [0.128, 0],
+  [0.15, 0.024],
+  [0.163, 0.11],
+  [0.166, 0.27],
+  [0.152, 0.345],
+  [0.108, 0.405],
+  [0.07, 0.45],
+  [0.064, 0.53],
+  [0.084, 0.55],
+  [0.084, 0.574],
+  [0.058, 0.578],
+]
+// A leaf folded along its rib, hanging from its stalk.
+function leaf(g, color, x, y, z, long, wide, turn = 0, swing = 0) {
+  const o = cloth(
+    g,
+    color,
+    [
+      [0, 0, 0],
+      [-wide, -long * 0.38, 0.02],
+      [0, -long * 0.42, -0.012],
+      [wide, -long * 0.38, 0.02],
+      [0, -long, 0.03],
+    ],
+    [[0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]],
+  )
+  o.position.set(x, y, z)
+  o.rotation.set(0, swing, turn, 'YXZ')
+}
 function bottle(g, x, y, z, s, color) {
   const b = group(g, x, y, z)
   b.scale.setScalar(s)
-  cyl(b, surface('glaze', color), 0, 0.18, 0, 0.17, 0.144, 0.36, 9)
-  cyl(b, surface('glaze', color), 0, 0.404, 0, 0.072, 0.17, 0.09, 9)
-  cyl(b, surface('glaze', color), 0, 0.5, 0, 0.074, 0.071, 0.126, 9)
-  cyl(b, wood, 0, 0.563, 0, 0.058, 0.059, 0.081)
-  for (let h of [0.054, 0.29, 0.538])
-    cyl(b, bone, 0, h, 0, h > 0.4 ? 0.086 : 0.17, h > 0.4 ? 0.087 : 0.16, 0.022, 9)
+  lathe(b, surface('glaze', color), 0, 0, 0, flask, handheld ? 9 : 14)
+  cyl(b, wood, 0, 0.592, 0, 0.056, 0.05, 0.07, 8)
+  for (const [h, r] of [
+    [0.05, 0.156],
+    [0.325, 0.164],
+  ])
+    cyl(b, bone, 0, h, 0, r, r, 0.014, handheld ? 9 : 14)
   box(b, cream, 0, 0.182, 0.164, 0.115, 0.116, 0.017)
   box(b, cedar, 0, 0.182, 0.182, 0.065, 0.058, 0.013).rotation.z = 0.786
 }
@@ -133,18 +167,17 @@ function interior(s) {
   // Slatted openings look out on a second layer of roofs and foliage.
   for (let j = 0; j < 14; j++) {
     let x = R() * 21 - 10
-    box(g, j % 2 ? '#eeae70' : '#d09562', x, 0.2, -10 - R() * 4, 2 + R() * 3, 2 + R() * 2.6, 2)
+    box(g, j % 2 ? '#f6d9b4' : '#e9c49b', x, 0.2, -10 - R() * 4, 2 + R() * 3, 2 + R() * 2.6, 2)
     for (let k = 0; k < 4; k++)
       oval(
         g,
-        p === 2 ? '#b75a38' : k % 2 ? '#437650' : '#778837',
+        p === 2 ? '#d89a72' : k % 2 ? '#8fb58a' : '#b3c07a',
         x + R() * 2 - 1,
         1.6 + R() * 2,
         -7 - R() * 2,
-        1.19,
+        0.8 + 0.5 * R(),
+        0.7 + 0.4 * R(),
         1,
-        1,
-        true,
       )
   }
   box(g, '#371e20', 0, -0.172, 0, 10.8, 0.32, 8.84)
@@ -588,25 +621,42 @@ function interior(s) {
     } else {
       for (let j = -2; j <= 2; j++) {
         let q = group(panel, j * 0.51, 0.54, 0.06)
-        for (let i = 0; i < 6; i++)
-          rod(q, '#647031', [0, 0.38, 0], [0.22 * cos(i), -0.27 - R() * 0.44, 0.15 * sin(i)], 0.018, 0.061)
+        const herb = ['#6f7d3a', '#8a8f4c', '#5d7044'][(j + 2) % 3]
+        ring(q, bone, 0, 0.27, 0, 0.034, 0.016).rotation.x = PI / 2
+        for (let i = 0; i < (handheld ? 8 : 22); i++) {
+          const out = 0.4 * (R() - 0.5)
+          leaf(
+            q,
+            i % 4 ? herb : '#a3a35c',
+            0,
+            0.4 - R() * 0.16,
+            0.05 * R(),
+            0.62 + R() * 0.4,
+            0.034,
+            out,
+            3 * R(),
+          )
+        }
       }
     }
   }
-  for (let i = 0; i < 7; i++) {
-    let x = -4 + i * 1.29
-    for (let j = 0; j < 5; j++)
-      oval(
+  // A creeper has come in along the beam over the window.
+  for (let i = 0; i < 9; i++) {
+    const x = -4.2 + i * 1.05 + R() * 0.3,
+      drop = 0.35 + R() * 0.55
+    rod(g, '#5b5a2c', [x, 4.42, -3.72], [x + 0.04, 4.42 - drop, -3.7], 0.008, 0.006, 4)
+    for (let j = 0; j < (handheld ? 5 : 11); j++)
+      leaf(
         g,
-        j % 2 ? '#42602e' : '#7d9734',
-        x + 0.126 * sin(j),
-        3.94 - 0.166 * j * R(),
-        -3.67,
-        0.159,
-        0.216,
-        0.057,
-        true,
-      ).rotation.z = sin(j)
+        ['#4f6d33', '#6d8a3b', '#88a04a'][j % 3],
+        x + 0.05 * sin(j * 2.4),
+        4.42 - (drop * j) / 11,
+        -3.68 + 0.03 * cos(j),
+        0.15 + 0.07 * R(),
+        0.055,
+        (j % 2 ? 1 : -1) * (0.5 + 0.5 * R()),
+        0.6 * (R() - 0.5),
+      )
   }
   bake(g)
   const lamps = []

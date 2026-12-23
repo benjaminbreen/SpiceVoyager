@@ -250,6 +250,9 @@ export function ocean(scene) {
     // The sky draws its own pictures on this turn. The last reflection is found
     // by its place on the water, so it stays put as the eye moves.
     if (!uniforms.reflectOn.value || (busy && mirrored === scene) || !visible(renderer)) return
+    // The mirror borrows the shadows of the last picture. Before the first there are none.
+    if (renderer.shadowMap.enabled && scene.children.some((o) => o.castShadow && o.isLight && !o.shadow.map))
+      return
     mirrored = scene
     mirror.copy(camera, false)
     mirror.position.y *= -1

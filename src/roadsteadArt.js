@@ -85,7 +85,7 @@ function makeShip(root, b) {
     for (const z of masts) {
       const h = low ? 5.3 : junk ? (z < 0 ? 6.62 : 8.3) : 8.41
       rod(body, wood, [0, rail, z], [0, h + 0.49, z], 0.124, 0.062)
-      const canvas = surface('linen', b.cloth === 2 ? '#e1af73' : '#fce6ba', 0.39, 0.38, 'zy')
+      const canvas = surface('canvas', b.cloth === 2 ? '#e1af73' : '#fce6ba', 0.7, 0.7, 'zy')
       const sheet = (u, v) => [
         0.14 + 1.53 * u + 0.63 * sin(PI * u) * sin(PI * v),
         rail + 0.44 + v * (h - rail - 0.6) + (junk ? 0.46 * u : 1.26 * u),
