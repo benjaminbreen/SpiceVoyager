@@ -24,7 +24,7 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 - A suite that tests something that was cut is deleted with it. Do not leave failing suites in `tests/`.
 - The ports from Mozambique to Batavia draw their own scene in `src/portView.js`. Something added to the scene in `src/view.js` does not show there.
 - Everything solid is drawn with the shared surfaces in `src/mesh.js`: `surface(name, colour)` for a thing built from parts, `m.face`, `m.box` and `kit(...)` in `src/portArt.js` and `src/landmarkArt.js` for a building. They give it relief, rounded and rubbed edges, and reflected sky. `bumpScale` there is the true depth of the relief in metres. Do not make a new material for one object.
-- Draw round things with `lathe`, not stacked cylinders. Plain cloth is `canvas`. A new weave goes in `woven` so that its edges do not rub pale.
+- Draw round things with `lathe`, not stacked cylinders. Plain cloth is `canvas`. Clothes go through `garment`, which weaves it finer. A new weave goes in `woven` so that its edges do not rub pale.
 - Phones get none of the edge, wear or relief shading, and fewer sides on round things. Extra detail goes behind `handheld`. After changing what a scene draws, run `node tests/harbours.mjs --phone` and `node tests/workshops.mjs --phone`, which hold the phone limits.
 - Make a passer-by with `passer` in `src/citizen.js`. The camera then sees past them when they stand in front of it. Add anything they carry separately to `passing`.
 - `?port=<slug>` in the address starts an unsaved game in that port, for checking. Add `&stall=0` to stand at the merchant's stall or `&visit=5` to stand at an inland house's door.
