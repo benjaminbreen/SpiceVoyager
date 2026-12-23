@@ -26,12 +26,13 @@ const sum = (n, brief) => (brief && n >= 0 ? n + ' silver' : plus(n))
 export const dutiable = (s, i = s.port, local = invoice(s, i)) =>
   local.taxed + (carried(s) && s.quay.lot.id !== i ? quoteDeck(s, i) : 0)
 // The officer's share of what is sold here, and the way round it.
+// The duty on this cargo in a line, and the offer to land it at night.
 function customs(s, i, local) {
   const o = officerOf(i)
   const value = dutiable(s, i, local)
-  if (!o || !value) return ''
-  if (landedUnseen(s, i)) return note('This cargo came ashore unseen. You pay no duty on it.')
-  return (
+  if (!o || !value) return ['', '']
+  if (landedUnseen(s, i)) return [note('This cargo came ashore unseen. You pay no duty on it.'), '']
+  return [
     note(
       o.name +
         ', the ' +
@@ -39,7 +40,7 @@ function customs(s, i, local) {
         ', takes ' +
         dutyRate(i) +
         ' in every hundred as duty. The prices here are what you keep.',
-    ) +
+    ),
     fold(
       'Land the cargo unseen',
       note(
@@ -49,8 +50,8 @@ function customs(s, i, local) {
           fineFor(s, value, i) +
           ' silver, or a lot of your cargo if you cannot pay.',
       ) + button('land-unseen', 'Land it unseen'),
-    )
-  )
+    ),
+  ]
 }
 
 // What the player holds that this merchant will take.
@@ -87,8 +88,8 @@ function selling(s, i, local, brief) {
       button('house-sell', 'Sell · ' + sum(ownSale(s, i).cash, brief)),
     )
   if (!rows) return ''
-  const duty = customs(s, i, local)
-  if (!brief) rows = duty + rows
+  const [duty, unseen] = customs(s, i, local)
+  if (!brief) rows = duty + unseen + rows
   const o = requestFor(s, i)
   if (o?.aboard)
     rows += o.signed
@@ -123,8 +124,13 @@ function selling(s, i, local, brief) {
       ? 'Each price is for selling that lot first. A second lot of the same good fetches less.'
       : ''
   if (!brief) return group('Sell to ' + buyer(i), rows, rule)
-  const small = (rule && note(rule)) + duty
-  return group('Sell', rows + (small && fold(duty ? 'Duty and prices' : 'About these prices', small)))
+  // What just happened stays in view. The rate and the rule are for whoever asks.
+  if (landedUnseen(s, i)) return group('Sell', duty + rows + (rule && fold('About these prices', note(rule))))
+  const small = duty + (rule && note(rule))
+  return group(
+    'Sell',
+    rows + (small && fold(duty ? 'Duty and prices' : 'About these prices', small)) + unseen,
+  )
 }
 
 // What this merchant sells, priced against the port the player means to sail for.
