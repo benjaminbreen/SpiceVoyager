@@ -352,7 +352,12 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
   }
 }
 export const buyerPlay = (game) =>
-  game.haggle ? buyerActs(game.haggle) : game.counter ? counterActs(game.counter, false) : null
+  game.haggle
+    ? buyerActs(game.haggle)
+    : // In Helm's close-up they face you, not the figure at the counter.
+      game.counter && !talking()
+      ? counterActs(game.counter, false)
+      : null
 // Two people stand and talk at each landmark. They greet you when you come up.
 const talk = ['nod', 'beckon', 'ponder', 'keen', 'doubt', 'nod']
 function loiter(view, a, scene, game, s, t, light, off) {

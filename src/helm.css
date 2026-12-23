@@ -523,6 +523,13 @@ body[data-hud='helm']
     min-width: 44px;
     font-size: 13px;
   }
+  body[data-hud='helm'] #overlay [data-a='co:list'],
+  body[data-hud='helm'] #overlay .tideKey {
+    min-width: 44px;
+  }
+  body[data-hud='helm'] #overlay[data-panel='pause'] .coinMark {
+    font-size: 12.5px !important;
+  }
   body[data-hud='helm'] #overlay .windWheel .point {
     min-height: 44px;
     font-size: 12.5px;
@@ -615,6 +622,9 @@ body[data-hud='helm'] #overlay .hxCrest {
   }
 }
 /* Older parts of the cast name a trade in small letters. */
+body[data-hud='helm'] #overlay .speaker .legend {
+  display: inline-block;
+}
 body[data-hud='helm'] #overlay :is(.hxCrest p, .speaker .legend)::first-letter {
   text-transform: uppercase;
 }
@@ -844,6 +854,28 @@ body[data-hud='helm'] #overlay[data-panel='parley'] {
     & #overlay[data-panel='parley'] .stage[data-leaf='talk'] .speaker h2 {
       font-size: 38px;
     }
+    /* All four trials show under the piece. */
+    & #overlay[data-panel='parley'] {
+      & .stage[data-leaf='inspect'] .speaker {
+        padding-block: 0;
+      }
+      & .specimen .proof {
+        width: min(27dvh, 90%);
+      }
+      & .specimen .instruments {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      & .specimen .instruments button {
+        justify-content: flex-start;
+        gap: 7px;
+        text-align: left;
+        padding: 0 8px;
+        font-size: 13px;
+        line-height: 1.1;
+      }
+    }
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {
@@ -889,6 +921,13 @@ body[data-hud='helm'] #overlay[data-panel='parley'] {
       opacity: 1;
     }
   }
+}
+
+/* A landmark's caption, in Helm's colours. */
+body[data-hud='helm'] #overlay[data-panel='sight'] .panel.windPage.minorPage {
+  color: var(--deep);
+  background: color-mix(in srgb, var(--ws) 95%, transparent);
+  border-radius: 4px;
 }
 
 /* Bargaining: the strip under the two of you, in Helm's colours and type. */
