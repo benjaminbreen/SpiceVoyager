@@ -710,6 +710,8 @@ export function mountHelm(hud) {
     sail(game, pose, on) {
       called = true
       if (!helmActive()) return
+      // Aboard, the heading strip opens the chart of ports. Ashore it opens the port map.
+      hud.querySelector('.bearingRail').dataset.a = on && !game.s.ship.trade.approach ? 'passages' : 'map'
       if (sea.hidden === on) {
         sea.hidden = !on
         if (on) {

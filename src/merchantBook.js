@@ -64,7 +64,10 @@ function selling(s, i, local, brief) {
       value = bill.cash
     const about = l.hire
       ? brief
-        ? l.owner + '’s freight. Pays ' + l.hire + (bill.fee ? ', less ' + bill.fee + ' for the passage.' : '.')
+        ? l.owner +
+          '’s freight. Pays ' +
+          l.hire +
+          (bill.fee ? ', less ' + bill.fee + ' for the passage.' : '.')
         : 'Freight for ' + l.owner + '. The fee is paid here.'
       : (l.owed ? 'You owe ' + l.owed + ' for it' : 'You paid ' + l.cost) +
         ' in ' +
@@ -341,7 +344,7 @@ function aboard(s, i, to, local, canDeal, brief) {
 }
 
 // The passage to the chosen port, and getting ready for it.
-function sailing(s, i, to) {
+function sailing(s, i, to, brief) {
   const h = s.ship
   const q = schedule(s, to, false)
   const short = h.water < q.water + 11 || h.food < q.food + 8
@@ -364,7 +367,7 @@ function sailing(s, i, to) {
   return (
     group('Sail for ' + port(to), rows) +
     '<div class="flex">' +
-    button('depart', 'Go to the pier', true) +
+    button('depart', brief ? 'Open the chart' : 'Go to the pier', true) +
     (!q.ok || short || h.water < 50 || h.food < 40 || h.hull < 50
       ? button('provision', 'Refill stores · 12')
       : '') +
@@ -456,7 +459,7 @@ export function merchantPage(s, brief = false) {
     buying(s, i, to, brief) +
     carrying(s, i, to, brief) +
     aboard(s, i, to, local, true, brief) +
-    sailing(s, i, to) +
+    sailing(s, i, to, brief) +
     (i === 8 && s.ship.trade.lots.some((l) => l.key === 20 && !l.reserved && !l.sample && !l.sailed)
       ? button('track-door-8-0', 'Ask Meenakshi for a marked swatch')
       : '') +

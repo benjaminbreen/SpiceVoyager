@@ -1,7 +1,8 @@
 import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
 import { hands } from './company.js'
-import { squall, windAngle, windForce, gustFront, surfing, clamp, wrap } from './world.js'
+import { navigation } from './trade.js'
+import { bearing, squall, windAngle, windForce, gustFront, surfing, clamp, wrap } from './world.js'
 import { weather } from './squalls.js'
 import { orderOn, orders, say } from './orders.js'
 
@@ -198,11 +199,53 @@ function squallWatch(g, dt, a, rain, front, reef, press) {
     say(g, 'pilot', 'In its lee · light airs until the wind fills in')
   }
 }
+// With a course set the crew take the ship out of the harbour. A hand on the
+// helm takes her back. g.helm: 0 on boarding, then 'crew' or 'player'.
+export const crewSteer = (g) =>
+  !!g.s.course &&
+  g.s.goal === 'outward' &&
+  g.helm !== 'player' &&
+  !g.s.ship.trade.surf &&
+  !g.s.ship.trade.approach
+// What the keys do in open sailing, for the line at the foot of the screen.
+export const helmHint = (g, touch) =>
+  '<span>' +
+  (crewSteer(g)
+    ? touch
+      ? 'Stick · take the helm'
+      : '<kbd>W</kbd> Take the helm'
+    : touch
+      ? 'Stick up · Look to line up · Gust for speed'
+      : '<kbd>W</kbd> Sail · <kbd>Q</kbd> Align · <kbd>Space</kbd> Gust') +
+  '</span>'
+function steerCourse(g, x, z) {
+  if (!crewSteer(g)) return [x, z]
+  // A key still held from the walk aboard is not a hand on the helm.
+  if (!x && !z) g.helm = 'crew'
+  else if (g.helm) {
+    g.helm = 'player'
+    return [x, z]
+  }
+  // They reef for a squall, and shake the reef out when it has passed.
+  const s = g.s,
+    blow = Math.max(squall(s), gustFront(s))
+  if (blow > 0.15 && s.ship.mode !== 1) {
+    s.ship.mode = 1
+    g.reefed = true
+    g.notice('Squall · the crew reef the sail')
+  } else if (g.reefed && blow < 0.03) {
+    s.ship.mode = 0
+    g.reefed = false
+  }
+  const a = wrap(bearing(s, navigation(s)) - s.heading)
+  return [clamp(a * 4.1, -1, 1), Math.abs(a) < 0.58 ? 1 : 0]
+}
 export function sailing(g, dt, x, z, ease = false) {
   if (g.over) {
     goingOver(g, dt)
     return false
   }
+  ;[x, z] = steerCourse(g, x, z)
   const s = g.s,
     h = s.ship,
     rain = squall(s),

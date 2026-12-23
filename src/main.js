@@ -57,17 +57,8 @@ import { merchantPage, cargoPage, dutiable } from './merchantBook.js'
 import { dealsPage } from './dealsBook.js'
 import { exchange } from './exchange.js'
 import { landmarks as oldGoaSites } from './velha.js'
-import { routePage } from './routeUI.js'
-import {
-  buy,
-  returnLot,
-  sellLots,
-  castOff,
-  advancePassage,
-  passageChoice,
-  station,
-  offshore,
-} from './trade.js'
+import { routePage, embark } from './routeUI.js'
+import { buy, returnLot, sellLots, advancePassage, passageChoice, station, offshore } from './trade.js'
 import { regionOf, landHeight, allPorts as ports } from './coasts.js'
 import { entries, localId } from './gazetteer.js'
 import { portPlan } from './portPlan.js'
@@ -77,7 +68,7 @@ import { battleHUD } from './fightUI.js'
 import { leaveFight } from './combat.js'
 import { Presentation, step } from './presentation.js'
 import { ledger, manual, instruments } from './ledger.js'
-import { stock, refit, swell } from './passage.js'
+import { stock, refit, swell, helmHint } from './passage.js'
 import { height, bank } from './coasts.js'
 import { handheld } from './mesh.js'
 import { fitting } from './fitting.js'
@@ -416,7 +407,7 @@ function event(k, v) {
   }
   if (k === 'portVisit') return open(k)
 
-  if (['hail', 'passages', 'sandbar'].includes(k)) return open(k)
+  if (['hail', 'passages', 'crossing', 'sandbar'].includes(k)) return open(k)
   if (k === 'swimMode') return touch(true)
   if (k === 'road') {
     mouse.cancel()
@@ -466,6 +457,7 @@ function event(k, v) {
     touch()
     cameraTime = 0
     view.pitch = game.s.port < 0 ? 0.214 : 0.34
+    if (helmActive() && game.s.port < 0 && !game.s.course && !game.s.ship.trade.surf) return open('passages')
   }
   if (k === 'market') return open(k)
   sound.fire(k, k === 'land' ? game.landing : v)
@@ -658,11 +650,11 @@ function open(k) {
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
   } else if (k === 'atlas') {
-    ;[name, sub, body] = beginnings(id, firstPort, !!save)
+    ;[name, sub, body] = beginnings(id, firstPort, !!save, helmActive())
   } else if (k === 'sandbar') {
     ;[name, sub, body] = sandbarPage(s)
   } else if (['passages', 'crossing', 'hail'].includes(k)) {
-    ;[name, sub, body] = routePage(game, k)
+    ;[name, sub, body] = routePage(game, k, helmActive())
   } else if (k === 'fightPause' || k === 'fightResult') {
     const c = game.fight,
       pause = k === 'fightPause',
@@ -1117,7 +1109,7 @@ function click(a) {
   if (a === 'depart') {
     if (!s.quay?.lot && t.lots.length === 0 && !Object.keys(s.bag).length)
       flash('Sailing empty · buy a lot at the market')
-    a = 'track-outward'
+    a = helmActive() ? 'passages' : 'track-outward'
   }
   if (a === 'supplyboat' && panel === 'hail' && s.coins >= 6) {
     s.coins -= 6
@@ -1136,11 +1128,13 @@ function click(a) {
     s.arrivalGoal = null
     return open('passages')
   }
-  if (a === 'ocean-go') {
-    const to =
-      game.nextPort === regionOf(s) || !ports[game.nextPort] ? defaultBuyer(s, regionOf(s)) : game.nextPort
-    if (castOff(game, to, !!game.express)) return open('crossing')
-    return open('passages')
+  if (a.startsWith('ocean-')) {
+    const next = embark(game, a)
+    if (next) return open(next)
+    close()
+    if (s.course && s.port >= 0) aim()
+    sound.fire('cloth')
+    return saveGame()
   }
   if (a === 'road-out' && game.fight) {
     leaveFight(game)
@@ -1159,7 +1153,7 @@ function click(a) {
     saveGame()
     return open('yard')
   }
-  if (panel === 'orders') {
+  if (panel === 'orders' || panel === 'passages') {
     if (a === 'trim') {
       game.press('f')
       return open('orders')
@@ -1172,7 +1166,7 @@ function click(a) {
         sound.fire('silver')
         saveGame()
       }
-      return open('orders')
+      return open(panel)
     }
   }
   if (panel === 'kit' && a !== 'close') {
@@ -1234,6 +1228,7 @@ function click(a) {
       s.goal = 'outward'
     }
     if (s.port < 0 && s.goal === 'outward' && offshore(s)) return open('passages')
+    if (s.port < 0 && s.goal !== 'outward') s.course = null
     aim()
     saveGame()
   } else if (a === 'buy') {
@@ -2079,11 +2074,8 @@ function hud(pose = game.s) {
   marker.hidden = d < 2.86 || ((sea || ahead) && $('area').style.opacity === '1')
   let prompt = a ? `<span><kbd>E</kbd> ${a[0]}</span>` : ''
   if (sea && !a && pilotCall(s)) prompt = '<span>' + pilotCall(s, handheld) + '</span>'
-  if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach) {
-    prompt = handheld
-      ? '<span>Stick up · Look to line up · Gust for speed</span>'
-      : '<span><kbd>W</kbd> Sail · <kbd>Q</kbd> Align · <kbd>Space</kbd> Gust</span>'
-  }
+  if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach)
+    prompt = helmHint(game, handheld)
   if (game.wildRing || (game.canHook && dist(g, p.tower) < 1))
     prompt += `<span><kbd>R</kbd> Swing from the hoist</span>`
   if (!sea && s.time < 8 && !prompt && !game.reel)

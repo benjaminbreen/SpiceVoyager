@@ -559,8 +559,6 @@ body[data-hud='helm'] #overlay .tag:has(+ :is(h2, h3)) {
 body[data-hud='helm']
   #overlay
   :is(
-    [data-a^='destination-'],
-    [data-a^='embark-'],
     [data-a^='dye-'],
     [data-a^='outfit-'],
     [data-a='spin'],
@@ -3103,5 +3101,529 @@ body[data-hud='helm'][data-fx='calm'] {
     animation:
       hxFadeIn 0.2s both,
       hxFadeOut 0.2s var(--life) forwards !important;
+  }
+}
+
+/* ── The chart ──────────────────────────────────────────────────────────────
+   The page is the sea. The land is drawn on it with waterlines along the coast,
+   as on an engraved chart, and each port is a button where it lies. */
+body[data-hud='helm'] {
+  --sea: #0f2f34;
+  --shoal: #7fc9bb;
+  --ground: #d9c08f;
+  --ground2: #b7935f;
+  --coast: #f8e8c4;
+  --sealine: #a9d8cb;
+  --ink: #2a2013;
+}
+body[data-hud='helm'][data-tone='light'] {
+  --sea: #b9d9cd;
+  --shoal: #2f7d78;
+  --ground: #f4e3bd;
+  --ground2: #e2c791;
+  --coast: #6d5530;
+  --sealine: #2b6b69;
+  --ink: #2a2013;
+}
+body[data-hud='helm'] #overlay .seaMap {
+  position: relative;
+  min-width: 0;
+  & .seaSheet {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 850 / 500;
+  }
+  & .passmap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    outline: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  & .shoal use {
+    fill: none;
+    stroke: var(--shoal);
+    stroke-linejoin: round;
+  }
+  & .shoal use:nth-child(1) {
+    stroke-width: 30;
+    stroke-opacity: 0.07;
+  }
+  & .shoal use:nth-child(2) {
+    stroke-width: 18;
+    stroke-opacity: 0.1;
+  }
+  & .shoal use:nth-child(3) {
+    stroke-width: 8;
+    stroke-opacity: 0.2;
+  }
+  & .coast {
+    fill: none;
+    stroke: var(--coast);
+    stroke-width: 3.4;
+    stroke-linejoin: round;
+  }
+  & .ground {
+    fill: var(--ground);
+    stroke: none;
+  }
+  & .hills {
+    fill: none;
+    stroke: var(--ground2);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .seas text {
+    text-anchor: middle;
+    font: italic 500 16px var(--type);
+    letter-spacing: 0.03em;
+    fill: var(--sealine);
+    fill-opacity: 0.62;
+  }
+  & .seas text:last-child {
+    font-size: 23px;
+    letter-spacing: 0.14em;
+  }
+  & .airs path {
+    fill: none;
+    stroke: var(--sealine);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-opacity: 0.42;
+    stroke-dasharray: 46 160;
+    stroke-dashoffset: 48;
+    transform-box: fill-box;
+    transform-origin: center;
+    rotate: 135deg;
+    animation: hxAirs 7s var(--at) linear infinite;
+  }
+  & .airs.southwest path {
+    rotate: -45deg;
+  }
+  & .lane,
+  & #sailed {
+    fill: none;
+    stroke: var(--wax);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  & .lane {
+    stroke-width: 3;
+    stroke-dasharray: 1 8;
+    animation: hxLane 0.9s linear infinite;
+  }
+  & #sailed {
+    stroke-width: 4;
+  }
+  & #pinShip g {
+    scale: var(--k);
+    animation: hxBob 2.6s ease-in-out infinite;
+  }
+  & #pinShip path {
+    fill: var(--deep);
+    stroke: var(--ws);
+    stroke-width: 2;
+    paint-order: stroke;
+  }
+}
+@keyframes hxAirs {
+  to {
+    stroke-dashoffset: -158;
+  }
+}
+@keyframes hxLane {
+  to {
+    stroke-dashoffset: -9;
+  }
+}
+@keyframes hxBob {
+  50% {
+    transform: translateY(-2px) rotate(3deg);
+  }
+}
+body[data-hud='helm'] #overlay .berth {
+  --dot: 13px;
+  --reach: 22px;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0 calc(var(--reach) - var(--dot) / 2);
+  border: 0;
+  background: none;
+  color: #2b2114;
+  font: 680 16px/1 var(--title);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  translate: calc(var(--reach) * -1) -50%;
+  & i {
+    flex: none;
+    width: var(--dot);
+    height: var(--dot);
+    border-radius: 50%;
+    background: #1b3b3b;
+    box-shadow: 0 0 0 2.5px #fff6df;
+    transition:
+      scale 0.25s var(--pop),
+      background-color 0.2s;
+  }
+  & b {
+    font-weight: inherit;
+    padding: 4px 7px 5px;
+    border-radius: 3px;
+    background: #fff6dfe6;
+    transition: background-color 0.2s;
+  }
+  &[data-side='left'] {
+    flex-direction: row-reverse;
+    translate: calc(-100% + var(--reach)) -50%;
+  }
+  &[data-side='top'] {
+    flex-direction: column-reverse;
+    gap: 5px;
+    padding: 0 0 calc(var(--reach) - var(--dot) / 2);
+    translate: -50% calc(-100% + var(--reach));
+  }
+  &:is(button):hover i,
+  &:is(button):focus-visible i {
+    scale: 1.35;
+    background: var(--wax);
+  }
+  &:is(button):hover b,
+  &:is(button):focus-visible b {
+    background: #fff;
+  }
+  &[aria-pressed='true'] {
+    z-index: 2;
+  }
+  &[aria-pressed='true'] i {
+    background: var(--wax);
+    scale: 1.35;
+    animation: hxPort 1.8s ease-out infinite;
+  }
+  &[aria-pressed='true'] b {
+    background: var(--wax);
+    color: #1d1512;
+  }
+  &[data-here] b {
+    background: none;
+    font-weight: 780;
+  }
+  &[data-bound] :is(i, b) {
+    background: var(--wax);
+  }
+}
+/* The same chart in the card at sea, close in on the passage. */
+body[data-hud='helm'] #overlay .seaMap.quiet {
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--sea);
+  & svg :is(use, path) {
+    vector-effect: non-scaling-stroke;
+  }
+  & .seas {
+    display: none;
+  }
+  & .shoal use:nth-child(1) {
+    stroke-width: 18;
+  }
+  & .shoal use:nth-child(2) {
+    stroke-width: 11;
+  }
+  & .shoal use:nth-child(3) {
+    stroke-width: 6;
+  }
+  & .berth {
+    --dot: 10px;
+    font-size: 14px;
+  }
+}
+@keyframes hxPort {
+  from {
+    box-shadow:
+      0 0 0 2.5px #fff6df,
+      0 0 0 3px var(--wax);
+  }
+  to {
+    box-shadow:
+      0 0 0 2.5px #fff6df,
+      0 0 0 18px transparent;
+  }
+}
+/* The map fills the page. What is at the chosen port stands on the right, and
+   the way to leave stays at its foot whatever else is unfolded. */
+body[data-hud='helm'] #overlay:is([data-panel='passages'], [data-panel='atlas']) {
+  & .panel.fullPage {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    padding: 0;
+    overflow: hidden;
+    background: radial-gradient(
+      ellipse 75% 80% at 36% 52%,
+      color-mix(in srgb, var(--sea) 88%, var(--shoal)),
+      var(--sea) 62%
+    );
+  }
+  & .panel.fullPage::before {
+    display: none;
+  }
+  & .panel.fullPage .pageCrown {
+    position: absolute;
+    z-index: 4;
+    top: max(18px, env(safe-area-inset-top));
+    right: max(20px, env(safe-area-inset-right));
+    left: auto;
+    width: auto;
+    display: flex;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+  }
+  & .panel.fullPage .frontTitle {
+    position: absolute;
+    z-index: 3;
+    top: max(26px, env(safe-area-inset-top));
+    left: max(34px, env(safe-area-inset-left));
+    width: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+  }
+  & .panel.fullPage .frontTitle h2 {
+    margin: 0;
+    font: 760 clamp(30px, 3.4vw, 52px) / 0.98 var(--title);
+    color: var(--ink);
+  }
+  & .panel.fullPage .frontTitle .legend {
+    display: block;
+    margin: 0;
+    order: 2;
+    font: 600 16px/1.2 var(--ui);
+    color: var(--ink);
+    opacity: 0.78;
+  }
+  & .panel.fullPage .leafBody {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    mask: none;
+  }
+  & .voyage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 420px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+  }
+  & .seaMap {
+    position: static;
+    display: grid;
+    align-content: center;
+    overflow: hidden;
+  }
+  & .seaSheet {
+    justify-self: center;
+    width: min(100%, calc((100vh - 70px) * 1.7));
+  }
+}
+body[data-hud='helm'] #overlay .landfall {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ws);
+  box-shadow: -18px 0 50px #02101255;
+  & .landfallBody {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 84px 28px 12px;
+    scrollbar-width: thin;
+  }
+  & h3 {
+    margin: 0;
+    font: 740 clamp(34px, 3vw, 46px) / 1 var(--title);
+  }
+  & h3 + .caption {
+    margin: 6px 0 18px;
+    color: var(--fade);
+  }
+  & .cargoLine {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0;
+    padding: 0 0 18px;
+    border: 0;
+    --face-size: 62px;
+  }
+  & .cargoLine > div {
+    min-width: 0;
+    flex: 1;
+  }
+  & .cargoLine b {
+    display: block;
+    font: 660 17px/1.28 var(--ui);
+  }
+  & .cargoLine small {
+    display: block;
+    margin-top: 4px;
+    font: 450 15px/1.35 var(--ui);
+    color: var(--fade);
+    opacity: 1;
+  }
+  & .manner {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+  & .manner button {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 74px;
+    padding: 10px 16px;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 26%, transparent);
+    border-radius: 6px;
+    background: none;
+    color: var(--deep);
+    text-align: left;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+  & .manner button:hover {
+    border-color: var(--wax);
+  }
+  & .manner button[aria-pressed='true'] {
+    border-color: var(--wax);
+    box-shadow: inset 0 0 0 1px var(--wax);
+    background: color-mix(in srgb, var(--wax) 13%, transparent);
+  }
+  & .manner strong {
+    flex: none;
+    min-width: 46px;
+    text-align: center;
+    font: 760 33px/0.9 var(--title);
+    font-variant-numeric: tabular-nums;
+  }
+  & .manner strong small {
+    display: block;
+    margin-top: 5px;
+    font: 560 13px/1 var(--ui);
+    color: var(--fade);
+  }
+  & .manner span b {
+    display: block;
+    font: 680 17px/1.2 var(--ui);
+  }
+  & .manner span small {
+    display: block;
+    margin-top: 3px;
+    font: 450 15px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  & details {
+    border-top: 1px solid var(--rule);
+  }
+  & details .row {
+    padding: 0.4em 0;
+    font: 450 15px/1.35 var(--ui);
+  }
+  & .wares {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 8px 0 18px;
+  }
+  & .wares span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 15px/1.2 var(--ui);
+  }
+  & .wares .cargoCut {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  & footer {
+    display: grid;
+    gap: 8px;
+    padding: 14px 28px max(24px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rule);
+  }
+  & footer .caption {
+    margin: 2px 0;
+    text-align: center;
+    color: var(--fade);
+  }
+  & footer button {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    border-radius: 6px;
+    font: 640 16px/1.2 var(--ui);
+  }
+  & footer button:not(.main) {
+    border: 1.5px solid color-mix(in srgb, var(--deep) 30%, transparent);
+  }
+  & footer button.main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 60px;
+    border-radius: 6px;
+    font: 750 21px/1.1 var(--title);
+  }
+  & footer button.main .cut {
+    width: 24px;
+    height: 24px;
+    transition: transform 0.25s var(--pop);
+  }
+  & footer button.main:hover .cut {
+    transform: translateX(5px);
+  }
+  & .travellerChoice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+    padding: 12px 0;
+    border-block: 1px solid var(--rule);
+    --face-size: 54px;
+    font-size: 1em;
+  }
+  & .travellerChoice span {
+    flex: 1;
+  }
+  & .travellerChoice b {
+    display: block;
+    font: 680 17px/1.2 var(--ui);
+  }
+  & .travellerChoice small {
+    font: 450 14px/1.3 var(--ui);
+    color: var(--fade);
   }
 }

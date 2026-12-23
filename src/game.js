@@ -27,7 +27,7 @@ import { showSample } from './trade.js'
 import { advanceStores } from './commerce.js'
 import { castLead, lighterOffer, quayWatch } from './landfall.js'
 import { officerOf } from './cast.js'
-import { ensureTrade, landed, offshore, roadstead, traffic, outposts } from './trade.js'
+import { boardFor, ensureTrade, landed, offshore, roadstead, traffic, outposts } from './trade.js'
 import {
   bed,
   inBay,
@@ -43,7 +43,7 @@ import {
 import { fightPress, fightTick } from './combat.js'
 import { roadTick, passGate } from './road.js'
 import { actionStep, beginSwing, burst } from './action.js'
-import { capacity, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
+import { capacity, crewSteer, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
 import {
   visitRoof,
   catchLedge,
@@ -216,7 +216,7 @@ export class Game {
       const p = foreign(localId(s))
       if (i < 0) {
         if (offshore(s) && !s.ship.trade.approach) return ['Plot an ocean passage', 'passages']
-        if (Math.hypot(s.x, s.z + 22) < 15) return ['Land at ' + p.name, 'arrival']
+        if (Math.hypot(s.x, s.z + 22) < 15 && !crewSteer(this)) return ['Land at ' + p.name, 'arrival']
         return null
       }
       if (s.room) return roomAction(s)
@@ -232,7 +232,7 @@ export class Game {
         const view = nearSight(s)
         return view ? ['Look over ' + landmark(view.name), 'sight', view] : (load ?? null)
       }
-      if (q.n === 4) return [i === 8 ? 'Take the surf boat' : 'Board your boat', 'launch']
+      if (q.n === 4) return [boardFor(s, i === 8 ? 'Take the surf boat' : 'Board your boat'), 'launch']
       if (q.n === 3) return ['See ' + officerOf(i).name + ', the ' + officerOf(i).craft, 'portVisit']
       if (q.n === 0) return [q.label + ' · trade', 'market']
       return ['Speak with ' + p.contacts[q.n][0], 'factor', q.n]
@@ -249,7 +249,7 @@ export class Game {
         if (offshore(s)) return ['Plot an ocean passage', 'passages']
         if (area < 2 && dist(s, traffic(area, s.time)) < 10) return ['Hail the supply boat', 'hail']
       }
-      let land = bank(area, s.x, s.z) > -5.1 ? area : -1
+      let land = bank(area, s.x, s.z) > -5.1 && !crewSteer(this) ? area : -1
       if (land >= 0 && s.ship.trade.approach && dist(s, ports[area]) > 32) land = -1
       if (land >= 0) {
         const q = dist(s, ports[land]) < 34 ? null : outposts[land].find((q) => dist(s, q) < 87)
@@ -261,7 +261,7 @@ export class Game {
       return ['Fill the jars at the well', 'well']
     let p = ports[i]
     if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
-    if (dist(s, p.dock) < 7.7) return ['Set sail', 'sail']
+    if (dist(s, p.dock) < 7.7) return [boardFor(s, 'Set sail'), 'sail']
     if (dist(s, p.market) < 3.8) return ['Visit the market', 'market']
     const other = call || this.street?.prompt(this) || load
     if (!other && wayUp(s)) return ['Climb to the roofs', 'ladder']
@@ -352,7 +352,7 @@ export class Game {
         }
         return this.emit('factor')
       } else return this.emit(what)
-      this.speed = this.vx = this.vz = this.boost = this.cool = this.heel = this.rudder = 0
+      this.speed = this.vx = this.vz = this.boost = this.cool = this.heel = this.rudder = this.helm = 0
       this.emit('travel', p.name)
       return this.emit('save')
     }
@@ -376,7 +376,7 @@ export class Game {
         resetWater(this)
         this.vx = this.vz = this.vertical = this.jumpCount = 0
         s.ship.from = s.port
-        this.rudder = this.heel = 0
+        this.rudder = this.heel = this.helm = 0
         let p = ports[s.port]
         const offBeach = !!s.moor
         if (s.moor && (boarding || dist(s, s.moor.beach) < 3.6)) {
@@ -397,7 +397,7 @@ export class Game {
         s.moor = null
         s.yaw = s.heading
         this.speed = 1
-        if (s.goal === 'returnPier') s.goal = 'market'
+        if (s.course || s.goal === 'returnPier') s.goal = s.course ? 'outward' : 'market'
         this.emit('travel', ports[s.ship.from].sub)
         break
       }

@@ -366,6 +366,20 @@ export function offshore(s) {
   if (i === 1) return ((s.x - p.x >= 171 && d > 74) || side > 433 || d > 320) && bank(i, s.x, s.z) < -8
   return ((d >= 223 && side < 74) || side > 447 || d > 322 || d < -306) && bank(i, s.x, s.z) < -8
 }
+// A course is a port chosen on the chart, and whether to sail there alone. It
+// lasts until the passage begins. The ship makes for open water by herself
+// (steerCourse in passage.js), and the passage begins there without asking.
+export function setCourse(g, to, fast) {
+  const s = g.s
+  if (!entries[to] || to === regionOf(s) || !schedule(s, to, fast).ok) return false
+  s.course = { to, fast: !!fast }
+  s.destination = to
+  s.goal = 'outward'
+  g.helm = 0
+  return true
+}
+export const boardFor = (s, plain) => (s.course ? 'Sail for ' + ports[s.course.to].name : plain)
+const seaward = (s) => (s.course ? 'Bound for ' + ports[s.course.to].name : 'Open sea · choose passage')
 export function castOff(g, to, fast) {
   const s = g.s,
     h = s.ship,
@@ -394,6 +408,7 @@ export function castOff(g, to, fast) {
     h.hull = Math.max(24, h.hull)
   }
   for (const lot of t.lots) lot.sailed = true
+  s.course = null
   t.crossing = {
     ...q,
     phase: 'out',
@@ -501,7 +516,7 @@ export function roadstead(g, dt) {
   if (open && !t.declined && !t.crossing && !a) {
     t.declined = true
     g.speed = 0
-    g.emit('passages')
+    g.emit(s.course && castOff(g, s.course.to, s.course.fast) ? 'crossing' : 'passages')
   }
 }
 export function navigation(s) {
@@ -511,8 +526,7 @@ export function navigation(s) {
     p = ports[i]
   if (i >= 3) {
     if (s.port < 0) {
-      if (!t.approach && s.goal === 'outward')
-        return { ...gate(i), label: 'Open sea · choose passage', goal: 'outward' }
+      if (!t.approach && s.goal === 'outward') return { ...gate(i), label: seaward(s), goal: 'outward' }
       const approach = approachMark(t.approach)
       return {
         ...(approach || p.dock),
@@ -521,7 +535,12 @@ export function navigation(s) {
       }
     }
     if (!s.country && (s.goal === 'outward' || s.goal === 'returnPier'))
-      return { x: 0, z: -16, label: i === 8 ? 'Take the surf boat' : 'Board your boat', goal: 'outward' }
+      return {
+        x: 0,
+        z: -16,
+        label: boardFor(s, i === 8 ? 'Take the surf boat' : 'Board your boat'),
+        goal: 'outward',
+      }
     const spot = markFor(s, portPlan(i, s.country))
     return { ...spot, label: spot.label ?? p.contacts[0][2], goal: s.goal }
   }
@@ -531,7 +550,7 @@ export function navigation(s) {
     if (s.goal === 'market' && s.moor)
       return { ...s.moor.beach, label: 'Board for the market', goal: 'market' }
     if (s.goal === 'outward')
-      return { ...(s.moor?.beach ?? p.dock), label: 'Board for open water', goal: s.goal }
+      return { ...(s.moor?.beach ?? p.dock), label: boardFor(s, 'Board for open water'), goal: s.goal }
     if (s.goal === 'returnPier') return { ...p.market, label: 'Trade at the striped stall', goal: 'market' }
     return
   }
@@ -547,6 +566,5 @@ export function navigation(s) {
   }
   if (s.goal === 'returnPier' || s.goal === 'market')
     return fairway(s, i, { ...p.dock, label: 'Return to ' + p.name, goal: s.goal }, reefs[i])
-  if (s.goal === 'outward')
-    return fairway(s, i, { ...gate(i), label: 'Open sea · choose passage', goal: s.goal }, reefs[i])
+  if (s.goal === 'outward') return fairway(s, i, { ...gate(i), label: seaward(s), goal: s.goal }, reefs[i])
 }

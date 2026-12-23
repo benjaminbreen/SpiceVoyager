@@ -54,6 +54,7 @@ export function recover(s) {
     moor: null,
     foreignSea: null,
     arrivalGoal: null,
+    course: null,
   })
   Object.assign(h, {
     from: o.port,

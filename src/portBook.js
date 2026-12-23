@@ -6,7 +6,7 @@ import { province, neighbour, housesOf } from './neighbours.js'
 import { homePage } from './homes.js'
 export { opening } from './homes.js'
 import { localLead } from './exchange.js'
-import { oceanChart } from './routeUI.js'
+import { oceanChart, seaChart, chartPage, wares } from './routeUI.js'
 import { people } from './world.js'
 import { entries, localId, localKeys } from './gazetteer.js'
 import { streetRoute } from './portWalk.js'
@@ -14,6 +14,8 @@ import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
 import { button, note, group, row, fold } from './parts.js'
 import { merchantOf, officerOf, grounds } from './cast.js'
+import { face } from './portraits.js'
+import { cut } from './prints.js'
 import { trusted } from './goodname.js'
 
 const details = [
@@ -270,8 +272,28 @@ export function portChart(canvas, s, large, localScale) {
   c.restore()
 }
 
-export function beginnings(id, chosen, replace) {
-  const p = entries[chosen]
+export function beginnings(id, chosen, replace, helm = false) {
+  const p = entries[chosen],
+    m = merchantOf(chosen)
+  if (helm)
+    return [
+      'Where to begin',
+      'Indian Ocean · 1679',
+      chartPage(
+        seaChart(chosen, chosen, { act: 'embark-' }),
+        `<h3>${p.name}</h3><p class="caption">${p.rule}</p>` +
+          row(m.name + ' trades at the landing', m.craft[0].toUpperCase() + m.craft.slice(1), '', face(m)) +
+          '<div class="tag">Sold here</div>' +
+          wares(chosen) +
+          `<div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button>${face({ hero: id })}<span><b>${people[id].name}</b><small>${people[id].perk}</small></span><button data-a="traveller-next" aria-label="Next traveler">›</button></div>` +
+          fold('About ' + p.name, note(p.note)),
+        button('start-atlas', 'Begin in ' + p.name + cut('right'), true) +
+          note(
+            (replace ? 'This replaces your current voyage. ' : '') +
+              'You start with a small ship, 96 silver and one bezoar to sell.',
+          ),
+      ),
+    ]
   return [
     'Twelve ports',
     'Indian Ocean · 1679',
