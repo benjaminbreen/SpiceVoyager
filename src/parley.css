@@ -34,9 +34,7 @@
   padding-left: 0.18em;
 }
 .counter .moves,
-.counter .counterFoot,
-.counter .lineIn,
-.counter .caseStudy {
+.counter .lineIn {
   display: flex;
   align-items: center;
   gap: 0.43em;
@@ -58,23 +56,6 @@
 #overlay .counter .tabs button {
   flex: 1;
   padding: 0.52em 0.3em;
-}
-.counter .caseStudy {
-  gap: 1em;
-  margin: 0.4em 0 0.56em;
-}
-.counter .caseStudy section {
-  flex: 1;
-}
-#overlay .counter .caseStudy .locket {
-  width: 5.8em;
-  height: 5.8em;
-  display: block;
-  filter: drop-shadow(1px 4px 4px #1a05055c);
-}
-#overlay .counter .caseStudy button {
-  margin-top: 0.32em;
-  font-size: 0.82em;
 }
 #overlay .counter .scroll {
   overflow-y: auto;
@@ -118,7 +99,6 @@
   margin: 0.5em 0 0;
   font-style: italic;
 }
-.counter .deed,
 .paperTrail {
   margin: 0.53em 0;
   padding: 0.8em;
@@ -160,15 +140,6 @@
   margin-left: 0.44em;
   padding: 0.24em 0.37em;
 }
-.counter .counterFoot {
-  font-size: 0.88em;
-  border-top: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-  padding-top: 0.76em;
-}
-.counterFoot i {
-  margin-left: auto;
-  opacity: 0.8;
-}
 @media (max-width: 720px) and (orientation: portrait) {
   #overlay[data-panel='parley'] {
     padding: 0 0 1.5dvh;
@@ -184,13 +155,6 @@
   }
   #overlay[data-panel='parley']:has(textarea:focus) .counter {
     max-height: 90dvh;
-  }
-  .counter .counterFoot i {
-    display: none;
-  }
-  #overlay .counter .caseStudy .locket {
-    width: 4.4em;
-    height: 4.4em;
   }
 }
 @media (max-height: 570px) {
@@ -211,24 +175,6 @@
   }
   #overlay .counter h2 {
     font-size: 1.37em;
-  }
-  #overlay .counter .caseStudy .locket {
-    width: 4.1em;
-    height: 4.1em;
-  }
-  #overlay .counter .caseStudy {
-    margin: 0.36em 0;
-  }
-  #overlay .counter .caseStudy section {
-    display: flex;
-    align-items: center;
-    gap: 0.3em;
-  }
-  #overlay .counter .caseStudy section .caption {
-    display: none;
-  }
-  #overlay .counter .counterFoot {
-    padding-top: 0.36em;
   }
   #overlay .counter .lineIn textarea {
     height: 2.8em;
@@ -253,26 +199,11 @@
 .counter .row small {
   display: block;
 }
-#overlay .counter .focusRow {
-  margin-top: 0.32em;
-}
-#overlay .counter .focusRow:empty {
-  display: none;
-}
-#overlay .counter .focusRow button {
-  font-size: 0.83em;
-}
 #overlay .counter .callOn {
   margin: 0.2em 0 0.32em;
 }
 #overlay .counter .scroll > .tag {
   margin: 0.55em 0;
-}
-#overlay .counter .deed {
-  margin: 0.38em 0;
-}
-#overlay .counter .deed p {
-  margin: 0.4em 0 0.53em;
 }
 @media (max-height: 570px) {
   .counter .current span {
@@ -280,13 +211,6 @@
   }
   #overlay .counter .current p {
     margin: 0.06em 0 0.3em;
-  }
-  #overlay .counter .deed {
-    margin: 0.15em 0;
-    padding: 0.45em 0.64em;
-  }
-  #overlay .counter .deed p {
-    margin: 0.28em 0;
   }
   #overlay .counter .scroll {
     padding-right: 0.45em;

@@ -614,6 +614,31 @@ body[data-hud='helm'] #overlay .hxCrest {
     border-color: var(--wax);
   }
 }
+/* Older parts of the cast name a trade in small letters. */
+body[data-hud='helm'] #overlay :is(.hxCrest p, .speaker .legend)::first-letter {
+  text-transform: uppercase;
+}
+/* With no scene beside the page, the portrait is the picture. */
+@media (min-width: 761px) {
+  body[data-hud='helm'] #overlay[data-panel='market'] .panel:not(.scenePage) .leafBody {
+    padding-right: 58px;
+  }
+  body[data-hud='helm'] #overlay .panel:not(.scenePage) .hxCrest {
+    --face-size: clamp(130px, 15vw, 210px);
+    grid-template-columns: auto;
+    justify-items: start;
+    gap: 14px;
+    & h2 {
+      font-size: clamp(40px, 5vw, 72px);
+    }
+    & strong {
+      text-align: left;
+    }
+    & .where {
+      display: inline;
+    }
+  }
+}
 /* A narrow page leaves the port out: the scene behind already shows it. */
 @container (max-width: 420px) {
   body[data-hud='helm'] #overlay .hxCrest {
@@ -783,6 +808,13 @@ body[data-hud='helm'] #overlay[data-panel='parley'] {
 }
 @media (max-height: 535px) and (orientation: landscape) {
   body[data-hud='helm'] {
+    & #overlay .panel:not(.scenePage) .hxCrest {
+      --face-size: 84px;
+      gap: 7px;
+    }
+    & #overlay .panel:not(.scenePage) .hxCrest h2 {
+      font-size: 28px;
+    }
     & #overlay .hxCrest {
       --face-size: 46px;
     }

@@ -692,11 +692,6 @@ h1 {
     font-size: 9vw;
     color: white;
   }
-  .brand {
-    position: absolute;
-    top: 2vh;
-    left: 6vw;
-  }
   .divider {
     display: none;
   }
