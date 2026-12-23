@@ -88,8 +88,8 @@ try {
   }
   await click('market')
   const market = await text()
-  assert.match(market, /BUY FROM/i)
-  assert.match(market, /CARRY FOR/i)
+  assert.match(market, /Buy for /)
+  assert.match(market, /^Carry$/m)
   await shot('03-merchant')
   const buy = await p.locator('[data-a^="load-"]').first().getAttribute('data-a')
   await click(buy)
@@ -107,8 +107,13 @@ try {
   })
   await click('market')
   const sale = await text()
-  assert.match(sale, /takes 6 in every hundred as duty/)
   assert.match(sale, /less \d+ duty/)
+  // The rate is in a fold under the goods.
+  assert.doesNotMatch(sale, /in every hundred/)
+  await state(() =>
+    [...document.querySelectorAll('#overlay summary')].find((e) => /^Duty/.test(e.textContent)).click(),
+  )
+  assert.match(await text(), /takes 6 in every hundred as duty/)
   await shot('04-duty')
 
   // The same merchant in conversation, and a single piece to examine. Nothing is sent.

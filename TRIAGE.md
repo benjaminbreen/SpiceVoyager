@@ -83,6 +83,14 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | Outpost workers and inn hosts ("keepers") | Cut | done |
 | Quay clerk, roof sorter, port agent | Cut | done |
 
+## Interfaces
+
+| System | What happened | Why |
+|---|---|---|
+| Calico and Classic | Cut, with their fonts and the five Classic color themes | Each had its own version of several screens, so a change could need making three times |
+| Helm | Kept, now the default | Clear at a glance at sea, and it shares its pages with Windrose |
+| Windrose | Kept unchanged | The baseline to compare against |
+
 ## Added
 
 Two things were added, both to give kept action a cause. `DESIGN.md` has the rules.
@@ -97,5 +105,4 @@ Two things were added, both to give kept action a cause. `DESIGN.md` has the rul
 Found during the work and not done.
 
 - The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns on the first street engine, with towers and a hoist, a free well and a supply boat. Their people, house pages, port map and makers are now shared with the other nine.
-- Calico and Classic have their own versions of several screens.
 - The travelers on the title have a one-line description each and no merchant's footing.

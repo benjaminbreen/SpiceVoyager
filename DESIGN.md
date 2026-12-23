@@ -106,6 +106,24 @@ Player-facing text uses plain modern English. A period or foreign term appears o
 
 Add a term here before using it on a screen.
 
+## Interfaces
+
+There are two. Ben decided this in December 2026.
+
+- **Helm** is the default, in the Signal typeface, dark. New interface work goes here.
+- **Windrose** is the baseline. It keeps its look and its wording. A change to a shared page must leave it as it was.
+
+Helm runs on Windrose's pages. `src/helm.css` restyles them, and `src/helm.js` adds the title, the instruments at sea and a heading with a face in it. Where a page says something differently in Helm, the page function takes a flag (`merchantPage(s, true)`, `book(game, true)`). There is no second copy of a screen.
+
+Rules for a Helm page:
+
+- What you can do and what it costs come first. Rules, rates and background go in a fold under it.
+- Silver is a figure of its own, not part of a subtitle.
+- Show the person you are dealing with. `face(person)` in `src/portraits.js` draws a round portrait from the same figure that walks the port, so a face always matches its owner.
+- Every action has an outline. On a touch screen it is at least 44 pixels high.
+- Titles and labels use the title face, and reading text uses Newsreader. No text is smaller than 12 pixels.
+- At sea, a store shows its figure when it is low or changing. Wind, gust and the nearest squall share one box.
+
 ## What is out
 
 `TRIAGE.md` lists every system and mode that was in the game on 21 December 2026 and what happened to it: kept, merged or cut.
@@ -128,14 +146,13 @@ These are Ben's calls. Until he decides, they stay as they are.
 
 1. Bargaining by reading the buyer's gestures. The covered handshake is from Tavernier. The gestures and percentages are invented.
 2. Bonuses from clothes (a waistcoat that raises prices) and from animals aboard (a parakeet that shortens reloading).
-3. The four interfaces. Windrose and Helm share their menus. Calico and Classic have their own versions of several screens, which multiplies the work of every change.
-4. Whether the three travelers should each be given a merchant's footing in 1679 (who would an English sailor, a Makassar pilot and a Goan apothecary be trading for or with).
-5. The officers' titles and customs rates that are still unsourced: the title at Goa, Lahari Bandar, Mozambique, Mombasa, Mocha, Muscat, Aceh and Batavia, and the rate at Goa, Lahari Bandar, Mozambique, Mombasa, Surat, Aceh and Batavia. A comment in `src/cast.js` lists what a search turned up for each and where, none of it read in the source: for example 10 in the hundred at Goa by 1661, and 10 on cloth at Batavia by the tariff of 1671. Nothing was found for Lahari Bandar. Rates also differed by who was paying (Europeans 3 and others 5 at Mocha), and the game has one rate for each port. The fine, the odds of being seen and the odds of robbers on the road are the game's own.
-5a. The same search reported, from Hornell's table of 1905, that no pearl fishery was held off Mannar between 1667 and 1694. This was not read in the source. If it is right, the game's Mannar of 1679 has a fishery it should not have.
-6. The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns, drawn by the first street engine, with towers and a hoist and no country scene. Their people, house pages, port map and makers now come from the same tables and pages as the other nine. Rebuilding the towns themselves on the newer engine would lose scenes that look good, so it has not been done.
-7. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper. At Madras the Warehousekeeper was the third in council (Love, vol. 1), so a junior in the warehouse was a writer under him.
-8. The well that fills the water jars for nothing and the supply boat that sells stores for 6 silver, both only in the older ports.
-9. The cost of a passage (5 silver alone, 8 with the convoy, more on long routes, less with a purser), taken from the sale at the far end. No screen says what it pays for. It could be named, as convoy money and port charges, or cut.
-10. What the dialogue service says when the player asks someone who is not a dealer to buy or sell rare goods. The game now sends it no stock, no want and no prices for such a person, tells it this is not their trade, and drops any terms it proposes anyway. The rules are tested. The replies themselves were not read, because a run against the service costs money. Two people who are not dealers each start with one piece to sell: Manuel the warehouse keeper at Goa (a bezoar) and Ravi the net mender at Mannar (ambergris).
-11. Kaveri, a weaver at Madras, signs on as a topman after the night boat deal. It is the one berth that does not follow from a person's trade.
-12. The weight of Tavernier's great bezoar. The game says four and a half ounces, which is the reading of the 1678 English translation and of the small French reprints. Ball's translation (1889, vol. 2, p. 148) and the Paris quarto print four and a quarter. The game's price rule, the square of the weight at 100 francs for a stone of one ounce, gives 2,025 for four and a half ounces against Tavernier's 2,000 livres.
+3. Whether the three travelers should each be given a merchant's footing in 1679 (who would an English sailor, a Makassar pilot and a Goan apothecary be trading for or with).
+4. The officers' titles and customs rates that are still unsourced: the title at Goa, Lahari Bandar, Mozambique, Mombasa, Mocha, Muscat, Aceh and Batavia, and the rate at Goa, Lahari Bandar, Mozambique, Mombasa, Surat, Aceh and Batavia. A comment in `src/cast.js` lists what a search turned up for each and where, none of it read in the source: for example 10 in the hundred at Goa by 1661, and 10 on cloth at Batavia by the tariff of 1671. Nothing was found for Lahari Bandar. Rates also differed by who was paying (Europeans 3 and others 5 at Mocha), and the game has one rate for each port. The fine, the odds of being seen and the odds of robbers on the road are the game's own.
+4a. The same search reported, from Hornell's table of 1905, that no pearl fishery was held off Mannar between 1667 and 1694. This was not read in the source. If it is right, the game's Mannar of 1679 has a fishery it should not have.
+5. The three older ports (Mannar, Goa, Lahari Bandar) keep their hand-built towns, drawn by the first street engine, with towers and a hoist and no country scene. Their people, house pages, port map and makers now come from the same tables and pages as the other nine. Rebuilding the towns themselves on the newer engine would lose scenes that look good, so it has not been done.
+6. Company servants called "clerk" in the cast: Thomas at Madras ("Company warehouse clerk") and Pieter at Batavia ("Company clerk"). The English Company's word was writer and the Dutch Company's was assistant or bookkeeper. At Madras the Warehousekeeper was the third in council (Love, vol. 1), so a junior in the warehouse was a writer under him.
+7. The well that fills the water jars for nothing and the supply boat that sells stores for 6 silver, both only in the older ports.
+8. The cost of a passage (5 silver alone, 8 with the convoy, more on long routes, less with a purser), taken from the sale at the far end. No screen says what it pays for. It could be named, as convoy money and port charges, or cut.
+9. What the dialogue service says when the player asks someone who is not a dealer to buy or sell rare goods. The game now sends it no stock, no want and no prices for such a person, tells it this is not their trade, and drops any terms it proposes anyway. The rules are tested. The replies themselves were not read, because a run against the service costs money. Two people who are not dealers each start with one piece to sell: Manuel the warehouse keeper at Goa (a bezoar) and Ravi the net mender at Mannar (ambergris).
+10. Kaveri, a weaver at Madras, signs on as a topman after the night boat deal. It is the one berth that does not follow from a person's trade.
+11. The weight of Tavernier's great bezoar. The game says four and a half ounces, which is the reading of the 1678 English translation and of the small French reprints. Ball's translation (1889, vol. 2, p. 148) and the Paris quarto print four and a quarter. The game's price rule, the square of the weight at 100 francs for a stone of one ounce, gives 2,025 for four and a half ounces against Tavernier's 2,000 livres.

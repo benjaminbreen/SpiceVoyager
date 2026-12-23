@@ -323,7 +323,8 @@ function aboard(s, i, to, local, canDeal, brief) {
     !t.lots.at(-1).sailed
   )
     rows += button('unpack', 'Return the last lot')
-  return (brief ? fold : group)(
+  // Folded only when there is nothing to do with what is aboard.
+  return (brief && !rows.includes('<button') ? fold : group)(
     'In your hold · ' + occupied(s) + ' of ' + capacityOf(t) + ' spaces',
     rows || note(occupied(s) ? 'All of it can be sold here. It is listed above.' : 'Empty.'),
     canDeal && rows && !fixed ? 'Fixing a price commits that lot to the named port.' : '',

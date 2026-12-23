@@ -45,7 +45,7 @@ Roles, offices, goods and practices are meant to come from sources. Prices, rate
 
 ## Interfaces
 
-**Settings → Interface** changes between Windrose, Helm, Calico and Classic. Windrose is the default. Helm keeps the Windrose menus and replaces the instruments at sea. Light and dark are under Settings and on the half-sun button.
+**Settings → Interface** changes between Helm and Windrose. Helm is the default, in the Signal typeface and dark. It has its own title, crew page and instruments at sea, and restyles the pages it shares with Windrose. Light and dark are under Settings and on the half-sun button.
 
 ## Live conversation
 
@@ -61,7 +61,7 @@ Sending a line makes one model request. Walking, inspecting, trading at posted p
 
 The new compositions use individual notes and percussion hits from [VS Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL). Both are CC0. The trimmed and tuned samples share one local file, `public/art/instruments.mp3`. The recording credits and source paths are in `public/art/instruments.txt`. The music is an original score for the fictional voyage.
 
-Settings change the interface and the world separately. The five skins are Lacquer & gold, Silk & coral, Vellum & ink, Jade & pearl, and Woodcut. Only Woodcut uses Jacquard 24 for the wordmark and place titles. Choose Cel print for stepped lighting and dark edges or Light graphics to skip reflections and shadow maps. Archivo, Averia Serif Libre, Bodoni Moda, IBM Plex Mono, Jacquard 24 and Teko came from Fontsource. EB Garamond and Bricolage Grotesque serve the Helm interface. Licenses accompany the fonts in `public/art`.
+Settings change the interface and the world separately. Choose Cel print for stepped lighting and dark edges or Light graphics to skip reflections and shadow maps. Archivo and Bodoni Moda came from Fontsource. EB Garamond and Bricolage Grotesque serve the Helm interface. Licenses accompany the fonts in `public/art`.
 
 Sand is generated from seeded grain and shell fragments in `sand.js`. The terrain shader adds dampness, ripples and footprints. The old sand image remains in the source art folder and is excluded from the offline build. Imagegen supplied material sheets and a transparent foliage image for other surfaces, including teak, plaster, tile, masonry, grass, clay, rock, cane, linen, madder, ajrak and leaves. The textile patterns are interpretations for this fictional setting. Surface texture coordinates are baked into batched geometry. A shared set of material maps supplies colour and relief. The game makes no calls to an image service.
 

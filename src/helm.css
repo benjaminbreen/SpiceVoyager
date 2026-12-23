@@ -519,6 +519,18 @@ body[data-hud='helm']
   body[data-hud='helm'] #hud #papersCall {
     min-height: 44px;
   }
+  body[data-hud='helm'] #overlay .panel .pageLinks button {
+    min-width: 44px;
+    font-size: 13px;
+  }
+  body[data-hud='helm'] #overlay .windWheel .point {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  body[data-hud='helm'] #hud #hint kbd,
+  body[data-hud='helm'] #overlay .coinMark {
+    font-size: 12.5px;
+  }
 }
 body[data-hud='helm'][data-tone='light'] #overlay .stage {
   --head: 96%;
@@ -545,10 +557,19 @@ body[data-hud='helm']
     [data-a^='dye-'],
     [data-a^='outfit-'],
     [data-a='spin'],
+    [data-a^='track-'],
+    [data-a='left'],
+    [data-a='right'],
     [data-a='flag']
   ):not(.main, .chosen, .selected, .on) {
   border: 1.5px solid color-mix(in srgb, var(--deep) 34%, transparent);
   border-radius: 3px;
+}
+body[data-hud='helm']
+  #overlay
+  :is([data-a='left'], [data-a='right'], [data-a='traveller-prev'], [data-a='traveller-next']) {
+  min-width: 44px;
+  font: 600 22px/1 var(--type);
 }
 body[data-hud='helm'] #overlay[data-panel='yard'] small {
   font: 450 14px/1.35 var(--ui);
@@ -609,7 +630,8 @@ body[data-hud='helm'] #overlay .hxCrest {
     }
   }
 }
-body[data-hud='helm'] #overlay:is([data-panel='market'], [data-panel='yard'], [data-panel='host']) {
+body[data-hud='helm']
+  #overlay:is([data-panel='market'], [data-panel='yard'], [data-panel='host'], [data-panel='kit']) {
   & .panel.scenePage {
     padding-top: max(20px, env(safe-area-inset-top));
     padding-right: max(3.2vw, env(safe-area-inset-right), 20px);
@@ -833,6 +855,97 @@ body[data-hud='helm'] #overlay[data-panel='parley'] {
       min-height: 44px;
       font-size: 15px;
       opacity: 1;
+    }
+  }
+}
+
+/* Bargaining: the strip under the two of you, in Helm's colours and type. */
+body[data-hud='helm'] #overlay[data-panel='haggle'] {
+  & .panel,
+  & .panel.windPage.minorPage {
+    color: var(--deep);
+    background: color-mix(in srgb, var(--ws) 95%, transparent);
+    border-radius: 4px;
+  }
+  & .haggleWho b {
+    font: 700 26px/1.05 var(--title);
+    letter-spacing: -0.025em;
+  }
+  & .haggleWho small {
+    font: 500 14px/1.3 var(--ui);
+    color: var(--fade);
+    opacity: 1;
+  }
+  & .haggleSay {
+    font: 450 19px/1.3 var(--type);
+  }
+  & .hagglePrice b {
+    font: 750 36px/1 var(--title);
+    letter-spacing: -0.025em;
+  }
+  & .hagglePrice :is(small, span) {
+    font: 500 14px/1 var(--ui);
+  }
+  & .hagglePrice em {
+    color: var(--good);
+  }
+  & .haggleCord i {
+    border-color: var(--fade);
+  }
+  & .haggleCord i.now {
+    background: var(--warn);
+    border-color: var(--warn);
+  }
+  & .haggleCord i.won {
+    background: var(--good);
+    border-color: var(--good);
+  }
+  & .haggleCord i.lost {
+    background: linear-gradient(45deg, #0000 40%, var(--wax) 40% 60%, #0000 60%);
+    border-color: var(--wax);
+  }
+  & #hagglePatience {
+    background: var(--wax);
+  }
+  & .haggleMoves button:is(.move, :not(.move)):not(.main) {
+    background: none;
+    border: 1.5px solid color-mix(in srgb, var(--deep) 42%, transparent);
+    border-radius: 3px;
+    color: var(--deep);
+    font: 640 15px/1.2 var(--ui);
+  }
+  & .haggleMoves button:is(.move, :not(.move)):not(.main):hover:enabled {
+    background: color-mix(in srgb, var(--deep) 9%, transparent);
+    border-color: var(--wax);
+  }
+  & .haggleMoves button.press {
+    border-color: var(--wax);
+  }
+  & .haggleMoves button.main {
+    background: var(--wax);
+    color: #1d1512;
+  }
+  & .haggleMoves .move small {
+    font: 450 14px/1.25 var(--ui);
+    opacity: 0.86;
+  }
+}
+@media (max-height: 535px) and (orientation: landscape) {
+  body[data-hud='helm'] #overlay[data-panel='haggle'] {
+    & .haggleWho b {
+      font-size: 20px;
+    }
+    & .haggleSay {
+      font-size: 16px;
+    }
+    & .hagglePrice b {
+      font-size: 26px;
+    }
+    & .haggleMoves button:is(.move, :not(.move)):not(.main) {
+      font-size: 14px;
+    }
+    & .haggleMoves .move small {
+      font-size: 12.5px;
     }
   }
 }
