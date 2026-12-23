@@ -208,7 +208,8 @@ function broadTree(dry, far) {
     uv = [],
     col = [],
     idx = []
-  const set = sprays(R, tips, far ? 4 : 9, far ? 1.85 : 1.34, dry ? 0.5 : 1)
+  const [count, size] = handheld ? [3, 2.05] : far ? [4, 1.85] : [9, 1.34]
+  const set = sprays(R, tips, count, size, dry ? 0.5 : 1)
   for (const q of set) {
     const base = pos.length / 3,
       turn = floor(R() * 4)
@@ -245,21 +246,21 @@ function broadTree(dry, far) {
       idx.push(q, q + 1, e + 1, q, e + 1, e)
     }
   }
-  const girth = dry ? 0.2 : 0.33
-  limb([0, -0.5, 0], [0.05, 0.5, 0], girth * 1.5, girth, far ? 3 : 5, 0.8, 1)
-  limb([0.05, 0.5, 0], fork, girth, girth * 0.72, far ? 3 : 5, 1, 0.8)
-  if (far) limb(fork, [tips[0].p[0], high, tips[0].p[2]], girth * 0.72, girth * 0.3, 3, 0.8, 0.45)
-  else
-    for (const q of tips.slice(1))
-      limb(
-        fork,
-        q.p.map((n, k) => fork[k] + (n - fork[k]) * 0.86),
-        girth * 0.5,
-        girth * 0.16,
-        3,
-        0.8,
-        0.45,
-      )
+  const girth = dry ? 0.2 : 0.33,
+    top = [tips[0].p[0], high, tips[0].p[2]]
+  // Phones have a budget of triangles, so one tapering trunk has to do there.
+  if (handheld) limb([0, -0.5, 0], top, girth * 1.3, girth * 0.35, 3, 0.9, 0.5)
+  else {
+    const sides = far ? 3 : 5
+    limb([0, -0.5, 0], [0.05, 0.5, 0], girth * 1.5, girth, sides, 0.8, 1)
+    limb([0.05, 0.5, 0], fork, girth, girth * 0.72, sides, 1, 0.8)
+    if (far) limb(fork, top, girth * 0.72, girth * 0.3, 3, 0.8, 0.45)
+    else
+      for (const q of tips.slice(1)) {
+        const end = q.p.map((n, k) => fork[k] + (n - fork[k]) * 0.86)
+        limb(fork, end, girth * 0.5, girth * 0.16, 3, 0.8, 0.45)
+      }
+  }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
@@ -270,10 +271,9 @@ function broadTree(dry, far) {
   return g
 }
 // Near trees are drawn in full. The choice is made as a stand is drawn, and
-// counts from the next picture.
+// counts from the next picture. Phones have one kind.
 const nearer = new T.Vector3()
 function thin(mesh, near, far) {
-  mesh.geometry = handheld ? far : near
   if (handheld) return
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const { center, radius } = mesh.boundingSphere
@@ -283,7 +283,7 @@ function thin(mesh, near, far) {
 function broadTrees(root, list, i, district) {
   const dry = i === 2,
     near = broadTree(dry, false),
-    far = broadTree(dry, true)
+    far = handheld ? near : broadTree(dry, true)
   const mat = new T.MeshLambertMaterial({
     map: brush(broad, true),
     vertexColors: true,
@@ -324,7 +324,7 @@ function broadTrees(root, list, i, district) {
     )
     if (!district) receiveSun(s, 1.85)
   }
-  // Small stands let the near ones differ from the far. Phones draw only the far
+  // Small stands let the near ones differ from the far. Phones have only one
   // kind, so there a few large stands are cheaper.
   const cells = new Map(),
     wide = handheld ? 158 : district ? 84 : 118

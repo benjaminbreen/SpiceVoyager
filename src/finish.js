@@ -243,7 +243,7 @@ export function finishingPass(renderer) {
     airField: { value: field.texture },
     glow: { value: copies[3].to.texture },
     source: { value: null },
-    finer: { value: copies[1].to.texture },
+    finer: { value: null },
     texel: { value: new T.Vector2() },
     keep: { value: 0 },
     sunMap: { value: null },
@@ -335,11 +335,15 @@ export function finishingPass(renderer) {
         uniforms.sunMap.value = map
       }
       draw(airPass, field)
+      // A picture cannot be read while it is drawn into, so the eighth-size one
+      // is only offered on the way back up.
       uniforms.keep.value = 0
+      uniforms.finer.value = null
       draw(brightPass, copies[0].to, target)
       draw(spreadPass, copies[1].to, copies[0].to)
       draw(spreadPass, copies[2].to, copies[1].to)
       uniforms.keep.value = 0.7
+      uniforms.finer.value = copies[1].to.texture
       draw(spreadPass, copies[3].to, copies[2].to)
       draw(screenPass, null)
     } finally {
