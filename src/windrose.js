@@ -280,7 +280,8 @@ export function mountBridge(hud) {
       course.textContent = desc
       prev = desc
     }
-    const value = s.skiff ? 'Home ' + Math.ceil(d) + ' m' : Math.ceil(d) + ' paces'
+    const n = Math.ceil(d)
+    const value = s.skiff ? 'Home ' + n + ' m' : n + (n === 1 ? ' pace' : ' paces')
     if (saved !== value) {
       range.textContent = value
       saved = value
@@ -305,6 +306,7 @@ export function mountBridge(hud) {
 import { actors, titleOf } from './factors.js'
 import { pieceCut, pieceView, cargoCut } from './prints.js'
 import { ready, inventory, quote, errand, reckon } from './exchange.js'
+import { greeting, referral, remark } from './homes.js'
 import { asset } from './assets.js'
 import {
   bench,
@@ -482,7 +484,10 @@ export function exchangeStage({
           ? 'Market'
           : 'Other business'
   const offer = deal(s, p, w, status.enabled)
-  const openingText = `<div class="openingText">${eyebrow(a.line ? a.place : 'At the counter')}<p>${lead}</p>
+  const openingText = helm
+    ? `<div class="openingText"><p>“${greeting(s, a)}”</p>${news ? `<small>${lead}</small>` : ''}
+ <div class="freight bills">${source === 'factor' ? referral(s, a) : ''}${remark(a)}</div></div>`
+    : `<div class="openingText">${eyebrow(a.line ? a.place : 'At the counter')}<p>${lead}</p>
  <small>${a.line && p.need ? 'Wanted by day ' + p.deadline + ' · ' + titleOf(p.need) + ' &nbsp; / &nbsp; ' : ''}Knows ${p.links.map((k) => actors[k].name).join(' and ')}</small></div>`
   const talk =
     mode !== 'talk'

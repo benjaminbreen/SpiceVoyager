@@ -84,7 +84,7 @@ export function routePage(g, k) {
     can = s.port < 0 && offshore(s) && !t.approach
   const order = requestFor(s, to)
   const localOrder = order
-    ? `<p class="caption">${order.buyer} at ${order.shop} seeks ${inline(order.item)} from ${order.source}. Show a sample there before you sell and it fetches ${order.bonus} more.${order.aboard ? ' You have it aboard.' : ''}</p>`
+    ? `<p class="caption">${order.buyer} at the ${inline(order.shop)} seeks ${inline(order.item)} from ${order.source}. Show a sample there before you sell and it fetches ${order.bonus} more.${order.aboard ? ' You have it aboard.' : ''}</p>`
     : ''
   const destinations = entries
     .map((p, j) => (j === i ? '' : button('destination-' + j, p.name, j === to)))

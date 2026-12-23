@@ -27,6 +27,73 @@ export function reach(arm, point, weight) {
   lower.quaternion.slerp(low, weight)
   hand.rotation.x = blend(hand.rotation.x, -0.42, weight)
 }
+// A limb has weight: it takes a moment to get going and to stop. This is a
+// critically damped spring, so position and speed both stay continuous when
+// the target jumps, at any frame rate.
+const settle = (q, to, rate, dt) => {
+  const off = q.x - to,
+    e = Math.exp(-rate * dt),
+    k = (q.v + rate * off) * dt
+  q.v = (q.v - rate * k) * e
+  q.x = to + (off + k) * e
+  return q.x
+}
+const springs = (n) => Array.from({ length: n }, () => ({ x: 0, v: 0 }))
+const chance = (n) => {
+  const x = sin(n * 127.1 + 11.7) * 43758.5453
+  return x - Math.floor(x)
+}
+// Where the two wrists go while someone talks, in the space of the chest: out
+// from the middle, up and forward, then how far the hand rolls (palm up is
+// positive), folds and bends. The hands rest folded in front of the waist, and
+// one gesture lasts a whole phrase.
+const rested = [0.075, 0.015, 0.24, -1.1, 0.1, -0.45]
+const talkPose = {
+  rest: { lead: [0.085, 0.036, 0.268, -1.1, 0.15, -0.45], other: rested, open: 0.08 },
+  offer: { lead: [0.2, 0.155, 0.4, 1.1, 0, 0], other: rested, open: 0.62 },
+  both: { lead: [0.235, 0.11, 0.35, 0.9, 0, 0], other: [0.225, 0.09, 0.34, 0.9, 0, 0], open: 0.6 },
+  stress: { lead: [0.14, 0.19, 0.36, -0.3, 0, 0.3], other: rested, open: 0.3 },
+  heart: {
+    lead: [0.115, 0.235, 0.208, -0.5, 0.3, -0.45],
+    other: [0.15, -0.02, 0.2, -0.9, 0, -0.45],
+    open: 0.3,
+  },
+}
+const manner = {
+  calm: ['rest', 'offer', 'rest', 'stress', 'both', 'rest'],
+  relief: ['both', 'offer', 'rest', 'both', 'stress'],
+  pride: ['stress', 'rest', 'offer', 'stress'],
+  worry: ['rest', 'heart', 'rest', 'both'],
+}
+// What a speaker is doing at one moment: which gesture, how hard this word is
+// leaned on, and whether the mouth is moving. Phrases differ in length, and
+// there is a breath between them.
+function delivery(time, length, emotion, seed) {
+  if (!(length > 0) || time >= length) return { pose: 'rest', stress: 0, voice: 0, aside: 0, asks: 0, n: -1 }
+  let n = 0,
+    from = 0,
+    span = 1.9
+  while (time >= from + span) {
+    from += span
+    n++
+    span = 1.5 + 1.1 * chance(seed + n)
+  }
+  // A short tail belongs to the phrase before it, so nobody starts a gesture to drop it.
+  const last = from + span > length - 0.5
+  const t = time - from,
+    end = last ? length - from : span
+  const list = manner[emotion] ?? manner.calm
+  const pose = n === 0 ? (last ? 'offer' : 'heart') : last ? 'offer' : list[(seed + n) % list.length]
+  const pulse = (at) => Math.exp(-(((t - at) / 0.17) ** 2))
+  return {
+    n,
+    pose,
+    stress: pulse(0.42) + 0.7 * pulse(0.42 + 0.42 * end),
+    voice: sat(t * 7) * sat((end - 0.16 - t) * 7),
+    aside: n && !last && chance(seed * 3 + n) < 0.34 ? sat((0.75 - t) * 5) * sat(t * 6) : 0,
+    asks: last && n ? sat(t * 2) : 0,
+  }
+}
 export function performer(rig) {
   const { hips, spine, arms, legs, head, pole, brows, articulate, pupils } = rig
   let lookX = 0,
@@ -41,8 +108,14 @@ export function performer(rig) {
   // hand and reach of the gesture with the speaker's normal posture.
   const actorSeed = rig.look?.seed ?? 0
   const leftHanded = actorSeed % 5 === 2
-  const cadence = actorSeed ? 0.84 + 0.045 * (actorSeed % 8) : 1
-  const emphasis = actorSeed ? 0.64 + 0.054 * (actorSeed % 8) : 1
+  const emphasis = actorSeed ? 0.82 + 0.04 * (actorSeed % 8) : 1
+  const wrists = { 1: springs(6), '-1': springs(6) },
+    nod = springs(7)
+  const joining = { x: 0, v: 0 }
+  let part = 0,
+    mood = { concern: 0, joy: 0, pride: 0 },
+    said = null,
+    fresh = true
   const restBrow = actorSeed ? -0.16 + (actorSeed % 4) * 0.052 : 0
   return function perform(t, dt, step, motion, run, jump, roll, sea) {
     const game = motion?.game,
@@ -50,31 +123,42 @@ export function performer(rig) {
       s = game?.s
     const talk = motion?.dialog
     const damp = (a, b, k) => T.MathUtils.damp(a, b, k, dt)
+    // The last thing said stays in the body while the speaker lets go of it.
+    if (talk) said = talk
+    part = sat(settle(joining, talk ? 1 : 0, talk ? 8 : 6, dt))
+    if (!talk && part < 0.003) {
+      part = joining.x = joining.v = 0
+      fresh = true
+    }
+    const speech = part ? delivery(talk ? talk.time : Infinity, said.length, said.emotion, actorSeed) : null
     const time = talk?.time || 0
-    const concern = talk?.emotion === 'worry',
-      joy = talk?.emotion === 'relief',
-      pride = talk?.emotion === 'pride'
-    const speaking = talk ? sat(time * 6) * sat((talk.length - time) * 4) : 0
+    for (const [k, name] of [
+      ['concern', 'worry'],
+      ['joy', 'relief'],
+      ['pride', 'pride'],
+    ])
+      mood[k] = damp(mood[k], talk?.emotion === name ? 1 : 0, 5)
+    const { concern, joy, pride } = mood
+    const stress = speech ? speech.stress : 0
+    // Syllables. Only the lips follow them: a chest that does looks like shaking.
+    const voice = speech ? speech.voice : 0
     const sound =
-      (0.35 + 0.65 * abs(sin(time * 12.6) * 0.7 + 0.3 * sin(time * 21))) *
-      (0.4 + 0.6 * sat(1.18 + sin(time * 4.8))) *
-      speaking
-    const expression = talk ? sat(time * 5) : 0
+      voice * sat(0.4 + 0.3 * sin(time * 12.9) + 0.22 * sin(time * 8.3 + 1.1) + 0.16 * sin(time * 20.3 + 0.4))
     const flinch = Math.max(motion?.shock || 0, motion?.bump || 0, game?.hit || 0)
     for (const eye of rig.eyes) eye.scale.y *= 1 - 0.88 * sat((flinch - 0.53) * 3.5)
-    const blink = sin(t * 1.12 + sin(3 * t))
+    const drift = sin(t * 1.12 + sin(3 * t))
+    const lift = settle(nod[5], part * (0.006 * stress + (speech?.asks ? 0.008 : 0)), 11, dt)
+    const glance = settle(nod[6], part * (speech?.aside || 0), 16, dt)
     for (const [j, b] of brows.entries()) {
       const side = j ? 1 : -1
-      b.position.y =
-        0.038 + 0.002 * blink + 0.007 * sound + expression * (concern ? 0.007 : pride && j ? 0.012 : 0.003)
-      b.rotation.z =
-        side * (restBrow + (concern ? -0.29 : joy ? 0.025 : pride ? 0.1 : 0) * expression + 0.16 * flinch)
-      pupils[j].position.x = 0.0028 * Math.tanh(4 * sin(t * 1.8)) + (talk ? -0.003 : 0)
+      b.position.y = 0.038 + 0.002 * drift + lift + part * (0.003 + 0.004 * concern) + (j ? 0.008 * pride : 0)
+      b.rotation.z = side * (restBrow - 0.29 * concern + 0.025 * joy + 0.1 * pride + 0.16 * flinch)
+      // Eyes stay on the listener in talk and wander a little otherwise.
+      pupils[j].position.x =
+        (1 - part) * 0.0028 * Math.tanh(4 * sin(t * 1.8)) + part * (0.0007 * sin(t * 1.3) - 0.0062 * glance)
     }
-    const smile = talk
-      ? (joy ? 0.94 : pride ? 0.59 : concern ? -0.26 : 0.26) * expression
-      : 0.12 - 0.56 * flinch
-    articulate(sound, smile, sound * (0.47 + 0.48 * sin(time * 8)))
+    const smile = blend(0.12, 0.3 + 0.55 * joy + 0.3 * pride - 0.5 * concern, part) - 0.56 * flinch
+    articulate(sound, smile, voice * (0.42 + 0.34 * sin(time * 7.1) + 0.12 * sin(time * 11.3)))
     const hit = game?.hit || 0
     stagger = damp(stagger, hit, 25)
     sneak = damp(sneak, game?.creep && !move && !sea && run > 0.01 && !jump ? 1 : 0, 10)
@@ -87,16 +171,30 @@ export function performer(rig) {
     spine.rotation.z -= 0.18 * direction * stagger
     head.rotation.x += -0.32 * sneak - 0.21 * land - 0.22 * stagger
     head.rotation.z += 0.13 * direction * stagger
-    if (talk) {
-      pole.visible = false
-      const nod = sin(time * 6.4 * cadence + (actorSeed % 4)) * (0.046 + 0.071 * speaking)
+    if (part) {
+      if (talk) pole.visible = false
+      const breath = sin(t * 1.6 + actorSeed)
+      const turn = speech.n >= 0 ? chance(actorSeed + speech.n * 5) - 0.5 : 0
+      const aims = [
+        // Head: pitch, yaw, tilt. Chest: pitch, yaw.
+        0.075 * stress + 0.05 * concern - 0.05 * joy - 0.03 * speech.asks,
+        -0.1 + 0.16 * turn - 0.13 * speech.aside,
+        0.09 * turn + 0.09 * concern + 0.085 * speech.asks,
+        0.035 + 0.02 * stress + 0.06 * speech.asks,
+        0.12 * turn,
+      ]
+      if (fresh) aims.forEach((x, i) => Object.assign(nod[i], { x, v: 0 }))
+      const [pitch, yaw, tilt, lean, twist] = aims.map((x, i) => settle(nod[i], x, i < 3 ? 6.5 : 4.2, dt))
       head.rotation.set(
-        nod + (concern ? 0.092 : joy ? -0.065 : 0),
-        -0.1 + 0.086 * sin(time * 2.7),
-        0.065 * sin(time * 2.35 * cadence + (actorSeed % 5)) + (concern ? 0.11 : 0),
+        blend(head.rotation.x, pitch + 0.012 * breath, part),
+        blend(head.rotation.y, yaw - twist * 0.6, part),
+        blend(head.rotation.z, tilt, part),
       )
-      spine.rotation.set(0.05 + sound * 0.096, 0.15 * sin(time * 2.14) * speaking, -0.03 * cos(time * 3))
-      hips.position.x = 0.019 * sin(time * 1.7)
+      spine.rotation.set(
+        blend(spine.rotation.x, lean + 0.011 * breath, part),
+        blend(spine.rotation.y, twist, part),
+        blend(spine.rotation.z, 0.014 * sin(t * 0.7 + actorSeed), part),
+      )
     }
     // Keep the hook outside the head and knees as the arm pumps.
     if (game && !sea && !move && !roll && pole.visible) {
@@ -230,14 +328,12 @@ export function performer(rig) {
         motion?.held ||
         (side === 1 && pole.visible) ||
         (side < 0 && rig.carryLamp && !move && !jump && !roll && !sea)
-      const point = pride && side > 0 ? speaking * (0.5 + 0.48 * sin(time * 3.2)) : 0
-      const open = talk
-        ? expression * (1 - point) * (0.74 + 0.22 * sin(time * 4 + side))
-        : vault || leap || jump || flinch > 0.1
-          ? 0.84
-          : 0
+      const lead = side === (leftHanded ? -1 : 1)
+      const pose = part ? talkPose[speech.pose] : null
+      const held = pose && !lead && speech.pose !== 'both' && speech.pose !== 'heart' ? 0.12 : pose?.open
+      const open = part ? part * held : vault || leap || jump || flinch > 0.1 ? 0.84 : 0
       const free = gripping && side === 1 && pole.visible ? 0 : open
-      arm.pose(free, gripping && !talk ? 1 - free : 0, point, dt)
+      arm.pose(free, gripping && !talk ? 1 - free : 0, 0, part ? dt * 0.45 : dt)
       if (rig.lamp && side === -1) {
         const { anchor, frame } = rig.lamp
         anchor.visible =
@@ -255,29 +351,31 @@ export function performer(rig) {
             )
         }
       }
-      if (talk) {
-        const beat = 0.5 + 0.5 * sin(time * 4.7 * cadence + side + (actorSeed % 6))
-        const lead = side === (leftHanded ? -1 : 1)
-        const open = lead || joy
-        const gesture =
-          expression * (0.26 + 0.74 * speaking) * emphasis * (lead || concern || pride ? 1 : 0.66)
-        upper.rotation.set(
-          -0.05 - (open ? 0.72 : 0.42) * gesture * beat,
-          side * 0.14,
-          side * (0.18 + (joy ? 0.72 : 0.42) * gesture),
+      if (part) {
+        // The wrist is sent to the gesture on a spring and the arm is solved to
+        // follow it, so no joint can jump. A stressed word drops the leading hand.
+        const [x, y, z, roll, flex, bend] = lead ? pose.lead : pose.other
+        const reachOut = speech.pose === 'rest' ? 1 : emphasis
+        const beat = lead ? stress : 0.35 * stress
+        const to = [
+          x,
+          y - 0.022 * beat + 0.004 * sin(t * 1.6 + actorSeed),
+          blend(0.25, z, reachOut) + 0.012 * beat,
+          roll,
+          flex - 0.12 * beat,
+          bend,
+        ]
+        const w = wrists[side]
+        if (fresh) to.forEach((v, i) => Object.assign(w[i], { x: talkPose.rest.lead[i] ?? v, v: 0 }))
+        const rate = lead ? 6.4 : 5.4
+        const [wx, wy, wz, wr, wf, wb] = to.map((v, i) => settle(w[i], v, rate, dt))
+        reach(arm, new V(side * wx, wy, wz), part)
+        hand.rotation.set(
+          blend(hand.rotation.x, wf, part),
+          blend(hand.rotation.y, side * wr, part),
+          blend(hand.rotation.z, side * wb, part),
         )
-        lower.rotation.set(
-          -0.34 - gesture * (open ? 1.16 + 0.38 * beat : 0.96),
-          0,
-          -side * (concern ? 0.67 : 0.2) * gesture,
-        )
-        hand.rotation.x = 0.16 * sin(time * 6)
-        hand.rotation.z = side * gesture * 0.24
-        hand.rotation.y = side * gesture * (0.76 + 0.41 * sin(time * 2.8 + side))
-        if (joy && !lead && actorSeed % 2 === 1) reach(arm, new V(side * 0.092, 0.248, 0.235), gesture)
-        if (concern && side < 0) reach(arm, new V(-0.063, 0.32, 0.183), gesture)
-        if (pride && side < 0) reach(arm, new V(-0.169, 0.14, 0.337), gesture)
-        if (pride && side > 0) reach(arm, new V(0.21, 0.45, 0.48), gesture)
+        if (side > 0) fresh = false
       }
       if (weight) {
         const dy = climbing

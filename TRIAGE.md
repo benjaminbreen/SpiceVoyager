@@ -84,6 +84,7 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | Expedition clients and errand-givers | Cut with expeditions | done |
 | Outpost workers and inn hosts ("keepers") | Cut | done |
 | Quay clerk, roof sorter, port agent | Cut | done |
+| Opening remarks of 86 people ("Look through the lid at the light…") | Keep as folded shop talk. In Helm a stranger now opens with who they are and what they deal in | done |
 
 ## Interfaces
 

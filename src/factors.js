@@ -53,6 +53,19 @@ export const commodities = {
 // what dealers take in later. Pass the ledger to name one.
 export const stoneIds = 'ABCDEFGHIJKLMNOP'.split('')
 export const tokens = [...Object.keys(commodities), ...stoneIds]
+// What a trade has a use for, so that nobody looks for goods their work does
+// not explain. A merchant or broker deals in whatever pays. The goldsmith with
+// a bezoar is in the English case of 1603. The other rows are unchecked.
+const uses = [
+  [/goldsmith/i, ['pearl', 'bezoar'], 'to set in gold'],
+  [/jewel/i, ['pearl', 'bezoar']],
+  [/pearl driller/i, ['pearl'], 'to drill and string'],
+  [/perfum|aromatic|incense|aloe/i, ['ambergris', 'cinnamon']],
+  [/apothecar|drug|dispens|compounder|surgeon/i, ['bezoar', 'bark', 'ambergris', 'cinnamon']],
+]
+const useOf = (a) => uses.find(([trade]) => trade.test(a.craft))
+export const wantsOf = (a) => useOf(a)?.[1] ?? Object.keys(commodities)
+export const purposeOf = (a) => useOf(a)?.[2] ?? ''
 export const titleOf = (key, w) => commodities[key] ?? label(w?.stones?.[key])
 export const dayOf = (s) => 1 + Math.floor(s.ship.day)
 export const contactAt = (s, panel) =>

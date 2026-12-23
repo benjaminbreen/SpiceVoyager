@@ -32,8 +32,8 @@ import { landUnseen } from './customs.js'
 import { callWatch } from './watch.js'
 import { officerOf, merchantOf } from './cast.js'
 import { buyFromMaker } from './makers.js'
-import { province } from './neighbours.js'
-import { harbourBook, beginnings, pilotFee } from './portBook.js'
+import { province, household } from './neighbours.js'
+import { harbourBook, beginnings, pilotFee, opening } from './portBook.js'
 import {
   titleStage,
   page as windPage,
@@ -407,7 +407,7 @@ function event(k, v) {
   }
   if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
-  if (k === 'factor' || (k === 'host' && game.s.port >= 3)) return speak(k)
+  if (k === 'factor' || (k === 'host' && game.s.port >= 3 && !helmActive())) return speak(k)
   if (k === 'sight') {
     // Close the card facing the landmark.
     game.s.yaw = bearing(game.s, { x: v.X, z: v.Z })
@@ -705,7 +705,7 @@ function open(k) {
         '</div>' +
         body
   } else if (['host', 'folio'].includes(k)) {
-    ;[name, sub, body] = harbourBook(s, k)
+    ;[name, sub, body] = harbourBook(s, k, helmActive())
   } else if (k === 'kit') {
     game.fitting ??= { selected: s.kit.coat, turn: -0.27, detail: false }
     name = 'Outfit'
@@ -785,10 +785,10 @@ function open(k) {
   } else if (k === 'map' || (k === 'portVisit' && localId(s) >= 3)) {
     ;[name, sub, body] = harbourBook(s, k)
   }
-  if (k === 'host') body = parleyLink(s, k) + body
   if (k === 'host') {
-    const emotion = ['worry', 'pride', 'relief'][s.room.id % 3]
-    game.dialog = { emotion, time: 0, length: Math.min(13, Math.max(2.6, body.split('</p>')[0].length / 16)) }
+    if (helmActive()) head = crest(household(s), name, sub, s.coins, '')
+    else body = parleyLink(s, k) + body
+    game.dialog = opening(body)
   }
   const oldPanel = $('overlay').querySelector('.panel')
   const oldScroll = oldPanel?.querySelector('.leafBody')?.scrollTop || 0

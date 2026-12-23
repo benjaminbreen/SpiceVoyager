@@ -2020,6 +2020,14 @@ body[data-layout='windrose'] #overlay:is([data-panel='passages'], [data-panel='a
     max-height: 53vh;
     max-height: min(53vh, 33vw);
   }
+  /* The passage page's right column runs long. The chart keeps to the top beside it. */
+  body[data-layout='windrose'] #overlay[data-panel='passages'] .fullPage .laneBook {
+    align-items: start;
+  }
+  body[data-layout='windrose'] #overlay[data-panel='passages'] .fullPage .laneBook > :first-child {
+    position: sticky;
+    top: 0;
+  }
 }
 @media (max-width: 970px) {
   body[data-layout='windrose']

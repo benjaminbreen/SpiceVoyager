@@ -8,7 +8,7 @@ import { streetRoute } from '../src/portWalk.js'
 import { exchange, brief, mentioned, localLead } from '../src/exchange.js'
 import { walkTo } from './tradePilot.js'
 import { makerLot, buyFromMaker } from '../src/makers.js'
-import { homePage } from '../src/homes.js'
+import { homePage, greeting } from '../src/homes.js'
 import { actors, dealer } from '../src/factors.js'
 import { localKeys } from '../src/gazetteer.js'
 import { navigation, station, goodsForSale } from '../src/trade.js'
@@ -207,4 +207,23 @@ test('a house page says what its resident is looking for only if they are a deal
       s.country = a.country
       assert.equal(/is looking for/.test(homePage(s, 'host')[2]), dealer(a), a.name + ' · ' + a.craft)
     }
+})
+test('A stranger at home says who they are and what they offer, and keeps the shop talk folded', () => {
+  let read = 0
+  for (let port = 0; port < 12; port++)
+    for (const { id } of housesOf(port)) {
+      const s = start(port).s
+      s.room = { id }
+      const a = neighbour(port, id),
+        page = homePage(s, 'host', true)[2],
+        first = page.split('<details')[0]
+      assert.ok(
+        greeting(s, a).startsWith('Good day. I am ' + a.name + '. '),
+        a.key + ' gives no reason to talk',
+      )
+      assert.ok(first.includes(greeting(s, a)), a.key)
+      if (a.line) assert.ok(!first.includes(a.line) && page.includes(a.line), a.key + ' opens with shop talk')
+      read++
+    }
+  assert.ok(read > 50, 'only ' + read)
 })

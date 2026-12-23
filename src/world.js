@@ -177,7 +177,7 @@ export const pearls = [
 ]
 // A goods name inside a sentence. Places and peoples keep their capitals.
 const proper =
-  /^(Mannar|Goa|Thatta|Kirimba|Martaban|Mocha|Muscat|Broach|Gujarat|Gujarati|Sumatran?|Perak|Banda|Surat|Madras|Aceh|Melaka|Batavia|Ceylon|Kandy|Malabar|Coromandel|Bengal|Persian|Chinese|Japanese|Javanese|Dutch|Basra|Hormuz|Zanzibar|Swahili|Yemeni|Omani|Deccan|Burma|Pegu|Siam|Siamese|Timor|Moluccan|Tamil)\b/
+  /^(Gulf|Mannar|Goa|Thatta|Kirimba|Martaban|Mocha|Muscat|Broach|Gujarat|Gujarati|Sumatran?|Perak|Banda|Surat|Madras|Aceh|Melaka|Batavia|Ceylon|Kandy|Malabar|Coromandel|Bengal|Persian|Chinese|Japanese|Javanese|Dutch|Basra|Hormuz|Zanzibar|Swahili|Yemeni|Omani|Deccan|Burma|Pegu|Siam|Siamese|Timor|Moluccan|Tamil|Jesuit)\b/
 export const inline = (name) => (proper.test(name) ? name : name[0].toLowerCase() + name.slice(1))
 export const towards = (a) =>
   ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][

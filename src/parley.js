@@ -3,6 +3,7 @@ import { share, recruit } from './company.js'
 import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { exchangeStage } from './windrose.js'
+import { greeting, opening } from './homes.js'
 import { cut } from './prints.js'
 import { stagePiece, closeStage, shownAfter } from './pieceStage.js'
 import { helmActive } from './helm.js'
@@ -124,7 +125,8 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     busy = false,
     draft = '',
     message = '',
-    mode = 'talk',
+    // In Helm the button on a house page says Trade, so that is the page it opens.
+    mode = source === 'host' && helmActive() && trades(s, id) && !p.offer?.signed ? 'stock' : 'talk',
     blade = '',
     // The trial just made, so the page can show it being done.
     scene = null
@@ -143,13 +145,19 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     message = resume.message
   }
   const controller = new AbortController()
-  g.dialog = { emotion: 'relief', time: 0, length: 0, market: source === 'market' }
+  // In Helm the figure says the greeting on the page. At home it was said already.
+  g.dialog = {
+    ...(helmActive() && !resume && source !== 'host'
+      ? opening(greeting(s, a))
+      : { emotion: 'relief', time: 0, length: 0 }),
+    market: source === 'market',
+  }
   function compose() {
     const o = proposal(s, id)
     if (!o) return voice()
     const q = freightTerms(s, id).find((r) => r.action === o.action && r.lot === o.lot)
     const verb = {
-      reserve: 'Reserve',
+      reserve: helmActive() ? 'Fix the price' : 'Reserve',
       witness: 'Witness opening',
       sample: 'Send swatch',
       passage: 'Take passage',

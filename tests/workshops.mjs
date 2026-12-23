@@ -117,7 +117,8 @@ try {
     await p.locator('[data-a="bench-buy"]').click()
     await click('close')
     if (process.argv.includes('--live')) {
-      assert.equal(await indoor(true), 'parley')
+      assert.equal(await indoor(true), 'host')
+      await click('parley')
       await p.locator('#words').waitFor()
       if (await p.locator('#playCode').count())
         await p
@@ -184,7 +185,10 @@ try {
       await move('house', 2)
       await p.waitForTimeout(530)
       await shot(slug + '-shop')
-      assert.equal(await indoor(true), 'parley')
+      // The resident's own page comes first. Trade and Talk both lead on from it.
+      assert.equal(await indoor(true), 'host')
+      await click('parley')
+      assert.equal(await p.evaluate(() => preview.panel), 'parley')
       if (record) await shot(slug + '-talk')
       const normal = p.locator('button[data-p="normal"]').first()
       if (phone) await normal.tap()
@@ -238,7 +242,7 @@ try {
       await move('house', 5)
       await p.waitForTimeout(460)
       await shot(slug + '-inland')
-      assert.equal(await indoor(true), 'parley')
+      assert.equal(await indoor(true), 'host')
       await click('close')
       await p.evaluate(() => preview.game.press('r'))
       await move('pass')
