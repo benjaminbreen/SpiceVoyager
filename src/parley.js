@@ -4,6 +4,7 @@ import { requestFor } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { exchangeStage } from './windrose.js'
 import { cut } from './prints.js'
+import { stagePiece, closeStage } from './pieceStage.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
@@ -212,12 +213,12 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       active,
       busy,
       blade,
-      scene: mode === 'inspect' && scene,
       message,
       status,
       compose,
       record,
     })
+    stagePiece(root, mode === 'inspect' ? w.stones[focus] : null, scene)
     if (scene) scene.fresh = false
     if (mode === 'talk' && s.port >= 3) {
       const referrals = mentioned(s, id, p.history.at(-1)?.reply)
@@ -523,6 +524,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   save()
   return () => {
     disposed = true
+    closeStage()
     controller.abort()
     screen?.removeEventListener('resize', keyboard)
     screen?.removeEventListener('scroll', keyboard)

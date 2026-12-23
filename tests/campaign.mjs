@@ -125,7 +125,21 @@ try {
   await page('inspect')
   await p.evaluate(() => window.advance(20))
   assert.match(await text(), /Bezoar/)
+  // The piece is shown solid, and weighing it puts it on the balance.
+  const solid = () =>
+    p.evaluate(() => {
+      const c = document.querySelector('.pieceStand canvas')
+      return c ? [c.width, c.height, c.clientWidth] : null
+    })
+  await p.waitForTimeout(600)
+  const stand = await solid()
+  assert.ok(stand && stand[0] === stand[1] && stand[2] >= 100, 'the solid piece is on the page: ' + stand)
   await shot('04a-piece')
+  await page('weigh')
+  await p.waitForTimeout(3800)
+  assert.match(await text(), /on the balance/)
+  assert.ok(await solid(), 'the solid piece is still on the page after a trial')
+  await shot('04b-weighed')
   await page('leave')
   await p.evaluate(() => window.advance(20))
   await click('market')

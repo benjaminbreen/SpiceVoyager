@@ -362,13 +362,13 @@ const tabList = [
   ['stock', 'Trade'],
   ['book', 'Record'],
 ]
-function specimen(item, a, armed, cases, scene) {
+function specimen(item, a, armed, cases) {
   if (!item) return '<p>Neither of you has a single piece to examine. Ask who holds one.</p>'
   const mine = item.owner === 'you'
   const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
   return `<section class="specimen">
  <div>${eyebrow((mine ? 'Your piece' : a.name + '’s piece') + ' / ' + state(item))}<h3>${label(item)}</h3><i>${provenance(item)}</i>${sworn(item) ? `<p class="sworn">${esc(sworn(item))}</p>` : ''}${cases}</div>
- <div class="proof">${pieceView(item, scene)}</div>
+ <div class="proof">${pieceView(item)}</div>
  <div class="notes">${eyebrow('Trials')}
  ${
    item.found.length
@@ -397,7 +397,6 @@ export function exchangeStage({
   active,
   busy,
   blade,
-  scene,
   message,
   status,
   compose,
@@ -446,7 +445,7 @@ export function exchangeStage({
     mode === 'talk'
       ? talk
       : mode === 'inspect'
-        ? specimen(item, a, blade, cases, scene)
+        ? specimen(item, a, blade, cases)
         : mode === 'stock'
           ? stock
           : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>Port map</h3>${op('journal', 'Everyone in the port ' + arrow)}</div><div>${record()}</div></div>`

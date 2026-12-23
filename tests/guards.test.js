@@ -10,7 +10,7 @@ const pins = {
   actions: 78,
   mainLines: 2445,
   gameLines: 953,
-  modules: 176,
+  modules: 177,
   modeFlags: 14,
   paySites: 10,
 }

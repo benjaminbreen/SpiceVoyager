@@ -25,7 +25,7 @@ Everything in the game is one of these. Each has one definition in the code.
 |---|---|---|
 | Port | A real place with a ruler, an authority over shipping, its trading communities and its goods | `src/gazetteer.js`, `PORTS.md` |
 | Person | A named individual with a role that existed in that port. The role decides what they offer | `src/cast.js` for merchants and officers, `src/neighbours.js` for everyone with a door or a pitch in the twelve ports |
-| Good | Bulk cargo by the lot, and rare things by the single piece, which can be examined and warranted | `src/trade.js`, `src/lots.js` |
+| Good | Bulk cargo by the lot, and rare things by the single piece, which can be examined and warranted. On the Examine page a piece is a solid model that can be turned and looked at closely, made from the piece's own record and marked by each trial made on it | `src/trade.js`, `src/lots.js`, `src/pieceArt.js`, `src/pieceStage.js` |
 | Deal | Anything agreed with a person: buy, sell, carry, deliver, pledge, introduce | `src/deals.js` |
 | Passage | A crossing between two ports in a season | `src/trade.js`, `src/passage.js` |
 
