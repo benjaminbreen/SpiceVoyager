@@ -860,7 +860,7 @@ body[data-hud='helm'] #overlay[data-panel='parley'] {
         padding-block: 0;
       }
       & .specimen .proof {
-        width: min(27dvh, 90%);
+        width: min(33dvh, 90%);
       }
       & .specimen .instruments {
         display: grid;
