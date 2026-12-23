@@ -44,8 +44,9 @@ const size = (lot) => 0.56 + 0.44 * Math.min(1, Math.sqrt(shown(lot) / (kinds[lo
 const lit = (lot) => lot.kind !== 'pearl' || lot.found.includes('light') || lot.by === 'your own find'
 
 // The piece itself, drawn about the origin and resting on y = base.
-function body(lot, { veil = !lit(lot) } = {}) {
-  const u = 'pc' + ++serial,
+function body(lot) {
+  const veil = !lit(lot),
+    u = 'pc' + ++serial,
     rnd = seeded(hash([lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, lot.shape].join('|'))),
     k = size(lot)
   const blur = `<filter id="${u}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="${u}s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1"/></filter>`
@@ -227,166 +228,38 @@ export function pieceCut(lot, cls = 'jewel') {
 
 // The portrait, or the scene of the trial just made. A scene that has already
 // played is shown at its end, so a redraw of the page does not play it again.
-export const pieceView = (lot, scene, cls = 'jewel') =>
-  scene ? trialScene(lot, scene.trial, cls + (scene.fresh ? '' : ' still')) : pieceCut(lot, cls)
-
-// One scene for each trial. The drawing is the end of the trial. The style
-// sheet plays how it got there, and leaves it alone for anyone who has asked
-// for less motion.
-const brass = ['#f1d58a', '#b98a35', '#6b4a17']
-export function trialScene(lot, trial, cls = 'jewel') {
-  const veil = trial !== 'light' && !lit(lot)
-  const b = body(lot, { veil }),
-    u = 'pc' + ++serial
-  // On the balance and in the bowl the piece is small. Elsewhere it fills the scene.
-  if (!['weigh', 'steep'].includes(trial)) b.k *= 1.35
-  const piece = (x, y, k = 1, extra = '') =>
-    `<g transform="translate(${x} ${y})">${extra}<g transform="scale(${f(b.k * k)})">${b.art}</g></g>`
-  let defs =
-      b.defs +
-      soft(u) +
-      `<linearGradient id="${u}m" x1="0" y1="0" x2="0" y2="1">${stops([
-        [0, brass[0]],
-        [0.5, brass[1]],
-        [1, brass[2]],
-      ])}</linearGradient>`,
-    art = ''
-  if (trial === 'weigh') {
-    // A hand balance. The weights make up what the piece was sold as, so a
-    // piece sold above its weight leaves the beam hanging to their side.
-    const short = lot.said > lot.weight
-    const pan = (inside) =>
-      `<path d="M0 0L-17 40M0 0L17 40M0 0V40" stroke="#5b4526" stroke-width=".8"/>${inside}<path d="M-21 40Q0 56 21 40Z" fill="url(#${u}m)" stroke="#4d3510" stroke-width=".8"/><path d="M-21 40h42" stroke="#fbe7ae" stroke-width="1"/>`
-    const weights = [0, 1, 2]
-      .map(
-        (i) =>
-          `<rect x="${-11 + i * 7.5}" y="${f(31 - i * 1.5 - (i === 1 ? 4 : 0))}" width="7" height="${f(9 + i * 1.5 + (i === 1 ? 4 : 0))}" rx="1.4" fill="url(#${u}m)" stroke="#4d3510" stroke-width=".6"/>`,
-      )
-      .join('')
-    const k = Math.min(0.62, 16 / (b.rx * b.k))
-    art =
-      `<ellipse cy="78" rx="78" ry="8" fill="#120c08" opacity=".22" filter="url(#${u})"/><g transform="translate(0 30) scale(1.32)">` +
-      `<path d="M0-70v12" stroke="#5b4526" stroke-width="1.2"/><circle cy="-73" r="3.6" stroke="url(#${u}m)" stroke-width="1.8"/>` +
-      `<g transform="translate(0 -40)"><g class="pc-beam" style="--tilt:${short ? 7 : 0}deg">` +
-      `<rect x="-61" y="-2" width="122" height="4" rx="2" fill="url(#${u}m)" stroke="#4d3510" stroke-width=".5"/><path d="M-58-1H58" stroke="#fbe7ae" stroke-width=".6"/><circle cx="-58" r="1.6" fill="#4d3510"/><circle cx="58" r="1.6" fill="#4d3510"/>` +
-      `<path d="M0 0v-15" stroke="#6b4a17" stroke-width="1.4"/><circle r="3" fill="url(#${u}m)" stroke="#4d3510" stroke-width=".6"/>` +
-      `<g transform="translate(-58 0)"><g class="pc-pan">${pan(`<g transform="translate(0 ${f(40 - b.base * b.k * k)})"><g transform="scale(${f(b.k * k)})">${b.art}</g></g>`)}</g></g>` +
-      `<g transform="translate(58 0)"><g class="pc-pan">${pan(weights)}</g></g>` +
-      `</g></g><path d="M0-58v18" stroke="#6b4a17" stroke-width="2"/><path d="M-3.6-59h7.2l-3.6 7Z" fill="url(#${u}m)" stroke="#4d3510" stroke-width=".5"/></g>`
-  } else if (trial === 'blow') {
-    const through = lot.flaw === 'paste'
-    const edge = f(b.rx * b.k + 7)
-    const breath = [-13, 2, 17]
-      .map(
-        (y, i) =>
-          `<path class="pc-draw" style="--d:${i * 0.12}s" pathLength="1" d="M-98 ${y}q8-6 16 0t16 0 ${f(98 - edge - 32)} 0" stroke="#7f9c9e" stroke-width="2.3" opacity=".85"/>`,
-      )
-      .join('')
-    // Air comes through a stone that is paste throughout. A true stone turns it aside.
-    const out = through
-      ? [-13, 2, 17]
-          .map(
-            (y, i) =>
-              `<path class="pc-draw" style="--d:${0.75 + i * 0.12}s" pathLength="1" d="M${edge} ${y}q8-6 16 0t16 0 ${f(98 - edge - 32)} 0" stroke="#7f9c9e" stroke-width="2.3" opacity=".85"/>`,
-          )
-          .join('')
-      : `<path class="pc-draw" style="--d:.6s" pathLength="1" d="M${-edge} -16q-12-8-5-24" stroke="#7f9c9e" stroke-width="2" opacity=".75"/><path class="pc-draw" style="--d:.66s" pathLength="1" d="M${-edge} 20q-12 8-5 24" stroke="#7f9c9e" stroke-width="2" opacity=".75"/>`
-    art = `<g transform="translate(0 4)">${cast(b, u)}</g>${piece(0, 4)}${breath}${out}`
-  } else if (trial === 'steep') {
-    const cloud = !lot.weight || lot.shed
-    const water = (id, list) =>
-      `<radialGradient id="${id}" cx="42%" cy="36%" r="70%">${stops(list)}</radialGradient>`
-    defs +=
-      water(`${u}w`, [
-        [0, '#d8f0ea', 0.42],
-        [1, '#4f8f8a', 0.66],
-      ]) +
-      water(`${u}x`, [
-        [0, '#ece2b8', 0.8],
-        [1, '#9d8d5e', 0.9],
-      ]) +
-      `<clipPath id="${u}q"><ellipse cy="-4" rx="62" ry="27"/></clipPath>`
-    const flakes = lot.shed
-      ? [-36, -14, 16, 38, 2]
-          .map(
-            (x, i) =>
-              `<path class="pc-drift" style="--d:${1.1 + i * 0.15}s" d="M${x} ${-12 + (i % 3) * 9}q4-3 8 0" stroke="#fbf4d8" stroke-width="2.2"/>`,
-          )
-          .join('')
-      : ''
-    const steam = [-26, 0, 26]
-      .map(
-        (x, i) =>
-          `<path class="pc-steam" style="--d:${i * 0.6}s" d="M${x}-36q-7-9 0-18t0-18" stroke="#93a5a3" stroke-width="1.8"/>`,
-      )
-      .join('')
-    const k = Math.min(34 / (b.rx * b.k), 15 / (b.ry * b.k), 1)
-    art =
-      `<ellipse cy="72" rx="62" ry="9" fill="#120c08" opacity=".32" filter="url(#${u})"/>` +
-      `<path d="M-72-6Q-66 62 0 68Q66 62 72-6Z" fill="url(#${u}m)" stroke="#4d3510" stroke-width="1"/><path d="M-44 44q44 16 88 0" stroke="#fbe7ae" stroke-width="1" opacity=".45"/>` +
-      `<ellipse cy="-6" rx="72" ry="32" fill="#2f210c" stroke="#4d3510" stroke-width="1"/>` +
-      `<g clip-path="url(#${u}q)"><ellipse cy="-4" rx="62" ry="27" fill="#6b4a17"/><g class="pc-settle">${piece(0, 0, k)}</g>` +
-      `<ellipse cy="-4" rx="62" ry="27" fill="url(#${cloud ? u + 'x' : u + 'w'})"/>` +
-      (cloud ? `<ellipse class="pc-clear" cy="-4" rx="62" ry="27" fill="url(#${u}w)"/>` : '') +
-      `<ellipse class="pc-ripple" cy="-4" rx="30" ry="13" stroke="#f4fbf8" stroke-width="1.2"/>${flakes}</g>` +
-      `<path d="M-72-6a72 32 0 0 0 144 0" stroke="#fbe7ae" stroke-width="1.8"/>${steam}`
-  } else if (trial === 'iron') {
-    const deep = lot.fried ? 9 : 0
-    defs += `<linearGradient id="${u}i" x1="1" y1="1" x2="0" y2="0">${stops([
-      [0, '#fff3b0'],
-      [0.16, '#ff8a2a'],
-      [0.4, '#7c2c12'],
-      [0.62, '#2b2b2d'],
-      [1, '#3d3d40'],
-    ])}</linearGradient>`
-    const tip = [-8 * b.k + deep * 0.7, -6 * b.k + 4 + deep * 0.7]
-    const smoke = [0, 1, 2]
-      .map(
-        (i) =>
-          `<circle class="pc-smoke" style="--d:${1 + i * 0.35}s" cx="${f(tip[0] - 4 + i * 5)}" cy="${f(tip[1] - 8)}" r="${lot.fried ? 6 : 3.5}" fill="#d8d2c8" opacity="0" filter="url(#${u})"/>`,
-      )
-      .join('')
-    const sparks = lot.fried
-      ? [0, 1, 2, 3]
-          .map(
-            (i) =>
-              `<path class="pc-spark" style="--d:${1 + i * 0.09}s" d="M${f(tip[0])} ${f(tip[1])}l${[-9, 8, -4, 11][i]} ${[-9, -10, -14, -3][i]}" stroke="#ffb34a" stroke-width="1.5"/>`,
-          )
-          .join('')
-      : ''
-    art =
-      `<g transform="translate(0 4)">${cast(b, u)}</g>${piece(0, 4)}` +
-      `<g class="pc-thrust"><path d="M${f(tip[0])} ${f(tip[1] + 4)}L${f(tip[0] - 52)} ${f(tip[1] - 48)}" stroke="url(#${u}i)" stroke-width="3.4"/>` +
-      `<path d="M${f(tip[0] - 50)} ${f(tip[1] - 46)}l-26-26" stroke="#6b3f1f" stroke-width="9"/><path d="M${f(tip[0] - 53)} ${f(tip[1] - 51)}l-20-20" stroke="#a36a3a" stroke-width="2" opacity=".7"/></g>${smoke}${sparks}`
-  } else if (trial === 'pin') {
-    art =
-      `<g transform="translate(0 6)">${cast(b, u)}</g>${piece(0, 6)}` +
-      `<g transform="translate(${f(9 * b.k)} ${f(6 - 4 * b.k)})"><g class="pc-prick${lot.flaw === 'gypsum' ? ' pc-back' : ''}"><path d="M2-2L46-52" stroke="#4a545b" stroke-width="2.4"/><path d="M2-2L46-52" stroke="#e6eaed" stroke-width="1.1"/><path d="M2-2L46-52" stroke="#6f777d" stroke-width=".5"/><circle cx="48" cy="-54.5" r="3.6" fill="#e9edf0" stroke="#6f777d" stroke-width=".6"/></g>` +
-      (lot.flaw === 'gypsum'
-        ? [0, 1, 2, 3]
-            .map(
-              (i) =>
-                `<circle class="pc-dust" style="--d:${1 + i * 0.12}s" cx="${3 + i * 4}" cy="${-4 - i * 4}" r="1.4" fill="#fbfaf4"/>`,
-            )
-            .join('')
-        : `<circle class="pc-bead" r="7" fill="#ffd27a" opacity=".3" filter="url(#${u})"/>`) +
-      `</g>`
-  } else if (trial === 'light') {
-    // Daylight from a window, falling across the cloth.
-    defs += `<linearGradient id="${u}r" x1="0" y1="0" x2="1" y2="1">${stops([
-      [0, '#ffe7a0', 0.7],
-      [0.7, '#ffe7a0', 0.16],
-      [1, '#ffe7a0', 0],
-    ])}</linearGradient><filter id="${u}f" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>`
-    const dim = body(lot, { veil: true })
-    defs += dim.defs
-    const w = b.rx * b.k,
-      h = b.ry * b.k
-    art =
-      `<path class="pc-ray" d="M-104-104L-40-104L${f(w + 26)} ${f(h + 30)}L${f(-w - 34)} ${f(h + 38)}L-104-30Z" fill="url(#${u}r)" filter="url(#${u}f)"/>` +
-      `<g transform="translate(0 8)">${cast(b, u)}</g>${piece(0, 8)}` +
-      `<g class="pc-veil" transform="translate(0 8)"><g transform="scale(${f(b.k)})">${dim.art}</g></g>` +
-      `<path class="pc-glint" transform="translate(${f(-w * 0.34)} ${f(8 - h * 0.38)})" d="M0-12L2-2L12 0L2 2L0 12L-2 2L-12 0L-2-2Z" fill="#fff"/>`
+// The drawing where the Examine page shows the piece. It is tagged with the
+// piece, so the solid model in pieceStage.js can take its place there.
+export const pieceView = (lot, cls = 'jewel') =>
+  pieceCut(lot, cls).replace('<svg ', '<svg data-piece="' + lot.id + '" ')
+// What a solid model of the piece has to show: the same facts the drawing
+// is made from, and nothing the traveler has not yet found out.
+export function pieceLook(lot) {
+  const seen = lit(lot)
+  // The drawing's own seed, but with a pearl's shape left out until it has been seen.
+  const seed = hash(
+    [lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, seen ? lot.shape : undefined].join('|'),
+  )
+  return {
+    id: lot.id,
+    kind: lot.weight ? lot.kind : 'paste',
+    seed,
+    tone: seeded(seed)(),
+    size: size(lot),
+    shed: !!lot.shed,
+    burn: lot.fried ? 'fried' : lot.marked ? 'scorched' : '',
+    veiled: !seen,
+    short: lot.found.includes('weigh') && lot.said > lot.weight,
+    shape: seen ? lot.shape : 'round',
+    water: seen ? lot.water : 'white',
+    colour: lot.colour,
+    pin:
+      lot.kind === 'ambergris' && lot.found.includes('pin')
+        ? lot.flaw === 'gypsum'
+          ? 'dust'
+          : lot.colour === 'black'
+            ? 'dark oil'
+            : 'oil'
+        : '',
   }
-  return plate(cls + ' piece trial pc-' + trial, '-100 -104 200 200', defs, art)
 }

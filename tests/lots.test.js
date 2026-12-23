@@ -25,7 +25,7 @@ import {
   state,
   sworn,
 } from '../src/lots.js'
-import { pieceCut, pieceView, trialScene } from '../src/pieceArt.js'
+import { pieceCut, pieceLook, pieceView } from '../src/pieceArt.js'
 
 // A spread of seeds. The game's generator gives near-equal first draws for
 // neighbouring seeds, so the tests step widely.
@@ -354,7 +354,7 @@ test('The page says what still rests on the seller’s word', () => {
   )
 })
 
-test('Every piece has its own portrait and every trial its scene, and neither gives away what is hidden', () => {
+test('Every piece has its own portrait, and it does not give away what is hidden', () => {
   // The drawings number their gradients as they go. The numbers are not part of the picture.
   const bare = (svg) => svg.replace(/pc\d+/g, 'pc')
   const seen = new Set()
@@ -368,12 +368,13 @@ test('Every piece has its own portrait and every trial its scene, and neither gi
       assert.equal(bare(pieceCut(lot)), bare(art))
       // Round white pearls of one size are alike, as they should be. Stones and lumps are not.
       if (kind !== 'pearl') seen.add(bare(art))
+      // After any trial there is still a drawing, and a model to stand in its place.
       for (const trial of kinds[kind].trials) {
         const tried = { ...lot, found: [...lot.found, trial] }
         attempt(tried, trial)
-        const scene = trialScene(tried, trial, 'locket')
-        assert.match(scene, new RegExp('class="locket piece trial pc-' + trial + '"'))
-        assert.doesNotMatch(scene, /NaN|undefined|Infinity/)
+        assert.doesNotMatch(pieceView(tried, 'locket'), /NaN|undefined|Infinity/)
+        const look = pieceLook(tried)
+        assert.ok(Number.isFinite(look.seed) && look.size > 0.5 && look.size <= 1, kind + ' ' + trial)
       }
     }
   })
@@ -395,10 +396,66 @@ test('Every piece has its own portrait and every trial its scene, and neither gi
   const short = mint(rng(5), { id: 'A', owner: '1-0', kind: 'bezoar', weight: 6 })
   const honest = { ...short, said: 9 }
   assert.notEqual(bare(pieceCut(honest)), bare(pieceCut({ ...honest, found: ['weigh'] })))
-  assert.match(trialScene({ ...honest, found: ['weigh'] }, 'weigh'), /--tilt:7deg/)
-  assert.match(trialScene({ ...short, said: 6, found: ['weigh'] }, 'weigh'), /--tilt:0deg/)
-  // A scene plays once. Shown again, it rests at its end.
-  assert.match(pieceView(short, { trial: 'blow', fresh: true }), /class="jewel piece trial pc-blow"/)
-  assert.match(pieceView(short, { trial: 'blow', fresh: false }), /class="jewel still piece trial pc-blow"/)
-  assert.equal(bare(pieceView(short, null)), bare(pieceCut(short)))
+  // The page's own drawing is tagged with the piece, so the solid model can take its place.
+  assert.equal(bare(pieceView(short)), bare(pieceCut(short)).replace('<svg ', '<svg data-piece="A" '))
+  assert.match(pieceView(short, 'locket'), /^<svg data-piece="A"[^>]*class="locket piece"/)
+})
+
+test('The solid model is given only what the traveler has found out, and every mark a trial leaves', () => {
+  const marks = ({ kind, shed, burn, short, pin, veiled }) => ({ kind, shed, burn, short, pin, veiled })
+  const clean = { shed: false, burn: '', short: false, pin: '', veiled: false }
+  const tried = (lot, trial) => {
+    const next = { ...lot, found: [...lot.found, trial] }
+    attempt(next, trial)
+    return pieceLook(next)
+  }
+  // An unlit pearl is the seller's word: round, white and in shade, whatever it is.
+  const pearl = (over) => ({
+    ...mint(rng(5), { id: 'A', owner: '1-0', kind: 'pearl', weight: 12 }),
+    core: 12,
+    ...over,
+  })
+  const poor = pearl({ water: 'yellowish', shape: 'baroque' }),
+    fine = pearl({ water: 'white', shape: 'round' })
+  assert.deepEqual(pieceLook(poor), pieceLook(fine))
+  assert.deepEqual(marks(pieceLook(poor)), { ...clean, kind: 'pearl', veiled: true })
+  const lit = tried(poor, 'light')
+  assert.deepEqual([lit.veiled, lit.shape, lit.water], [false, 'baroque', 'yellowish'])
+  // A stone shows nothing of what is under its coats until a trial brings it out.
+  const stone = (over) => ({
+    ...mint(rng(5), { id: 'B', owner: '1-0', kind: 'bezoar', weight: 6 }),
+    flaw: 'none',
+    core: 6,
+    said: 6,
+    ...over,
+  })
+  const sound = stone(),
+    padded = stone({ flaw: 'padded', core: 4 }),
+    paste = stone({ flaw: 'paste', core: 0 })
+  for (const lot of [sound, padded, paste])
+    assert.deepEqual(marks(pieceLook(lot)), { ...clean, kind: 'bezoar' })
+  assert.deepEqual(marks(tried(sound, 'steep')), { ...clean, kind: 'bezoar' })
+  assert.deepEqual(marks(tried(padded, 'steep')), { ...clean, kind: 'bezoar', shed: true })
+  assert.equal(tried(paste, 'steep').kind, 'paste')
+  assert.equal(tried(sound, 'iron').burn, 'scorched')
+  assert.equal(tried(paste, 'iron').burn, 'fried')
+  // Short weight shows on the balance and not before. The stone is drawn at the weight named until then.
+  const dear = stone({ said: 9 })
+  assert.equal(pieceLook(dear).short, false)
+  assert.equal(tried(dear, 'weigh').short, true)
+  assert.equal(tried(sound, 'weigh').short, false)
+  assert.ok(pieceLook(dear).size > tried(dear, 'weigh').size)
+  // What the pin brings out of ambergris.
+  const lump = (over) => ({
+    ...mint(rng(5), { id: 'C', owner: '1-0', kind: 'ambergris', weight: 20 }),
+    flaw: 'none',
+    colour: 'veined',
+    ...over,
+  })
+  assert.equal(pieceLook(lump({ flaw: 'gypsum' })).pin, '')
+  assert.equal(tried(lump(), 'pin').pin, 'oil')
+  assert.equal(tried(lump({ colour: 'black' }), 'pin').pin, 'dark oil')
+  assert.equal(tried(lump({ flaw: 'gypsum' }), 'pin').pin, 'dust')
+  // The same piece is the same model each time.
+  assert.deepEqual(pieceLook(sound), pieceLook(stone()))
 })

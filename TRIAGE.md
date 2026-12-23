@@ -47,6 +47,7 @@ Status is one of: **done**, **partly** (with what is left), **waiting**. Everyth
 | 23 | Every named resident for hire as crew, in a berth drawn at random | Merge | A person's trade decides. A river pilot signs on as pilot and a boat builder as carpenter. Merchants, dealers and people with a trade ashore are not for hire. The crew book lists one seaman for each berth, not every figure in the street | done |
 | 24 | All 117 named people holding a stock of rare goods and wanting another, drawn at random (a rice grower "wants ambergris by day 6") | Merge | Only the 46 whose trade is dealing keep a stock and a want. The other 71 talk, and sell a piece only if they hold one. A save from before is put right when it loads | done. The dialogue service's replies to them were not read. See DESIGN.md, Still to decide, 10 |
 | 25 | Sound for the ending, the pearl dive, the caves and the trial, and 417 lines of styles for screens that were cut | Cut | | done |
+| 26 | Flat drawings of each trial on the Examine page (balance, bowl, bodkin, pin, light) | Merge | The page shows the piece as a solid model that is turned by dragging, and each trial is played on the model and leaves its mark there. The flat drawing of the piece stays for the small pictures in lists | done |
 
 ## Standing
 

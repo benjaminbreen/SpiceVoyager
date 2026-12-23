@@ -2548,3 +2548,50 @@ body[data-layout='windrose'] #overlay:is([data-panel='passages'], [data-panel='a
 #overlay .shipment button {
   min-height: 38px;
 }
+
+/* A single piece's drawing may run past its box. */
+.piece {
+  overflow: visible;
+}
+/* The solid piece on the Examine page. See pieceStage.js. The stand takes the
+   drawing's class, and so its size, in each interface. */
+.pieceStand {
+  position: relative;
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  animation: none !important;
+  filter: none !important;
+}
+.pieceCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.pieceCanvas:active {
+  cursor: grabbing;
+}
+.pieceCanvas:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+/* Windrose: it fills the ring that framed the drawing and fades at the edge. */
+#overlay .proof .pieceStand {
+  width: 100%;
+  height: 100%;
+}
+#overlay .proof .pieceCanvas {
+  border-radius: 50%;
+  mask-image: radial-gradient(closest-side, #000 86%, transparent 99%);
+}
+/* Calico and Classic: larger than the drawing was, since there is more to see. */
+#overlay .engraving.opened .pieceStand {
+  width: clamp(140px, 30dvh, 230px) !important;
+}
+#overlay .counter .caseStudy .pieceStand {
+  width: clamp(6.5em, 26dvh, 10.5em);
+  height: auto;
+}

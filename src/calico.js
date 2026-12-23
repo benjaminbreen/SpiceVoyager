@@ -95,10 +95,10 @@ export function deal(s, p, w, canSpeak) {
  ${!o.signed && o.days ? act('promise', 'Pledge delivery') : ''}${!o.signed && canSpeak ? act('counter', 'Counter', 'textAction') : ''}
  ${act('decline', o.signed ? 'Break pledge' : 'Decline', 'textAction')}</div></section>`
 }
-function casePage(item, mine, a, armed, study, scene) {
+function casePage(item, mine, a, armed, study) {
   const owned = mine ? 'Yours' : a.name + '’s'
   const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
-  return `<div class="engraving${study ? ' opened' : ''}">${pieceView(item, study && scene)}<div>
+  return `<div class="engraving${study ? ' opened' : ''}">${pieceView(item)}<div>
  ${rubric(owned + ' · ' + state(item))}
  <h3>${label(item)}</h3><i>${provenance(item)}</i>
  ${study && sworn(item) ? `<small class="sworn">${escape(sworn(item))}</small>` : ''}
@@ -169,7 +169,6 @@ export function parleyPage({
   active,
   busy,
   blade,
-  scene,
   message,
   status,
   compose,
@@ -192,7 +191,7 @@ export function parleyPage({
             .join(''),
         )
       : ''
-  const detail = item ? casePage(item, item.owner === 'you', a, blade, study, scene) : ''
+  const detail = item ? casePage(item, item.owner === 'you', a, blade, study) : ''
   const offer = deal(s, p, w, status.enabled)
   const content =
     mode === 'talk'

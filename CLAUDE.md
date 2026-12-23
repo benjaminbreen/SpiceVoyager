@@ -24,6 +24,7 @@ Read `DESIGN.md` before changing anything. It says what the game is and the rule
 - A suite that tests something that was cut is deleted with it. Do not leave failing suites in `tests/`.
 - The ports from Mozambique to Batavia draw their own scene in `src/portView.js`. Something added to the scene in `src/view.js` does not show there.
 - `?port=<slug>` in the address starts an unsaved game in that port, for checking. Add `&stall=0` to stand at the merchant's stall or `&visit=5` to stand at an inland house's door.
+- The solid piece on the Examine page is `src/pieceStage.js`. It is given only `pieceLook(lot)` from `src/pieceArt.js`, which holds what the traveler has found out and nothing else. A new mark or a new kind of piece goes into `pieceLook` first, with a test in `tests/lots.test.js`. To see it, open `?port=aceh&stall=0`, speak to the merchant and choose Examine.
 - `tests/live-trade.mjs` calls the paid dialogue service. Do not run it unasked.
 - One session edits the game at a time. Commit finished work. Do not leave it uncommitted for another session to find.
 - The dev server runs on port 5178.

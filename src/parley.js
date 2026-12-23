@@ -5,6 +5,7 @@ import { allPorts as ports } from './coasts.js'
 import { windActive, exchangeStage } from './windrose.js'
 import { parleyPage } from './calico.js'
 import { cut, pieceView } from './prints.js'
+import { stagePiece, closeStage } from './pieceStage.js'
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
@@ -184,7 +185,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     const tools = trialsFor(item).filter((k) => mine || !trials[k].own)
     return (
       '<div class="caseStudy">' +
-      pieceView(item, mode === 'inspect' && scene, 'locket') +
+      pieceView(item, 'locket') +
       '<section><b>' +
       esc(label(item)) +
       '</b> · ' +
@@ -373,7 +374,6 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         active,
         busy,
         blade,
-        scene: mode === 'inspect' && scene,
         message,
         status,
         compose,
@@ -449,6 +449,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         '<i>' +
         esc(ports[s.port].name) +
         ' · 1679</i></div></section>'
+    stagePiece(root, mode === 'inspect' ? w.stones[focus] : null, scene)
     if (scene) scene.fresh = false
     if (mode === 'talk' && s.port >= 3) {
       const referrals = mentioned(s, id, p.history.at(-1)?.reply)
@@ -760,6 +761,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   save()
   return () => {
     disposed = true
+    closeStage()
     controller.abort()
     if (calico) {
       screen?.removeEventListener('resize', keyboard)

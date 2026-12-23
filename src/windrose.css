@@ -1901,9 +1901,6 @@ body[data-layout='windrose'] #overlay[data-panel='parley'] {
     font: italic 500 1.08em/1.35 var(--cursive);
     color: var(--deep);
   }
-  & .proof .trial {
-    width: 100%;
-  }
   & .caseChoice {
     display: flex;
     flex-wrap: wrap;

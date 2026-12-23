@@ -1,5 +1,5 @@
 // Small two-colour cuts for Calico. The shapes inherit ink from the page.
-export { pieceCut, pieceView, trialScene } from './pieceArt.js'
+export { pieceCut, pieceView } from './pieceArt.js'
 const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const plate = (box, content, cls = '') =>
   `<svg aria-hidden="true" class="${cls}" viewBox="${box}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${content}</svg>`
