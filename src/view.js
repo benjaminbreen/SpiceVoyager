@@ -40,7 +40,7 @@ import { aboardView } from './crewArt.js'
 import { rigging } from './shipyard.js'
 import { skyline } from './distant.js'
 import { handheld, restHidden, likeWithLike } from './mesh.js'
-import { tailor, closeup, talking, talkView } from './studio.js'
+import { tailor, closeup, faceLight, talking, talkView } from './studio.js'
 import { ground, surfaceAt } from './parkour.js'
 import { landscape } from './landscape.js'
 import { coastMarks } from './coastMarks.js'
@@ -422,6 +422,7 @@ export class View {
       this.scene.fog.density = density + (0.00108 - density) * T.MathUtils.smoothstep(wide, 0, 1)
     }
     this.rim.intensity = goa ? 0.42 : 0.53
+    this.rim.color.set('#a1eaff')
     if (goa) {
       this.rim.position.set(2, 3, -5)
       this.sun.intensity *= 1.45
@@ -955,6 +956,7 @@ export class View {
       const who = game.dialog.market ? this.sellers[s.port] : this.monk
       if (talking()) talkView(cam, who)
       else closeup(cam, who, game.dialog.market)
+      faceLight(this.rim, cam, who, darkness)
       this.wasMenu = true
     }
     if (game.yard) {

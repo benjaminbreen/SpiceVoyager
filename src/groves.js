@@ -215,9 +215,10 @@ function broadTree(dry, far) {
     q.corners.forEach((p, k) => {
       pos.push(...p)
       normal.push(...q.normal)
-      const c = (k + turn) % 4
+      const c = (k + turn) % 4,
+        l = q.light * (far ? 0.88 : 1)
       uv.push(c === 1 || c === 2 ? 1 : 0, c > 1 ? 1 : 0)
-      col.push(q.light ** 1.2, q.light, q.light ** 0.82)
+      col.push(l ** 1.2, l, l ** 0.82)
     })
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
@@ -247,7 +248,8 @@ function broadTree(dry, far) {
   const girth = dry ? 0.2 : 0.33
   limb([0, -0.5, 0], [0.05, 0.5, 0], girth * 1.5, girth, far ? 3 : 5, 0.8, 1)
   limb([0.05, 0.5, 0], fork, girth, girth * 0.72, far ? 3 : 5, 1, 0.8)
-  if (!far)
+  if (far) limb(fork, [tips[0].p[0], high, tips[0].p[2]], girth * 0.72, girth * 0.3, 3, 0.8, 0.45)
+  else
     for (const q of tips.slice(1))
       limb(
         fork,

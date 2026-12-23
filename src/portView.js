@@ -35,7 +35,7 @@ import { localId } from './gazetteer.js'
 import { floatHull } from './vessels.js'
 import { squall } from './world.js'
 import { contact } from './cargo.js'
-import { closeup, talking, talkView } from './studio.js'
+import { closeup, faceLight, talking, talkView } from './studio.js'
 import { rainFilm } from './roadSurface.js'
 import { breeze } from './ground.js'
 import { makeRain } from './weather.js'
@@ -185,6 +185,8 @@ export function drawPort(view, game, s, settings, t, dt) {
     .lerp(tones.nightGround, night)
   sky.intensity = 1.46 + storm * 0.17 - night * 0.52
   rim.intensity = 0.73 - night * 0.46
+  rim.position.set(-4, 2, -8)
+  rim.color.set('#d4ebff')
   rainFilm.value = storm
   breeze.value = t
   view.sky.contacts(game, s)
@@ -508,6 +510,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     cam.lookAt(p.x, p.y + 1.41 * speaker.actor.scale.y, p.z)
     speaker.actor.rotation.y = PI + 0.17
   }
+  if (speaker) faceLight(rim, cam, speaker, night)
   if (game.yard) {
     const d = ship.position,
       landscape = cam.aspect > 1.28

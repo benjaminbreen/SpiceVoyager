@@ -230,7 +230,8 @@ vec4 look(sampler2D s,vec2 uv,float scale){return textureLod(s,uv,patchSize+log2
 // xy slope, z roughness lost to distance, w height.
 vec4 sheet(vec2 p,float width,vec2 turn,float pace){
   vec2 q=vec2(dot(p,turn),dot(p,vec2(-turn.y,turn.x)));
-  vec4 s=look(waves,vec2(q.x-pace*time,q.y)/width,1./width);
+  // Read a little coarser than the rest. Thin bright streaks flash as they pass.
+  vec4 s=look(waves,vec2(q.x-pace*time,q.y)/width,1.74/width);
   vec2 g=s.xy*2.-1.;
   return vec4(turn*g.x+vec2(-turn.y,turn.x)*g.y,max(0.,s.z*2.-dot(g,g)),s.w-.5);
 }
@@ -268,12 +269,12 @@ void main(){
  // Gusts darken the sea in patches and leave slicks between them.
  float gust=smoothstep(.3,.68,patchwork.b)*(1.+.7*storm+1.1*gale.y)+.2*storm;
  float calm=mix(.5,1.,smoothstep(0.,1.6,thick));
- vec4 a=sheet(p,2.9,vec2(.86,.51),.62),b=sheet(p,7.7,vec2(.51,.86),1.07),c=sheet(p,24.,vec2(.97,.24),1.9);
+ vec4 a=sheet(p,2.9,vec2(.86,.51),.36),b=sheet(p,7.7,vec2(.51,.86),.66),c=sheet(p,24.,vec2(.97,.24),1.25);
  float ka=.34*(.45+.9*gust)*calm,kb=.3*(.6+.6*gust)*calm,kc=.3*(1.+.6*storm);
  vec2 small=a.xy*ka+b.xy*kb+c.xy*kc;
  float rough=a.z*ka*ka+b.z*kb*kb+c.z*kc*kc;
  #ifndef COAST_LITE
- vec4 e=sheet(p,81.,vec2(.71,.7),3.3);
+ vec4 e=sheet(p,81.,vec2(.71,.7),2.5);
  float ke=.26*(1.+.6*storm)*smoothstep(4.,18.,depth);
  small+=e.xy*ke;rough+=e.z*ke*ke;
  #endif
@@ -460,12 +461,13 @@ void main(){
  water*=1.-.72*shade;
 
  // The sky as the waves see it. Rough water far off tips its mirrors up and
- // reflects the darker blue above the haze.
+ // reflects the darker blue above the haze. Ripples too small to draw blur the
+ // clouds, and the brightest are held back so that they do not glare.
  vec3 ray=reflect(-eye,n);
  ray.y=sqrt(ray.y*ray.y+.006+rough*.4);
  ray=normalize(ray);
- vec3 mirror=textureLod(dome,panel(ray),clamp(1.+sigma*7.,1.,4.)).rgb;
- mirror*=1.-.32*gale.y;
+ vec3 mirror=textureLod(dome,panel(ray),clamp(2.6+sigma*8.,2.6,4.8)).rgb;
+ mirror*=(1.-.32*gale.y)/(1.+.45*max(0.,mirror.r-.25));
  #ifndef COAST_LITE
  vec4 clip=mirrorView*vec4(p.x,0.,p.y,1.);
  vec2 uv=clip.xy/max(.001,clip.w)*.5+.5;

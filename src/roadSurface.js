@@ -208,10 +208,11 @@ export function roadFinish(mat, plan) {
       diffuseColor.rgb=mix(diffuseColor.rgb,sandColour,low);
       float shine=pow(clamp(1.-dot(normalize(vViewPosition),viewMatrix[1].xyz),.0,1.),2.5);
       totalEmissiveRadiance+=low*damp*damp*shine*.34*mix(fogColor,vec3(.35,.6,.85),.35);
-      relief=low*near*(.012*ribs*(1.-damp)+.03*broad.r);
+      relief=low*near*.007*ribs*(1.-damp);
     }
-    // The grain of the ground takes the light too.
-    relief+=(1.-low)*fade*(mix(.034*dust.r+.013*fleck.r,.02*mortar+.012*dust.r,side)+.012*bits.r);
+    // Uneven soil and the joints of the paving take the light too. Relief on
+    // anything finer would sparkle as the player walks.
+    relief+=(1.-low)*fade*mix(.01*dust.r,.02*mortar,side);
     // The wet lanes darken first. Pooled water catches the sky at a
     // grazing angle. Keep the reflection in the ground pass on mobile.
     float film=rainFilm*(1.-.73*green);

@@ -47,6 +47,15 @@ export function talkView(cam, npc, side = 1) {
   )
   npc.actor.rotation.y = (side < 0 ? Math.PI : 0) + 0.16
 }
+// The light that edges the figures casts no shadow. In a conversation it comes
+// round beside the camera, or a face under an awning is lost in the shade.
+const UP = new T.Vector3(0, 1, 0)
+export function faceLight(rim, cam, npc, night) {
+  rim.position.subVectors(cam.position, npc.actor.position).applyAxisAngle(UP, 0.7)
+  rim.position.y *= 0.6
+  rim.color.set('#fff0dc')
+  rim.intensity = 1.8 - 1.1 * night
+}
 export function closeup(cam, npc, stall = false) {
   const p = npc.actor.position,
     scale = npc.actor.scale.y,
