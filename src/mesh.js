@@ -72,7 +72,7 @@ float mottle(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    diffuseColor.rgb*=mix(.4,1.,smoothstep(0.,.26,in_));
   }else if(fine>0.){
    float chips=mottle(vGrain*13.)*.6+mottle(vGrain*41.)*.4;
-   float bare=near*(1.-smoothstep(.1,.62+1.5*chips*chips,min(inset.x,inset.y)/arris))*smoothstep(.3,.62,chips);
+   float bare=near*(1.-smoothstep(.1,.62+1.5*chips*chips,min(inset.x,inset.y)/arris))*smoothstep(.3,.62,chips)*(1.-.75*smoothstep(.7,2.4,min(vTrim.z,vTrim.w)));
    float g=dot(diffuseColor.rgb,vec3(.3,.55,.15));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(g*1.25+.055)*vec3(1.07,1.,.87),bare*${rub.toFixed(2)}*.62);
    diffuseColor.rgb*=1.+fine*.11*(chips-.5);
@@ -104,7 +104,7 @@ export function material(color) {
     const mat = new T.MeshStandardMaterial({ color, roughness: 0.95, side: T.DoubleSide })
     // How much of the colour is kept, how readily the edges rub, how much sky
     // it mirrors.
-    mat.userData.craft = new T.Vector3(1, 1, 0.5)
+    mat.userData.craft = new T.Vector3(1, 1, 0.3)
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.celWeight = toon
       shader.uniforms.craft = { value: mat.userData.craft }
@@ -126,7 +126,7 @@ export function material(color) {
  float d=sin(uvB.y*27.+sin(uvB.x*11.))*sin(uvB.x*37.+sin(uvB.y*55.));
  float detail=1.-smoothstep(.012,.057,length(fwidth(uvB)));
  diffuseColor.rgb*=1.004+detail*(.076*(n-.5)+.025*d);
- diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(1.17,1.02,.86),diffuseColor.rgb,craft.x);`,
+ diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(1.24,1.04,.8),diffuseColor.rgb,craft.x);`,
           )
           // The sky and the ground, seen in whatever is smooth enough to show them.
           .replace(
@@ -263,7 +263,7 @@ vec3 brokenRock(sampler2D m,vec2 p){
  return mix(texture2D(m,p).rgb,texture2D(m,q).rgb,k);
 }
 `
-function finish(name) {
+export function finish(name) {
   if (!finishes.has(name)) {
     const mat = material(new T.Color(0xffffff))
     mat.vertexColors = true
@@ -277,7 +277,7 @@ function finish(name) {
       mat.bumpScale =
         { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
       mat.roughness = name === 'teak' ? 0.7 : 0.91
-      if (name === 'teak') mat.userData.craft.set(0.56, 1, 0.8)
+      if (name === 'teak') mat.userData.craft.set(0.42, 1, 0.3)
       if (name === 'rock') {
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {

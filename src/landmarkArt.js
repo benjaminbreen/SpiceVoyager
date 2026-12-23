@@ -11,7 +11,7 @@ const TAU = PI * 2
 const fine = !handheld
 const white = '#fffaf0',
   bone = '#f1e3c8',
-  teak = '#6b3b26',
+  teak = '#70492f',
   dark = '#2b1d1c',
   gilt = '#e2a93c',
   bamboo = '#d6a860'
@@ -22,8 +22,8 @@ export function kit(m, ox, oy, oz, turn = 0) {
   const C = cos(turn),
     S = sin(turn)
   const at = (x, y, z) => [ox + x * C + z * S, oy + y, oz - x * S + z * C]
-  const face = (c, a, b, d, e, mat = '', u = 1, v = 1) =>
-    m.face(c, at(...a), at(...b), at(...d), e && at(...e), mat, u, v)
+  const face = (c, a, b, d, e, mat = '', u = 1, v = 1, rim = 0) =>
+    m.face(c, at(...a), at(...b), at(...d), e && at(...e), mat, u, v, rim)
   // A box whose top can be smaller than its foot.
   function box(c, x, y, z, w, h, l, mat = '', tw = w, tl = l) {
     const [px, py, pz] = proud(w, h, l, x + y * 3 + z * 7)
@@ -41,15 +41,17 @@ export function kit(m, ox, oy, oz, turn = 0) {
       B = [x + tw / 2, y + h, z - tl / 2],
       D = [x + tw / 2, y + h, z + tl / 2],
       E = [x - tw / 2, y + h, z + tl / 2]
-    face(c, a, b, B, A, mat, w * 0.25, h * 0.28)
-    face(c, e, d, D, E, mat, w * 0.25, h * 0.28)
-    face(c, a, e, E, A, mat, l * 0.25, h * 0.28)
-    face(c, b, d, D, B, mat, l * 0.25, h * 0.28)
-    face(c, A, B, D, E, mat, w * 0.25, l * 0.25)
-    if (y > 0.4) face(c, a, b, d, e, mat)
+    m.standing(oy + y, h, () => {
+      face(c, a, b, B, A, mat, w * 0.25, h * 0.28, 1)
+      face(c, e, d, D, E, mat, w * 0.25, h * 0.28, 1)
+      face(c, a, e, E, A, mat, l * 0.25, h * 0.28, 1)
+      face(c, b, d, D, B, mat, l * 0.25, h * 0.28, 1)
+      face(c, A, B, D, E, mat, w * 0.25, l * 0.25, 1)
+      if (y > 0.4) face(c, a, b, d, e, mat, 1, 1, 1)
+    })
   }
   // A turned solid. The profile lists [radius, height] from the foot up.
-  function lathe(c, x, y, z, profile, n = 12, mat = '', twist = 0) {
+  const lathe = m.turned((c, x, y, z, profile, n = 12, mat = '', twist = 0) => {
     const pt = (j, [r, h]) => {
       const a = (j / n) * TAU + twist
       return [x + r * cos(a), y + h, z + r * sin(a)]
@@ -75,7 +77,7 @@ export function kit(m, ox, oy, oz, turn = 0) {
           )
       }
     }
-  }
+  })
   function dome(c, x, y, z, r, h = r, n = fine ? 16 : 10, mat = '') {
     const steps = fine ? 6 : 4
     lathe(
@@ -145,7 +147,7 @@ export function kit(m, ox, oy, oz, turn = 0) {
         [b[0] - u * tip, b[1] - v * tip, b[2] - w * tip],
       )
   }
-  function limb(c, a, b, r1, r2, n = 5, mat = '') {
+  const limb = m.turned((c, a, b, r1, r2, n = 5, mat = '') => {
     const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize()
     const u = new T.Vector3(abs(d.y) > 0.9 ? 1 : 0, abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize()
     const v = d.clone().cross(u)
@@ -155,7 +157,7 @@ export function kit(m, ox, oy, oz, turn = 0) {
     }
     for (let j = 0; j < n; j++)
       face(c, ring(a, r1, j), ring(a, r1, j + 1), ring(b, r2, j + 1), ring(b, r2, j), mat, 0.5, 1)
-  }
+  })
   // An opening with a pointed or round head, set on a wall that faces z−.
   function arch(c, x, y, z, w, h, pointed = true) {
     const r = w / 2,

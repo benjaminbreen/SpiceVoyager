@@ -4,8 +4,8 @@ import { canopy } from './streetArt.js'
 const { sin, cos, PI } = Math
 const bone = '#fff1cb',
   bronze = '#e3ae58',
-  brown = '#512b22',
-  wood = '#ac6439',
+  brown = '#553626',
+  wood = '#a56c42',
   umber = '#2b191d'
 const shelves = [
   ['cloth', 'rope', 'drugs'],
@@ -30,7 +30,8 @@ const goods = {
 }
 // Revolve an ordered set of rings. Each band has its own slip or glaze.
 // Repeat the texture once around the vessel, independent of the facet count.
-function vessel(m, x, y, z, h, r, color, style, edge = bone, n = handheld ? 8 : 12) {
+const vessel = (m, ...how) => m.turned(jar)(m, ...how)
+function jar(m, x, y, z, h, r, color, style, edge = bone, n = handheld ? 8 : 12) {
   const profiles = {
     flask: [
       [0, 0.59],
@@ -73,7 +74,7 @@ function vessel(m, x, y, z, h, r, color, style, edge = bone, n = handheld ? 8 : 
       const rim = l === rows.length - 1
       const weave = style === 'bin' && !rim
       const col = rim ? edge : l === 1 ? brown : color
-      m.face(col, at(a, k), at(a, k + 1), at(b, k + 1), at(b, k), weave ? 'cane' : '', 1.8 / n, 0.33)
+      m.face(col, at(a, k), at(a, k + 1), at(b, k + 1), at(b, k), weave ? 'cane' : 'glaze', 1.8 / n, 0.33)
     }
     m.face(umber, at(rows.at(-1), k), at(rows.at(-1), k + 1), [x, y + h, z])
   }

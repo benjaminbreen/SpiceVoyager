@@ -7,7 +7,7 @@ import { relief, soilHeight } from './habitat.js'
 import { marketWear, roadFinish } from './roadSurface.js'
 import { neighbour } from './neighbours.js'
 import * as T from 'three'
-import { swatch, handheld } from './mesh.js'
+import { swatch, handheld, age, finish } from './mesh.js'
 import { proud } from './proud.js'
 import { trees } from './groves.js'
 import { grasses } from './strandPlants.js'
@@ -16,9 +16,9 @@ import { reefs } from './trade.js'
 import { skin, dress, acrossLanes, pier, soil, pitch } from './streetArt.js'
 import { lampGlow } from './lamplight.js'
 import { landmarkArt, kit, church1679, drawbridge, volcano, watchtower, townwall } from './landmarkArt.js'
-const { cos, sin, PI, abs, min, max, hypot } = Math
+const { cos, sin, PI, abs, min, max, hypot, round } = Math
 const linen = '#fff1cd',
-  teak = '#603323',
+  teak = '#6e4a33',
   ink = '#311f20',
   red = '#a43a26',
   clay = '#bd7040'
@@ -26,8 +26,20 @@ const tint = (c, v) => new T.Color(c).multiplyScalar(v)
 const materials = new Map()
 // Each batch owns a stretch of street. Reuse the existing seamless materials
 // across the whole port. Recesses and overhanging roofs cast real shadows.
+// The pictures are brighter than old timber, coral stone or fired clay. Keep
+// this much of their colour, and tint what is left.
+const grade = {
+  teak: [0.4, 1.3, 1.06, 0.82],
+  masonry: [0.42, 1.1, 1.03, 0.92],
+  tile: [0.76, 1.04, 0.98, 0.92],
+  plaster: [0.78, 1.04, 1.02, 0.98],
+  thatch: [0.72, 1.06, 1, 0.88],
+}
+// How deep the joints and courses are cut, in metres.
+const cutDepth = { masonry: 0.035, tile: 0.05, plaster: 0.014, teak: 0.012, cane: 0.012, linen: 0.004 }
 function paint(key) {
   if (materials.has(key)) return materials.get(key)
+  if (key === 'glaze' || key === 'brass') return finish(key)
   const map = ['lattice', 'panels', 'blinds'].includes(key)
     ? shutters(key)
     : key && key !== 'wash' && key !== 'crop'
@@ -150,23 +162,98 @@ function paint(key) {
         )
     }
   }
+  if (!handheld && cutDepth[key]) {
+    m.bumpMap = map
+    m.bumpScale = cutDepth[key]
+  }
+  const own = m.onBeforeCompile
+  m.onBeforeCompile = (shader) => {
+    own.call(m, shader)
+    const g = grade[key]
+    if (g)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(${g.slice(1).map((v) => v.toFixed(2))}),diffuseColor.rgb,${g[0].toFixed(2)});`,
+      )
+    age(shader)
+  }
   m.customProgramCacheKey = () => 'port-' + key
   materials.set(key, m)
   return m
 }
+// Faces drawn as part of one turned thing share their corners' light, so a pot
+// of twelve sides looks round. A sharp edge, such as a rim, stays sharp.
+function smooth(geo, turns) {
+  const at = geo.attributes.position.array,
+    normal = geo.attributes.normal.array,
+    flat = normal.slice()
+  for (let f = 0; f < turns.length;) {
+    let end = f + 1
+    while (end < turns.length && turns[end] === turns[f]) end++
+    if (turns[f]) {
+      const corners = new Map()
+      for (let v = f * 4; v < end * 4; v++) {
+        const key = [0, 1, 2].reduce((n, k) => n * 4099 + round(at[v * 3 + k] * 400), 0)
+        if (!corners.has(key)) corners.set(key, [])
+        corners.get(key).push(v * 3)
+      }
+      for (const list of corners.values())
+        for (const v of list) {
+          let x = 0,
+            y = 0,
+            z = 0
+          for (const w of list)
+            if (flat[v] * flat[w] + flat[v + 1] * flat[w + 1] + flat[v + 2] * flat[w + 2] > 0.44) {
+              x += flat[w]
+              y += flat[w + 1]
+              z += flat[w + 2]
+            }
+          const l = hypot(x, y, z)
+          if (l) normal.set([x / l, y / l, z / l], v)
+        }
+    }
+    f = end
+  }
+}
+const apart = (a, b) => hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
 export function mason(root) {
   const bins = new Map()
-  let cell = ''
-  function face(c, a, b, d, e, mat = '', u = 1, v = 1) {
+  let cell = '',
+    turn = 0,
+    turns = 0,
+    // Things are darker towards the ground they stand on.
+    waist = 0,
+    low = 1,
+    high = 1
+  const turned =
+    (draw) =>
+    (...how) => {
+      const before = turn
+      turn = ++turns
+      draw(...how)
+      turn = before
+    }
+  // `rim` marks a face whose four sides are true corners (1) or a frame it is
+  // sunk within (-1). See age() in mesh.js.
+  function face(c, a, b, d, e, mat = '', u = 1, v = 1, rim = 0) {
+    if (handheld && (mat === 'glaze' || mat === 'brass')) mat = ''
     const key = cell + mat
-    if (!bins.has(key)) bins.set(key, { p: [], rgb: [], uv: [], tri: [], mat })
+    if (!bins.has(key)) bins.set(key, { p: [], rgb: [], uv: [], tri: [], trim: [], turns: [], mat })
     const g = bins.get(key),
       j = g.p.length / 3
     const col = c.isColor ? c : new T.Color(c)
     for (const pt of [a, b, d, e ?? d]) {
       g.p.push(...pt)
-      const f = pt[1] < 1.61 ? 0.59 : 1
+      const f = (pt[1] < 1.61 ? 0.59 : 1) * (pt[1] > waist ? high : low)
       g.rgb.push(col.r * f, col.g * f, col.b * f)
+    }
+    g.turns.push(turn)
+    if (!handheld) {
+      const W = rim ? (apart(a, b) + apart(e, d)) / 2 : 0,
+        H = rim ? apart(a, e) : 0,
+        w = W * rim
+      g.trim.push(0, 0, w, H, W, 0, w, H, W, H, w, H, 0, H, w, H)
     }
     const offset = mat === 'plaster' || mat === 'teak' ? Math.abs(a[0] * 0.073 + a[2] * 0.037) % 1.98 : 0
     if (mat === 'tile' || mat === 'thatch') {
@@ -178,6 +265,14 @@ export function mason(root) {
     g.tri.push(j, j + 1, j + 2)
     // Both halves end on the same corner, so a flat value covers the whole face.
     if (e) g.tri.push(j + 3, j, j + 2)
+  }
+  // Shade everything drawn by `draw` from its foot at y to its head at y + h.
+  function standing(y, h, draw) {
+    waist = y + h * 0.5
+    low = h < 4 ? 0.8 : 0.9
+    high = 1.05
+    draw()
+    low = high = 1
   }
   function box(c, x, y, z, w, h, l, mat = '') {
     const [px, py, pz] = proud(w, h, l, x + y * 3 + z * 7)
@@ -198,14 +293,16 @@ export function mason(root) {
       Q = [b, t, d],
       R = [b, t, e],
       S = [a, t, e]
-    face(c, p, q, Q, P, mat, w * 0.25, h * 0.28)
-    face(c, s, r, R, S, mat, w * 0.25, h * 0.28)
-    face(c, p, s, S, P, mat, l * 0.25, h * 0.28)
-    face(c, q, r, R, Q, mat, l * 0.25, h * 0.28)
-    face(c, P, Q, R, S, mat, w * 0.25, l * 0.25)
-    if (y > 1.6) face(c, p, q, r, s, mat)
+    standing(y, h, () => {
+      face(c, p, q, Q, P, mat, w * 0.25, h * 0.28, 1)
+      face(c, s, r, R, S, mat, w * 0.25, h * 0.28, 1)
+      face(c, p, s, S, P, mat, l * 0.25, h * 0.28, 1)
+      face(c, q, r, R, Q, mat, l * 0.25, h * 0.28, 1)
+      face(c, P, Q, R, S, mat, w * 0.25, l * 0.25, 1)
+      if (y > 1.6) face(c, p, q, r, s, mat, 1, 1, 1)
+    })
   }
-  function drum(c, x, y, z, r, h, top = r, n = 12, mat = '') {
+  const drum = turned((c, x, y, z, r, h, top = r, n = 12, mat = '') => {
     const at = (j, y, r) => [x + cos((j * 2 * PI) / n) * r, y, z + sin((j * 2 * PI) / n) * r]
     for (let j = 0; j < n; j++) {
       const a = at(j, y + h, top),
@@ -213,7 +310,7 @@ export function mason(root) {
       face(c, at(j, y, r), at(j + 1, y, r), b, a, mat, 1, h * 0.26)
       if (top > 0) face(c, a, b, [x, y + h, z])
     }
-  }
+  })
   function roof(c, x, y, z, w, d, h, hip = 0, mat = 'tile') {
     const lx = x - w / 2,
       rx = x + w / 2,
@@ -277,8 +374,10 @@ export function mason(root) {
       geo.setAttribute('position', new T.Float32BufferAttribute(g.p, 3))
       geo.setAttribute('color', new T.Float32BufferAttribute(g.rgb, 3))
       geo.setAttribute('uv', new T.Float32BufferAttribute(g.uv, 2))
+      if (!handheld) geo.setAttribute('trim', new T.Float32BufferAttribute(g.trim, 4))
       geo.setIndex(g.tri)
       geo.computeVertexNormals()
+      smooth(geo, g.turns)
       const m = new T.Mesh(geo, paint(g.mat))
       m.receiveShadow = true
       m.castShadow = true
@@ -292,6 +391,8 @@ export function mason(root) {
     face,
     box,
     drum,
+    turned,
+    standing,
     roof,
     spire,
     arch,
@@ -372,6 +473,9 @@ function street(m, plan, b) {
       at(wide / 2, high, 0.02),
       at(-wide / 2, high, 0.02),
       grain,
+      1,
+      1,
+      -1,
     )
     if (simplified && !close) return
     const strip = (dy, depth, height, c) =>
@@ -1054,6 +1158,7 @@ function bridge(m, b, i = 8) {
       'teak',
       1.3,
       0.123,
+      1,
     )
     if (!handheld)
       for (const k of [-1, 1]) {
@@ -1253,8 +1358,25 @@ export function portArt(plan) {
       for (let j = 0; j < 4; j++) m.box(stone, 0, -1, -24.33 - j * 0.74, 5.8, 2.1 - j * 0.35, 0.8, 'masonry')
       for (const sign of [-1, 1])
         for (let j = 0; j < 5; j++) {
-          m.box(stone, sign * 2.44, 1.35, -3 - j * 4.74, 0.55, 0.73, 0.6)
-          m.box(linen, sign * 2.44, 2.08, -3 - j * 4.74, 0.66, 0.18, 0.71)
+          kit(m, sign * 2.44, 1.33, -3 - j * 4.74).lathe(
+            [stone, stone, stone, '#c9a56c', stone, stone],
+            0,
+            0,
+            0,
+            [
+              [0.36, 0],
+              [0.35, 0.16],
+              [0.27, 0.24],
+              [0.225, 0.52],
+              [0.245, 0.62],
+              [0.32, 0.72],
+              [0.3, 0.86],
+              [0.14, 0.94],
+              [0, 0.96],
+            ].slice(handheld ? 1 : 0),
+            handheld ? 8 : 14,
+            'wash',
+          )
         }
     } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 }, i)
     for (const [n, q] of plan.stops.slice(0, 3).entries()) {
