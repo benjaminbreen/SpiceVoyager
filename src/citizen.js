@@ -30,10 +30,13 @@ function bindWalker(worker) {
   ])
 }
 
+// Everyone made by `passer`, and what they carry, so the camera can see past them.
+export const passing = new Set()
 // Keep detailed joints and the same walking animation as the hero. Merge
 // static parts for people passing by, leaving speakers free to articulate.
 export function passer(scene, look) {
   const root = group(scene)
+  passing.add(root)
   root.userData.resident = look.key
   root.userData.street = true
   const { skin, coat, hair, sash } = look
@@ -64,6 +67,7 @@ export function passer(scene, look) {
       pose?.(worker.rig)
     },
     dispose() {
+      passing.delete(root)
       release?.()
       distant?.root.traverse((m) => m.geometry?.dispose())
       shadow.geometry.dispose()

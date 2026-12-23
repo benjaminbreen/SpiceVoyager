@@ -8,7 +8,7 @@ import { consignments, carried } from './consignments.js'
 import { handheld, group, box, rod, cyl, bake, cloth, surface } from './mesh.js'
 import { parcel, table, washLines, fittings } from './portGoods.js'
 import { reach } from './gesture.js'
-import { passer } from './citizen.js'
+import { passer, passing } from './citizen.js'
 import { appearance } from './appearance.js'
 import { floatHull } from './vessels.js'
 import { launch } from './boatArt.js'
@@ -313,6 +313,7 @@ function make(scene, s, i, coast) {
   const load = group(yard)
   parcel(load, c, 0, 0, 0, 0.96)
   bake(load)
+  passing.add(load)
   const sling = group(yard)
   for (const side of [-1, 1]) rod(sling, rope, [0, 0, side * 0.27], [0, 0.38, 0], 0.018)
   cyl(sling, iron, 0, 0.35, 0, 0.065, 0.065, 0.14, 8)
@@ -434,6 +435,7 @@ function make(scene, s, i, coast) {
     frame,
     dispose() {
       hands.forEach((w) => w.dispose())
+      passing.delete(load)
       root.traverse((m) => m.geometry?.dispose())
       cloths.dispose()
       root.removeFromParent()

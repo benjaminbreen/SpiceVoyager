@@ -1,17 +1,7 @@
 import { ahead } from './shipping.js'
 import { gaze, clearView } from './gaze.js'
 import { surveyor, solidsAt } from './solids.js'
-import {
-  townActs,
-  heroPlay,
-  buyerPlay,
-  stageView,
-  manner,
-  stage,
-  atStall,
-  strolling,
-  idleRoots,
-} from './townActs.js'
+import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { impactArt } from './impactArt.js'
@@ -535,9 +525,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   clearView(
     cam,
     s,
-    !sea && !crossing && !game.yard && strolling(game)
-      ? [...a.traffic.map((p) => p.root), ...a.locals.map((v) => v.npc.actor), ...idleRoots(view)]
-      : [],
+    !sea && !crossing && !game.yard && strolling(game) ? a.locals.map((v) => v.npc.actor) : null,
   )
   view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()

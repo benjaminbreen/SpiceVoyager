@@ -14,8 +14,12 @@ const metal = '#c18a46',
   sole = '#362320',
   ink = '#26191c'
 // Elliptic cross sections, with independent cheek, brow, jaw and chin profiles.
+// How finely to draw someone: 0 for the street on a phone, 1 for the street on a
+// desktop screen, 2 for whoever the player is talking to.
+const fineness = (g) => (g.userData.street ? (handheld ? 0 : 1) : 2)
 function sculpt(parent, color, sections, n = 18, power = 1, fold = 0) {
-  if (parent.userData.street) n = Math.min(n, n > 30 ? 20 : 12)
+  const level = fineness(parent)
+  if (level < 2) n = Math.min(n, n > 30 ? [20, 34][level] : [12, 20][level])
   const points = [],
     tri = []
   for (let [j, [y, xr, zr, z = 0, x = 0]] of sections.entries()) {
@@ -41,9 +45,9 @@ function strand(g, col, a, b, c, r) {
   const q = new T.QuadraticBezierCurve3(...[a, b, c].map((p) => new T.Vector3(...p)))
   const ps = [],
     faces = [],
-    low = g.userData.street,
-    segments = low ? 3 : handheld ? 6 : 9,
-    n = low || handheld ? 7 : 9
+    level = fineness(g),
+    segments = [3, 5, handheld ? 6 : 9][level],
+    n = level < 2 || handheld ? 7 : 9
   const first = q.getTangent(0)
   let side = new T.Vector3(0, 0, 1).cross(first)
   if (side.lengthSq() < 0.04) side = new T.Vector3(1, 0, 0).cross(first)
@@ -136,9 +140,10 @@ function skullOf(jaw) {
   ])
 }
 function visage(parent, skin, skull, nose) {
-  const low = parent.userData.street,
-    n = low ? 18 : handheld ? 36 : 60,
-    step = low ? 0.019 : handheld ? 0.0095 : 0.0056
+  const level = fineness(parent),
+    low = !level,
+    n = [18, 34, handheld ? 36 : 60][level],
+    step = [0.019, 0.0105, handheld ? 0.0095 : 0.0056][level]
   const ys = low ? [-0.171, -0.155, -0.13] : [-0.171, -0.168, -0.162, -0.154, -0.146, -0.137, -0.128]
   for (let y = -0.119; y < 0.05; y += step) ys.push(y)
   ys.push(
@@ -189,10 +194,10 @@ const hairlines = {
   ]),
 }
 function scalp(parent, color, skull, { edge, knot, thick, parted = false, wave = 0 }) {
-  const low = parent.userData.street,
-    n = low ? 16 : handheld ? 44 : 104,
-    m = low ? 4 : handheld ? 8 : 14
-  const marks = low ? 0 : handheld ? 7 : 15
+  const level = fineness(parent),
+    n = [16, 44, handheld ? 44 : 104][level],
+    m = [4, 9, handheld ? 8 : 14][level]
+  const marks = [0, 7, handheld ? 7 : 15][level]
   const centre = new T.Vector3(0, 0.05, -0.02),
     axis = new T.Vector3(...knot).sub(centre).normalize(),
     across = new T.Vector3(1, 0, 0),
@@ -226,10 +231,11 @@ function scalp(parent, color, skull, { edge, knot, thick, parted = false, wave =
 }
 // Hair wound into a knot, with the turns showing.
 function coil(parent, color, x, y, z, r) {
-  const low = parent.userData.street,
+  const level = fineness(parent),
+    low = !level,
     g = group(parent, x, y, z),
-    n = low ? 8 : 26,
-    m = low ? 4 : 12,
+    n = [8, 18, 26][level],
+    m = [4, 9, 12][level],
     points = [],
     tri = []
   for (let j = 0; j <= m; j++)

@@ -1,5 +1,6 @@
 // Stand back from a landmark while its card is open, and drift slowly past it.
 import * as T from 'three'
+import { passing } from './citizen.js'
 const { max, min, sin, cos, atan2 } = Math
 // Up on the wall, the tower or the highest branch, looking out over the port.
 function fromTop(view, cam, q, low, dt) {
@@ -76,6 +77,7 @@ function stepIn(root) {
   for (const [o, material] of away.get(root) ?? []) if (o.material === unseen) o.material = material
   away.delete(root)
 }
+// `people` are the ones who keep a place here. Without them, nobody steps aside.
 export function clearView(cam, s, people) {
   const ex = cam.position.x,
     ez = cam.position.z,
@@ -83,15 +85,15 @@ export function clearView(cam, s, people) {
     dz = s.z - ez,
     len = Math.hypot(dx, dz) || 1
   const stand = new Set()
-  if (len <= 14 && cam.position.y <= s.y + 9)
-    for (const p of people) {
+  if (people && len <= 14 && cam.position.y <= s.y + 9)
+    for (const p of [...people, ...passing]) {
       if (!p?.visible) continue
-      const x = p.position.x - ex,
-        z = p.position.z - ez,
+      const x = p.matrixWorld.elements[12] - ex,
+        z = p.matrixWorld.elements[14] - ez,
         out = away.has(p)
       const along = (x * dx + z * dz) / len,
         aside = Math.abs(x * dz - z * dx) / len
-      const close = Math.hypot(x, z) < (out ? 1.75 : 1.3),
+      const close = Math.hypot(x, z) < (along > 0 ? (out ? 2.5 : 2.1) : out ? 1.75 : 1.3),
         between = along > 0 && along < len * (out ? 0.8 : 0.72) && aside < (out ? 0.74 : 0.46)
       if (close || between) stand.add(p)
     }

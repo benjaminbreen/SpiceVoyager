@@ -4,17 +4,7 @@ import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight, shoreLamps } from './lamplight.js'
 import { underway, passageCamera } from './passageView.js'
 import { gaze, clearView } from './gaze.js'
-import {
-  townActs,
-  heroPlay,
-  buyerPlay,
-  stageView,
-  manner,
-  stage,
-  atStall,
-  strolling,
-  idleRoots,
-} from './townActs.js'
+import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
 import { localId } from './gazetteer.js'
@@ -1039,8 +1029,8 @@ export class View {
       cam,
       s,
       !sea && !menu && !watching && strolling(game)
-        ? [...this.locals, ...this.sellers, this.monk].map((a) => a.actor).concat(idleRoots(this))
-        : [],
+        ? [...this.locals, ...this.sellers, this.monk].map((a) => a.actor)
+        : null,
     )
     if (watching) {
       passageCamera(cam, s, game)

@@ -63,7 +63,6 @@ export function heroPlay(game) {
 export const clockOf = (game) => game.s.time + (game.idle || 0)
 // Walking about freely, with the camera behind your own shoulder.
 export const strolling = (g) => !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room
-export const idleRoots = (view) => (view.loiterers ?? []).map((p) => p.root)
 export const atStall = (game) => game.haggle || game.counter
 export const placeAt = (s) => {
   const q = stage(s.port).hero
@@ -227,7 +226,7 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
       })
   }
 
-  loiter(view, a, scene, game, s, t, light, quiet || !!h || wide > 0.4)
+  loiter(a, scene, game, s, t, light, quiet || !!h || wide > 0.4)
 
   // Porters clear what was sold once you step back from the scales.
   if (game.haul && (game.haul.port !== s.port || quiet)) game.haul = null
@@ -360,7 +359,7 @@ export const buyerPlay = (game) =>
       : null
 // Two people stand and talk at each landmark. They greet you when you come up.
 const talk = ['nod', 'beckon', 'ponder', 'keen', 'doubt', 'nod']
-function loiter(view, a, scene, game, s, t, light, off) {
+function loiter(a, scene, game, s, t, light, off) {
   let near,
     d = light ? 24 : 46
   if (!off)
@@ -389,7 +388,6 @@ function loiter(view, a, scene, game, s, t, light, off) {
         )
       : []
   }
-  view.loiterers = a.idle
   if (!near) return
   const at = idlers(s.port, near)
   for (const [n, p] of a.idle.entries()) {

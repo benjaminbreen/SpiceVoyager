@@ -95,6 +95,8 @@ float mottle(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  }`,
       )
 }
+// Weaving, which does not rub pale at the edges as wood and stone do.
+export const woven = new Set(['cane', 'canvas', 'linen', 'ajrak', 'madder', 'ikat', 'rosette', 'pinstripe'])
 const solidColors = new Map(),
   swatches = new WeakMap()
 export function material(color) {
@@ -244,7 +246,7 @@ export function path(g, c, pts, r = 0.03) {
     g,
     new T.TubeGeometry(
       new T.CatmullRomCurve3(pts.map((a) => new V(...a))),
-      pts.length * (g.userData.street || handheld ? 1 : 3),
+      pts.length * (handheld ? 1 : g.userData.street ? 2 : 3),
       r,
       g.userData.street || handheld ? 4 : 6,
     ),
@@ -300,6 +302,7 @@ export function finish(name) {
   if (!finishes.has(name)) {
     const mat = material(new T.Color(0xffffff))
     mat.vertexColors = true
+    mat.userData.finish = name
     if (name === 'glaze' || name === 'brass') {
       mat.roughness = name === 'glaze' ? 0.17 : 0.27
       mat.metalness = name === 'glaze' ? 0.04 : 0.72
@@ -311,8 +314,7 @@ export function finish(name) {
         { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
       mat.roughness = name === 'teak' ? 0.7 : 0.91
       if (name === 'teak') mat.userData.craft.set(0.26, 1, 0.3)
-      // Cloth and basketwork do not rub pale at the edges.
-      else if (!['masonry', 'plaster', 'tile', 'rock'].includes(name)) mat.userData.craft.y = 0
+      else if (woven.has(name)) mat.userData.craft.y = 0
       if (name === 'rock') {
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {
@@ -340,13 +342,16 @@ const sides = [
     [0, 1],
   ],
   size = new T.Vector3()
-function arrises(geom, m, g) {
+// The width and height, in metres, of the face each corner of a box belongs to.
+function faces(m, g) {
   size.copy(m.scale)
   for (let o = m.parent; o && o !== g; o = o.parent) size.multiply(o.scale)
-  const uv = geom.attributes.uv,
-    out = new Float32Array(uv.count * 4)
+  return sides.map((pair) => pair.map((k) => Math.abs(size.getComponent(k))))
+}
+function arrises(uv, spans) {
+  const out = new Float32Array(uv.count * 4)
   for (let i = 0; i < uv.count; i++) {
-    const [a, b] = sides[Math.floor(i / 8)].map((k) => Math.abs(size.getComponent(k)))
+    const [a, b] = spans[Math.floor(i / 8)]
     out.set([uv.getX(i) * a, uv.getY(i) * b, a, b], i * 4)
   }
   return new T.BufferAttribute(out, 4)
@@ -364,14 +369,18 @@ export function bake(g) {
       kind = cut?.name || ''
     const p = geom.attributes.position,
       n = p.count
-    if (worn && m.geometry === cube) geom.setAttribute('trim', arrises(geom, m, g))
+    const spans = m.geometry === cube && faces(m, g)
+    if (worn && spans) geom.setAttribute('trim', arrises(geom.attributes.uv, spans))
     if (cut && !['glaze', 'brass'].includes(kind)) {
       const { u, v, plane, offset } = cut
       const uv = geom.attributes.uv || new T.BufferAttribute(new Float32Array(n * 2), 2)
       for (let i = 0; i < n; i++) {
         const a = plane[0] ? p.getComponent(i, 'xyz'.indexOf(plane[0])) : uv.getX(i)
         const b = plane[1] ? p.getComponent(i, 'xyz'.indexOf(plane[1])) : uv.getY(i)
-        uv.setXY(i, u < 0 ? 1 + a * u : a * u, b * v + offset)
+        // The grain runs the length of a post, as it does along a beam.
+        const [w, h] = (kind === 'teak' && !plane && spans && spans[Math.floor(i / 8)]) || [1, 1]
+        if (h > w * 1.4) uv.setXY(i, b * u, a * v + offset)
+        else uv.setXY(i, u < 0 ? 1 + a * u : a * u, b * v + offset)
       }
       geom.setAttribute('uv', uv)
     } else geom.deleteAttribute('uv')

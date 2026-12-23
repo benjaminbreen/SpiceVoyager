@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { finish } from './mesh.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Freeze clothing to the moving joints of the player's rig. Keep the hem
@@ -21,14 +22,15 @@ export function bindWorker(worker, joints) {
       count = geom.attributes.position.count
     geom.applyMatrix4(new T.Matrix4().multiplyMatrices(unplace, o.matrixWorld))
     geom.morphAttributes = {}
-    const map = o.material.map || null
+    // The surfaces are the ones everything else is made of.
+    const name = (o.material.map && o.material.userData.finish) || ''
     // Rigid cargo uses one joint per vertex. Drop the character rig's
     // extra attributes before batching parts that share a fabric.
     for (const key of Object.keys(geom.attributes)) {
-      if (!['position', 'normal', 'color'].includes(key) && !(map && key === 'uv')) geom.deleteAttribute(key)
+      if (!['position', 'normal', 'color'].includes(key) && !(name && key === 'uv')) geom.deleteAttribute(key)
     }
     if (!geom.attributes.normal) geom.computeVertexNormals()
-    if (map && !geom.attributes.uv)
+    if (name && !geom.attributes.uv)
       geom.setAttribute('uv', new T.BufferAttribute(new Float32Array(count * 2), 2))
     if (!geom.index) geom.setIndex(Array.from({ length: count }, (_, i) => i))
     if (!geom.attributes.color) {
@@ -44,8 +46,8 @@ export function bindWorker(worker, joints) {
     }
     geom.setAttribute('skinIndex', new T.BufferAttribute(indices, 4))
     geom.setAttribute('skinWeight', new T.BufferAttribute(weights, 4))
-    if (!batches.has(map)) batches.set(map, [])
-    batches.get(map).push(geom)
+    if (!batches.has(name)) batches.set(name, [])
+    batches.get(name).push(geom)
   })
   const skeleton = new T.Skeleton(joints)
   // Leave bone transforms active. The original per-part meshes are no
@@ -57,14 +59,8 @@ export function bindWorker(worker, joints) {
   for (const part of partsToRemove) part.removeFromParent()
   if (hem) hem.visible = true
   const parts = []
-  for (const [map, geometries] of batches) {
-    const material = new T.MeshStandardMaterial({
-      map,
-      vertexColors: true,
-      side: T.DoubleSide,
-      roughness: 0.88,
-    })
-    const body = new T.SkinnedMesh(mergeGeometries(geometries), material)
+  for (const [name, geometries] of batches) {
+    const body = new T.SkinnedMesh(mergeGeometries(geometries), finish(name))
     body.bind(skeleton, actor.matrixWorld)
     body.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.18)
     body.castShadow = body.receiveShadow = true
@@ -73,10 +69,7 @@ export function bindWorker(worker, joints) {
   }
   return () => {
     actor.removeFromParent()
-    for (const part of parts) {
-      part.geometry.dispose()
-      part.material.dispose()
-    }
+    for (const part of parts) part.geometry.dispose()
     if (hem) for (const o of hem.children) o.geometry.dispose()
     skeleton.dispose()
   }

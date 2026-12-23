@@ -7,7 +7,7 @@ import { relief, soilHeight } from './habitat.js'
 import { marketWear, roadFinish } from './roadSurface.js'
 import { neighbour } from './neighbours.js'
 import * as T from 'three'
-import { swatch, handheld, age, finish } from './mesh.js'
+import { swatch, handheld, age, finish, woven } from './mesh.js'
 import { proud } from './proud.js'
 import { trees } from './groves.js'
 import { grasses } from './strandPlants.js'
@@ -184,12 +184,7 @@ function paint(key) {
         `#include <color_fragment>
         diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(${g.slice(1).map((v) => v.toFixed(2))}),diffuseColor.rgb,${g[0].toFixed(2)});`,
       )
-    age(
-      shader,
-      ['cane', 'canvas', 'linen', 'ajrak', 'madder', 'ikat', 'rosette', 'pinstripe'].includes(key)
-        ? '0.'
-        : '1.',
-    )
+    age(shader, woven.has(key) ? '0.' : '1.')
   }
   m.customProgramCacheKey = () => 'port-' + key
   materials.set(key, m)
@@ -265,18 +260,20 @@ export function mason(root) {
       g.rgb.push(col.r * f, col.g * f, col.b * f)
     }
     g.turns.push(turn)
-    if (!handheld) {
-      const W = rim ? (apart(a, b) + apart(e, d)) / 2 : 0,
-        H = rim ? apart(a, e) : 0,
-        w = W * rim
-      g.trim.push(0, 0, w, H, W, 0, w, H, W, H, w, H, 0, H, w, H)
-    }
+    const W = rim ? (apart(a, b) + apart(e, d)) / 2 : 0,
+      H = rim ? apart(a, e) : 0,
+      w = W * rim
+    if (!handheld) g.trim.push(0, 0, w, H, W, 0, w, H, W, H, w, H, 0, H, w, H)
     const offset = mat === 'plaster' || mat === 'teak' ? Math.abs(a[0] * 0.073 + a[2] * 0.037) % 1.98 : 0
     if (mat === 'tile' || mat === 'thatch') {
       const axis = a[0] === b[0] ? 2 : 0
       const ratio = mat === 'thatch' ? 0.29 : 0.36
       for (const corner of [a, b, d, e ?? d])
         g.uv.push((corner[axis] - a[axis]) * ratio, corner === a || corner === b ? 0 : v)
+    } else if (mat === 'teak' && w > 0 && W < 0.9 && H > W * 1.4) {
+      // The grain runs the length of a post, as it does along a beam.
+      const side = offset * 7.3
+      g.uv.push(offset, side, offset, side + u, offset + v, side + u, offset + v, side)
     } else g.uv.push(offset, 0, offset + u, 0, offset + u, v, offset, v)
     g.tri.push(j, j + 1, j + 2)
     // Both halves end on the same corner, so a flat value covers the whole face.
@@ -1297,12 +1294,33 @@ const shadeTree = ({ x, z }) =>
 // the clerk's desk, the landing and the landmarks.
 function hangLamps(m, plan) {
   const list = [],
-    brass = '#a9752f'
+    brass = '#a9752f',
+    // An open oil lamp under a small hood.
+    bowl = [
+      [0.02, -0.1],
+      [0.045, -0.085],
+      [0.1, -0.045],
+      [0.125, 0.005],
+      [0.118, 0.012],
+      [0.08, -0.015],
+      [0, -0.02],
+    ],
+    hood = [
+      [0.105, 0.105],
+      [0.06, 0.135],
+      [0.022, 0.175],
+      [0, 0.18],
+    ]
   const hang = (x, y, z, drop = 0.4, r = 1) => {
     m.cell(x, z)
     m.box(ink, x, y + 0.1, z, 0.022, drop, 0.022)
-    m.drum(brass, x, y - 0.07, z, 0.05, 0.07, 0.13, 7)
-    m.drum(brass, x, y + 0.09, z, 0.1, 0.05, 0.02, 7)
+    if (handheld) {
+      m.drum(brass, x, y - 0.07, z, 0.05, 0.07, 0.13, 7)
+      m.drum(brass, x, y + 0.09, z, 0.1, 0.05, 0.02, 7)
+    } else {
+      kit(m, x, y, z).lathe(brass, 0, 0, 0, bowl, 14)
+      kit(m, x, y, z).lathe(brass, 0, 0, 0, hood, 14)
+    }
     list.push({ x, y: y + 0.05, z, r })
   }
   const stand = (x, z, r = 1) => {
@@ -1376,23 +1394,24 @@ export function portArt(plan) {
       for (const sign of [-1, 1])
         for (let j = 0; j < 5; j++) {
           kit(m, sign * 2.44, 1.33, -3 - j * 4.74).lathe(
-            [stone, stone, stone, '#c9a56c', stone, stone],
+            ['#b9a98d', '#c9bb9f', '#d3c6ab', '#a88a5c', '#d3c6ab', '#d9ceb6'],
             0,
             0,
             0,
             [
-              [0.36, 0],
-              [0.35, 0.16],
-              [0.27, 0.24],
-              [0.225, 0.52],
-              [0.245, 0.62],
-              [0.32, 0.72],
-              [0.3, 0.86],
-              [0.14, 0.94],
-              [0, 0.96],
-            ].slice(handheld ? 1 : 0),
-            handheld ? 8 : 14,
-            'wash',
+              [0.31, 0],
+              [0.3, 0.13],
+              [0.25, 0.19],
+              [0.215, 0.5],
+              [0.225, 0.62],
+              [0.275, 0.69],
+              [0.285, 0.75],
+              [0.24, 0.84],
+              [0.12, 0.89],
+              [0, 0.9],
+            ].slice(handheld ? 2 : 0),
+            handheld ? 8 : 16,
+            'plaster',
           )
         }
     } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 }, i)
