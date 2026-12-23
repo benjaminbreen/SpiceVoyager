@@ -126,7 +126,7 @@ export function material(color) {
  float d=sin(uvB.y*27.+sin(uvB.x*11.))*sin(uvB.x*37.+sin(uvB.y*55.));
  float detail=1.-smoothstep(.012,.057,length(fwidth(uvB)));
  diffuseColor.rgb*=1.004+detail*(.076*(n-.5)+.025*d);
- diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(1.5,1.24,.96),diffuseColor.rgb,craft.x);`,
+ diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(1.52,1.25,.88),diffuseColor.rgb,craft.x);`,
           )
           // The sky and the ground, seen in whatever is smooth enough to show them.
           .replace(
@@ -310,7 +310,7 @@ export function finish(name) {
       mat.bumpScale =
         { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
       mat.roughness = name === 'teak' ? 0.7 : 0.91
-      if (name === 'teak') mat.userData.craft.set(0.32, 1, 0.3)
+      if (name === 'teak') mat.userData.craft.set(0.26, 1, 0.3)
       // Cloth and basketwork do not rub pale at the edges.
       else if (!['masonry', 'plaster', 'tile', 'rock'].includes(name)) mat.userData.craft.y = 0
       if (name === 'rock') {

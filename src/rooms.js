@@ -168,17 +168,30 @@ function interior(s) {
   for (let j = 0; j < 14; j++) {
     let x = R() * 21 - 10
     box(g, j % 2 ? '#f6d9b4' : '#e9c49b', x, 0.2, -10 - R() * 4, 2 + R() * 3, 2 + R() * 2.6, 2)
-    for (let k = 0; k < 4; k++)
+    // A tree is a trunk and many small heads of leaf, the upper ones in the sun.
+    const u = x + R() * 2 - 1,
+      h = 1.7 + R() * 1.3,
+      v = -7 - R() * 2,
+      heads = handheld ? 4 : 13
+    rod(g, '#a98c6c', [u, 0, v], [u, h, v], 0.09, 0.05, 6)
+    for (let k = 0; k < heads; k++) {
+      const a = k * 2.4,
+        out = 0.95 * Math.sqrt(k / heads),
+        up = R() * 0.7
       oval(
         g,
-        p === 2 ? '#d89a72' : k % 2 ? '#8fb58a' : '#b3c07a',
-        x + R() * 2 - 1,
-        1.6 + R() * 2,
-        -7 - R() * 2,
-        0.8 + 0.5 * R(),
-        0.7 + 0.4 * R(),
-        1,
+        p === 2
+          ? ['#c98f68', '#dba67c', '#ecc49b'][Math.floor(up * 4.2)]
+          : ['#86a877', '#a5bd84', '#c9d398'][Math.floor(up * 4.2)],
+        u + out * cos(a),
+        h + up + 0.3 * (1 - out),
+        v + out * sin(a),
+        handheld ? 0.7 : 0.4 + 0.16 * R(),
+        handheld ? 0.55 : 0.3 + 0.1 * R(),
+        0.45,
+        true,
       )
+    }
   }
   box(g, '#371e20', 0, -0.172, 0, 10.8, 0.32, 8.84)
   for (let j = 0; j < 20; j++) {
