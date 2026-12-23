@@ -32,6 +32,7 @@ const goods = {
 // Repeat the texture once around the vessel, independent of the facet count.
 const vessel = (m, ...how) => m.turned(jar)(m, ...how)
 function jar(m, x, y, z, h, r, color, style, edge = bone, n = handheld ? 8 : 12) {
+  if (!handheld) n = 16
   const profiles = {
     flask: [
       [0, 0.59],

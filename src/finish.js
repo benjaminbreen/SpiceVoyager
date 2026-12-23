@@ -304,6 +304,14 @@ export function finishingPass(renderer) {
       for (const { by, to } of copies) to.setSize(Math.ceil(w / by), Math.ceil(h / by))
       uniforms.picture.value = target.texture
       uniforms.depth.value = target.depthTexture
+      // Indoors there is no sun to read. The shader still needs a shadow map of
+      // the right kind, or the whole pass is refused.
+      if (!uniforms.sunMap.value) {
+        const none = new T.WebGLRenderTarget(1, 1, { depthTexture: new T.DepthTexture(1, 1) })
+        none.depthTexture.compareFunction = T.LessEqualCompare
+        renderer.initRenderTarget(none)
+        uniforms.sunMap.value = none.depthTexture
+      }
       uniforms.pixel.value.set(1 / w, 1 / h)
     }
     uniforms.clipRange.value.set(camera.near, camera.far)

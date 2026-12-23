@@ -51,7 +51,15 @@ export function kit(m, ox, oy, oz, turn = 0) {
     })
   }
   // A turned solid. The profile lists [radius, height] from the foot up.
-  const lathe = m.turned((c, x, y, z, profile, n = 12, mat = '', twist = 0) => {
+  // A shaft of eight sides or fewer is a many-sided shaft, with hard corners.
+  // Anything finer, or small enough to hold, is meant to be round.
+  const lathe = (c, x, y, z, profile, n = 12, mat = '', twist = 0) => {
+    const wide = max(...profile.map(([r]) => r)),
+      faceted = fine && n <= 8 && wide > 0.9
+    if (fine && !faceted && n > 6 && n < 20 && wide > 0.15) n = floor(n * 1.6)
+    ;(faceted ? revolve : m.turned(revolve))(c, x, y, z, profile, n, mat, twist)
+  }
+  function revolve(c, x, y, z, profile, n, mat, twist) {
     const pt = (j, [r, h]) => {
       const a = (j / n) * TAU + twist
       return [x + r * cos(a), y + h, z + r * sin(a)]
@@ -77,7 +85,7 @@ export function kit(m, ox, oy, oz, turn = 0) {
           )
       }
     }
-  })
+  }
   function dome(c, x, y, z, r, h = r, n = fine ? 16 : 10, mat = '') {
     const steps = fine ? 6 : 4
     lathe(

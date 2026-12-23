@@ -1,10 +1,55 @@
 import * as T from 'three'
-import { handheld, box, cyl, group, oval, rod, surface, swatch } from './mesh.js'
+import { handheld, box, cyl, group, lathe, oval, rod, surface, swatch } from './mesh.js'
 
 const twine = '#e9c798',
   mango = '#79432d',
   paper = '#ffedc6',
-  ink = '#3a292a'
+  ink = '#3a292a',
+  sides = handheld ? 9 : 16
+// Filled sacks bulge above the foot. A closed one is gathered and tied at the neck.
+const sacks = {
+  tied: [
+    [0, 0],
+    [0.2, 0],
+    [0.262, 0.045],
+    [0.3, 0.18],
+    [0.31, 0.34],
+    [0.283, 0.46],
+    [0.18, 0.535],
+    [0.082, 0.575],
+    [0.076, 0.6],
+    [0.13, 0.655],
+    [0.1, 0.665],
+    [0, 0.61],
+  ],
+  open: [
+    [0, 0],
+    [0.2, 0],
+    [0.262, 0.045],
+    [0.3, 0.18],
+    [0.308, 0.38],
+    [0.288, 0.52],
+    [0.3, 0.56],
+    [0.316, 0.6],
+    [0.296, 0.625],
+    [0.262, 0.59],
+  ],
+}
+const amphora = [
+  [0, 0],
+  [0.15, 0],
+  [0.178, 0.03],
+  [0.23, 0.18],
+  [0.272, 0.36],
+  [0.274, 0.45],
+  [0.235, 0.54],
+  [0.16, 0.595],
+  [0.13, 0.625],
+  [0.134, 0.65],
+  [0.162, 0.672],
+  [0.156, 0.69],
+  [0.118, 0.684],
+]
 const roll = (g, c, x, y, z, r, h) => rod(g, c, [x - h / 2, y, z], [x + h / 2, y, z], r, r, 9)
 
 // Cargo displayed at the clerk's scale, on the sorting boards and in the moving sling.
@@ -16,15 +61,18 @@ export function parcel(root, c, x, y, z, size = 1, open = false) {
   const { dye, trim, form } = c
   if (form === 'jar') {
     const glaze = surface('glaze', '#734934')
-    cyl(g, glaze, 0, 0.25, 0, 0.273, 0.174, 0.49)
-    cyl(g, glaze, 0, 0.555, 0, 0.13, 0.273, 0.13)
+    lathe(g, glaze, 0, 0, 0, amphora, handheld ? 10 : 18)
     for (const b of [-1, 1]) {
       rod(g, trim, [b * 0.18, 0.58, 0], [b * 0.32, 0.56, 0], 0.032)
       rod(g, trim, [b * 0.32, 0.56, 0], [b * 0.25, 0.42, 0], 0.033)
     }
-    cyl(g, glaze, 0, 0.64, 0, 0.155, 0.155, 0.074)
     cyl(g, open ? ink : twine, 0, 0.68, 0, 0.118, 0.118, 0.015)
-    for (const h of [0.24, 0.28, 0.46]) cyl(g, twine, 0, h, 0, 0.189 + 0.2 * h, 0.189 + 0.2 * h, 0.022)
+    for (const [h, r] of [
+      [0.24, 0.246],
+      [0.28, 0.257],
+      [0.46, 0.274],
+    ])
+      cyl(g, twine, 0, h, 0, r, r, 0.016, sides)
   } else if (form === 'bolt' || form === 'print') {
     for (let j = 0; j < 3; j++) {
       const idx = j === 2 ? 0 : j ? 0.137 : -0.137,
@@ -37,12 +85,15 @@ export function parcel(root, c, x, y, z, size = 1, open = false) {
       }
     }
   } else if (form === 'sack' || form === 'dates') {
-    const burlap = surface(form === 'dates' ? 'cane' : 'linen', '#deb478', 1.2, 1.3)
-    cyl(g, burlap, 0, 0.225, 0, 0.309, 0.236, 0.43, 9)
-    cyl(g, burlap, 0, 0.5, 0, open ? 0.274 : 0.072, 0.309, 0.14, 9)
-    cyl(g, twine, 0, 0.58, 0, open ? 0.294 : 0.135, open ? 0.28 : 0.074, 0.084, 9)
-    for (const h of [0.157, 0.216])
-      cyl(g, h < 0.2 ? dye : trim, 0, h, 0, 0.25 + 0.175 * h, 0.25 + 0.175 * h, 0.038, 9)
+    const burlap =
+      form === 'dates' ? surface('cane', '#e2bd84', 3, 1.2) : surface('canvas', '#c9a470', 3, 1.4)
+    lathe(g, burlap, 0, 0, 0, sacks[open ? 'open' : 'tied'], sides)
+    if (!open) cyl(g, twine, 0, 0.588, 0, 0.087, 0.087, 0.03, 8)
+    for (const [h, r] of [
+      [0.157, 0.297],
+      [0.216, 0.306],
+    ])
+      cyl(g, h < 0.2 ? dye : trim, 0, h, 0, r, r, 0.03, sides)
     if (open) {
       cyl(g, ink, 0, 0.59, 0, 0.26, 0.26, 0.01)
       for (let k = 0; k < 19; k++)
@@ -76,8 +127,8 @@ export function parcel(root, c, x, y, z, size = 1, open = false) {
         box(g, form === 'tin' ? '#525158' : trim, 0, h + 0.069, v, 0.12, 0.008, 0.07)
       }
   } else if (open) {
-    cyl(g, mango, 0, 0.131, 0, 0.36, 0.27, 0.214, 10)
-    cyl(g, trim, 0, 0.235, 0, 0.377, 0.377, 0.05, 10)
+    cyl(g, mango, 0, 0.131, 0, 0.36, 0.27, 0.214, sides)
+    cyl(g, trim, 0, 0.235, 0, 0.377, 0.377, 0.05, sides)
     cyl(g, ink, 0, 0.26, 0, 0.34, 0.34, 0.01)
     for (let j = 0; j < (form === 'case' ? 1 : 23); j++) {
       const x = 0.06 * Math.sqrt(j) * Math.sin(j * 2.4),

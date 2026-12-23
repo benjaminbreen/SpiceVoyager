@@ -183,7 +183,14 @@ export function oval(g, c, x, y, z, w, h = w, d = w, flat = false) {
   return o
 }
 export function cyl(g, c, x, y, z, w, r, h, n = 12) {
-  return mesh(g, new T.CylinderGeometry(w, r, h, g.userData.street ? Math.min(n, 10) : n), c, x, y, z)
+  return mesh(
+    g,
+    new T.CylinderGeometry(w, r, h, g.userData.street ? Math.min(n, handheld ? 10 : 16) : n),
+    c,
+    x,
+    y,
+    z,
+  )
 }
 export function ring(g, c, x, y, z, r, t = 0.03) {
   return mesh(

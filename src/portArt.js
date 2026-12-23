@@ -314,6 +314,7 @@ export function mason(root) {
     })
   }
   const drum = turned((c, x, y, z, r, h, top = r, n = 12, mat = '') => {
+    if (!handheld && n > 6 && Math.max(r, top) > 0.15) n = round(n * 1.6)
     const at = (j, y, r) => [x + cos((j * 2 * PI) / n) * r, y, z + sin((j * 2 * PI) / n) * r]
     for (let j = 0; j < n; j++) {
       const a = at(j, y + h, top),
@@ -1301,8 +1302,8 @@ function hangLamps(m, plan) {
   }
   const stand = (x, z, r = 1) => {
     m.cell(x, z)
-    m.box(teak, x, 1.3, z, 0.1, 1.95, 0.1, 'teak')
-    m.box(teak, x + 0.17, 3.12, z, 0.44, 0.06, 0.07, 'teak')
+    m.box('#a87f5a', x, 1.3, z, 0.1, 1.95, 0.1, 'teak')
+    m.box('#a87f5a', x + 0.17, 3.12, z, 0.44, 0.06, 0.07, 'teak')
     hang(x + 0.34, 2.72, z, 0.36, r)
   }
   if (!plan.country) {
@@ -1485,21 +1486,66 @@ function foreshore(m, plan) {
   const [tile, wall, color, , , stone] = p.palette
   const cane = '#ce9b60',
     rope = '#c88f50'
+  const yard = kit(m, 0, 0, 0)
   const sack = (x, z, y, c) => {
-    drum(c, x, y, z, 0.39, 0.68, 0.51, 9, 'canvas')
-    drum(c, x, y + 0.68, z, 0.51, 0.26, 0.21, 9, 'canvas')
-    drum(teak, x, y + 0.91, z, 0.2, 0.055, 0.19, 8)
+    yard.lathe(
+      c,
+      x,
+      y,
+      z,
+      [
+        [0.36, 0],
+        [0.46, 0.09],
+        [0.53, 0.36],
+        [0.52, 0.62],
+        [0.38, 0.8],
+        [0.17, 0.89],
+      ],
+      9,
+      'canvas',
+    )
+    drum(teak, x, y + 0.88, z, 0.17, 0.05, 0.16, 8)
+    yard.lathe(
+      c,
+      x,
+      y + 0.92,
+      z,
+      [
+        [0.14, 0],
+        [0.25, 0.11],
+        [0, 0.05],
+      ],
+      9,
+      'canvas',
+    )
   }
   const bale = (x, z, y, c) => {
     box(c, x, y, z, 1.44, 0.63, 1.14, 'canvas')
     for (let k of [-1, 1]) box(teak, x + k * 0.43, y, z, 0.035, 0.644, 1.166)
   }
   const pot = (x, z, h, c) => {
-    drum(c, x, 1.34, z, 0.26 * h, h * 0.56, 0.48 * h, 10)
-    drum(c, x, 1.34 + h * 0.56, z, 0.48 * h, h * 0.32, 0.24 * h, 10)
-    drum(c, x, 1.34 + h * 0.88, z, 0.24 * h, h * 0.12, 0.27 * h, 10)
-    drum(linen, x, 1.34 + h * 0.94, z, 0.273 * h, 0.04, 0.275 * h, 10)
-    drum(ink, x, 1.34 + h, z, 0.19 * h, 0.018, 0.18 * h, 10)
+    yard.lathe(
+      c,
+      x,
+      1.34,
+      z,
+      [
+        [0.24, 0],
+        [0.33, 0.14],
+        [0.44, 0.36],
+        [0.48, 0.56],
+        [0.44, 0.71],
+        [0.33, 0.83],
+        [0.23, 0.89],
+        [0.235, 0.94],
+        [0.28, 0.985],
+        [0.27, 1],
+      ].map(([r, y]) => [r * h, y * h]),
+      10,
+      'glaze',
+    )
+    drum(linen, x, 1.34 + h * 0.6, z, 0.482 * h, 0.03 * h, 0.478 * h, 10)
+    drum(ink, x, 1.34 + h * 0.98, z, 0.25 * h, 0.018, 0.25 * h, 10)
   }
   const pile = (x, z, c, canvas = false) => {
     for (let k = 0; k < 5; k++) {
