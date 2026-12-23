@@ -207,9 +207,17 @@ export function watchTick(g, dt) {
   const w = s.alarm
   if (!w || s.time < w.called) return
   const d = dist(w, s)
+  // Organic stealth: climbing onto rooftops or creeping out of sight shakes off the watch much faster.
+  const onRoof = s.y > w.y + 2.2
+  const hidden = onRoof || (g.creep && d > 8.5)
+  if (hidden) w.until -= dt * 2.4
   w.clock += dt
   w.timer = max(0, w.timer - dt)
   w.speed = 0
+  if (onRoof) {
+    w.mode = 'search'
+    return
+  }
   if (strike(g, w, w)) {
     w.hp -= g.attack.strong ? 2 : 1
     if (w.hp <= 0) {

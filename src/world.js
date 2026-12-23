@@ -77,6 +77,31 @@ export const goods = {
     price: 24,
     img: 'pearls',
   },
+  camphor: {
+    label: 'Bornean camphor',
+    price: 135,
+    img: '',
+  },
+  musk: {
+    label: 'Musk pod',
+    price: 210,
+    img: '',
+  },
+  dragonsblood: {
+    label: 'Dragon’s blood',
+    price: 120,
+    img: '',
+  },
+  saffron: {
+    label: 'Saffron cake',
+    price: 165,
+    img: '',
+  },
+  benzoin: {
+    label: 'Almond benzoin',
+    price: 96,
+    img: '',
+  },
 }
 export { ports } from './coasts.js'
 // Bento, a Jesuit of the college, keeps to its garden in Goa.

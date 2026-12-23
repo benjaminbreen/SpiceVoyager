@@ -21,9 +21,11 @@ const trait = (key) => [...key].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 99
 // `p` is a crew member, anyone with a look, or { hero, kit } for the player.
 export function face(p) {
   const key = keyOf(p),
-    src = printed.get(key)
+    src = printed.get(key),
+    name = p.hero != null ? people[p.hero]?.name : p.name,
+    init = (name || '?').slice(0, 1).toUpperCase()
   if (!src) waiting.set(key, p)
-  return `<i class="face${src ? ' in' : ''}" data-face="${key}" aria-hidden="true" data-back="${Math.floor(trait(key) * 5)}" style="--wait:${(-9 * trait(key)).toFixed(1)}s${src ? `;--face:url(${src})` : ''}"></i>`
+  return `<i class="face${src ? ' in' : ''}" data-face="${key}" data-init="${init}" aria-hidden="true" data-back="${Math.floor(trait(key) * 5)}" style="--wait:${(-9 * trait(key)).toFixed(1)}s${src ? `;--face:url(${src})` : ''}"></i>`
 }
 
 let studio, busy
@@ -80,8 +82,8 @@ function sitter(scene, p, key) {
 async function dressed(scene) {
   const maps = new Set()
   scene.traverse((m) => m.material?.map && maps.add(m.material.map))
-  for (let n = 0; n < 60 && [...maps].some((m) => !m.image || m.image.complete === false); n++)
-    await new Promise((r) => setTimeout(r, 50))
+  for (let n = 0; n < 16 && [...maps].some((m) => !m.image || m.image.complete === false); n++)
+    await new Promise((r) => setTimeout(r, 40))
 }
 const box = new T.Box3(),
   mid = new T.Vector3()
@@ -145,19 +147,25 @@ export async function develop(renderer) {
   if (busy || !waiting.size) return
   const frames = [...document.querySelectorAll('.face:not(.in)')]
   if (!frames.length) return waiting.clear()
-  const el = frames.find((f) => waiting.has(f.dataset.face) && shown(f))
-  if (!el) return
-  const key = el.dataset.face
+  const visible = frames.filter((f) => waiting.has(f.dataset.face) && shown(f))
+  if (!visible.length) return
   busy = true
   try {
-    printed.set(key, await take(renderer, key, waiting.get(key)))
-    for (const f of document.querySelectorAll(`[data-face="${CSS.escape(key)}"]`)) {
-      f.style.setProperty('--face', `url(${printed.get(key)})`)
-      f.classList.add('in')
+    for (const el of visible.slice(0, 4)) {
+      const key = el.dataset.face
+      if (!waiting.has(key)) continue
+      try {
+        printed.set(key, await take(renderer, key, waiting.get(key)))
+        for (const f of document.querySelectorAll(`[data-face="${CSS.escape(key)}"]`)) {
+          f.style.setProperty('--face', `url(${printed.get(key)})`)
+          f.classList.add('in')
+        }
+      } catch (e) {
+        console.warn('No portrait for ' + key, e)
+      }
+      waiting.delete(key)
     }
-  } catch (e) {
-    console.warn('No portrait for ' + key, e)
+  } finally {
+    busy = false
   }
-  waiting.delete(key)
-  busy = false
 }

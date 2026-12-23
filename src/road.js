@@ -7,6 +7,10 @@ import { startFight } from './combat.js'
 import { goodsForSale } from './trade.js'
 import { inline } from './world.js'
 import { housesOf } from './neighbours.js'
+import { camp, site } from './coasts.js'
+import { portCaveInfo } from './islands.js'
+import { claimPiece } from './exchange.js'
+import { label as pieceLabel } from './lots.js'
 
 const { hypot, atan2, sin, cos, PI } = Math
 // Someone in the country who sells a lot at the door. Without one there is
@@ -22,6 +26,39 @@ const carried = (s) => s.ship.trade.lots.filter((l) => l.road === watchSeed(s))
 // Once through the gate the goods are in the town and out of reach.
 export function passGate(s) {
   for (const l of s.ship.trade.lots) delete l.road
+}
+// Open-world hinterland bandit camp ready to challenge once per port call.
+export function campReady(s, i = s.port) {
+  if (s.campCleared?.[i] === s.ship.trade.legs) return false
+  if (i >= 3) {
+    const at = ambush(i)
+    return !!at && hypot(s.x - at.x, s.z - at.z) < 5.5
+  }
+  return !!camp[i]
+}
+export function challengeBandits(g) {
+  const s = g.s,
+    i = s.port
+  if (!campReady(s, i) || g.fight) return false
+  const at = i >= 3 ? ambush(i) : site(i, camp[i][0], camp[i][1])
+  if (!at) return false
+  const info = portCaveInfo(i)
+  return startFight(g, {
+    at,
+    facing: atan2(at.x - s.x, -(at.z - s.z)),
+    waves: foes[(watchSeed(s) + i) % foes.length],
+    title: 'Backcountry raiders',
+    sub: 'Inland camp',
+    stake: { lots: [], names: 'their contraband stash' },
+    onWin(game) {
+      game.s.campCleared ??= {}
+      game.s.campCleared[i] = game.s.ship.trade.legs
+      game.s.coins += 38
+      const piece = claimPiece(game.s, info.rareKinds[0], info.name)
+      game.emit('silver')
+      game.notice('Raiders routed · +38 silver' + (piece ? ' and ' + pieceLabel(piece) : ''))
+    },
+  })
 }
 
 // Where they wait: the first stretch of the main road from the gate with

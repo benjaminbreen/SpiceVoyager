@@ -1,39 +1,8 @@
 import { vouch, letterGain, spendLetter } from './goodname.js'
 import { entries, homeOf, localKeys, foreign } from './gazetteer.js'
+import { outletsOf } from './goods.js'
 import { fullHold } from './hold.js'
 import { dutyOn } from './customs.js'
-
-// Buyers for each export. A house turns over a finite number of lots, then
-// the player can take the re-exporter's lower price or keep sailing.
-const outlets = [
-  [1, 7],
-  [8, 9],
-  [0, 3],
-  [2, 6],
-  [7, 8],
-  [1, 8],
-  [1, 7],
-  [2, 5],
-  [6, 3],
-  [1, 7],
-  [4, 8],
-  [6, 5],
-  [7, 1],
-  [7, 8],
-  [1, 2],
-  [7, 8],
-  [0, 4],
-  [5, 3],
-  [9, 11],
-  [9, 3],
-  [9, 11],
-  [8, 10],
-  [1, 10],
-  [8, 11],
-  [9, 1],
-  [7, 1],
-  [5, 8],
-]
 const jobs = [1, 0, 7, 4, 6, 7, 5, 2, 9, 8, 11, 10]
 export const defaultBuyer = (s, i) =>
   entries[s.destination] && s.destination !== i ? s.destination : jobs[i]
@@ -68,7 +37,7 @@ export function priceAt(s, k, to, cost, number = 0) {
   if (homeOf(k) === to) return 0
   const n = supply(s, k, to) + number
   if (k === 20 && to === 9) return [54, 42, 28, 20][Math.min(3, n)]
-  const local = outlets[k].includes(to)
+  const local = outletsOf(k).includes(to)
   const t = s.ship.trade
   // An outstanding purchase order draws stock until the requested quantity arrives.
   const roll =
@@ -80,7 +49,7 @@ export function priceAt(s, k, to, cost, number = 0) {
   const value = k === 19 && to === 9 ? 1.32 + roll * 0.027 : local ? 1.6 + roll * 0.036 : 1.03 + roll * 0.053
   const depth = local ? 2 : 1
   const discount = n >= depth ? (n === 1 ? 0.79 : 0.62) : n === 1 ? 0.81 : 1
-  const skill = (s.id === 2 ? 1.055 : 1) * (s.kit?.coat === 'broker' ? 1.06 : 1)
+  const skill = (s.id === 2 ? 1.1 : 1) * (s.kit?.coat === 'broker' ? 1.1 : 1)
   return Math.round(cost * value * discount * skill)
 }
 export function advanceStores(s) {

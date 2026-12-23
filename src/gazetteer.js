@@ -1,3 +1,5 @@
+import { goodsOfPort, homePortOf } from './goods.js'
+
 // Chart coordinates are longitude, latitude. District plans face inland from the anchorage.
 // Historical anchors set the composition. Shopkeepers, street parcels and prices are fictional.
 export const entries = [
@@ -246,6 +248,6 @@ export const overseas = ports.map(([palette, wares, contacts], j) => ({
   tower: { x: 999, z: 999 },
 }))
 export const foreign = (i) => overseas[i - 3]
-export const localKeys = (i) => (i < 3 ? [i * 2, i * 2 + 1] : [9 + 2 * (i - 3), 10 + 2 * (i - 3)])
-export const homeOf = (k) => (k < 6 ? Math.floor(k / 2) : k < 9 ? k - 6 : 3 + Math.floor((k - 9) / 2))
+export const localKeys = (i) => goodsOfPort(i)
+export const homeOf = (k) => homePortOf(k)
 export const localId = (s) => (s.port >= 0 ? s.port : (s.foreignSea ?? -1))

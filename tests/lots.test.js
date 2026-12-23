@@ -591,3 +591,35 @@ test('The solid model is given only what the traveler has found out, and every m
   // The same piece is the same model each time.
   assert.deepEqual(pieceLook(sound), pieceLook(stone()))
 })
+
+test('Expanded early modern drugs test cleanly across all 8 3D piece kinds and 56 trade goods', async () => {
+  const { catalog, goodsOfPort } = await import('../src/goods.js')
+  const { goodsForSale } = await import('../src/trade.js')
+  const { cargoCut } = await import('../src/prints.js')
+  assert.ok(catalog.length >= 50, 'expected ~50+ goods, got ' + catalog.length)
+  assert.equal(goodsForSale.length, catalog.length)
+  for (let i = 0; i < 12; i++) assert.ok(goodsOfPort(i).length >= 4, 'port ' + i + ' goods')
+  for (let k = 0; k < catalog.length; k++) {
+    const svg = cargoCut(k)
+    assert.match(svg, /^<svg/)
+    assert.doesNotMatch(svg, /undefined|NaN/)
+  }
+  const cases = [
+    ['camphor', 'float', 'chalk'],
+    ['musk', 'pin', 'lead'],
+    ['dragonsblood', 'fracture', 'rosin'],
+    ['saffron', 'stain', 'safflower'],
+    ['benzoin', 'fracture', 'bark'],
+  ]
+  for (const [kind, testTrial, flaw] of cases) {
+    const pure = { ...mint(rng(17), { id: 'K', owner: '1-0', kind, weight: 12 }), flaw: 'none', said: 12 }
+    const bad = { ...pure, flaw }
+    assert.ok(appraise(bad, ['weigh', testTrial]) < appraise(pure, ['weigh', testTrial]) * 0.3, kind)
+    assert.ok(attempt(bad, testTrial), kind + ' ' + testTrial)
+    bad.found.push(testTrial)
+    assert.equal(verdict(bad).tone, 'less', kind + ' verdict')
+    assert.ok(measure(pure).length > 20, kind + ' measure')
+    assert.doesNotMatch(pieceCut(bad), /undefined|NaN/)
+    assert.equal(pieceLook(bad).kind, kind)
+  }
+})

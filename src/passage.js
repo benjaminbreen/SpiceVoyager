@@ -105,7 +105,7 @@ function heeling(g, dt, a, rain, front, reef, press, ease) {
   // A sail with its sheet flying shakes.
   g.luff = ((g.luff || 0) + dt * (g.eased ? 5.5 : 0)) % 1000
   const load = (g.load = heelLoad(g, a, rain, front, reef, press))
-  g.lean = clamp((g.lean || 0) + dt * (load > STIFF ? (load - STIFF) * 0.5 : g.eased ? -1.4 : -0.55), 0, 1)
+  g.lean = clamp((g.lean || 0) + dt * (load > STIFF ? (load - STIFF) * 0.5 : g.eased ? -1.75 : -0.68), 0, 1)
   g.leanSide = g.lean > 0.02 ? Math.sign(Math.sin(a)) || 1 : 0
   if (g.lean >= 1) {
     g.over = { t: 0, side: g.leanSide || 1 }
@@ -262,49 +262,49 @@ export function sailing(g, dt, x, z, ease = false) {
     wide = t.rig === 'spread',
     handy = t.rig === 'handy'
   const turn =
-    (((wide ? 0.83 : 1) * (handy ? 1.05 : 1) * (t?.hullType === 'trader' ? 0.82 : 1)) / (1 + 0.044 * load)) *
-    (h.gear.helm ? 2.39 : 1.96) *
+    (((wide ? 0.85 : 1) * (handy ? 1.08 : 1) * (t?.hullType === 'trader' ? 0.84 : 1)) / (1 + 0.036 * load)) *
+    (h.gear.helm ? 2.62 : 2.22) *
     (1 + 0.18 * hands(s, 'pilot')) *
     (orderOn(g, 'pilot') ? 1.25 : 1) *
-    (reef ? 1.22 : press ? 0.81 : 1)
-  g.rudder = ((g.rudder || 0) - x * turn) * Math.exp(-dt * (h.gear.helm ? 19 : 12)) + x * turn
+    (reef ? 1.22 : press ? 0.85 : 1)
+  g.rudder = ((g.rudder || 0) - x * turn) * Math.exp(-dt * (h.gear.helm ? 22 : 16)) + x * turn
   s.heading += g.rudder * dt
   const a = wrap(windAngle(s) - s.heading)
   // With the prevailing breeze alone the force is 1 and this is the old rule.
   // A gust front adds drive with the wind abaft the beam and takes it away
   // from a ship heading into it. The lee of a squall has little to give.
   const wind =
-    0.72 +
-    0.26 * Math.min(force, 1) +
-    Math.cos(a) * (0.265 * force ** 0.8 + 0.18 * rain) +
+    0.8 +
+    0.22 * Math.min(force, 1) +
+    Math.cos(a) * (0.24 * force ** 0.8 + 0.18 * rain) +
     0.14 * Math.sin(a) ** 2 * Math.min(force, 1.5)
   const shortHanded =
     h.trade?.approach?.racing && h.trade.approach.risk === 1 && h.trade.approach.elapsed < 22
   const pace =
     (((shortHanded ? 0.84 : 1) *
-      (10 + s.upgrade * 1.5) *
+      (11.8 + s.upgrade * 1.6) *
       (1 + 0.09 * hands(s, 'topman')) *
       (orderOn(g, 'topman') ? 1.1 : 1) *
       (orderOn(g, 'gunner') ? 0.94 : 1) *
-      (handy ? 0.91 : 1) *
-      (t?.deck === 'tow' ? 0.92 : 1) *
-      (t?.furniture === 'gun' ? 0.94 : 1)) /
-      (1 + 0.045 * load)) *
+      (handy ? 0.92 : 1) *
+      (t?.deck === 'tow' ? 0.93 : 1) *
+      (t?.furniture === 'gun' ? 0.95 : 1)) /
+      (1 + 0.038 * load)) *
     wind *
-    (reef ? 0.62 : press ? 1.31 : 1) *
+    (reef ? 0.65 : press ? 1.32 : 1) *
     // A ship laid over loses way, and so does one with her sheet flying.
-    (1 - 0.4 * (g.lean || 0)) *
-    (g.eased ? 0.5 : 1) *
-    (h.hull < 30 ? 0.72 : 1)
+    (1 - 0.35 * (g.lean || 0)) *
+    (g.eased ? 0.55 : 1) *
+    (h.hull < 30 ? 0.75 : 1)
   const v =
-    (z < 0 ? z * 4 : z * pace * (s.waters?.snared > 0 ? 0.46 : 1)) +
-    (g.boost && !g.eased ? (reef ? 4 : 9) : 0)
-  g.speed += (v - g.speed) * (1 - Math.exp((-dt * (z > 0 ? 2.6 : handy ? 7.2 : 4.25)) / (1 + 0.14 * load)))
+    (z < 0 ? z * 4.5 : z * pace * (s.waters?.snared > 0 ? 0.46 : 1)) +
+    (g.boost && !g.eased ? (reef ? 5 : 11) : 0)
+  g.speed += (v - g.speed) * (1 - Math.exp((-dt * (z > 0 ? 3.6 : handy ? 7.8 : 4.8)) / (1 + 0.12 * load)))
   const drift =
-    (wide ? 2.1 : 1) *
+    (wide ? 1.9 : 1) *
     clamp(g.speed / 10, 0, 1) *
     Math.sin(a) *
-    (0.38 * Math.min(force, 1.6) + rain * 0.87 + front * 0.4) *
+    (0.26 * Math.min(force, 1.6) + rain * 0.72 + front * 0.35) *
     (reef ? 0.3 : g.eased ? 0.45 : 1) *
     (orderOn(g, 'pilot') ? 0.5 : 1)
   heeling(g, dt, a, rain, front, reef, press, ease)
@@ -337,7 +337,7 @@ export function sailing(g, dt, x, z, ease = false) {
         0.19 *
         // Rain squalls strain any ship carrying sail. A pressed ship is also
         // strained by the dry front ahead of the rain.
-        (reef ? 0 : press ? 6.7 * Math.max(rain, 0.4 * front) : 1.7 * rain) *
+        (reef ? 0 : press ? 6.2 * Math.max(rain, 0.4 * front) : 1.2 * rain) *
         (g.eased ? 0.35 : 1) *
         (h.gear.ribs ? 0.5 : 1),
   )

@@ -3,6 +3,7 @@
 import { inline } from './world.js'
 import { mayHaggle } from './haggle.js'
 import { entries, localKeys } from './gazetteer.js'
+import { categories, goodInfo } from './goods.js'
 import { regionOf } from './coasts.js'
 import { carried, quoteDeck, rate } from './consignments.js'
 import { occupied, draft, capacityOf, fullHold } from './hold.js'
@@ -16,8 +17,57 @@ import { rate as dutyRate, landedUnseen, fineFor } from './customs.js'
 import { barReport, resin, noteOfSale, fort, ort, shore, label, port, plus } from './freightBook.js'
 import { button, note, fold, group, row } from './parts.js'
 import { ranks, rankIn, mayIntroduce } from './goodname.js'
+import { captainsAt } from './company.js'
+import { stoneIds } from './factors.js'
+import { label as pieceLabel, verdict } from './lots.js'
+import { pieceCut } from './prints.js'
 
 const act = (op, id, text, main = false) => button('book-' + op + '-' + id, text, main)
+function rareCounter(s, i) {
+  const w = s.bourse
+  if (!w?.stones) return ''
+  const mid = i + '-m'
+  const visible = stoneIds
+    .map((k) => w.stones[k])
+    .filter((item) => item?.weight && (item.owner === 'you' || item.owner === mid))
+  if (!visible.length) return ''
+  const rows = visible
+    .slice(0, 4)
+    .map((item) => {
+      const v = verdict(item)
+      const who = item.owner === 'you' ? 'Yours' : buyer(i) + '’s'
+      return row(
+        pieceLabel(item),
+        who + ' · ' + v.head + '. Inspect, weigh, and test on the 3D bench.',
+        button('examine-' + item.id, 'Examine'),
+        pieceCut(item),
+      )
+    })
+    .join('')
+  return group('Rare specimens · Examine & Test', rows)
+}
+function harbourRivals(s, i) {
+  const locals = captainsAt(s, i)
+  if (!locals.length) return ''
+  const list = locals
+    .slice(0, 3)
+    .map(
+      (c) =>
+        '<b>' +
+        c.name +
+        '</b> (' +
+        c.ship +
+        ') loading ' +
+        inline(label(c.cargo)) +
+        ' for ' +
+        port(c.to),
+    )
+    .join(' · ')
+  return group(
+    'Captains in harbour',
+    note(list + '.') + '<div class="flex">' + button('co:offers', 'Speak with captains & take orders') + '</div>',
+  )
+}
 const buyer = (i) => merchantOf(i).name
 // Helm asks for the brief page: goods and prices first, rules folded away.
 const sum = (n, brief) => (brief && n >= 0 ? n + ' silver' : plus(n))
@@ -145,30 +195,42 @@ function buying(s, i, to, brief) {
   const room = !fullHold(s)
   let rows = ''
   const kinds = localKeys(i)
-  if (i === 8) kinds.reverse()
+  if (i === 8 && kinds.length >= 2) [kinds[0], kinds[1]] = [kinds[1], kinds[0]]
   if (t.warrants?.[i]) kinds.unshift(i + 6)
   if (room)
     for (const k of kinds) {
       const cost = goodsForSale[k][1],
         next = bid(s, k, to),
+        info = goodInfo(k),
+        tag = info ? categories[info.category] : '',
         warrant = k >= 6 && k <= 8,
         credit = warrant || (s.coins < cost && k === localKeys(i)[1] && !t.lots.length)
+      const best = entries
+        .filter((e) => e.id !== i && e.id !== to)
+        .map((e) => ({ to: e.id, value: bid(s, k, e.id) }))
+        .sort((a, b) => b.value - a.value)[0]
+      const bestHint =
+        best && best.value >= next + 12 ? ' Best in ' + port(best.to) + ' (~' + best.value + ').' : ''
       rows += row(
         label(k),
-        brief
-          ? 'About ' +
-              next +
-              ' in ' +
-              port(to) +
-              (supply(s, k, to) ? '. ' + buyer(to) + ' has some' : '') +
-              '.'
-          : buyer(to) +
-              ' pays about ' +
-              next +
-              ' in ' +
-              port(to) +
-              (supply(s, k, to) ? ', and has some already' : '') +
-              '.',
+        (brief
+          ? (tag ? tag + ' · ' : '') +
+            'About ' +
+            next +
+            ' in ' +
+            port(to) +
+            (supply(s, k, to) ? '. ' + buyer(to) + ' has some' : '') +
+            '.' +
+            bestHint
+          : (info?.note ? info.note + ' ' : '') +
+            buyer(to) +
+            ' pays about ' +
+            next +
+            ' in ' +
+            port(to) +
+            (supply(s, k, to) ? ', and has some already' : '') +
+            '.' +
+            bestHint),
         credit
           ? button('load-' + k, 'On credit · owe ' + (cost + (warrant ? 0 : 5)))
           : s.coins >= cost
@@ -457,8 +519,10 @@ export function merchantPage(s, brief = false) {
     noteOfSale(s.ship.trade) +
     selling(s, i, local, brief) +
     buying(s, i, to, brief) +
+    rareCounter(s, i) +
     carrying(s, i, to, brief) +
     aboard(s, i, to, local, true, brief) +
+    harbourRivals(s, i) +
     sailing(s, i, to, brief) +
     (i === 8 && s.ship.trade.lots.some((l) => l.key === 20 && !l.reserved && !l.sample && !l.sailed)
       ? button('track-door-8-0', 'Ask Meenakshi for a marked swatch')

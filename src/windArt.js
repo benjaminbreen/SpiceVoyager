@@ -105,11 +105,6 @@ function portArt(i) {
   )
 }
 export const horizon = [0, 1, 2, 3].map(portArt)
-export const divider = art(
-  'windDivider',
-  '0 0 200 22',
-  '<path d="M0 11H78L87 8 80 11 87 14 78 11M200 11H122L113 8 120 11 113 14 122 11"/><path fill="currentColor" d="M100 1 102 9 111 11 102 13 100 21 98 13 89 11 98 9Z"/>',
-)
 export const arrow = art(
   'nib',
   '0 0 42 16',

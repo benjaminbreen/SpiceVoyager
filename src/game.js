@@ -41,7 +41,7 @@ import {
   strideContact,
 } from './swimming.js'
 import { fightPress, fightTick } from './combat.js'
-import { roadTick, passGate } from './road.js'
+import { roadTick, passGate, challengeBandits, campReady } from './road.js'
 import { actionStep, beginSwing, burst } from './action.js'
 import { capacity, crewSteer, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
 import {
@@ -57,7 +57,9 @@ import {
   ground,
   surfaceAt,
 } from './parkour.js'
-import { bank, pushToSea, landHeight, regionOf, site } from './coasts.js'
+import { bank, pushToSea, landHeight, regionOf, site, cave, camp } from './coasts.js'
+import { portCaveInfo } from './islands.js'
+import { wildAction, actWild, wildPress, wildTick, enterPortCave } from './caverns.js'
 import { grapple, landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
@@ -175,6 +177,7 @@ export class Game {
   get action() {
     if (this.s.life.over || this.s.life.wreck) return null
     if (this.fight || this.motion) return null
+    if (this.s.wild) return wildAction(this)
     const watch = guardPrompt(this.s)
     if (watch) return watch
     if (!this.s.holding && !this.local?.held && !this.jumpCount && !this.swimming && shoreRescue(this.s))
@@ -227,6 +230,8 @@ export class Game {
       if (q?.kind === 'walker')
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
+        if (s.country && s.z > 32) return ['Enter ' + portCaveInfo(i).name, 'port-cave']
+        if (s.country && campReady(s, i)) return ['Challenge the backcountry raiders', 'bandit-camp']
         if (call) return call
         if (wayUp(s)) return ['Climb to the roofs', 'ladder']
         const view = nearSight(s)
@@ -259,6 +264,10 @@ export class Game {
     }
     if (dist(s, site(i, 174, 11)) < 1.95 && s.ship.water < capacity(s.ship))
       return ['Fill the jars at the well', 'well']
+    if (cave[i] && dist(s, site(i, cave[i][0], cave[i][1])) < 5.5)
+      return ['Enter ' + portCaveInfo(i).name, 'port-cave']
+    if (camp[i] && campReady(s, i) && dist(s, site(i, camp[i][0], camp[i][1])) < 5.5)
+      return ['Challenge the hill bandits', 'bandit-camp']
     let p = ports[i]
     if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
     if (dist(s, p.dock) < 7.7) return [boardFor(s, 'Set sail'), 'sail']
@@ -278,6 +287,9 @@ export class Game {
       return
     }
     let [, what, i] = a
+    if (what.startsWith('wild-')) return actWild(this, what, i)
+    if (what === 'port-cave') return enterPortCave(this, s.port)
+    if (what === 'bandit-camp') return challengeBandits(this)
     if (what === 'sandbar') return this.emit('sandbar')
     if (what === 'rescueLine') return castRescueLine(this)
     if (what === 'fine') return payWatch(this)
@@ -449,6 +461,7 @@ export class Game {
       return
     }
     if (this.fight) return fightPress(this, key, aim)
+    if (this.s.wild) return wildPress(this, key, aim, beginSwing)
     if (this.s.alarm && key === 'r' && this.s.port >= 0 && !this.s.room) {
       if (!(this.parryReady > this.s.time)) {
         this.parry = this.s.time + 0.37
@@ -479,24 +492,24 @@ export class Game {
       // With a gust in the sail Space is for the sheet, not for a burst of speed.
       if (key === ' ' && (this.load > 0.3 || this.lean > 0.1 || this.over)) return
       if ((key === ' ' || key === 'shift') && this.cool <= 0) {
-        this.boost = s.id === 1 ? 2.5 : 1.25
+        this.boost = s.id === 1 ? 2.9 : 1.45
         this.emit('gust')
         const surf = surfing(s)
         this.cool =
-          (surf ? 1.62 : 3.4) *
+          (surf ? 1.3 : 2.6) *
           (s.kit.coat === 'pilot' ? 0.65 : 1) *
           (orderOn(this, 'cook') || orderOn(this, 'purser') ? 1.35 : 1)
-        if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.854) {
+        if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.78) {
           const h = s.ship
           h.chain = Math.min(5, h.chain + 1)
           h.lastRide = s.time
-          this.boost += 0.36 + 0.11 * h.chain
-          this.cool *= 0.64
+          this.boost += 0.42 + 0.12 * h.chain
+          this.cool *= 0.62
           this.emit('crest', h.chain)
           this.notice('Caught the crest ×' + h.chain + ' · faster recharge')
         } else s.ship.chain = 0
         if (surf) {
-          this.boost += 0.7
+          this.boost += 0.8
           this.notice('Running with the squall · extra gust')
         }
       }
@@ -635,6 +648,11 @@ export class Game {
     )
       resetWater(this)
     if (this.fight) return fightTick(this, dt, input)
+    if (this.s.wild) {
+      wildTick(this, dt, input)
+      actionStep(this, dt)
+      return
+    }
     if (this.s.room || this.s.port < 0 || this.motion || this.reel) {
       if (this.attack) {
         this.attack = null

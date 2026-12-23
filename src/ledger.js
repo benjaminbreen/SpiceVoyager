@@ -30,7 +30,7 @@ export function instruments(s, g) {
   const h = s.ship,
     air = reading(s)
   const ride =
-    g.cool > 0 ? 'Gust ' + Math.ceil(g.cool) + 's' : g.speed > 4 && swell(s) > 0.854 ? 'Gust now' : 'Crest'
+    g.cool > 0 ? 'Gust ' + Math.ceil(g.cool) + 's' : g.speed > 4 && swell(s) > 0.78 ? 'Gust now' : 'Crest'
   const meter = h.mode === 1 ? '' : '<div class="crest">' + ride + '<i><b id="crestPin"></b></i></div>'
   return (
     gauges(s) +
@@ -165,8 +165,8 @@ export function manual(k) {
   if (k === 'sources')
     return [
       'History and invention',
-      'Indian Ocean · 1679',
-      `<p>The twelve ports are real places and the year is 1679. The three travelers, the merchants and captains, their names, the prices and the voyages are invented. The chart uses approximate positions, and each port is compressed into a few streets you can walk.</p><p>The harbour officers’ names are invented. The officer’s title at Mannar, Surat, Madras and Melaka, and the customs rate at Mannar, Mocha, Muscat, Madras and Melaka, come from accounts written between 1668 and 1697, and each officer’s page gives the passage. The other titles and rates have not been checked against a source. The fine for landing a cargo unseen, the odds of being seen, and the robbers on the inland roads are invented for play.</p>` +
+      'Indian Ocean',
+      `<p>The twelve ports are real historical trading hubs of the early modern Indian Ocean. The travelers, merchants, captains, prices, wild islands, and voyages are stylized for play. The chart uses approximate positions, and each port is compressed into walkable streets, hinterlands, and coastal caves.</p><p>The harbour officers’ names are fictional; several titles and customs rates draw on early modern travel and company accounts, while fines, smugglers’ landings, and inland bandits are tuned for play.</p>` +
         fold(
           'Squalls',
           `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699), writing of thunder squalls on the coast of Jamaica, has the wind come “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,

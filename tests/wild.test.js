@@ -1,0 +1,117 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/game.js'
+import { newRun, homes } from '../src/world.js'
+import { surfaceAt } from '../src/parkour.js'
+import { allPorts, cave, camp, site } from '../src/coasts.js'
+import { wildIslands, islandSchedule } from '../src/islands.js'
+import { enterIsland, descendCave, exitWild, actWild, wildAction, wildPassable } from '../src/caverns.js'
+import { leaveFight } from '../src/combat.js'
+import { exchange } from '../src/exchange.js'
+import { stoneIds } from '../src/factors.js'
+import { callWatch } from '../src/watch.js'
+import { routePage } from '../src/routeUI.js'
+
+function start(port = 1) {
+  const g = new Game({ ...newRun(0, 1679), port, ...allPorts[port].market, coins: 120 })
+  exchange(g.s)
+  return g
+}
+
+test('Five wild desert islands appear on the sea chart and can be sailed to, fought on, and descended into caves', () => {
+  assert.equal(wildIslands.length, 5)
+  const g = start(1),
+    s = g.s
+  g.nextIsland = 0
+  const [title, , body] = routePage(g, 'passages', true)
+  assert.match(title, /Lantern Reef/)
+  assert.ok(body.includes('sail-island-0'))
+
+  const q = islandSchedule(s, 0)
+  assert.ok(q.ok && q.days >= 2)
+  assert.ok(enterIsland(g, 0))
+  assert.equal(s.wild.mode, 'island')
+  assert.equal(s.wild.name, 'Lantern Reef')
+  assert.ok(wildPassable(s.wild, 0, 0))
+
+  // Forage a wild cache on the island
+  Object.assign(s, { x: 12.5, z: 2 })
+  const cacheAct = wildAction(g)
+  assert.equal(cacheAct[1], 'wild-cache')
+  assert.ok(actWild(g, cacheAct[1], cacheAct[2]))
+
+  // Challenge corsairs on the island -> Zelda staff combat
+  Object.assign(s, { x: 0, z: -2 })
+  const fightAct = wildAction(g)
+  assert.equal(fightAct[1], 'wild-fight')
+  assert.ok(actWild(g, 'wild-fight'))
+  assert.ok(g.fight)
+  g.fight.win = true
+  leaveFight(g)
+  assert.equal(s.wild.fought, true)
+
+  // Descend into the glowing sea cave
+  Object.assign(s, { x: 0, z: -18.5 })
+  assert.ok(descendCave(g))
+  assert.equal(s.wild.mode, 'cave')
+
+  // Defeat cave guardians, then open the Star Chamber vault for silver + rare 3D drug specimen
+  assert.ok(actWild(g, 'wild-fight'))
+  g.fight.win = true
+  leaveFight(g)
+  assert.equal(s.wild.caveFought, true)
+
+  const beforeCoins = s.coins
+  const beforeStones = stoneIds.filter((k) => s.bourse.stones[k]?.owner === 'you').length
+  Object.assign(s, { x: 0, z: -35.2 })
+  const vaultAct = wildAction(g)
+  assert.equal(vaultAct[1], 'wild-vault')
+  assert.ok(actWild(g, 'wild-vault'))
+  assert.ok(s.coins > beforeCoins + 50)
+  const afterStones = stoneIds.filter((k) => s.bourse.stones[k]?.owner === 'you').length
+  assert.equal(afterStones, beforeStones + 1)
+
+  // Surface back to island, then return to port
+  assert.ok(exitWild(g))
+  assert.equal(s.wild.mode, 'island')
+  assert.ok(exitWild(g))
+  assert.equal(s.wild, null)
+  assert.equal(s.port, 1)
+})
+
+test('Port hinterlands offer direct cave entrances and bandit camp fights', () => {
+  const g = start(0),
+    s = g.s
+  Object.assign(s, site(0, cave[0][0], cave[0][1]))
+  assert.equal(g.action?.[1], 'port-cave')
+  g.act()
+  assert.equal(s.wild?.mode, 'cave')
+  assert.match(s.wild.name, /Mannar Pearl Grotto/)
+  exitWild(g)
+
+  Object.assign(s, site(0, camp[0][0], camp[0][1]))
+  assert.equal(g.action?.[1], 'bandit-camp')
+  g.act()
+  assert.ok(g.fight)
+  g.fight.win = true
+  leaveFight(g)
+  assert.equal(s.campCleared[0], s.ship.trade.legs)
+})
+
+test('Climbing to a roof shakes off the harbour watch faster without fake gimmicks', () => {
+  const g = start(1),
+    s = g.s
+  assert.ok(callWatch(g, s, { fee: 15, seize: true }))
+  s.time = s.alarm.called + 0.1
+  const initialUntil = s.alarm.until
+  // Perched on an actual Goa house roof above the watch
+  const p = allPorts[1],
+    [hx, hz] = homes[1][0]
+  s.x = p.x + hx
+  s.z = p.z + hz
+  const roof = surfaceAt(1, s.x, s.z)
+  s.y = roof ? roof.y : s.alarm.y + 5.6
+  for (let i = 0; i < 60; i++) g.tick(1 / 60, { x: 0, z: 0 })
+  assert.ok(s.alarm && s.alarm.until < initialUntil - 2.0, 'until=' + s.alarm?.until + ' init=' + initialUntil)
+  assert.equal(s.alarm.mode, 'search')
+})

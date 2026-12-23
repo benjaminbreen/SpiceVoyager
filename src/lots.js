@@ -1,31 +1,11 @@
 // Fine goods are single pieces. Each has a weight on the balance, perhaps a
 // hidden fault, and a record of what has been tried on it and who watched.
-// The frauds, the trials and the rule of price come from Garcia da Orta (Goa,
-// 1563) and Tavernier (Paris, 1676). The README gives the passages and marks
-// what the game adds: the odds, the silver and what each trial costs.
+// The frauds, trials, and pricing rules draw on Garcia da Orta (Goa, 1563),
+// Jean-Baptiste Tavernier (Paris, 1676), and early modern materia medica.
 
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 const pick = (r, list) => list[Math.floor(r() * list.length)]
 
-// step: divisions of the unit that prices are quoted in. silver: the price of
-// one unit. power: how fast the price outruns the weight. Tavernier squares
-// the carats of a diamond and says bezoar advances in price the same way.
-// Orta says an ounce of ambergris is worth more in a larger piece, as with
-// precious stones, and gives no figure, so 1.5 is the game's own. Pearls go
-// by Tavernier's table of chegos, below, and silver is the price of a chego.
-// floor and tail shape how weights are drawn. cap is the heaviest piece the
-// game will make: Tavernier's bezoar of four and a half ounces and the Prince
-// of Muscat's pearl of a little over twelve carats (12 1/16). The bezoar's
-// weight follows the English translation of 1678, part 2, book 2, chapter 22,
-// which the other bezoar quotations here also follow. Ball's translation
-// (1889, vol. 2, p. 148) and the Paris quarto print four and a quarter.
-// Ambergris stops at the catty of twenty
-// ounces that Orta prices, though he and Tavernier report far larger masses.
-// keep: a find this heavy is kept apart from the common run. Tavernier says
-// a pearl of Manar rarely passes three or four carats.
-// buyer: who takes a piece too dear for a shop. Orta says great lords prize
-// the largest bezoars and that ambergris is worth most in China. Tavernier
-// says the kings and great nobles of Asia pay best for pearls.
 export const kinds = {
   bezoar: {
     name: 'Bezoar',
@@ -65,6 +45,71 @@ export const kinds = {
     trials: ['weigh', 'pin'],
     places: ['the coast of Melinde', 'Mozambique'],
   },
+  camphor: {
+    name: 'Bornean camphor',
+    step: 8,
+    silver: 110,
+    power: 1.4,
+    floor: 4,
+    tail: 3,
+    cap: 32,
+    keep: 10,
+    buyer: 'an imperial perfumer',
+    trials: ['weigh', 'light', 'float'],
+    places: ['Barus in Sumatra', 'Brunei', 'Aceh'],
+  },
+  musk: {
+    name: 'Musk pod',
+    step: 8,
+    silver: 240,
+    power: 1.55,
+    floor: 3,
+    tail: 3,
+    cap: 24,
+    keep: 8,
+    buyer: 'a Mughal court perfumer',
+    trials: ['weigh', 'pin'],
+    places: ['Tibet', 'Patna', 'Yunnan'],
+  },
+  dragonsblood: {
+    name: 'Dragon’s blood',
+    step: 4,
+    silver: 95,
+    power: 1.35,
+    floor: 4,
+    tail: 3,
+    cap: 28,
+    keep: 10,
+    buyer: 'a guild of lacquer-makers',
+    trials: ['weigh', 'fracture', 'iron'],
+    places: ['Socotra', 'Qishn', 'Mocha'],
+  },
+  saffron: {
+    name: 'Saffron cake',
+    step: 8,
+    silver: 185,
+    power: 1.3,
+    floor: 3,
+    tail: 3,
+    cap: 24,
+    keep: 8,
+    buyer: 'a princely kitchen',
+    trials: ['weigh', 'stain'],
+    places: ['Kashmir', 'Khorasan', 'Isfahan'],
+  },
+  benzoin: {
+    name: 'Almond benzoin',
+    step: 4,
+    silver: 82,
+    power: 1.35,
+    floor: 4,
+    tail: 3,
+    cap: 32,
+    keep: 10,
+    buyer: 'a Goan church sacristan',
+    trials: ['weigh', 'fracture', 'iron'],
+    places: ['interior Sumatra', 'Barus', 'Siam'],
+  },
 }
 const carriers = [
   'a ship from Surat',
@@ -73,13 +118,6 @@ const carriers = [
   'a dealer upriver',
 ]
 
-// tells: what the trial can show, said before it is made. cost: what it
-// takes, in a few words, for a page that prints it on the trial. sound: what
-// is heard as it is made.
-// own: only the owner may do it, because it changes the piece. day: it takes
-// the rest of the day. Water is sure and costs time. The iron is quick.
-// Tavernier gives the two as the ways the cheat is found. The scorch on a
-// sound stone is the game's own.
 export const trials = {
   weigh: {
     name: 'Weigh',
@@ -108,30 +146,52 @@ export const trials = {
     mark: 'bodkin',
     sound: 'sizzle',
     own: true,
-    tells: 'Paste fries under it.',
-    cost: 'Scorches even a sound stone.',
-    warn: 'The iron scorches even a sound stone.',
+    tells: 'Paste and false resin fry under it.',
+    cost: 'Scorches even a sound piece.',
+    warn: 'The iron scorches even a sound piece.',
   },
   pin: {
     name: 'Try with a pin',
     mark: 'pin',
     sound: 'prick',
-    tells: 'True ambergris gives oil at the pin hole. Gypsum gives dust.',
+    tells: 'Draws oil from true ambergris, or reveals lead and clay hidden inside a musk pod.',
   },
-  light: { name: 'Hold to the light', mark: 'light', tells: 'Its water and its shape.' },
+  light: {
+    name: 'Hold to the light',
+    mark: 'light',
+    tells: 'Shows a pearl’s water and shape, or the clarity of Bornean camphor.',
+  },
+  float: {
+    name: 'Drop in water',
+    mark: 'bowl',
+    sound: 'steep',
+    tells: 'Pure Barus camphor sinks clean; chalk-cut lumps float and cloud the bowl.',
+  },
+  stain: {
+    name: 'Press in damp paper',
+    mark: 'paper',
+    sound: 'paper',
+    tells: 'True saffron bleeds bright gold; oiled safflower leaves a greasy red blot.',
+  },
+  fracture: {
+    name: 'Snap a corner',
+    mark: 'knife',
+    sound: 'prick',
+    tells: 'Shows the inner break: glassy crimson or pale almond tears, versus pitch and bark.',
+  },
 }
 
 const parts = ['', '¼', '½', '¾']
 export function weightOf(kind, n) {
   if (!n) return 'nothing'
-  if (kind === 'bezoar') {
+  const { step } = kinds[kind]
+  if (step === 8) {
     const oz = Math.floor(n / 8),
       dr = n % 8
     return [oz ? oz + (oz > 1 ? ' ounces' : ' ounce') : '', dr ? dr + (dr > 1 ? ' drams' : ' dram') : '']
       .filter(Boolean)
       .join(' ')
   }
-  const { step } = kinds[kind]
   const unit = kind === 'pearl' ? 'carat' : 'ounce'
   return (Math.floor(n / step) || '') + parts[(n % step) * (4 / step)] + ' ' + unit + (n > step ? 's' : '')
 }
@@ -142,18 +202,19 @@ export function draw(r, kind, floor = kinds[kind].floor) {
   return clamp(Math.round(floor * (1 - r()) ** (-1 / k.tail)), floor, k.cap)
 }
 
-// Tavernier, in the English of 1678: there is more deceit in the large bezoar.
+// Tavernier: there is more deceit in the large bezoar.
 const padded = (weight) => clamp(0.18 + 0.035 * weight, 0.2, 0.6)
 function odds(lot) {
   if (lot.kind === 'bezoar') return { padded: padded(lot.weight), paste: 0.14 }
   if (lot.kind === 'ambergris' && lot.colour === 'pale grey') return { gypsum: 0.34 }
+  if (lot.kind === 'camphor') return { chalk: 0.32 }
+  if (lot.kind === 'musk') return { lead: 0.35 }
+  if (lot.kind === 'dragonsblood') return { rosin: 0.32 }
+  if (lot.kind === 'saffron') return { safflower: 0.34 }
+  if (lot.kind === 'benzoin') return { bark: 0.32 }
   return {}
 }
 
-// own: the traveler took it from the animal, the bank or the sea, so it is
-// what it seems. A dealer's piece may be padded, false or short of its weight.
-// A number for the artist, fixed when the piece is made. Its portrait is drawn
-// from this, so a stone looks the same after the water has taken its coats.
 function mark(lot) {
   let h = 2166136261
   for (const c of [
@@ -166,6 +227,8 @@ function mark(lot) {
     lot.water,
     lot.shape,
     lot.colour,
+    lot.clarity,
+    lot.grade,
   ].join('|'))
     h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   return h >>> 0
@@ -202,6 +265,22 @@ function forge(r, { id, owner, kind, own = false, place, by, weight, floor }) {
     lot.colour = u < 0.5 ? 'pale grey' : u < 0.82 ? 'veined' : 'black'
     lot.heft = r() < 0.2 ? 'heavy' : 'light'
   }
+  if (kind === 'camphor') {
+    const u = r()
+    lot.clarity = u < 0.48 ? 'crystal' : u < 0.82 ? 'cloudy' : 'yellowed'
+  }
+  if (kind === 'musk') {
+    lot.grade = r() < 0.62 ? 'grainy' : 'dry'
+  }
+  if (kind === 'dragonsblood') {
+    lot.grade = r() < 0.58 ? 'tear' : 'cake'
+  }
+  if (kind === 'saffron') {
+    lot.grade = r() < 0.6 ? 'crimson' : 'pale'
+  }
+  if (kind === 'benzoin') {
+    lot.grade = r() < 0.55 ? 'almond' : 'dark'
+  }
   if (own) return lot
   const chance = odds(lot),
     u = r()
@@ -214,16 +293,21 @@ function forge(r, { id, owner, kind, own = false, place, by, weight, floor }) {
   } else if (u < (chance.gypsum || 0)) {
     lot.flaw = 'gypsum'
     lot.heft = 'heavy'
+  } else if (u < (chance.chalk || 0)) {
+    lot.flaw = 'chalk'
+  } else if (u < (chance.lead || 0)) {
+    lot.flaw = 'lead'
+  } else if (u < (chance.rosin || 0)) {
+    lot.flaw = 'rosin'
+  } else if (u < (chance.safflower || 0)) {
+    lot.flaw = 'safflower'
+  } else if (u < (chance.bark || 0)) {
+    lot.flaw = 'bark'
   }
   if (r() < 0.3) lot.said = w + Math.max(1, Math.round(w * (0.06 + 0.12 * r())))
   return lot
 }
 
-// Tavernier prints the table by which the Portuguese in India sold pearls:
-// carats against a nominal weight called chegos. From seven carats up the
-// chegos are the square of ten twelfths of the carats, so twelve carats count
-// for a hundred and twenty-four for four hundred. Below seven he prints 5, 8,
-// 11, 16, 21 and 27. Quarter carats are read between the rows.
 const chegoRows = [0, 5, 8, 11, 16, 21, 27, (70 / 12) ** 2]
 export function chegos(carats) {
   if (carats >= 7) return ((carats * 10) / 12) ** 2
@@ -234,62 +318,76 @@ const price = (kind, weight) => {
   const k = kinds[kind]
   return k.silver * (kind === 'pearl' ? chegos(weight / k.step) : (weight / k.step) ** k.power)
 }
-const grade = (lot) =>
-  lot.kind === 'pearl'
-    ? { white: 1, yellowish: 0.6 }[lot.water] * { round: 1, 'off-round': 0.6, baroque: 0.3 }[lot.shape]
-    : lot.kind === 'ambergris'
-      ? { 'pale grey': 1, veined: 0.85, black: 0.3 }[lot.colour]
-      : 1
-// What the piece fetches when every trial has been made and it has stood them.
+const grade = (lot) => {
+  if (lot.kind === 'pearl')
+    return { white: 1, yellowish: 0.6 }[lot.water] * { round: 1, 'off-round': 0.6, baroque: 0.3 }[lot.shape]
+  if (lot.kind === 'ambergris') return { 'pale grey': 1, veined: 0.85, black: 0.3 }[lot.colour]
+  if (lot.kind === 'camphor') return { crystal: 1, cloudy: 0.72, yellowed: 0.4 }[lot.clarity] ?? 1
+  if (lot.kind === 'musk') return { grainy: 1, dry: 0.65 }[lot.grade] ?? 1
+  if (lot.kind === 'dragonsblood') return { tear: 1, cake: 0.72 }[lot.grade] ?? 1
+  if (lot.kind === 'saffron') return { crimson: 1, pale: 0.62 }[lot.grade] ?? 1
+  if (lot.kind === 'benzoin') return { almond: 1, dark: 0.65 }[lot.grade] ?? 1
+  return 1
+}
 export function worth(lot) {
   return price(lot.kind, lot.weight) * grade(lot) * (lot.marked ? 0.9 : 1)
 }
-const truth = (lot) =>
-  lot.flaw === 'padded'
-    ? (lot.core / lot.weight) ** 2
-    : lot.flaw === 'paste'
-      ? 0.02
-      : lot.flaw === 'gypsum'
-        ? 0.12
-        : 1
+export const flawShare = (lot) =>
+  ({
+    padded: (lot.core / lot.weight) ** 2,
+    paste: 0.02,
+    gypsum: 0.12,
+    chalk: 0.14,
+    lead: 0.12,
+    rosin: 0.15,
+    safflower: 0.15,
+    bark: 0.18,
+  })[lot.flaw] ?? 1
 
-// The trials that cost nothing. A dealer makes them on anything put on the
-// counter. The traveler has to remember to.
 export const free = (kind) => kinds[kind].trials.filter((t) => !trials[t].own)
 
-// What a piece is taken for by someone who knows the answers to the trials in
-// `known`. Until a thing is checked it is taken at the seller's word: the
-// weight named, a white round pearl, ambergris with no gypsum in it, a bezoar
-// that is stone throughout. Padding cannot be seen. Until water or the iron
-// has spoken, a buyer pays less for the doubt, and least for the largest
-// stones. Trust in the seller narrows the doubt. A practised hand comes half
-// way to the truth unaided. A warranted stone is paid for in full, because
-// the seller's purse stands behind it.
 export function appraise(lot, known = [], { expert = false, trust = 0, warranted = false } = {}) {
   const weight = known.includes('weigh') ? lot.weight : lot.said
   const silver = price(lot.kind, weight) * (lot.marked ? 0.9 : 1)
   if (lot.kind === 'pearl') return silver * (known.includes('light') ? grade(lot) : 1)
   if (lot.kind === 'ambergris')
     return silver * grade(lot) * (known.includes('pin') && lot.flaw === 'gypsum' ? 0.12 : 1)
+  if (lot.kind === 'camphor')
+    return (
+      silver *
+      (known.includes('light') ? grade(lot) : 1) *
+      (known.includes('float') && lot.flaw === 'chalk' ? 0.14 : 1)
+    )
+  if (lot.kind === 'musk')
+    return silver * grade(lot) * (known.includes('pin') && lot.flaw === 'lead' ? 0.12 : 1)
+  if (lot.kind === 'dragonsblood') {
+    const caught =
+      (known.includes('fracture') && lot.flaw === 'rosin') || (lot.marked && lot.fried)
+    return silver * grade(lot) * (caught ? 0.15 : 1)
+  }
+  if (lot.kind === 'saffron')
+    return silver * grade(lot) * (known.includes('stain') && lot.flaw === 'safflower' ? 0.15 : 1)
+  if (lot.kind === 'benzoin') {
+    const caught =
+      (known.includes('fracture') && lot.flaw === 'bark') || (lot.marked && lot.fried)
+    return silver * grade(lot) * (caught ? 0.18 : 1)
+  }
   if (known.includes('blow') && lot.flaw === 'paste') return silver * 0.03
   if (lot.steeped) return silver
   if (lot.marked) return silver * (lot.fried ? 0.2 : 1)
   if (warranted) return silver
   const doubt = clamp(1.75 - 0.2 * trust, 0.8, 2.4)
   const share = 1 - 0.85 * Math.min(0.95, padded(weight) * doubt)
-  return silver * (expert ? (share + truth(lot)) / 2 : share)
+  return silver * (expert ? (share + flawShare(lot)) / 2 : share)
 }
-// Only a bezoar that neither water nor iron has tried leaves anything to warrant.
 export const doubtful = (lot) => lot.kind === 'bezoar' && !!lot.weight && !lot.steeped && !lot.marked
 
-// Once water has proved a stone, neither water nor iron has more to say.
 export const trialsFor = (lot) =>
   !lot.weight
     ? []
     : kinds[lot.kind].trials.filter(
         (t) => !((t === 'steep' || t === 'iron') && lot.steeped) && !(t === 'iron' && lot.marked),
       )
-// Returns false when the trial does not apply or has been spent.
 export function attempt(lot, trial) {
   if (!trialsFor(lot).includes(trial)) return false
   if (trial === 'steep') {
@@ -311,6 +409,12 @@ const looks = (lot) =>
     lot.shape
   ] +
     '.')
+const camphorLook = (lot) =>
+  ({
+    crystal: 'Clear white crystal, bright as mountain ice.',
+    cloudy: 'Cloudy grain, but cool and fragrant.',
+    yellowed: 'Yellowed and dull — lower grade.',
+  })[lot.clarity]
 export function finding(lot, trial) {
   const k = lot.kind
   if (trial === 'weigh')
@@ -334,17 +438,52 @@ export function finding(lot, trial) {
           weightOf(k, lot.weight) +
           '.'
         : 'Weighed, steeped in warm water and weighed again: the water is clear and the weight is the same.'
-  if (trial === 'iron')
+  if (trial === 'iron') {
+    if (k === 'dragonsblood')
+      return lot.fried
+        ? 'Under the hot bodkin it bubbles and gives off acrid pine-rosin smoke.'
+        : 'The hot iron melts a ruby bead with a clean, faint balsamic smell.'
+    if (k === 'benzoin')
+      return lot.fried
+        ? 'It chars black and smells of scorched bark and pitch.'
+        : 'Sweet vanilla-like incense rises cleanly from the scorch.'
     return lot.fried
       ? 'The hot bodkin went in and the stone fried: there is a mixture.'
       : 'The hot bodkin would not enter. It left a scorch.'
-  if (trial === 'pin')
+  }
+  if (trial === 'pin') {
+    if (k === 'musk')
+      return lot.flaw === 'lead'
+        ? 'The pin strikes hard lead shot and brings out dull dried blood.'
+        : lot.grade === 'grainy'
+          ? 'The pin draws out dark reddish-brown grains of potent musk.'
+          : 'Dry brown grains, faint in scent, but unadulterated.'
     return lot.flaw === 'gypsum'
       ? 'The pin comes out dry, with a white dust on it.'
       : lot.colour === 'black'
         ? 'A little dark oil at the pin hole.'
         : 'Oil wells up at the pin hole.'
-  if (trial === 'light') return looks(lot)
+  }
+  if (trial === 'light') return k === 'camphor' ? camphorLook(lot) : looks(lot)
+  if (trial === 'float')
+    return lot.flaw === 'chalk'
+      ? 'It floats high and sheds a milky trail of chalk in the bowl.'
+      : 'It sinks straight to the bottom — dense, pure Barus camphor.'
+  if (trial === 'stain')
+    return lot.flaw === 'safflower'
+      ? 'The damp paper takes a greasy red blotch — oiled safflower.'
+      : 'Bright warm gold spreads evenly into the damp paper.'
+  if (trial === 'fracture') {
+    if (k === 'dragonsblood')
+      return lot.flaw === 'rosin'
+        ? 'The break is dull and crumbly, pale amber beneath dyed dust.'
+        : 'It snaps clean like ruby glass, deep crimson throughout.'
+    return lot.flaw === 'bark'
+      ? 'Splinters of dark bark and coarse tar sit inside the break.'
+      : lot.grade === 'almond'
+        ? 'Pale ivory almond tears gleam inside warm brown resin.'
+        : 'Clean dark resin with no bark mixed in.'
+  }
   if (trial === 'eye')
     return (
       'To a practised hand ' +
@@ -354,15 +493,34 @@ export function finding(lot, trial) {
           ? lot.flaw === 'gypsum'
             ? 'it is too white and too heavy.'
             : 'the smell and the grain are right.'
-          : lot.flaw === 'paste'
-            ? 'it is too light and has no grain.'
-            : lot.flaw === 'padded'
-              ? 'the outer coat is too even for a stone of this size.'
-              : 'it sits right: close-grained and even.')
+          : k === 'camphor'
+            ? lot.flaw === 'chalk'
+              ? 'it feels dusty and light for Barus camphor.'
+              : 'the crystal sparkles cold and sharp.'
+            : k === 'musk'
+              ? lot.flaw === 'lead'
+                ? 'the pod sits too heavy in the palm — likely weighted.'
+                : 'the seam is natural and the scent pierces the room.'
+              : k === 'dragonsblood'
+                ? lot.flaw === 'rosin'
+                  ? 'the red rubs off too readily on the thumb.'
+                  : 'it has the deep garnet shine of true Socotra resin.'
+                : k === 'saffron'
+                  ? lot.flaw === 'safflower'
+                    ? 'the threads look oily and too uniform.'
+                    : 'the stigmas curl tight with a honey-sharp scent.'
+                  : k === 'benzoin'
+                    ? lot.flaw === 'bark'
+                      ? 'the lump is coarse and dull at the edges.'
+                      : 'the resin is sweet and rich with almond tears.'
+                    : lot.flaw === 'paste'
+                      ? 'it is too light and has no grain.'
+                      : lot.flaw === 'padded'
+                        ? 'the outer coat is too even for a stone of this size.'
+                        : 'it sits right: close-grained and even.')
     )
 }
 
-// The traveler goes by the weight named until the balance says otherwise.
 export const shown = (lot) => (lot.found.includes('weigh') ? lot.weight : lot.said)
 export const label = (lot) =>
   !lot
@@ -379,14 +537,12 @@ export const state = (lot) =>
     ? 'spoiled'
     : [lot.steeped && 'steeped', lot.marked && 'scorched'].filter(Boolean).join(', ') || 'untried'
 
-// What the traveler is still taking on the seller's word.
 export const claims = (lot) =>
   lot.by === 'your own find' || !lot.weight
     ? []
     : [
         !lot.found.includes('weigh') && !lot.steeped && 'the weight',
         lot.kind === 'pearl' && !lot.found.includes('light') && 'a white water and a round shape',
-        // The iron settles it one way or the other, as water does.
         lot.kind === 'bezoar' &&
           !lot.found.includes('blow') &&
           !lot.steeped &&
@@ -396,12 +552,17 @@ export const claims = (lot) =>
           lot.colour === 'pale grey' &&
           !lot.found.includes('pin') &&
           'nothing mixed in',
+        lot.kind === 'camphor' && !lot.found.includes('light') && 'clear crystal grade',
+        lot.kind === 'camphor' && !lot.found.includes('float') && 'unmixed Barus camphor',
+        lot.kind === 'musk' && !lot.found.includes('pin') && 'unweighted pod',
+        lot.kind === 'dragonsblood' &&
+          !lot.found.includes('fracture') &&
+          !lot.marked &&
+          'pure Socotra resin',
+        lot.kind === 'saffron' && !lot.found.includes('stain') && 'pure saffron threads',
+        lot.kind === 'benzoin' && !lot.found.includes('fracture') && !lot.marked && 'clean resin throughout',
       ].filter(Boolean)
 
-// What the trials so far come to, as a heading and a line. tone is 'less' when
-// a trial has gone against the piece, 'open' while something rests on the
-// seller's word or cannot be seen, and 'sound' when nothing is left to doubt.
-// A stone that shed false coats in water is sound: what is left is proved.
 export function verdict(lot) {
   const k = lot.kind,
     has = (t) => lot.found.includes(t),
@@ -438,7 +599,6 @@ export function verdict(lot) {
       )
     if (lot.marked)
       return say(tone, 'A sound stone', 'The hot iron would not enter, and left its scorch.', short, word)
-    // The doubt no free trial settles is named once the free trials are made.
     return unproved(!open.length && 'Paste under the coats shows only in warm water or under the hot iron.')
   }
   if (k === 'pearl') {
@@ -446,40 +606,91 @@ export function verdict(lot) {
     const fine = lot.water === 'white' && lot.shape === 'round'
     return say(fine ? tone : 'less', fine ? 'A fine pearl' : 'A lesser pearl', looks(lot), short, word)
   }
-  if (has('pin') && lot.flaw === 'gypsum')
-    return say('less', 'Mixed with gypsum', 'It is white because of the gypsum in it.', short)
-  if (open.includes('nothing mixed in')) return unproved('A piece this white may be mixed with gypsum.')
+  if (k === 'ambergris') {
+    if (has('pin') && lot.flaw === 'gypsum')
+      return say('less', 'Mixed with gypsum', 'It is white because of the gypsum in it.', short)
+    if (open.includes('nothing mixed in')) return unproved('A piece this white may be mixed with gypsum.')
+    return say(
+      tone,
+      'True ambergris',
+      {
+        'pale grey': 'Pale grey: the nearer to white the better.',
+        veined: 'Veined white and grey, among the best.',
+        black: 'Black, the worst sort.',
+      }[lot.colour],
+      short,
+      word,
+    )
+  }
+  if (k === 'camphor') {
+    if (has('float') && lot.flaw === 'chalk')
+      return say('less', 'Cut with chalk', 'It floated and clouded the water.', short)
+    if (!has('light') || !has('float'))
+      return unproved(!open.length && 'Hold to the light and drop in water to prove its grade.')
+    const fine = lot.clarity === 'crystal'
+    return say(fine ? tone : 'less', fine ? 'Fine Barus camphor' : 'Lower-grade camphor', camphorLook(lot), short, word)
+  }
+  if (k === 'musk') {
+    if (has('pin') && lot.flaw === 'lead')
+      return say('less', 'Loaded with lead', 'Lead shot and dried blood pad the weight inside.', short)
+    if (!has('pin')) return unproved('A sealed pod may hide lead shot or clay inside.')
+    return say(
+      tone,
+      lot.grade === 'grainy' ? 'True Tibetan musk' : 'Dry musk pod',
+      lot.grade === 'grainy' ? 'Rich dark grains, fragrant and clean.' : 'Genuine, though dry and fainter in scent.',
+      short,
+      word,
+    )
+  }
+  if (k === 'dragonsblood') {
+    if ((has('fracture') && lot.flaw === 'rosin') || lot.fried)
+      return say('less', 'Dyed pine rosin', 'Not true Socotra resin — dull inside and acrid under heat.', short)
+    if (!has('fracture') && !lot.marked) return unproved('Snap a corner to check for glassy crimson resin.')
+    return say(
+      tone,
+      lot.grade === 'tear' ? 'True dragon’s blood' : 'Pressed dragon’s blood',
+      lot.grade === 'tear' ? 'Pure ruby-glass drops from Socotra.' : 'Genuine resin, pressed in cakes.',
+      short,
+      word,
+    )
+  }
+  if (k === 'saffron') {
+    if (has('stain') && lot.flaw === 'safflower')
+      return say('less', 'Oiled safflower', 'Damp paper shows a greasy crimson blot instead of pure gold.', short)
+    if (!has('stain')) return unproved('Press between damp paper to test for safflower dye.')
+    return say(
+      tone,
+      lot.grade === 'crimson' ? 'Fine saffron' : 'Pale saffron',
+      lot.grade === 'crimson' ? 'Rich crimson stigmas, bright golden stain.' : 'Genuine saffron, paler in strength.',
+      short,
+      word,
+    )
+  }
+  // benzoin
+  if ((has('fracture') && lot.flaw === 'bark') || lot.fried)
+    return say('less', 'Bark-filled pitch', 'Coarse tar and wood splinters inside the resin.', short)
+  if (!has('fracture') && !lot.marked) return unproved('Snap a corner to look for pale almond tears.')
   return say(
     tone,
-    'True ambergris',
-    {
-      'pale grey': 'Pale grey: the nearer to white the better.',
-      veined: 'Veined white and grey, among the best.',
-      black: 'Black, the worst sort.',
-    }[lot.colour],
+    lot.grade === 'almond' ? 'Fine almond benzoin' : 'Dark benzoin',
+    lot.grade === 'almond' ? 'Sweet balsamic tears marbled with pale almond flecks.' : 'Clean dark Sumatran resin.',
     short,
     word,
   )
 }
 
-// A trial that could tell nothing new. Water settles the weight and the
-// paste, and a stone the iron would not enter is sound.
 const idle = (lot, k) =>
   (k === 'weigh' && lot.steeped) ||
   (k === 'blow' && (lot.steeped || (lot.marked && !lot.fried))) ||
-  (k === 'steep' && lot.marked && !lot.fried)
-// The trials of a piece in a fixed order, each as it stands: done, open to
-// try, or barred because only the owner may alter the piece.
+  (k === 'steep' && lot.marked && !lot.fried) ||
+  (k === 'iron' && (lot.kind === 'dragonsblood' || lot.kind === 'benzoin') && lot.found.includes('fracture'))
 export const bench = (lot, mine) =>
   kinds[lot.kind].trials
     .filter((k) => lot.found.includes(k) || (trialsFor(lot).includes(k) && !idle(lot, k)))
     .map((k) => ({ key: k, done: lot.found.includes(k), barred: !mine && !!trials[k].own }))
 
-// A dealer's piece the traveler has not finished checking is priced as described.
 export const unchecked = (lot, holder) => !!lot && lot.owner === holder && claims(lot).length > 0
 
-// The same, as a line for the page. No buyer can tell a padded bezoar from a
-// sound one by looking, so that doubt stays until one of the two trials.
 export function sworn(lot) {
   const open = claims(lot)
   return [
@@ -491,7 +702,6 @@ export function sworn(lot) {
     .join(' ')
 }
 
-// What the books say of a piece like this one, with weights and prices as printed.
 export function measure(lot) {
   const w = shown(lot)
   if (lot.kind === 'bezoar')
@@ -510,11 +720,21 @@ export function measure(lot) {
         : w >= 28
           ? 'By the Portuguese table a pearl of twelve carats counts for a hundred chegos and one of twenty-four for four hundred.'
           : 'The Portuguese in India sell pearls by chegos. One carat counts for five, four carats for sixteen.'
-  return w >= 40
-    ? 'Orta: a catty of ambergris, twenty ounces, fetched 1,500 cruzados in China.'
-    : lot.colour === 'black'
-      ? 'Orta: the black ambergris is very bad.'
-      : lot.colour === 'veined'
-        ? 'Orta: the best ambergris is greyish, or veined white and grey, and light in weight.'
-        : 'Orta: the nearer ambergris comes to white the better, but one as white as an ostrich’s egg must be mixed with gypsum.'
+  if (lot.kind === 'ambergris')
+    return w >= 40
+      ? 'Orta: a catty of ambergris, twenty ounces, fetched 1,500 cruzados in China.'
+      : lot.colour === 'black'
+        ? 'Orta: the black ambergris is very bad.'
+        : lot.colour === 'veined'
+          ? 'Orta: the best ambergris is greyish, or veined white and grey, and light in weight.'
+          : 'Orta: the nearer ambergris comes to white the better, but one as white as an ostrich’s egg must be mixed with gypsum.'
+  if (lot.kind === 'camphor')
+    return 'Tomé Pires and Garcia da Orta note that true Barus camphor from Sumatra and Borneo fetches ten times the price of distilled Chinese camphor, and sinks clean in water.'
+  if (lot.kind === 'musk')
+    return 'Tavernier warns that musk pods from Tibet and Patna are frequently slit and weighted with lead shot or dried blood before being sewn shut.'
+  if (lot.kind === 'dragonsblood')
+    return 'True Socotrine dragon’s blood comes from Dracaena trees and breaks like deep crimson glass, whereas counterfeit lumps are dyed pine rosin.'
+  if (lot.kind === 'saffron')
+    return 'Each crocus flower yields only three threads. Merchants press saffron between damp papers: pure stigmas bleed bright gold, never greasy red.'
+  return 'Orta’s ninth colloquy praises Sumatran almond benzoin, whose pale tears gleam inside dark fragrant resin, while lesser lots hide bark and pitch.'
 }

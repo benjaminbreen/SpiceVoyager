@@ -1,7 +1,7 @@
 import { province } from './neighbours.js'
 import { allPorts as ports } from './coasts.js'
-import { face, star, coins, horizon, sign, eclipse, arrow, divider } from './windArt.js'
-import { people, wrap } from './world.js'
+import { face, star, coins, horizon, sign, eclipse, arrow } from './windArt.js'
+import { wrap } from './world.js'
 import { regionOf } from './coasts.js'
 import { cut } from './prints.js'
 import { dayOf } from './factors.js'
@@ -9,7 +9,14 @@ import { dayOf } from './factors.js'
 const button = (key, label, cls = '') =>
   `<button type="button" class="${cls}" data-a="${key}">${label}</button>`
 const eyebrow = (str) => `<small class="legend">${str}</small>`
-const place = (s) => (s.port < 0 ? 'At sea' : ports[s.port].name)
+const place = (s) =>
+  s.wild
+    ? s.wild.mode === 'cave'
+      ? s.wild.caveName
+      : s.wild.name
+    : s.port < 0
+      ? 'At sea'
+      : ports[s.port].name
 const cash = (n) => `<span class="coinMark">${coins} ${n} silver</span>`
 export const nightKey = () =>
   `<button class="tideKey" type="button" data-a="flip-tone" aria-label="Switch light and dark modes" title="Switch light and dark modes">${eclipse}</button>`
@@ -38,7 +45,7 @@ export function wheel(game, excursion) {
     })
     .join('')
   return `<section class="panel binnacle" role="dialog" aria-label="Voyage menu">
-  <div class="rimTop">${nightKey()}<div>${eyebrow('Day ' + dayOf(s) + ' · 1679')}<strong>${place(s)}</strong></div>${cash(s.coins)}</div>
+  <div class="rimTop">${nightKey()}<div>${eyebrow('Day ' + dayOf(s))}<strong>${place(s)}</strong></div>${cash(s.coins)}</div>
   <div class="windWheel" aria-label="Choose an action">${face}${wedges}${button('close', 'Resume', 'hub')}</div>
   <div class="wheelCaption" aria-live="polite">Tap the centre to resume</div>
   <nav class="rimFoot">${button('title', excursion ? 'End outing' : 'Save & title')}</nav>
@@ -154,25 +161,6 @@ export function connectWheel(el, click) {
   }
 }
 
-export function titleStage(id, save, btn) {
-  const h = people[id]
-  const entries = [
-    ...(save
-      ? [['continue', 'Continue', people[save.id].name + ' · ' + (ports[save.port]?.name ?? 'at sea')]]
-      : []),
-    ['atlas', save ? 'New voyage' : 'Set sail', 'Twelve ports and one small ship'],
-  ]
-  return `<div class="arrival">
- <header>${eyebrow('Indian Ocean &nbsp; / &nbsp; 1679')}<nav>${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav></header>
- <article><h1>Monsoon</h1>${divider}<p>Indian Ocean · 1679</p></article>
- <section class="cast">${eyebrow('0' + (id + 1) + ' / 03 &nbsp; &nbsp; ' + h.role)}
- <div>${btn('prev', 'Previous traveler')}<h2>${h.name}</h2>${btn('next', 'Next traveler')}</div>
- <i>${h.origin}</i><p>${h.story}</p><small>${h.perk}</small></section>
- <nav class="routes" aria-label="Voyages">${entries.map(([action, title, note], i) => button(action, arrow + '<span>' + title + (note ? '<small>' + note + '</small>' : '') + '</span>', i ? '' : 'first')).join('')}</nav>
-
- </div>`
-}
-
 // The choice of interface in Settings.
 const block = (id, title, mark, caption, primary = false) =>
   `<button data-a="${id}" class="settingChoice${primary ? ' chosen' : ''}" aria-pressed="${primary}">${mark}<span><strong>${title}</strong><small>${caption}</small></span>${primary ? cut('check') : ''}</button>`
@@ -180,8 +168,8 @@ const helmMark =
   '<svg class="cut" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="8" opacity=".35"/><path d="M13 5a8 8 0 1 1-8 8M27 9h9M27 15h6"/><path d="M5 31h30" opacity=".35"/><path d="M5 31h19" stroke-width="4.4"/></svg>'
 export function switcher(layout) {
   return `<div class="chooseLayout">${
-    block('layout-helm', 'Helm', helmMark, 'Live instruments', layout === 'helm') +
-    block('layout-windrose', 'Windrose', star, 'Compass menu', layout === 'windrose')
+    block('layout-astrolabe', 'Astrolabe', star, 'Abyssal brass & glass', layout === 'astrolabe') +
+    block('layout-helm', 'Helm', helmMark, 'Live instruments', layout === 'helm')
   }</div>`
 }
 export function tones(cfg) {

@@ -104,6 +104,43 @@ function form(look) {
       )
     }
   }
+  if (look.kind === 'camphor') {
+    const e = ball(0.96, 0.76 + 0.12 * r(), 0.86 + 0.1 * r())
+    return (x, y, z) => {
+      const f1 = Math.max(Math.abs(x), Math.abs(y) * 1.15, Math.abs(z) * 1.05)
+      const f2 = (Math.abs(x + z) + Math.abs(y)) * 0.68
+      const facet = 1 / Math.max(0.72, Math.max(f1, f2))
+      return e(x, y, z) * (0.72 + 0.28 * facet) * (1 + 0.08 * (n(x * 2.4, y * 2.4, z * 2.4, 2) - 0.5))
+    }
+  }
+  if (look.kind === 'musk') {
+    const e = ball(1.06, 0.56 + 0.08 * r(), 0.86 + 0.08 * r())
+    return (x, y, z) => {
+      const seam = 0.045 * Math.exp(-((y * 6) ** 2))
+      return e(x, y, z) * (1 + seam + 0.14 * (n(x * 2.2, y * 2.2, z * 2.2, 3) - 0.48))
+    }
+  }
+  if (look.kind === 'dragonsblood') {
+    const e = ball(0.86, 0.96 + 0.08 * r(), 0.82 + 0.08 * r())
+    return (x, y, z) => {
+      const taper = 1 - 0.18 * clamp(y, 0, 1)
+      const chip = look.fractured ? -0.18 * step(0.45, 0.82, x * 0.7 + y * 0.5 + z * 0.5) : 0
+      return e(x, y, z) * taper * (1 + 0.15 * (n(x * 1.8, y * 1.8, z * 1.8, 3) - 0.48) + chip + pit(x, y, z))
+    }
+  }
+  if (look.kind === 'saffron') {
+    const e = ball(1.08, 0.46 + 0.08 * r(), 0.94 + 0.08 * r())
+    return (x, y, z) =>
+      e(x, y, z) *
+      (1 + 0.2 * (n(x * 2.8, y * 2.8, z * 2.8, 4) - 0.48) + 0.08 * (n(x * 8, y * 8, z * 8, 2) - 0.5))
+  }
+  if (look.kind === 'benzoin') {
+    const e = ball(1.04, 0.64 + 0.1 * r(), 0.88 + 0.08 * r())
+    return (x, y, z) => {
+      const chip = look.fractured ? -0.16 * step(0.45, 0.82, x * 0.7 + y * 0.5 + z * 0.5) : 0
+      return e(x, y, z) * (1 + 0.24 * (n(x * 1.7, y * 1.7, z * 1.7, 3) - 0.48) + chip + pit(x, y, z))
+    }
+  }
   // What the water leaves of a stone that was paste throughout: a slumped heap.
   const e = ball(1.2, 0.34, 1.05)
   return (x, y, z) =>
@@ -214,6 +251,50 @@ const paint = `
     pRough = .6 + .28 * grain + .1 * crust;
     pHigh = -.25 * pore + .24 * grain + .07 * fine + .5 * blot;
     pCoat = (1. - pore) * (1. - crust);
+  #elif KIND == 4
+    // Bornean camphor: crisp frosty translucent crystal flakes.
+    float flake = fbm(p * 3.6), spark = smoothstep(.78, .92, n3(p * 65.));
+    col = mix(uC1, uC0, smoothstep(.25, .75, flake));
+    col = mix(col, vec3(.98, 1., 1.), spark * .45);
+    pRough = .14 + .26 * (1. - flake);
+    pHigh = .16 * flake + .08 * spark;
+    pCoat = .9;
+  #elif KIND == 5
+    // Tibetan musk pod: dark fibrous leather and fine tufted fur.
+    float fur = fbm(vec3(p.x * 14., p.y * 4., p.z * 14.)), grain = fbm(p * 5.);
+    col = mix(uC1, uC0, smoothstep(.25, .8, grain));
+    col = mix(col, uC2, .45 * smoothstep(.5, .9, fur));
+    pRough = .82 + .15 * fur;
+    pHigh = .22 * fur + .12 * grain;
+    pCoat = .08;
+  #elif KIND == 6
+    // Socotra dragon's blood: glossy lacquered ruby resin.
+    float depth = fbm(p * 2.6), fine = fbm(p * 11.);
+    col = mix(uC1, uC0, smoothstep(.28, .76, depth));
+    col = mix(col, uC2, .4 * fall(.48, .22, fine));
+    float brk = smoothstep(.52, .68, dot(normalize(vP), normalize(vec3(.7, .5, .5)))) * uShed;
+    col = mix(col, uVein > .5 ? vec3(.58, .36, .16) : vec3(.85, .06, .09), brk * .88);
+    pRough = mix(.16 + .12 * fine, uVein > .5 ? .88 : .08, brk);
+    pHigh = .08 * fine + .18 * brk;
+    pCoat = mix(.92, uVein > .5 ? .1 : 1., brk);
+  #elif KIND == 7
+    // Kashmiri saffron: matted crimson & vermilion crocus threads.
+    float strand = abs(sin(p.x * 38. + fbm(p * 9.) * 6.28)) * abs(cos(p.z * 32. + fbm(p * 7.) * 5.));
+    col = mix(uC1, uC0, smoothstep(.2, .8, strand));
+    col = mix(col, uC2, .4 * smoothstep(.65, .95, n3(p * 34.)));
+    pRough = .72 + .22 * strand;
+    pHigh = .35 * strand;
+    pCoat = .12;
+  #elif KIND == 8
+    // Sumatran almond benzoin: warm amber resin marbled with pale almond tears.
+    float res = fbm(p * 2.5), tear = smoothstep(.66, .74, fbm(p * 5.6 + 3.)) * uGlow;
+    col = mix(uC1, uC0, smoothstep(.28, .74, res));
+    col = mix(col, vec3(.82, .74, .56), tear * .88);
+    float brk = smoothstep(.52, .68, dot(normalize(vP), normalize(vec3(.7, .5, .5)))) * uShed;
+    col = mix(col, uVein > .5 ? vec3(.14, .09, .06) : vec3(.86, .76, .54), brk * .82);
+    pRough = mix(.28 + .2 * res, uVein > .5 ? .92 : .18, brk);
+    pHigh = .14 * res + .12 * tear + .22 * brk;
+    pCoat = mix(.65, uVein > .5 ? .08 : .9, brk);
   #else
     // Wet paste.
     float lump = fbm(p * 4.);
@@ -299,7 +380,17 @@ const waxHues = {
   black: ['#685c52', '#3c342e', '#1b1715'],
 }
 function skin(look) {
-  const kind = ['bezoar', 'pearl', 'ambergris', 'paste'].indexOf(look.kind)
+  const kind = [
+    'bezoar',
+    'pearl',
+    'ambergris',
+    'paste',
+    'camphor',
+    'musk',
+    'dragonsblood',
+    'saffron',
+    'benzoin',
+  ].indexOf(look.kind)
   const u = {
     uSeed: { value: (look.seed % 977) / 31 },
     uC0: { value: hex('#fff') },
@@ -359,6 +450,65 @@ function skin(look) {
     if (look.pin) {
       u.uMarkKind.value = look.pin === 'dust' ? 4 : 3
       u.uMarkR.value = 0.035
+    }
+  } else if (look.kind === 'camphor') {
+    const h = {
+      crystal: ['#eef8fb', '#c6e3ec', '#82aebd'],
+      cloudy: ['#e8ece9', '#bcc8c4', '#7e8f8b'],
+      yellowed: ['#f2e4bd', '#cbb47a', '#8c7849'],
+    }[look.clarity || 'crystal']
+    u.uC0.value = hex(look.veiled ? '#9ea8ac' : h[0])
+    u.uC1.value = hex(look.veiled ? '#7c868a' : h[1])
+    u.uC2.value = hex(h[2])
+    u.uBump.value = 0.015
+    m.clearcoat = look.veiled ? 0.25 : 0.9
+    m.clearcoatRoughness = 0.08
+    m.sheen = 0.4
+    m.sheenColor = hex('#ffffff')
+  } else if (look.kind === 'musk') {
+    u.uC0.value = hex('#6f4731')
+    u.uC1.value = hex('#422719')
+    u.uC2.value = hex('#21120b')
+    u.uBump.value = 0.024
+    m.clearcoat = 0.08
+    if (look.pin) {
+      u.uMarkKind.value = look.pin === 'lead' ? 4 : 3
+      u.uMarkR.value = 0.04
+    }
+  } else if (look.kind === 'dragonsblood') {
+    u.uC0.value = hex('#c9232d')
+    u.uC1.value = hex('#750e15')
+    u.uC2.value = hex('#330408')
+    u.uShed.value = look.fractured ? 1 : 0
+    u.uVein.value = look.fractured === 'bad' ? 1 : 0
+    u.uBump.value = 0.016
+    m.clearcoat = 0.92
+    m.clearcoatRoughness = 0.08
+    if (look.burn) {
+      u.uMarkKind.value = look.burn === 'fried' ? 2 : 1
+      u.uMarkR.value = look.burn === 'fried' ? 0.17 : 0.14
+    }
+  } else if (look.kind === 'saffron') {
+    u.uC0.value = hex(look.grade === 'pale' ? '#e36f2c' : '#c9231f')
+    u.uC1.value = hex('#7d1410')
+    u.uC2.value = hex('#f29e2e')
+    u.uBump.value = 0.028
+    m.clearcoat = 0.1
+    m.sheen = 0.45
+    m.sheenColor = hex('#ff7b3b')
+  } else if (look.kind === 'benzoin') {
+    u.uC0.value = hex('#8f592c')
+    u.uC1.value = hex('#522c14')
+    u.uC2.value = hex('#241106')
+    u.uGlow.value = look.grade === 'almond' ? 1 : 0.18
+    u.uShed.value = look.fractured ? 1 : 0
+    u.uVein.value = look.fractured === 'bad' ? 1 : 0
+    u.uBump.value = 0.018
+    m.clearcoat = 0.65
+    m.clearcoatRoughness = 0.22
+    if (look.burn) {
+      u.uMarkKind.value = look.burn === 'fried' ? 2 : 1
+      u.uMarkR.value = look.burn === 'fried' ? 0.17 : 0.14
     }
   } else {
     u.uC0.value = hex('#cbbf98')
@@ -588,11 +738,20 @@ function trialAct(st, look, trial, at, bead, whole) {
         u.uFog.value = step(0, 0.16, t) * (1 - step(0.3, 1, t))
       },
     }
-  if (trial === 'steep' && look.kind !== 'paste')
+  if ((trial === 'steep' || trial === 'float') && look.kind !== 'paste')
     return {
-      dur: 5,
+      dur: trial === 'float' ? 3.2 : 5,
       apply(t) {
         u.uWet.value = 1 - step(0.15, 1, t)
+      },
+    }
+  if (trial === 'stain' || trial === 'fracture')
+    return {
+      dur: 2.2,
+      was: 0,
+      apply(t) {
+        st.yawTo += 0.75 * (ease(t) - this.was)
+        this.was = ease(t)
       },
     }
   if (trial === 'light')
@@ -883,7 +1042,15 @@ function build(st, look, trial) {
   const scale = heap ? 0.44 : 0.72 * look.size * (look.kind === 'pearl' ? 0.8 : 1)
   const radius = form(look)
   // Most trials leave the shape as it was, so it is made again only when it has changed.
-  const key = JSON.stringify([look.kind, look.seed, scale, look.shape, look.shed, look.burn])
+  const key = JSON.stringify([
+    look.kind,
+    look.seed,
+    scale,
+    look.shape,
+    look.shed,
+    look.burn,
+    look.fractured,
+  ])
   if (st.shape?.key !== key) {
     st.shape?.solid.dispose()
     st.shape = { key, solid: solid(radius, scale) }
@@ -931,13 +1098,65 @@ function build(st, look, trial) {
     st.table.add(
       pool(look.seed, reach * 0.95, ground + 0.008, look.shed ? '#857b5c' : '#3d3323', look.shed ? 0.4 : 0.2),
     )
+  else if (look.floated)
+    st.table.add(
+      pool(
+        look.seed,
+        reach * 1.05,
+        ground + 0.008,
+        look.floated === 'chalk' ? '#e8ebe3' : '#65b4c4',
+        look.floated === 'chalk' ? 0.58 : 0.3,
+      ),
+    )
+  if (look.stained) {
+    const slip = new T.Mesh(
+      new T.PlaneGeometry(reach * 2.1, reach * 1.35),
+      new T.MeshStandardMaterial({ color: '#f3ead3', roughness: 0.9 }),
+    )
+    slip.rotation.x = -Math.PI / 2
+    slip.position.set(0, ground + 0.006, 0.14)
+    st.table.add(slip)
+    st.table.add(
+      pool(
+        look.seed + 3,
+        reach * 0.72,
+        ground + 0.01,
+        look.stained === 'red' ? '#c92626' : '#edb109',
+        0.72,
+      ),
+    )
+  }
+  if (look.fractured) {
+    const chipMat = new T.MeshPhysicalMaterial({
+      color:
+        look.kind === 'dragonsblood'
+          ? look.fractured === 'bad'
+            ? '#c78c48'
+            : '#c71622'
+          : look.fractured === 'bad'
+            ? '#3b2517'
+            : '#e8d2a2',
+      roughness: look.fractured === 'bad' ? 0.85 : 0.15,
+      clearcoat: look.fractured === 'bad' ? 0.1 : 0.9,
+    })
+    const chip = new T.Mesh(new T.DodecahedronGeometry(reach * 0.16, 0), chipMat)
+    chip.position.set(reach * 0.86, ground + reach * 0.12, reach * 0.42)
+    chip.castShadow = true
+    st.table.add(chip)
+  }
   let bead = null
   if (look.pin && look.pin !== 'dust') {
-    // The bead of oil at the pin hole.
     const dark = look.pin === 'dark oil'
+    const isLead = look.pin === 'lead'
+    const isGrain = look.pin === 'grain'
     bead = new T.Mesh(
-      new T.SphereGeometry(dark ? 0.014 : 0.024, 20, 14),
-      new T.MeshPhysicalMaterial({ color: dark ? '#1a120b' : '#8a5a1c', roughness: 0.03, clearcoat: 1 }),
+      new T.SphereGeometry(isLead ? 0.022 : dark ? 0.014 : 0.024, 20, 14),
+      new T.MeshPhysicalMaterial({
+        color: isLead ? '#69747d' : isGrain ? '#6b1c14' : dark ? '#1a120b' : '#8a5a1c',
+        metalness: isLead ? 0.85 : 0,
+        roughness: isLead ? 0.25 : isGrain ? 0.65 : 0.03,
+        clearcoat: isGrain ? 0.15 : 1,
+      }),
     )
     bead.position.copy(at).addScaledVector(look.mark, 0.004)
     st.pivot.add(bead)
@@ -957,7 +1176,11 @@ let handled = false
 // Seconds into its act at which a trial has shown its answer. The page holds
 // the finding back until then.
 export const shownAfter = (trial) =>
-  calm() ? 0 : ({ weigh: 2, blow: 1.5, steep: 1.9, light: 1.6, iron: 1.9, pin: 1.3 }[trial] ?? 0)
+  calm()
+    ? 0
+    : ({ weigh: 2, blow: 1.5, steep: 1.9, light: 1.6, iron: 1.9, pin: 1.3, float: 1.5, stain: 1.4, fracture: 1.2 }[
+        trial
+      ] ?? 0)
 // Put the solid piece where the drawing stands on the page. With no piece, or
 // no drawing to replace, the stage is left off the page.
 export function stagePiece(root, lot, scene) {

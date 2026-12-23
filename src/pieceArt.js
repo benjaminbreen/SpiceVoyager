@@ -15,7 +15,6 @@ const seeded = (n) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
-// A closed, smooth outline through points set unevenly round an ellipse.
 function outline(rnd, rx, ry, n, rough) {
   const pts = []
   for (let i = 0; i < n; i++) {
@@ -33,6 +32,15 @@ function outline(rnd, rx, ry, n, rough) {
   }
   return d + 'Z'
 }
+function faceted(rnd, rx, ry, n) {
+  const pts = []
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.22,
+      k = 0.84 + rnd() * 0.28
+    pts.push([f(Math.cos(a) * rx * k), f(Math.sin(a) * ry * k)])
+  }
+  return 'M' + pts.map(([x, y]) => `${x} ${y}`).join('L') + 'Z'
+}
 const stops = (list) =>
   list
     .map(([at, colour, o = 1]) => `<stop offset="${at}" stop-color="${colour}" stop-opacity="${o}"/>`)
@@ -40,14 +48,16 @@ const stops = (list) =>
 let serial = 0
 
 const size = (lot) => 0.56 + 0.44 * Math.min(1, Math.sqrt(shown(lot) / (kinds[lot.kind].keep * 3)))
-// The traveler knows a pearl's water and shape only after holding it to the light.
-const lit = (lot) => lot.kind !== 'pearl' || lot.found.includes('light') || lot.by === 'your own find'
+// A pearl's water/shape and camphor's clarity are revealed only after holding to the light.
+const lit = (lot) =>
+  (lot.kind !== 'pearl' && lot.kind !== 'camphor') || lot.found.includes('light') || lot.by === 'your own find'
 
-// The piece itself, drawn about the origin and resting on y = base.
 function body(lot) {
   const veil = !lit(lot),
     u = 'pc' + ++serial,
-    rnd = seeded(hash([lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, lot.shape].join('|'))),
+    rnd = seeded(
+      hash([lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, lot.shape, lot.clarity, lot.grade].join('|')),
+    ),
     k = size(lot)
   const blur = `<filter id="${u}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="${u}s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1"/></filter>`
   let defs = blur,
@@ -55,7 +65,6 @@ function body(lot) {
     ry = 26,
     rx = 36
   if (!lot.weight) {
-    // What warm water leaves of a stone that was paste throughout.
     const d = 'M-40 22q4-13 18-11 6-11 20-6 15-6 24 6 14 0 18 11Z'
     defs += `<linearGradient id="${u}g" x1="0" y1="0" x2="0" y2="1">${stops([
       [0, '#cbbf98'],
@@ -90,7 +99,6 @@ function body(lot) {
         [1, '#2a1a10', 0],
       ])}</radialGradient>` +
       `<clipPath id="${u}c"><path d="${d}"/></clipPath>`
-    // A bezoar is built up in coats, like an onion. They show faintly through the polish.
     const coats = [0, 1, 2, 3]
       .map(
         (i) =>
@@ -114,7 +122,7 @@ function body(lot) {
       `${scorch}</g><path d="${d}" stroke="#231b0b" stroke-width=".9" opacity=".7"/></g>`
     if (lot.shed)
       art += [0, 1, 2, 3, 4]
-        .map((i) => {
+        .map(() => {
           const x = f((rnd() * 2 - 1) * 46),
             y = f(ry + 2 + rnd() * 5)
           return `<path d="M${x} ${y}q${f(3 + rnd() * 3)}-${f(2 + rnd() * 2)} ${f(7 + rnd() * 4)} 0" stroke="#bdb08a" stroke-width="2.2" opacity=".8"/>`
@@ -151,7 +159,7 @@ function body(lot) {
       `<circle cx="${f(-rx * 0.13)}" cy="${f(-ry * 0.56)}" r="1.5" fill="#fff"/>` +
       (veil ? `<path d="${d}" fill="#3a332c" opacity=".34"/>` : '') +
       `</g><path d="${d}" stroke="#6d6259" stroke-width=".7" opacity=".65"/></g>`
-  } else {
+  } else if (lot.kind === 'ambergris') {
     rx = 38
     ry = 26
     const d = outline(rnd, rx, ry, 11, 0.15)
@@ -165,7 +173,6 @@ function body(lot) {
       [0.5, hue[1]],
       [1, hue[2]],
     ])}</radialGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
-    // The waxy mottling of the lump, and the white and grey veins Orta calls the best.
     const blotch = [0, 1, 2, 3, 4, 5]
       .map(
         () =>
@@ -203,13 +210,141 @@ function body(lot) {
       `<ellipse cx="-13" cy="-12" rx="17" ry="7" transform="rotate(-20 -13 -12)" fill="#fff" opacity="${lot.colour === 'black' ? 0.16 : 0.34}" filter="url(#${u}b)"/>` +
       `<path d="${d}" stroke="#14110e" stroke-width="7" opacity=".22" filter="url(#${u}b)"/>${pin}</g>` +
       `<path d="${d}" stroke="#2c2823" stroke-width=".8" opacity=".6"/>`
+  } else if (lot.kind === 'camphor') {
+    rx = 34
+    ry = 27
+    const d = faceted(rnd, rx, ry, 8)
+    const clarity = veil ? 'crystal' : lot.clarity
+    const hue = {
+      crystal: ['#ffffff', '#e6f4f7', '#a8cbd4'],
+      cloudy: ['#f2f4f0', '#cfd7d3', '#8c9c99'],
+      yellowed: ['#f6edd2', '#d7c694', '#9d8c5d'],
+    }[clarity]
+    defs += `<linearGradient id="${u}g" x1="0" y1="0" x2="1" y2="1">${stops([
+      [0, hue[0]],
+      [0.52, hue[1]],
+      [1, hue[2]],
+    ])}</linearGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
+    const planes = [0, 1, 2, 3]
+      .map(() => {
+        const x1 = f((rnd() * 2 - 1) * 32),
+          y1 = f((rnd() * 2 - 1) * 24)
+        return `<path d="M${x1} ${y1}L${f(x1 + 18)} ${f(y1 - 14)}L${f(x1 + 28)} ${f(y1 + 10)}Z" fill="#ffffff" opacity="${clarity === 'crystal' ? 0.45 : 0.22}"/>`
+      })
+      .join('')
+    const milky =
+      lot.found.includes('float') && lot.flaw === 'chalk'
+        ? `<ellipse cx="0" cy="${f(ry + 3)}" rx="36" ry="7" fill="#eef0e8" opacity=".65" filter="url(#${u}b)"/>`
+        : ''
+    art =
+      `${milky}<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">${planes}` +
+      `<path d="M-24 -12L8 -20L-4 8Z" fill="#ffffff" opacity=".55"/>` +
+      (veil ? `<path d="${d}" fill="#2b383e" opacity=".28"/>` : '') +
+      `</g><path d="${d}" stroke="#59737a" stroke-width=".9" opacity=".75"/>`
+  } else if (lot.kind === 'musk') {
+    rx = 36
+    ry = 24
+    const d = outline(rnd, rx, ry, 10, 0.08)
+    defs += `<radialGradient id="${u}g" cx="38%" cy="30%" r="78%">${stops([
+      [0, '#7c533c'],
+      [0.5, '#4c3022'],
+      [1, '#261710'],
+    ])}</radialGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
+    const hairs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      .map(() => {
+        const x = f((rnd() * 2 - 1) * 28),
+          y = f((rnd() * 2 - 1) * 16)
+        return `<path d="M${x} ${y}l${f(5 + rnd() * 5)} ${f((rnd() - 0.5) * 4)}" stroke="#9a7254" stroke-width=".9" opacity=".45"/>`
+      })
+      .join('')
+    const pin = lot.found.includes('pin')
+      ? lot.flaw === 'lead'
+        ? `<circle cx="8" cy="-3" r="4" fill="#6f7a82" stroke="#1c1f22" stroke-width=".9"/><circle cx="7" cy="-4" r="1.2" fill="#d9e3ea"/>`
+        : `<circle cx="8" cy="-3" r="3.6" fill="#7d2219"/><circle cx="11" cy="0" r="2" fill="#5e1710"/>`
+      : ''
+    art =
+      `<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">` +
+      `<path d="M-36 2Q0 -5 36 3" stroke="#1d100a" stroke-width="2" opacity=".7"/>${hairs}${pin}</g>` +
+      `<path d="${d}" stroke="#1c1009" stroke-width="1" opacity=".8"/>`
+  } else if (lot.kind === 'dragonsblood') {
+    rx = 31
+    ry = 28
+    const d = outline(rnd, rx, ry, 9, 0.1)
+    defs += `<radialGradient id="${u}g" cx="34%" cy="28%" r="76%">${stops([
+      [0, '#d93038'],
+      [0.45, '#8a141c'],
+      [1, '#3d070c'],
+    ])}</radialGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
+    const breakMark = lot.found.includes('fracture')
+      ? lot.flaw === 'rosin'
+        ? `<path d="M12 -18L28 -6L16 8L4 -4Z" fill="#d8a35d" opacity=".88"/><path d="M12 -18L16 8" stroke="#855824" stroke-width=".9"/>`
+        : `<path d="M12 -18L28 -6L16 8L4 -4Z" fill="#ff3b47" opacity=".82"/><path d="M12 -18L16 8" stroke="#ffd0d4" stroke-width="1"/>`
+      : ''
+    const scorch = lot.marked
+      ? `<ellipse cx="-8" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140806" opacity=".88"/>`
+      : ''
+    art =
+      `<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">` +
+      `<ellipse cx="-11" cy="-12" rx="12" ry="6" transform="rotate(-25 -11 -12)" fill="#ff8f96" opacity=".52" filter="url(#${u}b)"/>` +
+      `${breakMark}${scorch}</g><path d="${d}" stroke="#2b0408" stroke-width=".9" opacity=".75"/>`
+  } else if (lot.kind === 'saffron') {
+    rx = 36
+    ry = 22
+    const d = outline(rnd, rx, ry, 10, 0.12)
+    defs += `<radialGradient id="${u}g" cx="40%" cy="32%" r="76%">${stops([
+      [0, lot.grade === 'pale' ? '#e87a38' : '#d62828'],
+      [0.6, '#961c17'],
+      [1, '#4c0d0c'],
+    ])}</radialGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
+    const threads = Array.from({ length: 18 }, () => {
+      const x = f((rnd() * 2 - 1) * 30),
+        y = f((rnd() * 2 - 1) * 16)
+      return `<path d="M${x} ${y}q${f((rnd() - 0.5) * 16)} ${f(-6 - rnd() * 8)} ${f((rnd() - 0.5) * 20)} ${f((rnd() - 0.5) * 12)}" stroke="${rnd() < 0.35 ? '#f4a236' : '#e6392e'}" stroke-width="1.6" opacity=".82"/>`
+    }).join('')
+    const slip = lot.found.includes('stain')
+      ? `<rect x="-32" y="${f(ry - 6)}" width="64" height="14" rx="2" fill="#f3ebd6" stroke="#8a7a5c" stroke-width=".7"/>` +
+        `<ellipse cx="0" cy="${f(ry + 1)}" rx="20" ry="4.5" fill="${lot.flaw === 'safflower' ? '#c92a2a' : '#f2b705'}" opacity=".85" filter="url(#${u}s)"/>`
+      : ''
+    art =
+      `${slip}<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">${threads}</g>` +
+      `<path d="${d}" stroke="#380909" stroke-width=".8" opacity=".65"/>`
+  } else {
+    // benzoin
+    rx = 36
+    ry = 25
+    const d = outline(rnd, rx, ry, 9, 0.11)
+    defs += `<radialGradient id="${u}g" cx="35%" cy="28%" r="78%">${stops([
+      [0, '#966134'],
+      [0.52, '#5e361b'],
+      [1, '#2b160a'],
+    ])}</radialGradient><clipPath id="${u}c"><path d="${d}"/></clipPath>`
+    const almonds =
+      lot.grade === 'almond'
+        ? [0, 1, 2, 3, 4, 5]
+            .map(
+              () =>
+                `<ellipse cx="${f((rnd() * 2 - 1) * 24)}" cy="${f((rnd() * 2 - 1) * 15)}" rx="${f(4 + rnd() * 4)}" ry="${f(2.4 + rnd() * 2.5)}" transform="rotate(${f(rnd() * 180)})" fill="#f3e6cc" opacity=".78"/>`,
+            )
+            .join('')
+        : ''
+    const breakMark = lot.found.includes('fracture')
+      ? lot.flaw === 'bark'
+        ? `<path d="M10 -16L27 -5L16 9L4 -3Z" fill="#3a281c"/><path d="M11 -10l12 6M9 -3l11 5" stroke="#7d5c3e" stroke-width="1.4"/>`
+        : `<path d="M10 -16L27 -5L16 9L4 -3Z" fill="#e6cfa3" opacity=".88"/><ellipse cx="16" cy="-4" rx="4" ry="2.5" fill="#fff9eb"/>`
+      : ''
+    const scorch = lot.marked
+      ? `<ellipse cx="-9" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140b06" opacity=".88"/>`
+      : ''
+    art =
+      `<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">${almonds}${breakMark}${scorch}` +
+      `<ellipse cx="-12" cy="-11" rx="13" ry="5.5" transform="rotate(-20 -12 -11)" fill="#f7deb5" opacity=".28" filter="url(#${u}b)"/></g>` +
+      `<path d="${d}" stroke="#211007" stroke-width=".9" opacity=".75"/>`
   }
   return { defs, art, base: ry, rx, ry, k }
 }
 
 const plate = (cls, box, defs, content) =>
   `<svg aria-hidden="true" class="${cls}" viewBox="${box}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${content}</svg>`
-// The shadow a piece throws on the cloth.
 const cast = (b, u) =>
   `<ellipse cy="${f(b.base * b.k + 1)}" rx="${f(b.rx * b.k * 0.96)}" ry="${f(5 + b.rx * b.k * 0.1)}" fill="#120c08" opacity=".34" filter="url(#${u})"/>`
 const soft = (u) =>
@@ -226,19 +361,23 @@ export function pieceCut(lot, cls = 'jewel') {
   )
 }
 
-// The portrait, or the scene of the trial just made. A scene that has already
-// played is shown at its end, so a redraw of the page does not play it again.
-// The drawing where the Examine page shows the piece. It is tagged with the
-// piece, so the solid model in pieceStage.js can take its place there.
 export const pieceView = (lot, cls = 'jewel') =>
   pieceCut(lot, cls).replace('<svg ', '<svg data-piece="' + lot.id + '" ')
-// What a solid model of the piece has to show: the same facts the drawing
-// is made from, and nothing the traveler has not yet found out.
+
 export function pieceLook(lot) {
   const seen = lit(lot)
-  // The drawing's own seed, but with a pearl's shape left out until it has been seen.
   const seed = hash(
-    [lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, seen ? lot.shape : undefined].join('|'),
+    [
+      lot.look,
+      lot.kind,
+      lot.place,
+      lot.by,
+      lot.core,
+      lot.colour,
+      seen ? lot.shape : undefined,
+      seen ? lot.clarity : undefined,
+      lot.grade,
+    ].join('|'),
   )
   return {
     id: lot.id,
@@ -253,6 +392,8 @@ export function pieceLook(lot) {
     shape: seen ? lot.shape : 'round',
     water: seen ? lot.water : 'white',
     colour: lot.colour,
+    clarity: lot.kind === 'camphor' ? (seen ? lot.clarity : 'crystal') : '',
+    grade: lot.grade ?? '',
     pin:
       lot.kind === 'ambergris' && lot.found.includes('pin')
         ? lot.flaw === 'gypsum'
@@ -260,6 +401,23 @@ export function pieceLook(lot) {
           : lot.colour === 'black'
             ? 'dark oil'
             : 'oil'
+        : lot.kind === 'musk' && lot.found.includes('pin')
+          ? lot.flaw === 'lead'
+            ? 'lead'
+            : 'grain'
+          : '',
+    floated: lot.kind === 'camphor' && lot.found.includes('float') ? (lot.flaw === 'chalk' ? 'chalk' : 'clear') : '',
+    stained:
+      lot.kind === 'saffron' && lot.found.includes('stain')
+        ? lot.flaw === 'safflower'
+          ? 'red'
+          : 'gold'
+        : '',
+    fractured:
+      (lot.kind === 'dragonsblood' || lot.kind === 'benzoin') && lot.found.includes('fracture')
+        ? lot.flaw !== 'none'
+          ? 'bad'
+          : 'clean'
         : '',
   }
 }

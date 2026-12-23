@@ -7,6 +7,7 @@ import { gaze, clearView } from './gaze.js'
 import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
+import { drawWild } from './cavernView.js'
 import { localId } from './gazetteer.js'
 import { finishingPass } from './finish.js'
 import { sunMaps, morning, tradeSun } from './goaLight.js'
@@ -320,6 +321,7 @@ export class View {
       this.tailor ??= tailor()
       return this.tailor(this, hero, t, game.fitting)
     }
+    if (!menu && s.wild) return drawWild(this, game, t, dt)
     if (!menu && s.port >= 3 && s.room) return drawInside(this, game, t, dt)
     if (!menu && localId(s) >= 3) return drawPort(this, game, s, settings, t, dt)
     if (this.remote?.active) leavePort(this)
@@ -726,12 +728,12 @@ export class View {
     // Follow the body with a short obstruction probe. Hold the horizon during airtime.
     if (menu) {
       let narrow = innerWidth < 681 && innerHeight > innerWidth
-      const rose = settings.layout === 'windrose',
+      const astrolabe = settings.layout === 'astrolabe',
         tall = innerWidth < innerHeight * 1.1
-      let k = narrow ? 5.42 : rose ? 3.75 : 3.16,
-        off = narrow || rose ? 0 : Math.min(1.66, cam.aspect * 0.574)
-      cam.position.set(0.46 + Math.sin(t * 0.16) * 0.27, 2.63, 9 + k)
-      cam.lookAt(-off, 2.185 - (narrow ? 0.676 : 0) + (rose && !narrow ? 0.22 : 0), 9)
+      let k = narrow ? 5.42 : astrolabe ? 3.55 : 3.16,
+        off = narrow || astrolabe ? 0 : Math.min(1.66, cam.aspect * 0.574)
+      cam.position.set(0.46 + Math.sin(t * 0.16) * 0.27, 2.58, 9 + k)
+      cam.lookAt(-off, 2.2 - (narrow ? 0.676 : 0) + (astrolabe && !narrow ? 0.12 : 0), 9)
       // Helm stands the traveler beside the words, or above them on a tall
       // screen, near enough to see the face.
       if (settings.layout === 'helm') {

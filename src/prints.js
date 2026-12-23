@@ -174,6 +174,65 @@ goods.push(
     (j) =>
       `<path fill="${j === 1 ? '#c8a474' : '#e9d59e'}" d="M${3 + j * 18} 43l8 -35h5l8 35q-12 6 -21 0Z"/><path stroke="#8d5e38" d="M${6 + j * 18} 37h15m-13 -6h11"/>`,
   ),
+  // 27 Ceylon cinnamon — rolled amber quills
+  canes('#a85d2d').replaceAll('#f3c488', '#e6a868'),
+  // 28 Betel nut — sliced marbled areca nuts
+  kernels('#8c4c2f').replaceAll('#eab783', '#f4d9b5'),
+  // 29 Lapis de Goa — gilded apothecary sphere with cross mark
+  `<circle cx="32" cy="29" r="19" fill="#d9a841"/><circle cx="26" cy="22" r="7" fill="#f9e39e" stroke="none" opacity=".6"/><path d="M32 18v22M23 29h18" stroke="#6d4614" stroke-width="2.2"/><circle cx="32" cy="29" r="14" stroke="#8a5e18" stroke-dasharray="3 3"/>`,
+  // 30 Cardamom — pale green ribbed pods
+  kernels('#6b9652').replaceAll('#eab783', '#d4e8b5'),
+  // 31 Malabar ginger — knobby ochre rhizome
+  `<path fill="#c99552" d="M9 34q4-12 16-9 5-14 14-8 10-8 16 2 3 9-7 13 6 8-4 13-11 2-17-4-11 7-18-7Z"/><path d="M18 33q5-5 12-2m6-8q6 2 10 8m-20 4q7 4 14 2" stroke="#7d5324"/>`,
+  // 32 Kashmiri saffron — bowl of crimson threads
+  `<path fill="#5d3826" d="M9 30Q14 49 32 49T55 30Z"/><ellipse cx="32" cy="29" rx="23" ry="8" fill="#8b4e33"/>` +
+    repeat(14, (j) => `<path stroke="${j % 3 ? '#c92a2a' : '#e8590c'}" stroke-width="2" d="M${13 + (j % 7) * 6} ${29 - (j % 3) * 3}q${j % 2 ? 4 : -4} -9 ${j % 2 ? 9 : -7} -14"/>`),
+  // 33 Bhang — green herbal paste in mortar bowl
+  granules('#4f6d42', '#6fa354', '#97c46b'),
+  // 34 Cassia fistula — long black purging pods
+  canes('#3d2922').replaceAll('#f3c488', '#8a5d3b'),
+  // 35 Ambergris — waxy pale veined sea-lump
+  `<path fill="#cfc8b6" d="M10 31q2-17 20-20 19-2 24 14 3 16-14 21-22 4-30-15Z"/><path d="M14 28q13-9 26-2m-22 10q14-6 29 2" stroke="#f5f0e2" stroke-width="2.4"/><path d="M22 18q9 6 16 14" stroke="#6f695e" stroke-width="1.4"/>`,
+  // 36 Tamarind — curved brown bean pods
+  repeat(3, (j) => `<path fill="#7a4626" transform="translate(${8 + j * 14} ${14 + j * 4}) rotate(${-15 + j * 18})" d="M0 10q10-12 24-4 8 6 2 13-10 4-18-2-9 2-8-7Z"/>`),
+  // 37 Socotrine aloe — dark glossy resin blocks
+  granules('#3e2d24', '#5b3926', '#9b6233'),
+  // 38 Red coral — branching crimson coral
+  `<path stroke="#c9362b" stroke-width="4.5" d="M32 49V26m0 9L18 22m14 7L47 18M24 27L16 12m16 14L29 9m11 13L48 9"/><path stroke="#f0786c" stroke-width="1.5" d="M32 47V26m-12-4 10 10m14-14-12 10"/>`,
+  // 39 Dragon's blood — ruby crimson resin tears
+  granules('#521c1c', '#a81e24', '#de3d3d'),
+  // 40 Mumia — dark bitumen jar wrapped in linen bands
+  `<path fill="#40322c" d="M20 10h24l4 10v24q-16 8-32 0V20Z"/><path d="M17 22h30M16 30h32M17 38h30" stroke="#d9c6a3" stroke-width="3"/><path d="M24 10V6h16v4" fill="#8b6b43"/>`,
+  // 41 Quicksilver — tied leather flask with bright silver drop
+  `<path fill="#6d4c36" d="M26 8h12l-2 9q13 6 12 22-16 10-32 0-1-16 12-22Z"/><path d="M25 16h14" stroke="#d9b47a" stroke-width="2.5"/><circle cx="32" cy="31" r="8" fill="#c9d6de"/><circle cx="29" cy="28" r="2.6" fill="#ffffff" stroke="none"/>`,
+  // 42 Persian rose water — rose-tinted stoppered glass flasks
+  goods[3].replaceAll('#6f3827', '#c25b78').replaceAll('#426156', '#d9829b'),
+  // 43 Rhubarb root — yellow-marbled dried roots
+  canes('#b57c35').replaceAll('#f3c488', '#f2cf66'),
+  // 44 Malwa opium — wrapped dark poppy cakes
+  repeat(3, (j) => `<g transform="translate(${18 + j * 14} ${34 - (j === 1 ? 14 : 0)})"><circle r="11" fill="#4f3328"/><path d="M-8-3q8-6 16 0m-14 6q7 4 12 0" stroke="#9e7454"/></g>`),
+  // 45 Cured tobacco — bundled leaf rolls
+  canes('#6e4829').replaceAll('#f3c488', '#a87846'),
+  // 46 Wootz steel — dark watered steel cakes
+  repeat(3, (j) => `<g transform="translate(${6 + j * 6} ${38 - 12 * j})"><path fill="#525f6b" d="M0 3L7 -5H40L46 1V9H3Z"/><path fill="#95a8b8" d="M1 3L7 -5H40L32 3Z"/><path d="M10 -1q8 2 16-2" stroke="#dce6ef"/></g>`),
+  // 47 Sandalwood — fragrant pale heartwood logs
+  canes('#c99d6b').replaceAll('#f3c488', '#f0d6ad'),
+  // 48 Bornean camphor — translucent pale crystal chunks
+  granules('#466369', '#dceef2', '#ffffff'),
+  // 49 Aloeswood — dark marbled agarwood billets
+  canes('#40271d').replaceAll('#f3c488', '#8f5f3c'),
+  // 50 China root — knotted reddish tubers
+  `<path fill="#9c4b35" d="M10 31q6-14 19-8 8-12 18-4 8 6 2 16-8 10-18 5-14 9-21-9Z"/><path d="M18 30q8-5 15 1m3-7q6 3 9 9" stroke="#d99a79"/>`,
+  // 51 Chinese porcelain — blue-and-white kraak vase
+  `<path fill="#f5f8fa" d="M25 8h14l-3 9q12 6 10 21-3 9-14 10-11-1-14-10-2-15 10-21Z"/><path d="M20 26q12 5 24 0M21 36q11 4 22 0M26 15h12" stroke="#28589c" stroke-width="2.4"/><circle cx="32" cy="31" r="3" fill="#28589c" stroke="none"/>`,
+  // 52 Star anise — eight-pointed brown spice stars
+  repeat(2, (j) => `<g transform="translate(${22 + j * 21} ${25 + j * 9})">${repeat(8, (a) => `<path fill="#783f22" transform="rotate(${a * 45})" d="M0 0L-3-13Q0-16 3-13Z"/>`)}<circle r="3" fill="#c98542"/></g>`),
+  // 53 Moluccan cloves — dark aromatic buds
+  repeat(9, (j) => `<g transform="translate(${13 + (j % 3) * 18 + (j > 5 ? 4 : 0)} ${14 + Math.floor(j / 3) * 14}) rotate(${j * 37 - 20})"><path stroke="#4a2818" stroke-width="3" d="M0-2v12"/><circle cy="-4" r="3.4" fill="#7a3e22"/></g>`),
+  // 54 Banda mace — crimson lacy aril strands
+  `<circle cx="32" cy="29" r="17" fill="#b53324"/><path d="M18 24q14-12 28 0M17 32q15 11 30 0M24 15q8 14 0 28M40 15q-8 14 0 28" stroke="#f2a057" stroke-width="2.2"/>`,
+  // 55 Chinese tea — lead-lined tea caddy with green leaves
+  `<path fill="#4f636e" d="M15 15h34v32H15Z"/><path fill="#d4b375" d="M21 21h22v20H21Z"/><path fill="#3d7a49" d="M32 37q-7-6-4-13 8 3 4 13Zm0 0q7-6 4-13-8 3-4 13Z"/><path d="M23 15v-5h18v5" fill="#7d8f99"/>`,
 )
 export const cargoCut = (key) =>
-  plate('0 0 64 56', '<g stroke-width="1.25">' + goods[key] + '</g>', 'cargoCut')
+  plate('0 0 64 56', '<g stroke-width="1.25">' + (goods[key] ?? goods[0]) + '</g>', 'cargoCut')

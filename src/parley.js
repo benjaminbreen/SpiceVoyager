@@ -1,12 +1,14 @@
 import { sailorCall } from './companyBook.js'
-import { share, recruit } from './company.js'
-import { requestFor } from './trade.js'
+import { share, recruit, captainsAt } from './company.js'
+import { requestFor, goodsForSale } from './trade.js'
 import { allPorts as ports } from './coasts.js'
 import { exchangeStage } from './windrose.js'
 import { greeting, opening } from './homes.js'
 import { cut } from './prints.js'
 import { stagePiece, closeStage, shownAfter } from './pieceStage.js'
 import { helmActive } from './helm.js'
+import { astrolabeActive } from './astrolabe.js'
+const richUI = () => helmActive() || astrolabeActive()
 import { agree, proposal, freightTerms, proposalKey } from './bargains.js'
 import { actors, contactAt, dayOf, titleOf, stoneIds, goalFor } from './factors.js'
 import {
@@ -15,6 +17,7 @@ import {
   conclude,
   exchange,
   errand,
+  localLead,
   send,
   inspect,
   inventory,
@@ -24,7 +27,7 @@ import {
   terms,
   trades,
 } from './exchange.js'
-import { kinds, label, trials } from './lots.js'
+import { kinds, label, measure, trials } from './lots.js'
 
 const esc = (v) =>
   String(v).replace(
@@ -126,7 +129,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     draft = '',
     message = '',
     // In Helm the button on a house page says Trade, so that is the page it opens.
-    mode = source === 'host' && helmActive() && trades(s, id) && !p.offer?.signed ? 'stock' : 'talk',
+    mode = source === 'host' && richUI() && trades(s, id) && !p.offer?.signed ? 'stock' : 'talk',
     blade = '',
     // The trial just made, so the page can show it being done.
     scene = null
@@ -147,7 +150,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
   const controller = new AbortController()
   // In Helm the figure says the greeting on the page. At home it was said already.
   g.dialog = {
-    ...(helmActive() && !resume && source !== 'host'
+    ...(richUI() && !resume && source !== 'host'
       ? opening(greeting(s, a))
       : { emotion: 'relief', time: 0, length: 0 }),
     market: source === 'market',
@@ -157,7 +160,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (!o) return voice()
     const q = freightTerms(s, id).find((r) => r.action === o.action && r.lot === o.lot)
     const verb = {
-      reserve: helmActive() ? 'Fix the price' : 'Reserve',
+      reserve: richUI() ? 'Fix the price' : 'Reserve',
       witness: 'Witness opening',
       sample: 'Send swatch',
       passage: 'Take passage',
@@ -172,18 +175,65 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       voice()
     )
   }
+  function offlineAnswer(topic) {
+    const item = w.stones[focus]
+    let prompt, reply
+    if (topic === 'market') {
+      prompt = 'What is moving in the market today?'
+      const lead = localLead(s, a.port)
+      const cap = captainsAt(s, a.port)[0]
+      reply =
+        (p.need
+          ? 'I am looking for ' + titleOf(p.need) + ' before day ' + p.deadline + '. '
+          : 'Bulk freight is not my desk, though word reaches me. ') +
+        lead.text +
+        (cap
+          ? ' Also, ' +
+            cap.name +
+            ' of the ' +
+            cap.ship +
+            ' is in harbour loading ' +
+            goodsForSale[cap.cargo][0].toLowerCase() +
+            '.'
+          : '')
+    } else if (topic === 'assay') {
+      prompt = item ? 'What should I watch for with this piece?' : 'How do merchants test rare drugs here?'
+      reply = item
+        ? measure(item) + ' Try the bench beside me — weigh it and test before you pay.'
+        : 'Never buy on a seller’s word. Steep a bezoar in warm water, prick ambergris or a musk pod with a pin, drop Barus camphor in water to see if it sinks, and press saffron on damp paper.'
+    } else {
+      prompt = 'Who else here do you deal with?'
+      const [l, r] = p.links.map((k) => actors[k])
+      reply =
+        'I keep accounts with ' +
+        l.name +
+        ' (' +
+        l.craft +
+        ') here in ' +
+        ports[l.port].name +
+        ', and write to ' +
+        r.name +
+        ' in ' +
+        ports[r.port].name +
+        '.'
+    }
+    p.history.push({ day: w.day, player: prompt, reply })
+    if (p.history.length > 6) p.history.shift()
+    g.dialog = { market: source === 'market', time: 0, emotion: 'relief', length: Math.min(10, reply.length / 18) }
+    play('paper')
+    save()
+  }
   function voice() {
     if (status.connecting) return '<div class="caption">Connecting…</div>'
     if (!status.enabled)
       return (
-        '<div class="caption lineState">' +
-        (status.file
-          ? 'Live speech needs the hosted game.'
-          : status.problem
-            ? 'Dialogue server unavailable.'
-            : 'Live speech is not set up on this server.') +
-        ' You can still inspect pieces and trade at posted prices. ' +
-        (!status.file ? btn('retry', 'Reconnect') : '') +
+        '<div class="localPrompts">' +
+        btn('ask-market', 'Ask about prices & rivals') +
+        btn('ask-assay', 'Ask about testing drugs') +
+        btn('ask-contacts', 'Ask about contacts') +
+        '</div>' +
+        '<div class="caption lineState">Local conversation · inspect pieces and trade at posted prices.' +
+        (!status.file ? ' ' + btn('retry', 'Try live speech') : '') +
         '</div>'
       )
     return (
@@ -229,7 +279,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       status,
       compose,
       record,
-      helm: helmActive(),
+      helm: richUI(),
       scene,
     })
     stagePiece(root, mode === 'inspect' ? w.stones[focus] : null, scene)
@@ -419,6 +469,11 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       p.shipment = null
       save()
     }
+    if (op.startsWith('ask-')) {
+      offlineAnswer(op.slice(4))
+      draw()
+      return
+    }
     if (op === 'counter') {
       mode = 'talk'
       draw()
@@ -443,7 +498,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       scene = null
     }
     if (trials[op]) {
-      const helm = helmActive()
+      const helm = richUI()
       if (trials[op].own && blade !== op) {
         blade = op
         // Helm prints the cost on the trial itself.

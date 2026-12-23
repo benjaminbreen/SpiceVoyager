@@ -11,6 +11,8 @@ import { merchantOf, person } from './cast.js'
 import { face } from './portraits.js'
 import { cargoCut, cut } from './prints.js'
 import { gauges } from './ledger.js'
+import { captainsAt } from './company.js'
+import { wildIslands, islandSchedule } from './islands.js'
 import {
   goodsForSale,
   requestFor,
@@ -24,8 +26,12 @@ import {
 const signed = (n) => (n >= 0 ? '+' + n : String(n))
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
 const pin = ([x, y]) => [(x - 31) * 10, (31 - y) * 10].map((n) => +n.toFixed(1))
-export function oceanChart(i, to, f = 0) {
-  const path = 'M' + lane(i, to).path.map(pin).join('L')
+export function oceanChart(i, to, f = 0, islandId = null) {
+  const origin = entries[i]
+  const isl = islandId != null ? wildIslands[islandId] : null
+  const path = isl
+    ? 'M' + pin([origin.lon, origin.lat]) + 'L' + pin([isl.lon, isl.lat])
+    : 'M' + lane(i, to).path.map(pin).join('L')
   const offsets = [
     [10, 19],
     [10, 6],
@@ -40,21 +46,30 @@ export function oceanChart(i, to, f = 0) {
     [8, -10],
     [-11, 24],
   ]
-  return `<svg class="passmap atlasMap" viewBox="0 0 850 500" role="img" aria-label="${i === to ? 'Ports of the Indian Ocean' : 'Passage from ' + entries[i].name + ' to ' + entries[to].name}">
+  const wildPins = wildIslands
+    .map((w) => {
+      const [x, y] = pin([w.lon, w.lat]),
+        on = islandId === w.id
+      return `<g transform="translate(${x} ${y})" data-a="island-${w.id}" style="cursor:pointer"><path d="M0 ${on ? -10 : -7}L${on ? 10 : 7} 0L0 ${on ? 10 : 7}L${on ? -10 : -7} 0Z" fill="${on ? '#38c6be' : '#d8a948'}" stroke="#10252c" stroke-width="2"/><text x="11" y="5" font-family="Georgia,serif" font-style="italic" font-size="14" fill="${on ? '#146b68' : '#5e4314'}" stroke="#f6e9ca" stroke-width="3.5" paint-order="stroke">${w.name}</text></g>`
+    })
+    .join('')
+  return `<svg class="passmap atlasMap" viewBox="0 0 850 500" role="img" aria-label="${isl ? 'Passage from ' + origin.name + ' to ' + isl.name : i === to ? 'Ports of the Indian Ocean' : 'Passage from ' + origin.name + ' to ' + entries[to].name}">
  <defs><pattern id="ruled" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M0 0H50V50" fill="none" stroke="#20564f" stroke-opacity=".23"/></pattern><pattern id="engrave" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V5" stroke="#875838" stroke-opacity=".24"/></pattern><path id="land" d="${shore}"/></defs>
  <rect width="850" height="500" fill="#a2c8b9"/><rect width="850" height="500" fill="url(#ruled)"/>
  <use href="#land" fill="#f5e4c4" stroke="#47887e" stroke-width="9" stroke-opacity=".5"/><use href="#land" fill="url(#engrave)" stroke="#564e38" stroke-width="1.6"/>
  <g font-family="Georgia,serif" font-style="italic" fill="#34584d" font-size="17"><text x="234" y="213">Arabian Sea</text><text x="533" y="164">Bay of Bengal</text><text x="292" y="425" letter-spacing="4" font-size="22">Indian Ocean</text></g>
  <path id="sailed" d="${path}" pathLength="100" fill="none" stroke="#912b20" stroke-width="4" stroke-dasharray="100" stroke-dashoffset="${100 * (1 - f)}"/>
- <path d="${path}" fill="none" stroke="#912b20" stroke-width="2.5" stroke-dasharray="6 5"/>
+ <path d="${path}" fill="none" stroke="${isl ? '#198780' : '#912b20'}" stroke-width="2.5" stroke-dasharray="6 5"/>
  ${entries
    .map(({ name, id, lon, lat }) => {
      const [x, y] = pin([lon, lat]),
-       [dx, dy] = offsets[id]
-     return `<g transform="translate(${x} ${y})" data-a="destination-${id}"><circle r="${id === to ? 9 : 6}" fill="${id === to ? '#a6311c' : '#143c37'}" stroke="#fff5d3" stroke-width="2"/><text x="${dx}" y="${dy}" text-anchor="${id === 11 || id === 6 ? 'end' : id === 2 || id === 9 ? 'middle' : 'start'}" font-family="Georgia,serif" font-weight="bold" font-size="18" fill="${id === to ? '#9e221d' : '#312721'}" stroke="#f6e9ca" stroke-width="4" paint-order="stroke">${name}</text></g>`
+       [dx, dy] = offsets[id],
+       picked = !isl && id === to
+     return `<g transform="translate(${x} ${y})" data-a="destination-${id}"><circle r="${picked ? 9 : 6}" fill="${picked ? '#a6311c' : '#143c37'}" stroke="#fff5d3" stroke-width="2"/><text x="${dx}" y="${dy}" text-anchor="${id === 11 || id === 6 ? 'end' : id === 2 || id === 9 ? 'middle' : 'start'}" font-family="Georgia,serif" font-weight="bold" font-size="18" fill="${picked ? '#9e221d' : '#312721'}" stroke="#f6e9ca" stroke-width="4" paint-order="stroke">${name}</text></g>`
    })
    .join('')}
- <g id="pinShip" visibility="${i === to ? 'hidden' : 'visible'}" transform="translate(${pin(lane(i, to).path[0])})" fill="#561c1a" stroke="#fff9d6" stroke-width="1.6"><path d="M-13 -2L13 -2L8 5H-8Z M-2 -23V-4H-11Z M1 -19L12 -4H1Z"/></g></svg>`
+ ${wildPins}
+ <g id="pinShip" visibility="${!isl && i === to ? 'hidden' : 'visible'}" transform="translate(${pin([origin.lon, origin.lat])})" fill="#561c1a" stroke="#fff9d6" stroke-width="1.6"><path d="M-13 -2L13 -2L8 5H-8Z M-2 -23V-4H-11Z M1 -19L12 -4H1Z"/></g></svg>`
 }
 // Helm's chart. The map is the list of ports: each one is a button on the
 // coast it belongs to. `side` is where its name has room.
@@ -120,9 +135,16 @@ const hills = [
 const beyond =
   'M-900 -900H1700V1H-900ZM-900 0H1V500H47L38 511 45 530 45 548 25 560 19 571 14 596 0 612 -40 690 -120 760H-900Z' +
   'M849 0H1700V88H849ZM129 499L124 522 126 546 138 566 148 562 163 534 183 499Z'
-export function seaChart(i, to, { f = 0, season = '', act = 'destination-', quiet = false } = {}) {
-  const points = lane(i, to).path.map(pin),
-    path = 'M' + points.join('L'),
+export function seaChart(
+  i,
+  to,
+  { f = 0, season = '', act = 'destination-', quiet = false, islandId = null } = {},
+) {
+  const isl = !quiet && islandId != null ? wildIslands[islandId] : null
+  const points = isl
+    ? [pin([entries[i].lon, entries[i].lat]), pin([isl.lon, isl.lat])]
+    : lane(i, to).path.map(pin)
+  const path = 'M' + points.join('L'),
     [from, next = from] = points
   // Under way the chart closes in on the passage itself.
   const xs = points.map((p) => p[0]),
@@ -147,21 +169,32 @@ export function seaChart(i, to, { f = 0, season = '', act = 'destination-', quie
     .filter((p) => !quiet || p.id === i || p.id === to)
     .map((p) => {
       const [x, y] = pin([p.lon, p.lat]),
-        here = p.id === i && i !== to
+        here = p.id === i && (i !== to || !!isl)
       const at = `class="berth" data-side="${side[p.id]}" style="left:${(((x - left) / wide) * 100).toFixed(2)}%;top:${(((y - top) / high) * 100).toFixed(2)}%"`
       return quiet || here
         ? `<span ${at}${here ? ' data-here' : ' data-bound'}><i></i><b>${p.name}</b></span>`
-        : `<button type="button" ${at} data-a="${act}${p.id}" aria-pressed="${p.id === to}"><i></i><b>${p.name}</b></button>`
+        : `<button type="button" ${at} data-a="${act}${p.id}" aria-pressed="${!isl && p.id === to}"><i></i><b>${p.name}</b></button>`
     })
     .join('')
+  const islands =
+    quiet || act !== 'destination-'
+      ? ''
+      : wildIslands
+          .map((w) => {
+            const [x, y] = pin([w.lon, w.lat])
+            const dir = w.id === 3 ? 'left' : 'right'
+            const at = `class="berth wildPin" data-side="${dir}" style="left:${(((x - left) / wide) * 100).toFixed(2)}%;top:${(((y - top) / high) * 100).toFixed(2)}%"`
+            return `<button type="button" ${at} data-a="island-${w.id}" aria-pressed="${islandId === w.id}"><i></i><b>${w.name}</b></button>`
+          })
+          .join('')
   return `<div class="seaMap${quiet ? ' quiet' : ''}"><div class="seaSheet"><svg class="passmap" viewBox="${[left, top, wide, high].map((n) => +n.toFixed(1)).join(' ')}" aria-hidden="true">
  <defs><path id="land" d="${shore}${beyond}"/></defs>
  ${season ? `<g class="airs ${season.startsWith('SW') ? 'southwest' : 'northeast'}">${airs}</g>` : ''}
  <g class="shoal"><use href="#land"/><use href="#land"/><use href="#land"/></g><use class="coast" href="#land"/><use class="ground" href="#land"/><path class="hills" d="${hills}"/>
  <g class="seas"><text x="312" y="232">Arabian Sea</text><text x="573" y="142">Bay of Bengal</text><text x="410" y="408">Indian Ocean</text></g>
- ${i === to ? '' : `<path class="lane" d="${path}"/>`}
+ ${!isl && i === to ? '' : `<path class="lane" d="${path}"/>`}
  <path id="sailed" d="${path}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 * (1 - f)}"/>
- <g id="pinShip" visibility="${i === to ? 'hidden' : 'visible'}" transform="translate(${berth})"><g style="--k:${(quiet ? (wide / 850) * 2.6 : 1).toFixed(2)}"><path d="M-15 -1Q0 3 16 -4Q12 7 5 8H-7Q-13 6 -15 -1Z"/><path d="M-9 -4Q-2 -20 11 -29Q15 -14 10 -5Q1 -2 -9 -4Z"/></g></g></svg>${places}</div></div>`
+ <g id="pinShip" visibility="${!isl && i === to ? 'hidden' : 'visible'}" transform="translate(${berth})"><g style="--k:${(quiet ? (wide / 850) * 2.6 : 1).toFixed(2)}"><path d="M-15 -1Q0 3 16 -4Q12 7 5 8H-7Q-13 6 -15 -1Z"/><path d="M-9 -4Q-2 -20 11 -29Q15 -14 10 -5Q1 -2 -9 -4Z"/></g></g></svg>${places}${islands}</div></div>`
 }
 // The page both charts share: the map, what is there, and one thing to press.
 export const chartPage = (map, about, foot) =>
@@ -173,6 +206,30 @@ export const wares = (i) =>
     .join('') +
   '</div>'
 
+function rivalPresence(s, to) {
+  const anchored = captainsAt(s, to)
+  const bound = (s.company?.captains ?? []).filter((c) => !c.retired && !c.wreck && c.port < 0 && c.to === to)
+  const lines = []
+  if (anchored.length)
+    lines.push(
+      'In port: ' +
+        anchored
+          .slice(0, 2)
+          .map((c) => c.name + ' (' + c.ship + ')')
+          .join(', ') +
+        '.',
+    )
+  if (bound.length)
+    lines.push(
+      'Bound there: ' +
+        bound
+          .slice(0, 2)
+          .map((c) => c.ship + ' with ' + inline(goodsForSale[c.cargo][0]))
+          .join(', ') +
+        '.',
+    )
+  return lines.length ? note(lines.join(' ')) : ''
+}
 // Who is waiting at the far end, and what the hold is worth to them.
 function prospect(s, i, to, v) {
   const order = requestFor(s, to),
@@ -229,7 +286,46 @@ export function embark(g, action) {
       : 'Course set for ' + ports[to].name + ' · your ship is at the pier',
   )
 }
+function islandPage(g, helm) {
+  const s = g.s,
+    h = s.ship,
+    i = regionOf(s),
+    q = islandSchedule(s, g.nextIsland)
+  const isl = q.island,
+    cleared = !!s.wildCleared?.['isl-' + isl.id]?.vaultOpen
+  const about =
+    `<h3>${isl.name}</h3><p class="caption">${isl.sub}</p>` +
+    `<p>${isl.note}</p>` +
+    note('<b>Rumoured finds:</b> ' + isl.rumour) +
+    (cleared ? note('You have already opened the vault here, though you can revisit the shore and grotto.') : '') +
+    row('Distance', q.miles + ' nautical miles · ' + q.days + ' days') +
+    row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
+    row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed')
+  const foot =
+    (q.ok
+      ? button('sail-island-' + isl.id, 'Sail to ' + isl.name + cut('right'), true)
+      : note('Refill your stores before sailing to this wild island.') +
+        button('victual', 'Fill stores & repairs · 12 silver', true, s.coins < 12)) +
+    button('destination-' + defaultBuyer(s, i), 'View ports')
+  return [
+    'Uncharted island · ' + isl.name,
+    'Day ' + (1 + Math.floor(h.day)) + ' · Wild expedition',
+    helm
+      ? chartPage(seaChart(i, i, { islandId: isl.id }), about, foot)
+      : '<div class="laneBook"><div>' +
+        oceanChart(i, i, 0, isl.id) +
+        '<div class="portChoices">' +
+        wildIslands.map((w) => button('island-' + w.id, '◆ ' + w.name, w.id === isl.id)).join('') +
+        entries.map((p, j) => (j === i ? '' : button('destination-' + j, p.name, false))).join('') +
+        '</div></div><div>' +
+        about +
+        '<div class="flex">' +
+        foot +
+        '</div></div></div>',
+  ]
+}
 function voyagePage(g) {
+  if (g.nextIsland != null && wildIslands[g.nextIsland]) return islandPage(g, true)
   const s = g.s,
     h = s.ship,
     t = h.trade,
@@ -265,6 +361,7 @@ function voyagePage(g) {
   const about =
     `<h3>${there.name}</h3><p class="caption">${there.sub}</p>` +
     prospect(s, i, to, v) +
+    rivalPresence(s, to) +
     `<div class="manner" role="group" aria-label="How to sail">${manner}</div>` +
     (q.cut != null ? note(barReport(s, q)) : '') +
     fold('Stores and costs', costs) +
@@ -297,6 +394,8 @@ function voyagePage(g) {
 // `helm` asks for Helm's page. Windrose keeps the one under it.
 export function routePage(g, k, helm = false) {
   if (helm && k === 'passages') return voyagePage(g)
+  if (!helm && k === 'passages' && g.nextIsland != null && wildIslands[g.nextIsland])
+    return islandPage(g, false)
   const s = g.s,
     h = s.ship,
     t = h.trade,
@@ -340,9 +439,9 @@ export function routePage(g, k, helm = false) {
   const localOrder = order
     ? `<p class="caption">${order.buyer} at the ${inline(order.shop)} seeks ${inline(order.item)} from ${order.source}. Show a sample there before you sell and it fetches ${order.bonus} more.${order.aboard ? ' You have it aboard.' : ''}</p>`
     : ''
-  const destinations = entries
-    .map((p, j) => (j === i ? '' : button('destination-' + j, p.name, j === to)))
-    .join('')
+  const destinations =
+    entries.map((p, j) => (j === i ? '' : button('destination-' + j, p.name, j === to))).join('') +
+    wildIslands.map((w) => button('island-' + w.id, '◆ ' + w.name, false)).join('')
   const modes = button('mode-0', 'With the convoy', !fast) + button('mode-1', 'Alone', fast)
   const lots = v.count + ' lot' + (v.count > 1 ? 's' : '')
   return [
@@ -356,7 +455,7 @@ export function routePage(g, k, helm = false) {
       <p class="caption">${entries[to].rule} · ${entries[to].note}</p><p>Sold there: <b>${localKeys(to)
         .map((k) => goodsForSale[k][0])
         .join(' · ')}</b></p>
-      ${localOrder}<div class="flex">` +
+      ${localOrder}${rivalPresence(s, to)}<div class="flex">` +
       modes +
       '</div><p><b>' +
       q.days +

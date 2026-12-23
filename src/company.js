@@ -273,7 +273,7 @@ export function captainsAt(s, i) {
 export function visit(s, i, d = day(s)) {
   const f = s.company
   if (!f || !entries[i]) return
-  const imports = [21, 25, 15, 22, 13].filter((k) => homeOf(k) !== i)
+  const imports = [21, 25, 15, 22, 13, 27, 30, 32, 39, 43, 44, 48, 53, 54].filter((k) => homeOf(k) !== i)
   const key = imports[(i + s.ship.trade.legs) % imports.length]
   f.charts[i] = { day: d, key, bid: priceAt(s, key, i, goodsForSale[key][1]) }
   const locals = captainsAt(s, i)
@@ -426,7 +426,8 @@ export function offers(s, c) {
   const n = roll(s, c.id, leg, 'papers')
   const to = c.to === i ? (i + 1) % 12 : c.to
   const seal = c.id + '-' + leg
-  const key = localKeys(i)[n % 2]
+  const local = localKeys(i)
+  const key = local[n % local.length]
   const days = Math.ceil(lane(i, to).miles / 100) + 13
   const list = []
   function add(kind, fields) {
@@ -435,7 +436,8 @@ export function offers(s, c) {
     list.push({ id, kind, by: c.id, from: i, to, due: day(s) + days, ...fields })
   }
   const tip = Math.max(0, c.relation) * 2
-  const k = localKeys(to)[(n >>> 4) % 2]
+  const destGoods = localKeys(to)
+  const k = destGoods[(n >>> 4) % destGoods.length]
   const fresh = Object.keys(f.charts)
     .map(Number)
     .filter((j) => j !== i && day(s) - f.charts[j].day <= 48 && f.charts[j].day > (c.bought?.[j] ?? 0))
@@ -450,7 +452,7 @@ export function offers(s, c) {
   ]
   const premium = c.quoteLeg === leg ? c.quote : tip
   if (c.id >= 12 && c.id !== 29 && (leg + c.id) % 2 === 0) {
-    const spices = [21, 25, 22, 13, 15].filter((k) => homeOf(k) !== i)
+    const spices = [21, 25, 22, 13, 15, 27, 30, 32, 39, 44, 48, 53, 54].filter((k) => homeOf(k) !== i)
     const spice = spices[(n >>> 6) % spices.length]
     const source = homeOf(spice)
     add('freight', {

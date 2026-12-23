@@ -3,7 +3,7 @@ export const goods = {
   home: ['coat', 'Voyage clothes', 'Your own cut and colours.'],
   wrap: ['coat', 'Block-print angarkha', 'Spend 24% less time climbing.'],
   pilot: ['coat', 'Waxed sea coat', 'Reduce gust recovery by 35%.', 38],
-  broker: ['coat', 'Brocade waistcoat', 'Earn 12% more on sales.', 62],
+  broker: ['coat', 'Brocade waistcoat', 'Earn 10% more on sales.', 62],
   hair: ['head', 'Uncovered', 'Keep your usual hairstyle.'],
   straw: ['head', 'Palm-leaf hat', 'Shade on the strand.'],
   scarf: ['head', 'Indigo headcloth', 'Roll 35% farther.', 28],

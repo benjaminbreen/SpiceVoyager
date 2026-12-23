@@ -278,7 +278,7 @@ export function beginnings(id, chosen, replace, helm = false) {
   if (helm)
     return [
       'Where to begin',
-      'Indian Ocean · 1679',
+      'Indian Ocean',
       chartPage(
         seaChart(chosen, chosen, { act: 'embark-' }),
         `<h3>${p.name}</h3><p class="caption">${p.rule}</p>` +
@@ -296,7 +296,7 @@ export function beginnings(id, chosen, replace, helm = false) {
     ]
   return [
     'Twelve ports',
-    'Indian Ocean · 1679',
+    'Indian Ocean',
     `<div class="laneBook"><div>${oceanChart(chosen, chosen).replaceAll('destination-', 'embark-')}<div class="portChoices">${entries.map((q) => button('embark-' + q.id, q.name, q.id === chosen)).join('')}</div></div><div>
  <div class="tag">${p.rule}</div><h3>${p.name}</h3><p>${p.note}</p>
  <p class="caption">Sold here · ${localKeys(chosen)

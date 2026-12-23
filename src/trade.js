@@ -7,29 +7,16 @@ import { carried } from './consignments.js'
 import { markFor } from './country.js'
 import { portPlan } from './portPlan.js'
 import { lane } from './seaLanes.js'
-import { overseas, entries, homeOf, foreign } from './gazetteer.js'
+import { overseas, entries, homeOf, foreign, localKeys } from './gazetteer.js'
+import { catalog } from './goods.js'
 import { fairway } from './pilotage.js'
 import { bank, allPorts as ports, regionOf, site, landHeight, solid, inland } from './coasts.js'
 import { banks } from './banks.js'
 const { min, max, round, hypot, sin, cos } = Math
 const distance = (a, b) => hypot(a.x - b.x, a.z - b.z)
-export const goodsForSale = [
-  ['Seed pearls', 42, 0, 96, 77],
-  ['Coir rope', 18, 0, 44, 40],
-  ['Printed cotton', 36, 87, 0, 66],
-  ['Bottled cordials', 57, 104, 0, 120],
-  ['Indigo cakes', 31, 62, 82, 0],
-  ['Cotton yarn', 19, 56, 41, 0],
-  // A completed commission earns the right to carry one of these lots.
-  ['Chank shells', 32, 0, 88, 84],
-  ['Black pepper', 56, 125, 0, 136],
-  ['Thatta cloth', 44, 112, 108, 0],
-]
-// The first nine IDs are part of old cargo manifests, including three warrants.
-for (const {
-  wares: [a, p, b, q],
-} of overseas)
-  goodsForSale.push([a, p], [b, q])
+export const goodsForSale = catalog.map((g) =>
+  g.fixed ? [g.name, g.cost, ...g.fixed] : [g.name, g.cost],
+)
 for (const [k, g] of goodsForSale.entries()) {
   for (const { id } of entries) {
     if (g[id + 2] != null) continue
@@ -258,7 +245,7 @@ export function buy(s, key) {
   } else {
     if (s.port !== homeOf(key)) return false
     const credit = s.coins < g[1]
-    if (credit && (t.lots.length || (key >= 9 ? key % 2 === 1 : key % 2 === 0))) return false
+    if (credit && (t.lots.length || key !== localKeys(s.port)[1])) return false
     if (!credit) s.coins -= g[1]
     t.lots.push({ key, from: s.port, cost: g[1], owed: credit ? g[1] + 5 : 0 })
   }

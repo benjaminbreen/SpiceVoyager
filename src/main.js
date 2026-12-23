@@ -35,7 +35,6 @@ import { buyFromMaker } from './makers.js'
 import { province, household } from './neighbours.js'
 import { harbourBook, beginnings, pilotFee, opening } from './portBook.js'
 import {
-  titleStage,
   page as windPage,
   wheel,
   connectWheel,
@@ -44,6 +43,13 @@ import {
   switcher,
 } from './windrose.js'
 import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, crest, mountHelm } from './helm.js'
+import {
+  astrolabeActive,
+  dressAstrolabe,
+  astrolabeTitle,
+  mountAstrolabe,
+  drawAstrolabeCompass,
+} from './astrolabe.js'
 import { develop } from './portraits.js'
 import { impact, jolt, settle, shakeLevels, stall } from './impact.js'
 import { giveOrder } from './orders.js'
@@ -66,6 +72,8 @@ import { streetRoute } from './portWalk.js'
 import { mouseAim } from './mouseAim.js'
 import { battleHUD } from './fightUI.js'
 import { leaveFight } from './combat.js'
+import { enterIsland } from './caverns.js'
+import { wildIslands } from './islands.js'
 import { Presentation, step } from './presentation.js'
 import { ledger, manual, instruments } from './ledger.js'
 import { stock, refit, swell, helmHint } from './passage.js'
@@ -128,7 +136,7 @@ function store(k, v) {
 }
 const preferences = read('settings') || {}
 const config = {
-  layout: 'helm',
+  layout: 'astrolabe',
   tone: 'dark',
   style: 'Sunwash',
   quality: handheld ? 'Light' : 'Balanced',
@@ -151,14 +159,14 @@ const config = {
   // Previous versions stored false even when the player never opened Settings.
   mapRevision: 1,
   localMap: preferences.mapRevision ? preferences.localMap !== false : true,
-  // Helm in its Signal face, on the night tone, became the way the game opens on
-  // 22 December 2026. Set it once for everyone. A choice made after that is kept.
-  ...(preferences.helmFirst ? {} : { layout: 'helm', face: 'signal', tone: 'dark' }),
-  helmFirst: 1,
+  ...(preferences.astrolabeFirst ? {} : { layout: 'astrolabe', face: 'signal', tone: 'dark' }),
+  astrolabeFirst: 1,
 }
-if (config.layout !== 'windrose') config.layout = 'helm'
+if (config.layout !== 'helm') config.layout = 'astrolabe'
+const richUI = () => helmActive() || astrolabeActive()
 // Set once the HUD is mounted. flash() can run before that.
-let helm = null
+let helm = null,
+  astrolabe = null
 const seed = () => Math.floor(Math.random() * 99999) + 1
 let excursion = false,
   firstPort = 8
@@ -218,6 +226,7 @@ function apply() {
   // Helm is Windrose with its own instruments, so it keeps the Windrose rules.
   document.body.dataset.layout = 'windrose'
   dressHelm(config)
+  dressAstrolabe(config)
   applyTone()
   document.documentElement.style.setProperty('--scale', config.scale / 100)
   impact.level = shakeLevels[config.shake] ?? 1
@@ -251,7 +260,7 @@ function title() {
   $('hud').classList.remove('fighting')
   $('rival0').hidden = $('rival1').hidden = true
   document.body.classList.remove('submerged', 'indoors', 'below')
-  $('start').innerHTML = (helmActive() ? helmTitle : titleStage)(id, save, btn)
+  $('start').innerHTML = (astrolabeActive() ? astrolabeTitle : helmTitle)(id, save, btn)
 }
 function startInPort(s, i) {
   const p = ports[i],
@@ -296,7 +305,7 @@ function start(useSave, scenario) {
   if (game.s.ship.trade.crossing) return open('crossing')
 }
 function flash(m) {
-  if (helm?.notice(m)) return
+  if (astrolabe?.notice(m) || helm?.notice(m)) return
   clearTimeout(msgTimer)
   $('msg').textContent = m
   $('msg').style.opacity = 1
@@ -398,7 +407,7 @@ function event(k, v) {
   }
   if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
-  if (k === 'factor' || (k === 'host' && game.s.port >= 3 && !helmActive())) return speak(k)
+  if (k === 'factor' || (k === 'host' && game.s.port >= 3 && !richUI())) return speak(k)
   if (k === 'sight') {
     // Close the card facing the landmark.
     game.s.yaw = bearing(game.s, { x: v.X, z: v.Z })
@@ -457,7 +466,7 @@ function event(k, v) {
     touch()
     cameraTime = 0
     view.pitch = game.s.port < 0 ? 0.214 : 0.34
-    if (helmActive() && game.s.port < 0 && !game.s.course && !game.s.ship.trade.surf) return open('passages')
+    if (richUI() && game.s.port < 0 && !game.s.course && !game.s.ship.trade.surf) return open('passages')
   }
   if (k === 'market') return open(k)
   sound.fire(k, k === 'land' ? game.landing : v)
@@ -625,7 +634,7 @@ function open(k) {
     h = people[s.id],
     p = ports[s.port]
   let name,
-    sub = 'Monsoon  /  1679',
+    sub = 'Monsoon  /  Indian Ocean',
     body = '',
     head = ''
   const cash = `${icon('coin')} ${s.coins} silver`
@@ -636,8 +645,8 @@ function open(k) {
     root.classList.remove('underway')
     root.hidden = false
     const held = root.contains(document.activeElement) && document.activeElement.dataset.a
-    root.innerHTML = book(game, helmActive())
-    if (game.onDeck && helmActive()) game.onDeck.visitors = atRail(s)
+    root.innerHTML = book(game, richUI())
+    if (game.onDeck && richUI()) game.onDeck.visitors = atRail(s)
     if (held) root.querySelector(`[data-a="${held}"]`)?.focus({ preventScroll: true })
     const form = root.querySelector('#captainTalk')
     if (form)
@@ -650,24 +659,25 @@ function open(k) {
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
   } else if (k === 'atlas') {
-    ;[name, sub, body] = beginnings(id, firstPort, !!save, helmActive())
+    ;[name, sub, body] = beginnings(id, firstPort, !!save, richUI())
   } else if (k === 'sandbar') {
     ;[name, sub, body] = sandbarPage(s)
   } else if (['passages', 'crossing', 'hail'].includes(k)) {
-    ;[name, sub, body] = routePage(game, k, helmActive())
+    ;[name, sub, body] = routePage(game, k, richUI())
   } else if (k === 'fightPause' || k === 'fightResult') {
     const c = game.fight,
       pause = k === 'fightPause',
-      what = c.stake?.names ?? 'goods'
-    name = pause ? 'Robbers on the road' : c.win ? 'The robbers ran' : 'Robbed on the road'
-    sub = ports[s.port].name + ' · the road inland'
+      what = c.stake?.names ?? 'goods',
+      foeTitle = c.title ?? 'Robbers on the road'
+    name = pause ? foeTitle : c.win ? foeTitle + ' defeated' : 'Defeated'
+    sub = c.sub ?? ports[s.port].name + ' · the road inland'
     body =
       '<p>' +
       (pause
-        ? 'They want the ' + what + '.'
+        ? 'They contest ' + what + '.'
         : c.win
-          ? 'You kept the ' + what + '.'
-          : 'They took the ' + what + ' and left you on the road.') +
+          ? 'The way is clear. You claim ' + what + '.'
+          : 'You were driven back and lost ' + what + '.') +
       '</p>'
     if (pause)
       body +=
@@ -697,7 +707,7 @@ function open(k) {
         '</div>' +
         body
   } else if (['host', 'folio'].includes(k)) {
-    ;[name, sub, body] = harbourBook(s, k, helmActive())
+    ;[name, sub, body] = harbourBook(s, k, richUI())
   } else if (k === 'kit') {
     game.fitting ??= { selected: s.kit.coat, turn: -0.27, detail: false }
     name = 'Outfit'
@@ -739,8 +749,8 @@ function open(k) {
   } else if (k === 'help' || k === 'sources') {
     ;[name, sub, body] = manual(k)
   } else if (k === 'market') {
-    ;[name, sub, body] = merchantPage(s, helmActive())
-    if (helmActive()) head = crest(merchantOf(localId(s)), name, sub, s.coins, parleyLink(s, k))
+    ;[name, sub, body] = merchantPage(s, richUI())
+    if (richUI()) head = crest(merchantOf(localId(s)), name, sub, s.coins, parleyLink(s, k))
     body =
       (head ? '' : parleyLink(s, k)) +
       body +
@@ -778,7 +788,7 @@ function open(k) {
     ;[name, sub, body] = harbourBook(s, k)
   }
   if (k === 'host') {
-    if (helmActive()) head = crest(household(s), name, sub, s.coins, '')
+    if (richUI()) head = crest(household(s), name, sub, s.coins, '')
     else body = parleyLink(s, k) + body
     game.dialog = opening(body)
   }
@@ -1029,6 +1039,9 @@ function click(a) {
     view.pitch = 0.14
     return
   }
+  if (a.startsWith('examine-') && panel === 'market') {
+    return speak('market', { mode: 'inspect', focus: a.slice(8), draft: '', message: '' })
+  }
   if (a === 'haggle' && panel === 'market') return beginHaggle()
   if (panel === 'haggle' && a.startsWith('deal-')) {
     const h = game.haggle
@@ -1109,7 +1122,7 @@ function click(a) {
   if (a === 'depart') {
     if (!s.quay?.lot && t.lots.length === 0 && !Object.keys(s.bag).length)
       flash('Sailing empty · buy a lot at the market')
-    a = helmActive() ? 'passages' : 'track-outward'
+    a = richUI() ? 'passages' : 'track-outward'
   }
   if (a === 'supplyboat' && panel === 'hail' && s.coins >= 6) {
     s.coins -= 6
@@ -1124,8 +1137,24 @@ function click(a) {
     return open('passages')
   }
   if (a.startsWith('destination-')) {
+    game.nextIsland = null
     game.nextPort = s.destination = Number(a.slice(12))
     s.arrivalGoal = null
+    return open('passages')
+  }
+  if (a.startsWith('island-')) {
+    const idx = Number(a.slice(7))
+    if (wildIslands[idx]) game.nextIsland = idx
+    return open('passages')
+  }
+  if (a.startsWith('sail-island-')) {
+    const idx = Number(a.slice(12))
+    if (enterIsland(game, idx)) {
+      game.nextIsland = null
+      close()
+      sound.fire('cloth')
+      return saveGame()
+    }
     return open('passages')
   }
   if (a.startsWith('ocean-')) {
@@ -1211,7 +1240,13 @@ function click(a) {
     $('start').hidden = false
     $('hud').hidden = true
     title()
-  } else if (a === 'layout-windrose' || a === 'layout-helm') {
+  } else if (a === 'act') {
+    game.act()
+  } else if (a === 'menu') {
+    open('pause')
+  } else if (a === 'trim' && !panel) {
+    game.press('f')
+  } else if (a === 'layout-astrolabe' || a === 'layout-helm') {
     config.layout = a.slice(7)
     apply()
     if (menu) title()
@@ -1868,6 +1903,7 @@ surveyInfo.hidden = true
 $('hud').appendChild(surveyInfo)
 const bridge = mountBridge($('hud'))
 helm = mountHelm($('hud'))
+astrolabe = mountAstrolabe($('hud'))
 const orderStrip = mountOrders($('hud'))
 const heelGauge = mountHeel($('hud'), () => (handheld ? padLabels.get(' ') || 'Gust' : 'Space'))
 const surveyBar = document.querySelector('#bar [data-a="survey"]')
@@ -2213,7 +2249,9 @@ function hud(pose = game.s) {
     if (pin) pin.style.left = (swell(pose) * 100).toFixed(2) + '%'
     if (wind) wind.style.transform = 'rotate(' + wrap(windAngle(pose) - pose.yaw) + 'rad)'
   }
-  if (config.localMap && !view.site) updateLocalMap($('compass'), pose, g)
+  astrolabe.frame(game, pose, desc)
+  if (astrolabeActive() && !view.site) drawAstrolabeCompass($('compass'), pose, g)
+  else if (config.localMap && !view.site) updateLocalMap($('compass'), pose, g)
 }
 let last,
   acc = 0,

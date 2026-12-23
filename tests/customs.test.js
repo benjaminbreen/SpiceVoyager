@@ -15,7 +15,7 @@ import { standing } from '../src/shipping.js'
 // A ship that bought one lot at `from` and has just landed at `to`.
 function landed(from, to) {
   const g = start(from)
-  for (const k of localKeys(from)) assert.ok(buy(g.s, k))
+  for (const k of localKeys(from).slice(0, 2)) assert.ok(buy(g.s, k))
   const s = g.s
   s.ship.trade.legs++
   for (const l of s.ship.trade.lots) l.sailed = true

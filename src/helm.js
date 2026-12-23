@@ -60,7 +60,7 @@ export function helmTitle(id, save, btn) {
     `<button type="button" data-a="${action}" class="${main ? 'main' : ''}">${label}${main ? cut('right') : ''}</button>`
   return `<div class="hxTitle">
  <nav class="hxTop">${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav>
- <header><h1>Monsoon</h1><p>Indian Ocean, 1679</p></header>
+ <header><h1>Monsoon</h1><p>Indian Ocean Trade</p></header>
  <section class="hxPlay"><div class="hxCast" role="group" aria-label="Choose who to play">${cast}</div>
  <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p></div>
  <nav class="hxGo" aria-label="Voyages">${
@@ -600,7 +600,7 @@ export function mountHelm(hud) {
       reefs.forEach((bar, i) => bar.classList.toggle('on', i <= [1, 0, 2][mode]))
       if (!first && !fresh) replay(trimName, 'roll')
     }
-    // Crest meter. The game tests swell(s) > 0.854 at speed above 4, not reefed.
+    // Crest meter. The game tests swell(s) > 0.78 at speed above 4, not reefed.
     const lead = swell(pose),
       a = curve(lead),
       b = curve(Math.max(0, lead - 0.12))
@@ -609,7 +609,7 @@ export function mountHelm(hud) {
     cool = game.cool
     if (cool > coolMax || cool <= 0) coolMax = Math.max(cool, 0.01)
     const next =
-      cool > 0 ? 'cool' : h.mode === 1 ? 'reef' : game.speed <= 4 ? 'slow' : swell(s) > 0.854 ? 'now' : 'wait'
+      cool > 0 ? 'cool' : h.mode === 1 ? 'reef' : game.speed <= 4 ? 'slow' : swell(s) > 0.78 ? 'now' : 'wait'
     if (next !== state) meter.dataset.s = state = next
     const share = cool > 0 ? (cool / coolMax).toFixed(2) : '0'
     if (share !== turn) cap.style.setProperty('--cool', (turn = share))

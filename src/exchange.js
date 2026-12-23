@@ -23,6 +23,7 @@ import {
   doubtful,
   draw,
   finding,
+  flawShare,
   free,
   kinds,
   label,
@@ -101,7 +102,16 @@ function pass(s, key, n, from, to) {
 // goldsmith did in the English case of 1603.
 const firstKinds = ['pearl', 'bezoar', 'ambergris', 'pearl', 'bezoar', 'bezoar', 'ambergris']
 const firstOwners = ['1-0', '1-1', '1-m', '0-m', '2-m', '1-3', '0-2']
-const dealerFloor = { bezoar: 4, pearl: 8, ambergris: 4 }
+const dealerFloor = {
+  bezoar: 4,
+  pearl: 8,
+  ambergris: 4,
+  camphor: 6,
+  musk: 4,
+  dragonsblood: 6,
+  saffron: 4,
+  benzoin: 6,
+}
 // The shared generator's first draws barely differ between neighbouring
 // seeds, so each piece starts from a scrambled one.
 function mix(a, b) {
@@ -154,6 +164,17 @@ export function strike(s, kind, place) {
   const r = rng(mix(s.seed, 97 + s.strikes))
   const weight = draw(r, kind)
   if (weight < kinds[kind].keep) return null
+  const lot = mint(r, { owner: 'you', kind, own: true, weight, place, by: 'your own find' })
+  ;(s.kept ??= []).push(lot)
+  if (s.bourse) shelve(s)
+  return lot
+}
+// Award a guaranteed rare specimen directly (e.g. from a cave vault or wild island cache).
+export function claimPiece(s, kind, place) {
+  if (!kinds[kind]) return null
+  s.strikes = (s.strikes || 0) + 1
+  const r = rng(mix(s.seed, 211 + s.strikes))
+  const weight = draw(r, kind, kinds[kind].keep)
   const lot = mint(r, { owner: 'you', kind, own: true, weight, place, by: 'your own find' })
   ;(s.kept ??= []).push(lot)
   if (s.bourse) shelve(s)
@@ -555,9 +576,18 @@ function proceeds(s) {
       name = actors[item.sale.by].name,
       what = label(item).toLowerCase(),
       sound = item.flaw === 'none',
-      trial = item.kind === 'bezoar' ? 'steep' : 'pin'
+      trial =
+        {
+          bezoar: 'steep',
+          ambergris: 'pin',
+          camphor: 'float',
+          musk: 'pin',
+          dragonsblood: 'fracture',
+          saffron: 'stain',
+          benzoin: 'fracture',
+        }[item.kind] ?? 'light'
     if (item.kind === 'bezoar') attempt(item, 'steep')
-    const pay = Math.round(worth(item) * (item.flaw === 'gypsum' ? 0.12 : 1) * (1 - share))
+    const pay = Math.round(worth(item) * flawShare(item) * (1 - share))
     s.coins += pay
     s.sold[item.kind] = (s.sold[item.kind] || 0) + 1
     agent.trust = clamp(agent.trust + (sound ? 1 : -2), -4, 4)
@@ -586,6 +616,7 @@ function arrivals(s, r) {
     Object.values(w.people).some((p) => p.offer && (p.offer.take === k || p.offer.give === k))
   const stale = (k) => w.stones[k].trail.at(-1)?.day ?? w.stones[k].since ?? 0
   const id =
+    spare.find((k) => !w.stones[k]) ??
     stoneIds.find((k) => !w.stones[k]) ??
     stoneIds
       .filter((k) => w.people[w.stones[k].owner] && !w.stones[k].warrant && !w.stones[k].sale && !held(k))

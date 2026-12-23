@@ -47,6 +47,11 @@ export const commodities = {
   bark: 'Jesuit’s bark',
   bezoar: 'Bezoar',
   ambergris: 'Ambergris',
+  camphor: 'Bornean camphor',
+  musk: 'Musk pod',
+  dragonsblood: 'Dragon’s blood',
+  saffron: 'Saffron cake',
+  benzoin: 'Almond benzoin',
 }
 // Single pieces of fine goods. Seven are in play at the start, one of them
 // the traveler’s. The rest are places for what the traveler finds and for
@@ -60,8 +65,11 @@ const uses = [
   [/goldsmith/i, ['pearl', 'bezoar'], 'to set in gold'],
   [/jewel/i, ['pearl', 'bezoar']],
   [/pearl driller/i, ['pearl'], 'to drill and string'],
-  [/perfum|aromatic|incense|aloe/i, ['ambergris', 'cinnamon']],
-  [/apothecar|drug|dispens|compounder|surgeon/i, ['bezoar', 'bark', 'ambergris', 'cinnamon']],
+  [/perfum|aromatic|incense|aloe/i, ['ambergris', 'cinnamon', 'camphor', 'musk', 'benzoin']],
+  [
+    /apothecar|drug|dispens|compounder|surgeon/i,
+    ['bezoar', 'bark', 'ambergris', 'cinnamon', 'camphor', 'musk', 'dragonsblood', 'saffron', 'benzoin'],
+  ],
 ]
 const useOf = (a) => uses.find(([trade]) => trade.test(a.craft))
 export const wantsOf = (a) => useOf(a)?.[1] ?? Object.keys(commodities)

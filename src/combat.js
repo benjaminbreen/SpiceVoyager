@@ -4,6 +4,7 @@ import { bearing, clamp, dist, floor, wrap, rng } from './world.js'
 import { clearings, location } from './field.js'
 import { surfaceHeight } from './habitat.js'
 import { burst, intersects, duration } from './action.js'
+import { wildHeight } from './caverns.js'
 const { sin, cos, abs, min, max, hypot, PI } = Math
 const ease = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
 const turn = (a, b, rate, dt) => a + wrap(b - a) * (1 - Math.exp(-rate * dt))
@@ -21,7 +22,8 @@ const routes = [
   [[0, 1], [2]],
 ]
 // The older western ports and the newer ones keep their ground in different places.
-export const ground = (s, x, z) => (s.port < 3 ? floor(s.port, x, z) : surfaceHeight(s.port, x, z, s.country))
+export const ground = (s, x, z) =>
+  s.wild ? wildHeight(s.wild, x, z) : s.port < 3 ? floor(s.port, x, z) : surfaceHeight(s.port, x, z, s.country)
 // The robbers take what the fight was over.
 function loseStake(g) {
   const c = g.fight,
@@ -59,7 +61,7 @@ function clean(g) {
 // A staff fight on open ground. `at` is the middle of the ground, `facing`
 // the way the player looks at the start, `waves` the opponents of each round,
 // and `stake` the lots the fight is over, with their names.
-export function startFight(g, { at, facing, waves, stake = null } = {}) {
+export function startFight(g, { at, facing, waves, stake = null, title = null, sub = null, onWin = null } = {}) {
   const s = g.s
   if (s.port < 0 || s.room || g.local?.held) return
   const { x, y, z, yaw, heading } = s
@@ -70,6 +72,9 @@ export function startFight(g, { at, facing, waves, stake = null } = {}) {
     rand: rng(9789 + s.seed * 977 + s.port * 345),
     back,
     stake,
+    title,
+    sub,
+    onWin,
     center,
     facing: facing ?? [0.47, -1.4, 1.99][s.port] ?? 0,
     round: 0,
@@ -176,7 +181,8 @@ function spawn(g) {
 export function leaveFight(g) {
   const c = g.fight
   if (!c) return
-  if (!c.win) loseStake(g)
+  if (c.win) c.onWin?.(g)
+  else loseStake(g)
   Object.assign(g.s, c.back)
   g.fight = g.previewAim = g.windup = null
   clean(g)
