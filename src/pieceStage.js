@@ -458,7 +458,7 @@ function balance(st, body, reach, short) {
     roughness: 0.34,
     side: T.DoubleSide,
   })
-  const cord = new T.MeshStandardMaterial({ color: '#3c2e1c', roughness: 0.9 })
+  const cord = new T.MeshStandardMaterial({ color: '#8a7650', roughness: 0.9 })
   const set = new T.Group(),
     beam = new T.Group()
   const high = 0.66,
