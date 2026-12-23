@@ -24,8 +24,6 @@ const linen = '#fff1cd',
   clay = '#bd7040'
 const tint = (c, v) => new T.Color(c).multiplyScalar(v)
 const materials = new Map()
-// Each batch owns a stretch of street. Reuse the existing seamless materials
-// across the whole port. Recesses and overhanging roofs cast real shadows.
 // The pictures are brighter than old timber, coral stone or fired clay. Keep
 // this much of their colour, and tint what is left.
 const grade = {
@@ -45,6 +43,8 @@ const cutDepth = {
   linen: 0.004,
   canvas: 0.0015,
 }
+// Each batch owns a stretch of street. Reuse the existing seamless materials
+// across the whole port. Recesses and overhanging roofs cast real shadows.
 function paint(key) {
   if (materials.has(key)) return materials.get(key)
   if (key === 'glaze' || key === 'brass') return finish(key)
@@ -54,7 +54,11 @@ function paint(key) {
       ? swatch(key)
       : null
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
+  // Surfaces of one kind share a shader and differ only in their numbers. Each
+  // new shader makes the player wait as they come into port.
+  let kind = 'plain'
   if (key === 'rock') {
+    kind = key
     m.onBeforeCompile = (s) => {
       s.vertexShader =
         'varying vec3 rockPos;\n' +
@@ -74,6 +78,7 @@ function paint(key) {
     }
   }
   if (key === 'thatch') {
+    kind = key
     // V follows the slope. Slightly irregular overlapping courses and bindings.
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -91,6 +96,7 @@ function paint(key) {
     }
   }
   if (key === 'wash') {
+    kind = key
     // Limewash: cloudy coats, rain streaks and a splashed foot.
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
@@ -118,6 +124,7 @@ function paint(key) {
     }
   }
   if (key === 'plaster' || key === 'teak' || key === 'masonry' || key === 'tile') {
+    kind = key === 'teak' ? key : 'facade'
     m.onBeforeCompile = (shader) => {
       shader.vertexShader =
         'varying vec3 facade;\n' +
@@ -149,9 +156,11 @@ function paint(key) {
   }
   if (map && ['lattice', 'panels', 'blinds'].includes(key)) {
     // Lamplight through the slats. Each house is lit at its own moment.
-    const strength = { lattice: 1.5, blinds: 1.15, panels: 0.5 }[key]
+    const strength = { value: { lattice: 1.5, blinds: 1.15, panels: 0.5 }[key] }
+    kind = 'slats'
     m.onBeforeCompile = (shader) => {
       shader.uniforms.lampGlow = lampGlow
+      shader.uniforms.strength = strength
       shader.vertexShader =
         'flat varying float own;\n' +
         shader.vertexShader.replace(
@@ -159,34 +168,37 @@ function paint(key) {
           '#include <begin_vertex>\nown=fract(sin(dot(position,vec3(12.99,78.23,37.72)))*4375.85);',
         )
       shader.fragmentShader =
-        'flat varying float own;uniform float lampGlow;\n' +
+        'flat varying float own;uniform float lampGlow,strength;\n' +
         shader.fragmentShader.replace(
           '#include <emissivemap_fragment>',
           `
         float slit=1.-smoothstep(.02,.3,dot(texture2D(map,vMapUv).rgb,vec3(.33)));
         float home=smoothstep(own*1.35,own*1.35+.12,lampGlow);
-        totalEmissiveRadiance+=vec3(1.,.5,.15)*home*(.09+slit)*${strength.toFixed(2)};
+        totalEmissiveRadiance+=vec3(1.,.5,.15)*home*(.09+slit)*strength;
       `,
         )
     }
   }
-  if (!handheld && cutDepth[key]) {
+  if (!handheld && (cutDepth[key] || woven.has(key))) {
     m.bumpMap = map
-    m.bumpScale = cutDepth[key]
+    m.bumpScale = cutDepth[key] ?? 0.003
   }
-  const own = m.onBeforeCompile
+  const own = m.onBeforeCompile,
+    kept = { value: new T.Vector4(...(grade[key] ?? [1, 1, 1, 1])) },
+    rub = { value: woven.has(key) ? 0 : 1 }
   m.onBeforeCompile = (shader) => {
     own.call(m, shader)
-    const g = grade[key]
-    if (g)
-      shader.fragmentShader = shader.fragmentShader.replace(
+    Object.assign(shader.uniforms, { kept, rub })
+    shader.fragmentShader =
+      'uniform vec4 kept;uniform float rub;\n' +
+      shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(${g.slice(1).map((v) => v.toFixed(2))}),diffuseColor.rgb,${g[0].toFixed(2)});`,
+        diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*kept.yzw,diffuseColor.rgb,kept.x);`,
       )
-    age(shader, woven.has(key) ? '0.' : '1.')
+    age(shader, 'rub')
   }
-  m.customProgramCacheKey = () => 'port-' + key
+  m.customProgramCacheKey = () => 'port-' + kind
   materials.set(key, m)
   return m
 }

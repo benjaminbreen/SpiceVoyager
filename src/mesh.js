@@ -39,7 +39,8 @@ vec3 perturbNormalArb(vec3 at,vec3 n,vec2 dh,float side){
 }
 #endif
 `
-export function age(shader, rub = '1.') {
+// `rub` names the uniform that says how readily the edges rub.
+export function age(shader, rub) {
   if (!worn) return
   shader.vertexShader =
     'attribute vec4 trim;varying vec4 vTrim;varying vec3 vGrain;\n' +
