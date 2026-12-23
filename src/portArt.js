@@ -3,13 +3,14 @@ import { sandBank, strandHeight } from './tide.js'
 import { portRoof } from './roofline.js'
 import { shutters } from './joinery.js'
 import { stall, planter } from './bazaar.js'
-import { relief } from './habitat.js'
+import { relief, soilHeight } from './habitat.js'
 import { marketWear, roadFinish } from './roadSurface.js'
 import { neighbour } from './neighbours.js'
 import * as T from 'three'
 import { swatch, handheld } from './mesh.js'
 import { proud } from './proud.js'
 import { trees } from './groves.js'
+import { grasses } from './strandPlants.js'
 import { rng } from './world.js'
 import { reefs } from './trade.js'
 import { skin, dress, acrossLanes, pier, soil, pitch } from './streetArt.js'
@@ -942,6 +943,7 @@ function land(root, plan, R) {
   const pos = [],
     uv = [],
     col = [],
+    shore = [],
     idx = [],
     // Keep full sampling along the waterline and over rolling terrain.
     // The town interiors have level streets and need far fewer rows.
@@ -975,6 +977,7 @@ function land(root, plan, R) {
       uv.push((x + 342) / 684, (z + 180) / 684)
       const d = 0.76 + T.MathUtils.smoothstep(h, -0.9, 2.35) * (0.21 + 0.046 * sin(0.6 * x + 0.27 * z))
       col.push(d, d, d)
+      shore.push(max(-8, min(30, h)))
       const a = j * (nx + 1) + k
       if (j && k && h > -8) idx.push(a - nx - 2, a - nx - 1, a, a - nx - 2, a, a - 1)
     }
@@ -982,6 +985,7 @@ function land(root, plan, R) {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  geo.setAttribute('shore', new T.Float32BufferAttribute(shore, 1))
   geo.setIndex(idx)
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, mat)
@@ -1260,6 +1264,7 @@ export function portArt(plan) {
     for (const q of plan.pitches) pitch(m, plan, q)
     foreshore(m, plan)
     highWater(m, plan)
+    duneGrass(root, plan)
     // Each port has its own working foreshore.
     for (const { j, x, z, rack } of plan.strandGoods) {
       const c = j % 2 ? p.palette[2] : clay
@@ -1699,6 +1704,26 @@ function landscape(m, plan, R) {
         drum('#c49053', x + (j % 3), 1.34 + Math.floor(j / 3) * 0.64, z, 0.46, 0.62, 0.49, 9, 'cane')
     }
   }
+}
+
+// Coarse grass holds the top of the beach together. It grows in clumps, thick
+// where nobody walks and gone where boats are drawn up.
+function duneGrass(root, plan) {
+  const R = rng(4417 + plan.i),
+    spots = [],
+    dry = plan.i === 5 || plan.i === 6
+  const step = handheld ? 1.1 : 0.42
+  for (let u = -plan.width - 14; u < plan.width + 14; u += step) {
+    const clump = 0.5 + 0.31 * sin(0.37 * u + plan.i) + 0.27 * sin(0.093 * u + 2.1) + 0.2 * sin(1.13 * u)
+    if (abs(u) < 7.5 || R() > clump * (dry ? 0.5 : 1)) continue
+    const x = u + R() - 0.5,
+      z = plan.edge(x) + 0.75 + R() ** 1.6 * 4.6
+    const d = plan.distance(x, z)
+    if (d < 0.55 || d > 6 || (d > 1.7 && !plan.free(x, z))) continue
+    if (plan.strandGoods.some((q) => abs(q.x - x) < 3.4 && abs(q.z - z) < 2)) continue
+    spots.push([x, soilHeight(plan, x, z) - 0.05, z, 0.36 + 0.62 * R() * clump, R() * 3.1, 0.72 + 0.4 * R()])
+  }
+  grasses(root, dry ? 2 : 0, spots)
 }
 
 // Scatter along the line where waves leave shell chips, pebbles and torn

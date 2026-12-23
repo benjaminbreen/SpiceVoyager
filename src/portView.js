@@ -19,7 +19,7 @@ import { footSpray } from './splash.js'
 import { fallView } from './fallView.js'
 import { workingPort } from './workingPort.js'
 import { surfaceAt } from './parkour.js'
-import { plantSun } from './sunShadow.js'
+import { plantSun, townShadow } from './sunShadow.js'
 import { shoreBoats } from './boatArt.js'
 import { carriers } from './carriers.js'
 import { fightArt } from './fightArt.js'
@@ -41,7 +41,7 @@ import { breeze } from './ground.js'
 import { makeRain } from './weather.js'
 import { sway } from './impact.js'
 import { seaSpray } from './spray.js'
-import { handheld } from './mesh.js'
+import { handheld, restHidden } from './mesh.js'
 import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight } from './lamplight.js'
 import { underway, passageCamera } from './passageView.js'
@@ -63,25 +63,28 @@ const tones = Object.fromEntries(
   ),
   ray = new V()
 function harbour() {
-  const scene = new T.Scene()
+  const scene = restHidden(new T.Scene())
   scene.fog = new T.FogExp2('#f7dcc3', 0.006)
   scene.background = new T.Color('#b8e1da')
   const sun = new T.DirectionalLight(0xffe3bc, 3.12)
   sun.shadow.mapSize.setScalar(handheld ? 1536 : 2048)
   Object.assign(sun.shadow.camera, { left: -32, right: 32, bottom: -32, top: 32, near: 0.3, far: 134 })
   sun.castShadow = true
-  sun.shadow.normalBias = 0.034
-  sun.shadow.bias = -0.00036
+  sun.shadow.normalBias = 0.052
+  sun.shadow.bias = -0.0003
+  sun.shadow.radius = 1.3
+  const town = townShadow()
   const sky = new T.HemisphereLight(0xfff9ed, 0xad8680, 1.84)
   const rim = new T.DirectionalLight(0xd4ebff, 0.64)
   rim.position.set(-4, 2, -8)
-  scene.add(sun, sun.target, sky, rim)
+  scene.add(sun, sun.target, town, town.target, sky, rim)
   const shadows = Array.from({ length: 6 }, () => contact(scene, 0.73))
   return {
     scene,
     effects: impactArt(scene),
     splashes: footSpray(scene),
     sun,
+    town,
     sky,
     rim,
     traffic: [],
@@ -166,6 +169,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   scene.fog.density =
     ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick * (1 + warm * 0.12)) / (1 + wide * 1.84)
   plantSun(sun, pos, ray.set(sun0.x, sun0.y, sun0.z).normalize().multiplyScalar(58))
+  if (view.r.shadowMap.enabled) a.town.follow(plan, pos, ray)
   sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.72) * sun0.direct
   sun.color
     .set(daylight)
@@ -535,7 +539,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   view.crewView(game, s, cam, hero, t, dt)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard || !!crossing
-  if (s.country) view.sky.inland(cam, settings)
+  if (s.country) view.sky.inland(view.r, cam, settings)
   else view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
   a.effects(game, s, cam)
   a.splashes(game, s, settings.quality === 'Light', cam)

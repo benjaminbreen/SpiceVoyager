@@ -279,6 +279,8 @@ export function surveyor() {
       wait = 20
       for (const root of scene.children) {
         if (!root.userData.stands || !root.visible) continue
+        // It may have been shown only now, and not yet drawn.
+        root.updateMatrixWorld(true)
         root.traverseVisible((mesh) => {
           if (!mesh.isMesh || known.has(mesh) || mesh.userData.soft) return
           const m = mesh.material

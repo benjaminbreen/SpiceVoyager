@@ -7,50 +7,22 @@ import { rng } from './world.js'
 import { vegetation } from './field.js'
 import { handheld } from './mesh.js'
 import { receiveSun } from './goaLight.js'
+import { spray } from './botanicalAtlas.js'
 const { sin, cos, PI, sqrt, floor } = Math
 const TAU = 2 * PI
 
 // Draw one branch cluster. Paint the lower branches first, with a second,
 // brighter set of leaves along the sunward edge of each spray.
-function brush(draw) {
+function brush(draw, premultiplyAlpha = false) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 384
   draw(canvas.getContext('2d'), rng(724))
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
+  tex.premultiplyAlpha = premultiplyAlpha
   return tex
 }
-function broad(c, R) {
-  const groups = Array.from({ length: 56 }, (_, j) => {
-    const a = j * 2.3999,
-      t = sqrt(j / 56)
-    return { x: 192 + 138 * t * cos(a), y: 192 + 128 * t * sin(a), r: 28 + R() * 25, l: 1 - t * 0.35 }
-  }).sort((a, b) => b.y - a.y)
-  for (const p of groups) {
-    c.fillStyle = '#1a412c'
-    c.beginPath()
-    c.arc(p.x, p.y, p.r * 0.75, 0, TAU)
-    c.fill()
-    for (let k = 0; k < 245; k++) {
-      const a = R() * TAU,
-        t = sqrt(R()),
-        x = p.x + cos(a) * t * p.r,
-        y = p.y + sin(a) * t * p.r
-      const light = Math.max(0.08, p.l * (1.2 - y / 340) + 0.35 * R() - 0.34 * t * sin(a) - 0.15 * cos(a) * t)
-      c.fillStyle =
-        'rgb(' +
-        floor(9 + 105 * light * light) +
-        ',' +
-        floor(46 + 106 * light) +
-        ',' +
-        floor(36 + 22 * light) +
-        ')'
-      c.beginPath()
-      c.ellipse(x, y, 2 + R() * 6, 1.3 + R() * 2.6, a + R() * 0.86, 0, TAU)
-      c.fill()
-    }
-  }
-}
+const broad = (c, R) => spray(c, R, 384, ['#173f2a', '#245a30', '#3b7a35', '#5f9a3d', '#8cba4a', '#b7d463'])
 function feather(c, R) {
   for (let j = 0; j < 58; j++) {
     const p = j / 58,
@@ -131,20 +103,269 @@ function palmShape(fan, distant = false) {
   return g
 }
 
-// Separate crowns give the canopy depth from overhead and through the streets.
-// Keep the same centres and sizes for the static sunlight pass.
+// Many small sprays of leaves set about a handful of rounded boughs. Each
+// spray takes its light from the shape of the whole crown and not from its own
+// flat card, so a tree is bright on top and on the sunward side, and deep green
+// within. Returns the corners, the normal and the brightness of each.
+export function sprays(R, tips, count, size, flat = 1) {
+  const heart = [0, 1, 2].map((k) => tips.reduce((sum, q) => sum + q.p[k], 0) / tips.length)
+  const unit = (v) => {
+    const l = Math.hypot(...v) || 1
+    return v.map((n) => n / l)
+  }
+  const across = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const any = () => [R() - 0.5, R() - 0.5, R() - 0.5]
+  const out = []
+  for (const tip of tips) {
+    const start = R() * TAU
+    for (let j = 0; j < count; j++) {
+      const y = 1 - (2 * (j + 0.5)) / count,
+        c = sqrt(1 - y * y),
+        a = start + j * 2.39996
+      const way = [c * cos(a), y, c * sin(a)]
+      const p = way.map((n, k) => tip.p[k] + n * tip.r * (k === 1 ? 0.8 * flat : 0.8))
+      // Leave out what the next bough would hide.
+      if (tips.some((q) => q !== tip && Math.hypot(...p.map((n, k) => n - q.p[k])) < q.r * 0.72)) continue
+      const from = p.map((n, k) => n - heart[k])
+      const face = unit(way.map((n, k) => n + 1.15 * any()[k] + (k === 1 ? 0.2 : 0)))
+      const side = unit(across(face, any())),
+        up = across(face, side),
+        half = (tip.r * size * (0.87 + 0.3 * R())) / 2
+      const normal = unit(unit(from).map((n, k) => 0.75 * n + 0.45 * way[k] + (k === 1 ? 0.28 : 0)))
+      const open = Math.min(1, Math.max(0, 0.5 + 0.5 * normal[1] + 0.22 * way[1]))
+      out.push({
+        corners: [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([u, v]) => p.map((n, k) => n + half * (u * side[k] + v * up[k]))),
+        normal,
+        light: (0.4 + 0.72 * open) * (0.9 + 0.2 * R()),
+      })
+    }
+  }
+  return out
+}
+// Leaves let some of the sun through, and glow when it is behind them. A
+// picture of leaves thins out as it shrinks, so it is filled in again far off.
+// The picture must be loaded with premultiplied alpha, or its edges turn pale.
+// `leafy` says how much of this a point has, and `card` whether it lies on a
+// flat spray, which must vanish when seen edge on. Both are shader expressions.
+export function leafLight(shader, leafy = '1.', card = '') {
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <map_fragment>',
+      `
+    #ifdef USE_MAP
+      vec4 leafTexel=texture2D(map,vMapUv);
+      leafTexel.rgb/=max(.3,leafTexel.a);
+      vec2 leafSpan=fwidth(vMapUv)*vec2(textureSize(map,0));
+      leafTexel.a*=1.+.24*max(0.,log2(max(1.,max(leafSpan.x,leafSpan.y))));
+      ${
+        card &&
+        `if(${card}){
+        vec3 flatWay=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+        leafTexel.a*=smoothstep(.06,.34,abs(dot(flatWay,normalize(vViewPosition))));
+      }`
+      }
+      diffuseColor*=leafTexel;
+    #endif`,
+    )
+    .replace(
+      '#include <lights_lambert_pars_fragment>',
+      `
+    #include <lights_lambert_pars_fragment>
+    float leafShare;
+    void RE_Direct_Leaf(const in IncidentLight directLight,const in vec3 at,const in vec3 facing,const in vec3 eye,const in vec3 coat,const in LambertMaterial material,inout ReflectedLight reflectedLight){
+      RE_Direct_Lambert(directLight,at,facing,eye,coat,material,reflectedLight);
+      float through=pow(max(0.,-dot(eye,directLight.direction)),5.);
+      reflectedLight.directDiffuse+=directLight.color*material.diffuseColor*vec3(1.15,1.15,.42)*RECIPROCAL_PI*(.13+1.1*through)*leafShare;
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Leaf`,
+    )
+    .replace('#include <lights_fragment_begin>', `leafShare=${leafy};\n#include <lights_fragment_begin>`)
+}
+const BARK = new T.Color(0x8a6044)
+// A broad tree: its trunk and forks, and the crown they carry. The far one has
+// a few large sprays where the near one has many.
+function broadTree(dry, far) {
+  const R = rng(dry ? 611 : 397),
+    high = dry ? 2.9 : 5.5
+  const tips = [{ p: [0.1, high + (dry ? 0.55 : 1.35), -0.1], r: dry ? 1.5 : 2 }]
+  const n = handheld ? 4 : 6
+  for (let j = 0; j < n; j++) {
+    const a = (j / n) * TAU + R() * 0.5,
+      d = (dry ? 1.95 : 2.15) * (0.86 + 0.3 * R())
+    tips.push({
+      p: [d * cos(a), high + (R() - 0.45) * (dry ? 0.35 : 1.1), d * sin(a)],
+      r: (dry ? 1.3 : 1.7) * (0.85 + 0.3 * R()),
+    })
+  }
+  const pos = [],
+    normal = [],
+    uv = [],
+    col = [],
+    idx = []
+  const set = sprays(R, tips, far ? 4 : 9, far ? 1.85 : 1.34, dry ? 0.5 : 1)
+  for (const q of set) {
+    const base = pos.length / 3,
+      turn = floor(R() * 4)
+    q.corners.forEach((p, k) => {
+      pos.push(...p)
+      normal.push(...q.normal)
+      const c = (k + turn) % 4
+      uv.push(c === 1 || c === 2 ? 1 : 0, c > 1 ? 1 : 0)
+      col.push(q.light ** 1.2, q.light, q.light ** 0.82)
+    })
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  }
+  const leafy = pos.length / 3
+  // The trunk leans a little and forks below the crown. It is part of the same
+  // shape, so that a stand of trees is drawn in one go. Its shadow is cut from
+  // the crown's picture, which is solid in the middle.
+  const fork = [0.12, high * (dry ? 0.42 : 0.5), -0.06]
+  const limb = (a, b, r, s, sides, from, to) => {
+    const base = pos.length / 3
+    for (let j = 0; j < sides; j++) {
+      const t = (j / sides) * TAU,
+        q = base + 2 * j,
+        e = base + 2 * ((j + 1) % sides)
+      for (const [p, girth, l] of [
+        [a, r, from],
+        [b, s, to],
+      ]) {
+        pos.push(p[0] + girth * cos(t), p[1], p[2] + girth * sin(t))
+        normal.push(cos(t), 0, sin(t))
+        uv.push(0.5, 0.5)
+        col.push(BARK.r * l, BARK.g * l, BARK.b * l)
+      }
+      idx.push(q, q + 1, e + 1, q, e + 1, e)
+    }
+  }
+  const girth = dry ? 0.2 : 0.33
+  limb([0, -0.5, 0], [0.05, 0.5, 0], girth * 1.5, girth, far ? 3 : 5, 0.8, 1)
+  limb([0.05, 0.5, 0], fork, girth, girth * 0.72, far ? 3 : 5, 1, 0.8)
+  if (!far)
+    for (const q of tips.slice(1))
+      limb(
+        fork,
+        q.p.map((n, k) => fork[k] + (n - fork[k]) * 0.86),
+        girth * 0.5,
+        girth * 0.16,
+        3,
+        0.8,
+        0.45,
+      )
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+  g.setAttribute('leafy', new T.Float32BufferAttribute(new Float32Array(pos.length / 3).fill(1, 0, leafy), 1))
+  g.setIndex(idx)
+  return g
+}
+// Near trees are drawn in full. The choice is made as a stand is drawn, and
+// counts from the next picture.
+const nearer = new T.Vector3()
+function thin(mesh, near, far) {
+  mesh.geometry = handheld ? far : near
+  if (handheld) return
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    const { center, radius } = mesh.boundingSphere
+    mesh.geometry = nearer.copy(center).distanceTo(camera.position) - radius < 58 ? near : far
+  }
+}
+function broadTrees(root, list, i, district) {
+  const dry = i === 2,
+    near = broadTree(dry, false),
+    far = broadTree(dry, true)
+  const mat = new T.MeshLambertMaterial({
+    map: brush(broad, true),
+    vertexColors: true,
+    side: T.DoubleSide,
+    alphaTest: 0.4,
+    alphaToCoverage: !handheld,
+  })
+  mat.customProgramCacheKey = () => 'crown' + district
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.windClock = breeze
+    s.vertexShader =
+      'uniform float windClock;attribute float leafy;varying float leaf;\n' +
+      s.vertexShader
+        .replace(
+          '#include <color_vertex>',
+          '#include <color_vertex>\n leaf=leafy;if(leafy<.5)vColor.rgb=color.rgb;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
+      #include <begin_vertex>
+      vec2 stand=instanceMatrix[3].xz;
+      float gustOf=windClock*1.5+dot(stand,vec2(.31,.43));
+      float loose=smoothstep(1.4,6.,position.y)*.05+.012*length(position.xz);
+      transformed.xz+=loose*(vec2(1.,.55)*(sin(gustOf)+.5*sin(gustOf*2.3+1.))+.8*sin(windClock*2.9+position.zx*1.7+stand));
+    `,
+        )
+    s.fragmentShader =
+      'varying float leaf;\n' +
+      s.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n normal*=faceDirection;',
+      )
+    leafLight(s, 'leaf', 'leaf>.5')
+    s.fragmentShader = s.fragmentShader.replace(
+      'diffuseColor*=leafTexel;',
+      'if(leaf>.5)diffuseColor*=leafTexel;',
+    )
+    if (!district) receiveSun(s, 1.85)
+  }
+  // Small stands let the near ones differ from the far. Phones draw only the far
+  // kind, so there a few large stands are cheaper.
+  const cells = new Map(),
+    wide = handheld ? 158 : district ? 84 : 118
+  for (const item of list) {
+    const key = floor(item.u / wide) * 64 + floor(item.v / wide)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(item)
+  }
+  for (const items of cells.values()) {
+    const stand = new T.InstancedMesh(near, mat, items.length),
+      R = rng(315),
+      o = new T.Object3D(),
+      tint = new T.Color()
+    items.forEach((p, j) => {
+      const s = p.scale
+      o.position.set(p.x, p.y - 0.1, p.z)
+      o.rotation.set(0.05 * sin(p.rot * 3), p.rot, 0.05 * cos(p.rot * 5), 'YXZ')
+      o.scale.set(s * (0.9 + 0.22 * R()), s * (0.88 + 0.24 * R()), s * (0.9 + 0.22 * R()))
+      o.updateMatrix()
+      stand.setMatrixAt(j, o.matrix)
+      if (dry) tint.setRGB(1.14 + R() * 0.44, 0.74 + R() * 0.23, 0.72 + R() * 0.42)
+      else tint.setRGB(0.74 + R() * 0.62, 0.82 + R() * 0.32, 0.76 + R() * 0.5)
+      stand.setColorAt(j, tint)
+    })
+    if (district) stand.castShadow = stand.receiveShadow = true
+    stand.computeBoundingSphere()
+    thin(stand, near, far)
+    root.add(stand)
+  }
+}
+
 export function trees(root, list, palm, i, district = false) {
   if (!list.length) return
-  const dry = i === 2,
-    fan = palm && list[0].type === 'palmyra'
-  const n = palm ? 1 : dry ? (handheld ? 5 : 9) : handheld ? 3 : 5
+  if (!palm) return broadTrees(root, list, i, district)
+  const fan = list[0].type === 'palmyra'
   const mat = new T.MeshLambertMaterial({
-    map: brush(fan ? pleats : palm ? feather : broad),
-    vertexColors: palm,
+    map: brush(fan ? pleats : feather, true),
+    vertexColors: true,
     side: T.DoubleSide,
-    alphaTest: palm ? 0.31 : 0.41,
+    alphaTest: 0.31,
+    alphaToCoverage: !handheld,
   })
-  mat.customProgramCacheKey = () => 'orchard' + i + palm + fan
+  mat.customProgramCacheKey = () => 'orchard' + i + fan
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace(
       '#include <defaultnormal_vertex>',
@@ -160,34 +381,26 @@ export function trees(root, list, palm, i, district = false) {
     normal*=faceDirection;
     `,
     )
-    if (palm) {
-      s.uniforms.windClock = breeze
-      s.vertexShader =
-        'uniform float windClock;\n' +
-        s.vertexShader.replace(
-          '#include <begin_vertex>',
-          `
-        #include <begin_vertex>
-        vec2 base=instanceMatrix[3].xz;
-        float feel=windClock*1.9+dot(base,vec2(.43,.55));
-        float sway=sin(feel)+.48*sin(feel*2.51+position.x+position.z);
-        transformed.y+=uv.x*uv.x*(.147*sway+.036*sin(feel*4.+position.z));
-        transformed.x+=.102*sin(feel)*uv.x;
-      `,
-        )
-    }
+    s.uniforms.windClock = breeze
+    s.vertexShader =
+      'uniform float windClock;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vec2 base=instanceMatrix[3].xz;
+      float feel=windClock*1.9+dot(base,vec2(.43,.55));
+      float sway=sin(feel)+.48*sin(feel*2.51+position.x+position.z);
+      transformed.y+=uv.x*uv.x*(.147*sway+.036*sin(feel*4.+position.z));
+      transformed.x+=.102*sin(feel)*uv.x;
+    `,
+      )
+    leafLight(s)
     if (!district) receiveSun(s, 1.85)
   }
-  const leaf = palm ? palmShape(fan) : new T.PlaneGeometry(1, 1)
-  const farLeaf = palm && handheld && !district ? palmShape(fan, true) : null
-  const trunk = new T.CylinderGeometry(
-    palm ? 0.13 : dry ? 0.058 : 0.17,
-    palm ? 0.218 : dry ? 0.224 : 0.34,
-    1,
-    handheld ? 3 : 4,
-    1,
-    true,
-  )
+  const leaf = palmShape(fan)
+  const farLeaf = handheld && !district ? palmShape(fan, true) : null
+  const trunk = new T.CylinderGeometry(0.13, 0.218, 1, handheld ? 3 : 5, 1, true)
   const bark = new T.MeshLambertMaterial({ color: 0x805239 })
   const cells = new Map()
   for (const item of list) {
@@ -196,14 +409,14 @@ export function trees(root, list, palm, i, district = false) {
     cells.get(key).push(item)
   }
   for (const items of cells.values()) {
-    const crowns = new T.InstancedMesh(leaf, mat, n * items.length)
+    const crowns = new T.InstancedMesh(leaf, mat, items.length)
     const stems = new T.InstancedMesh(trunk, bark, items.length)
     const R = rng(315),
       o = new T.Object3D()
     items.forEach((p, j) => {
       const s = p.scale
-      const h = palm ? (p.type === 'coconut' ? 6.38 : 7.12) : dry ? 2.71 : 5.02
-      const lean = palm && p.type === 'coconut' ? 1.03 : 0.13
+      const h = p.type === 'coconut' ? 6.38 : 7.12
+      const lean = p.type === 'coconut' ? 1.03 : 0.13
       const x = p.x + lean * s * cos(p.rot),
         z = p.z - lean * s * sin(p.rot)
       o.position.set((p.x + x) / 2, p.y + (h / 2 - 0.38) * s, (p.z + z) / 2)
@@ -212,35 +425,12 @@ export function trees(root, list, palm, i, district = false) {
       o.updateMatrix()
       stems.setMatrixAt(j, o.matrix)
       const tint = new T.Color().setRGB(0.58 + R() * 0.82, 0.67 + R() * 0.43, 0.69 + R() * 0.76)
-      if (dry) tint.setRGB(1.14 + R() * 0.44, 0.69 + R() * 0.23, 0.72 + R() * 0.42)
-      for (let k = 0; k < n; k++) {
-        const index = j * n + k
-        if (palm) {
-          o.position.set(x, p.y + h * s, z)
-          o.rotation.set(0.12, p.rot, 0.11, 'YXZ')
-          o.scale.setScalar(s)
-        } else if (dry) {
-          const a = p.rot + 2.4 * k
-          const r = (k % 3 ? 1.51 : 0.55) * s
-          o.position.set(
-            x + r * cos(a),
-            p.y + (h + (k % 3 ? 0.16 : 1.07) + 0.26 * sin(k)) * s,
-            z - r * sin(a),
-          )
-          o.rotation.set(-0.32 - 0.75 * R(), a, 0.22 * sin(a), 'YXZ')
-          o.scale.set((2.88 + R() * 0.79) * s, 1.91 * s, 1)
-        } else {
-          const a = p.rot + (k * TAU) / (n - 1),
-            r = k === 0 ? 0 : 1.49 * s
-          o.position.set(x + r * sin(a), p.y + (k === 0 ? 6.08 : h + 0.63 * R()) * s, z + r * cos(a))
-          o.rotation.set(k === 0 ? -1.43 : -0.45, a, 0.22 * R(), 'YXZ')
-          const size = handheld ? 6.99 : 5.87
-          o.scale.set(size * s, (k === 0 ? size : 4.92) * s, 1)
-        }
-        o.updateMatrix()
-        crowns.setMatrixAt(index, o.matrix)
-        crowns.setColorAt(index, tint)
-      }
+      o.position.set(x, p.y + h * s, z)
+      o.rotation.set(0.12, p.rot, 0.11, 'YXZ')
+      o.scale.setScalar(s)
+      o.updateMatrix()
+      crowns.setMatrixAt(j, o.matrix)
+      crowns.setColorAt(j, tint)
     })
     if (district) {
       stems.castShadow = crowns.castShadow = true

@@ -1,16 +1,14 @@
 import { feet, surfStrength, barZ } from './landfall.js'
-import { PaintedMaterial } from './finish.js'
+import { LightMaterial } from './finish.js'
 import { reefs } from './trade.js'
 import { sandBank, tideShader, swellField } from './tide.js'
 export { waveHeight } from './tide.js'
 import { KeelTrack } from './wake.js'
-import { ripples, grid, surf } from './surf.js'
+import { seaPictures, grid, surf } from './surf.js'
 import { coastMask, seaBounds } from './coasts.js'
 import * as T from 'three'
-import { asset } from './assets.js'
-import { skyFragment, puffs, SKY_CELLS } from './sky.js'
+import { heavens } from './sky.js'
 import { seaCells, skyCells } from './squallArt.js'
-import { handheld } from './mesh.js'
 // Stamp the same hazard radii the pilot uses. Foam can then wrap the
 // outcrops without a mesh or a fragment loop for every rock.
 function reefMask(groups = reefs.slice(0, 3)) {
@@ -53,44 +51,29 @@ export function clipMirror(camera) {
 }
 
 export function ocean(scene) {
-  const chop = { value: ripples() }
+  const pictures = seaPictures(),
+    PICTURE = pictures.size
   const mandovi = { value: 0 }
-  let ashore = false
-  const atlas = new T.TextureLoader().load(asset('monsoon-clouds.webp'))
-  atlas.wrapS = T.RepeatWrapping
-  const clouds = { value: atlas },
-    sunDir = { value: new T.Vector3() }
+  let ashore = false,
+    mirrored = null
+  const sunDir = { value: new T.Vector3() }
   const dusk = { value: 0 },
     darkness = { value: 0 },
     grade = { value: 0 },
     storm = { value: 0 },
-    time = { value: 0 },
-    squallSky = {
-      puff: { value: puffs() },
-      skyCells: { value: Array.from({ length: SKY_CELLS }, () => new T.Vector4(0, 0, 1, 0)) },
-      skyWays: { value: Array.from({ length: SKY_CELLS }, () => new T.Vector4(0, 1, 0, 0)) },
-      squallClear: { value: 1 },
-      cloudSteps: { value: 12 },
-    },
-    sky = new T.Mesh(
-      new T.SphereGeometry(405, 40, 24),
-      new PaintedMaterial({
-        uniforms: { mandovi, grade, time, storm, chop, dusk, darkness, clouds, sunDir, ...squallSky },
-        defines: { CLOUD_STEPS: handheld ? 12 : 30 },
-        side: T.BackSide,
-        depthWrite: false,
-        vertexShader:
-          'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader: skyFragment,
-      }),
-    )
-  sky.renderOrder = 7
+    time = { value: 0 }
+  const above = heavens({ time, sunDir, dusk, darkness, grade, storm, mandovi })
+  const sky = above.mesh
   scene.add(sky)
   // The central grid follows the eye. Its edges spread out towards the horizon.
   const water = grid(150),
     compact = grid(84),
     inland = grid(56)
-  const reflected = new T.WebGLRenderTarget(640, 360)
+  const reflected = new T.WebGLRenderTarget(640, 360, {
+    colorSpace: T.SRGBColorSpace,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
   const clear = new T.Color()
   const mirror = new T.PerspectiveCamera(),
     projection = new T.Matrix4()
@@ -106,11 +89,12 @@ export function ocean(scene) {
     splashes: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, -5, 0)) },
     cetacean: { value: new T.Vector4(0, 0, 0, 0) },
     swimmer: { value: new T.Vector4() },
-    clouds,
     sunDir,
     dusk,
     darkness,
-    chop,
+    waves: pictures.waves,
+    froth: pictures.froth,
+    dome: above.dome,
     shores: { value: shores },
     boxSea: { value: new T.Vector4(seaBounds[0] - 0.5, seaBounds[2] - 0.5, mask.w, mask.h) },
     storm,
@@ -133,9 +117,11 @@ export function ocean(scene) {
   }
   const sea = new T.Mesh(
     water,
-    new PaintedMaterial({
+    new LightMaterial({
       uniforms,
+      defines: { PICTURE },
       transparent: true,
+      premultipliedAlpha: true,
       vertexShader: `
    uniform vec4 boxSea; uniform float time,storm; uniform vec2 anchor;
    uniform sampler2D shores;
@@ -160,34 +146,77 @@ export function ocean(scene) {
       slope=slope*(.18+.82*f)+(1.-f)*shoreDir*(.38*cos(a)*(1.+.86*w));
     }
     gradient=vec3(-slope.x,1.,-slope.y);
+    // Out where the mesh is too coarse to carry a swell, it lies flat.
+    wp.y*=1.-smoothstep(105.,240.,radius/modelMatrix[0][0]);
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
    }`,
       fragmentShader: surf,
     }),
   )
   const full = sea.material
-  const lite = new PaintedMaterial({
+  const lite = new LightMaterial({
     uniforms,
-    defines: { COAST_LITE: 1 },
+    defines: { PICTURE, COAST_LITE: 1 },
     transparent: true,
+    premultipliedAlpha: true,
     vertexShader: full.vertexShader,
     fragmentShader: surf,
   })
+  // Ask the graphics card whether any of the sea came through. In a street or
+  // behind a wall none does, and then there is no need for a reflection.
+  let seen = true,
+    query = null,
+    asking = false,
+    asked = false
+  sea.onBeforeRender = (renderer) => {
+    if (asked || !uniforms.reflectOn.value) return
+    const gl = renderer.getContext()
+    if (!query) {
+      query = gl.createQuery()
+      renderer.domElement.addEventListener(
+        'webglcontextrestored',
+        () => {
+          query = null
+          asked = false
+          seen = true
+        },
+        { once: true },
+      )
+    }
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, query)
+    asking = true
+  }
+  sea.onAfterRender = (renderer) => {
+    if (!asking) return
+    const gl = renderer.getContext()
+    gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE)
+    asking = false
+    asked = true
+  }
+  const visible = (renderer) => {
+    const gl = renderer.getContext()
+    if (asked && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+      seen = Boolean(gl.getQueryParameter(query, gl.QUERY_RESULT))
+      asked = false
+    }
+    return seen
+  }
   sea.name = 'Sea'
   sea.frustumCulled = false
   sea.renderOrder = -2
   scene.add(sea)
   // The sky and the sea go wherever the eye goes.
-  const follow = (camera, settings) => {
+  const follow = (renderer, camera, settings) => {
     sky.position.copy(camera.position)
     sky.scale.setScalar(camera.far > 600 ? 2.85 : 1)
     sea.position.set(camera.position.x, 0, camera.position.z)
     sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 65))
-    squallSky.cloudSteps.value = { Light: 11, Fine: 30 }[settings.quality] ?? 22
+    pictures.ready(renderer)
+    return above.refresh(renderer, camera, settings.quality)
   }
   // Inland there is no hull or mirror to draw, only the water beyond the fields.
-  const inlandView = (camera, settings) => {
-    follow(camera, settings)
+  const inlandView = (renderer, camera, settings) => {
+    follow(renderer, camera, settings)
     uniforms.anchor.value.set(0, 0)
     uniforms.reflectOn.value = 0
     sea.geometry = compact
@@ -209,7 +238,7 @@ export function ocean(scene) {
       (ashore || !speed ? 0 : 1 - T.MathUtils.smoothstep(delta.length(), 18, 38)) *
         T.MathUtils.smoothstep(speed, 0, 2),
     )
-    follow(camera, settings)
+    const busy = follow(renderer, camera, settings)
     uniforms.reflectOn.value = settings.quality === 'Light' || camera.position.y > 67 ? 0 : 1
     sea.geometry = uniforms.reflectOn.value
       ? water
@@ -217,7 +246,11 @@ export function ocean(scene) {
         ? inland
         : compact
     sea.material = uniforms.reflectOn.value ? full : lite
-    if (!uniforms.reflectOn.value) return
+    if (!uniforms.reflectOn.value) mirrored = null
+    // The sky draws its own pictures on this turn. The last reflection is found
+    // by its place on the water, so it stays put as the eye moves.
+    if (!uniforms.reflectOn.value || (busy && mirrored === scene) || !visible(renderer)) return
+    mirrored = scene
     mirror.copy(camera, false)
     mirror.position.y *= -1
     const d = camera.getWorldDirection(new T.Vector3())
@@ -338,11 +371,12 @@ export function ocean(scene) {
   // Dark, ruffled water under and ahead of each squall in sight.
   update.squalls = (s, off, wide = 0) => {
     seaCells(s, uniforms.squallCells.value, uniforms.squallDirs.value, off)
-    skyCells(s, squallSky.skyCells.value, squallSky.skyWays.value, off)
+    skyCells(s, above.cells.skyCells.value, above.cells.skyWays.value, off)
     // The lookout is above the cloud base. Clear the air so the town shows.
-    squallSky.squallClear.value = 1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)
+    above.cells.squallClear.value = 1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)
   }
   update.reflect = reflect
+  update.billow = above.billow
   update.inland = inlandView
   return update
 }

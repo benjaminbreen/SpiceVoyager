@@ -2,6 +2,9 @@ import * as T from 'three'
 import { habitat, species } from './habitat.js'
 import { botanicalAtlas } from './botanicalAtlas.js'
 import { rng } from './world.js'
+import { handheld } from './mesh.js'
+import { sprays, leafLight } from './groves.js'
+import { dissolve } from './finish.js'
 
 const { sin, cos, hypot, PI } = Math
 const timber = '#9e704e',
@@ -17,7 +20,8 @@ function build(env, low) {
     col = [],
     flex = [],
     ind = [],
-    spans = []
+    spans = [],
+    rounded = []
   const color = new T.Color()
   const vertex = (tile, p, u, v, k, motion) => {
     pos.push(...p)
@@ -83,16 +87,16 @@ function build(env, low) {
       const h = k * (salt ? 1.84 : thorn ? 4.66 : fine ? 2.82 : 4.12)
       pole(x, y - 0.24, z, x + 0.19 * k, y + h * 0.67, z, 0.19 * k, bark, 0.13 * k)
       const n = low ? 4 : 6
+      const tint = thorn ? '#b4ba6d' : fine ? '#bdd39f' : salt ? '#86b98c' : '#8fbd5d'
+      const tips = [{ p: [x + 0.19 * k, y + h * (thorn ? 1.06 : 1.16), z], r: k * (thorn ? 1.2 : 1.12) }]
       for (let j = 0; j < n; j++) {
         const b = a + j * 2.4,
           w = k * (thorn ? 2.17 : 1.25)
         const u = x + w * cos(b),
           v = z + w * sin(b),
-          top = y + h + k * (j % 3) * 0.32
+          top = y + h + k * ((j % 3) * 0.32 - 0.1)
         pole(x + 0.13 * k, y + h * 0.48, z, u, top, v, 0.12 * k, bark, 0.036 * k, 0, 3)
-        const tint = thorn ? '#b4ba6d' : fine ? '#bdd39f' : salt ? '#7bae89' : '#8fbd5d'
-        for (let l = 0; l < (low ? 1 : 2); l++)
-          panel(4, tint, u, top - k * 0.96, v, w * 2.24, k * (thorn ? 1.77 : 2.47), b + l * 1.53, 0.63, 0.44)
+        tips.push({ p: [u, top + 0.1 * k, v], r: k * (thorn ? 1.15 : 1.02) * (0.85 + 0.3 * R()) })
         if (salt && !low)
           pole(
             x + cos(b) * k * 0.8,
@@ -107,6 +111,13 @@ function build(env, low) {
             0,
             3,
           )
+      }
+      for (const q of sprays(R, tips, low ? 5 : 7, low ? 1.6 : 1.38, thorn ? 0.45 : 1)) {
+        const base = pos.length / 3
+        color.set(tint)
+        q.corners.forEach((p, n) => vertex(4, p, n === 1 || n === 2 ? 1 : 0, n > 1 ? 1 : 0, q.light, -0.5))
+        ind.push(base, base + 1, base + 2, base, base + 2, base + 3)
+        rounded.push([base, q.normal])
       }
     } else {
       const nipa = type === 'nipa',
@@ -413,6 +424,7 @@ function build(env, low) {
     geo.setAttribute(name, new T.Float32BufferAttribute(arr, size))
   geo.setIndex(ind)
   geo.computeVertexNormals()
+  for (const [n, way] of rounded) for (let j = 0; j < 4; j++) geo.attributes.normal.setXYZ(n + j, ...way)
   const index = geo.index,
     full = index.array.slice()
   index.setUsage(T.DynamicDrawUsage)
@@ -442,6 +454,7 @@ export function detailArt(root, i) {
     vertexColors: true,
     side: T.DoubleSide,
     alphaTest: 0.37,
+    alphaToCoverage: !handheld,
   })
   mat.onBeforeCompile = (s) => {
     s.uniforms.gust = wind
@@ -455,8 +468,9 @@ export function detailArt(root, i) {
       leaf=flex;
       vec2 delta=position.xz-foot.xz;
       float push=1.-smoothstep(.07,1.09,length(delta));
-      transformed.xz+=flex*(.11*sin(gust*1.84+position.z*.7+position.x*.48)*vec2(1.,.46)+delta*push*.67);
-      transformed.y-=push*.32*flex;
+      float give=abs(flex);
+      transformed.xz+=give*(.11*sin(gust*1.84+position.z*.7+position.x*.48)*vec2(1.,.46)+delta*push*.67);
+      transformed.y-=push*.32*give;
     `,
       )
     s.fragmentShader =
@@ -472,7 +486,7 @@ export function detailArt(root, i) {
         float u=dot(-vViewPosition,eyeToHero)/max(.1,sight*sight);
         float spread=length(vViewPosition+u*eyeToHero);
         float visibility=smoothstep(.86,1.56,spread)+smoothstep(.86,1.,u);
-        if(visibility<fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;
+        ${dissolve('min(1.,visibility)')}
       }
     `,
         )
@@ -480,9 +494,11 @@ export function detailArt(root, i) {
           '#include <normal_fragment_begin>',
           `
       #include <normal_fragment_begin>
-      normal=normalize(mix(normal,viewMatrix[1].xyz,.79*smoothstep(.0,.12,leaf)));
+      // The crowns of trees carry the light of their own shape.
+      normal=leaf<0.?normalize(vNormal):normalize(mix(normal,viewMatrix[1].xyz,.79*smoothstep(.0,.12,leaf)));
     `,
         )
+    leafLight(s, 'min(1.,abs(leaf)*4.)', 'leaf<0.')
   }
   const ray = new T.Raycaster(),
     mouse = new T.Vector2()

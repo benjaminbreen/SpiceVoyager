@@ -169,7 +169,7 @@ function grow(root, c, p, i, scale, r) {
     map: swatch('leaves'),
     side: T.DoubleSide,
     alphaTest: 0.44,
-    alphaToCoverage: true,
+    alphaToCoverage: !handheld,
   })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze

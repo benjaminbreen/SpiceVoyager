@@ -39,7 +39,7 @@ import { hamlets } from './hamlets.js'
 import { aboardView } from './crewArt.js'
 import { rigging } from './shipyard.js'
 import { skyline } from './distant.js'
-import { handheld } from './mesh.js'
+import { handheld, restHidden, likeWithLike } from './mesh.js'
 import { tailor, closeup, talking, talkView } from './studio.js'
 import { ground, surfaceAt } from './parkour.js'
 import { landscape } from './landscape.js'
@@ -192,11 +192,12 @@ export class View {
       alpha: false,
       powerPreference: handheld ? 'default' : 'high-performance',
     }))
+    r.setOpaqueSort(likeWithLike)
     this.paint = finishingPass(r)
     this.sunMaps = sunMaps(r)
     r.shadowMap.enabled = true
     r.shadowMap.type = T.PCFShadowMap
-    let scene = (this.scene = new T.Scene())
+    let scene = (this.scene = restHidden(new T.Scene()))
     scene.background = new T.Color('#92d9ef')
     scene.fog = new T.FogExp2('#b2def0', 0.0102)
     let camera = (this.cam = new T.PerspectiveCamera(54, 1, 0.066, 510))
@@ -205,9 +206,9 @@ export class View {
     sun.castShadow = true
     sun.shadow.mapSize.setScalar(handheld ? 1536 : 2048)
     Object.assign(sun.shadow.camera, { near: 1, far: 100, left: -28, right: 28, top: 28, bottom: -28 })
-    sun.shadow.radius = 2.45
+    sun.shadow.radius = 1.5
     sun.shadow.bias = -0.00031
-    sun.shadow.normalBias = 0.032
+    sun.shadow.normalBias = 0.05
     scene.add((this.fill = new T.HemisphereLight(0xfff8f2, 0xc3a3a4, 1.53)), sun, sun.target)
     let rim = (this.rim = new T.DirectionalLight(0xa1eaff, 1.1))
     rim.position.set(2, 3, -5)
@@ -216,7 +217,7 @@ export class View {
     this.coastArt = coastArt(scene)
     this.sprayContacts = footSpray(scene)
     this.rain = makeRain(scene)
-    this.squallArt = squallArt()
+    this.squallArt = squallArt(this.sky.billow)
     this.survey = surveyor()
     Object.assign(this, makeLand(scene), wildlife(scene))
     this.landmarks = places(scene)
@@ -372,7 +373,7 @@ export class View {
     this.country.update(s, t, light, wide)
     this.sunMaps(
       region,
-      [goa ? this.scene.getObjectByName('Velha') : this.bases[region], this.country.canopy],
+      [goa ? (this.oldGoa ??= this.scene.getObjectByName('Velha')) : this.bases[region], this.country.canopy],
       s,
       wide,
       light,

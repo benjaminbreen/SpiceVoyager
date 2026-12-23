@@ -128,19 +128,21 @@ export function roadFinish(mat, plan) {
     s.uniforms.stone = { value: new T.Color(hue) }
     s.uniforms.beach = { value: new T.Vector3(...soil[plan.i][2]) }
     s.vertexShader =
-      'varying float strandHeight;\n' +
+      'attribute float shore;varying float strandHeight,inland;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
        #include <begin_vertex>
        strandHeight=position.y;
+       inland=shore;
     `,
       )
     s.fragmentShader =
-      'varying float strandHeight;uniform float rainFilm; uniform sampler2D soil,gravel,herb; uniform vec2 yards[3]; uniform vec3 stone,beach;\n' +
-      s.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
+      'varying float strandHeight,inland;uniform float rainFilm; uniform sampler2D soil,gravel,herb; uniform vec2 yards[3]; uniform vec3 stone,beach;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
     #include <map_fragment>
     vec2 worldRoad=vMapUv*684.-vec2(342.,180.);
     float yard=50.;
@@ -176,12 +178,40 @@ export function roadFinish(mat, plan) {
     earth=mix(earth*(.83+.17*verdure+.27*stain),grass,green);
     diffuseColor.rgb=mix(earth,dressed,side*.9);
     diffuseColor.rgb*=1.+fade*((fleck-.65)*(.55+wear*.82)+(bits-.65)*.61);
-    float low=1.-smoothstep(.67,1.35,strandHeight);
-    float damp=1.-smoothstep(.1,.68,strandHeight+.16*(broad.r-.5)+.085*fleck.g);
-    vec3 sandColour=beach*(.69+.29*dust.r+.33*broad.r);
-    sandColour*=1.+.54*(fleck-.67);
-    diffuseColor.rgb=mix(diffuseColor.rgb,sandColour,low);
-    diffuseColor.rgb*=1.-damp*vec3(.38,.345,.25);
+    // The strand. The sea leaves firm wet sand, a line of wrack at the top of
+    // its reach, then ripples and loose dry sand that drifts in towards the
+    // houses. Creeping plants hold it in patches.
+    float swerve=sin(worldRoad.x*.29+worldRoad.y*.17+1.9*sin(worldRoad.y*.13+worldRoad.x*.071));
+    float patchy=broad.r+.6*(dust.g-.5);
+    float low=1.-smoothstep(1.3,6.4,inland+3.4*(patchy-.62)+1.2*swerve);
+    float level=strandHeight+.05*swerve+.16*(broad.r-.6);
+    float damp=1.-smoothstep(.2,.74,level);
+    float relief=0.;
+    if(low>.001){
+      float near=1.-smoothstep(.05,.3,length(fwidth(worldRoad)));
+      float ribs=sin(dot(worldRoad,vec2(.9,7.3))+2.6*swerve+3.*dust.r);
+      vec3 sandColour=beach*vec3(.93,.88,.8)*(.6+.26*dust.r+.34*broad.r);
+      sandColour*=1.+.5*(fleck-.67)+.05*ribs*near*(1.-damp);
+      // Fine bands lie along each height the water has stood at.
+      sandColour*=1.+.06*sin(level*61.+4.*patchy)*(1.-damp)*(1.-smoothstep(1.2,1.33,strandHeight));
+      sandColour*=mix(vec3(1.),vec3(.5,.455,.43),damp);
+      // Weed and husks, dropped in heaps and gaps at the last high water.
+      float heaps=texture2D(soil,worldRoad*vec2(.137,.137)+.61).g+.3*swerve;
+      float wrack=(1.-smoothstep(.01,.075,abs(level-.88+.13*(dust.g-.6))-.05*smoothstep(.55,.8,heaps)))*smoothstep(.5,.72,heaps+.35*(bits.g-.6));
+      sandColour=mix(sandColour,vec3(.15,.1,.055)*(.5+1.1*bits.r),wrack*.66);
+      ${
+        dry
+          ? ''
+          : `float creeper=smoothstep(.6,.74,texture2D(soil,worldRoad*.061+.37).g+.22*swerve+.2*(stain-.4))*smoothstep(.92,1.2,level)*(1.-smoothstep(2.6,5.4,inland));
+      sandColour=mix(sandColour,vec3(.1,.2,.05)*(.45+1.5*blade.g),creeper*smoothstep(.06,.3,blade.g+.35*creeper));`
+      }
+      diffuseColor.rgb=mix(diffuseColor.rgb,sandColour,low);
+      float shine=pow(clamp(1.-dot(normalize(vViewPosition),viewMatrix[1].xyz),.0,1.),2.5);
+      totalEmissiveRadiance+=low*damp*damp*shine*.34*mix(fogColor,vec3(.35,.6,.85),.35);
+      relief=low*near*(.012*ribs*(1.-damp)+.03*broad.r);
+    }
+    // The grain of the ground takes the light too.
+    relief+=(1.-low)*fade*(mix(.034*dust.r+.013*fleck.r,.02*mortar+.012*dust.r,side)+.012*bits.r);
     // The wet lanes darken first. Pooled water catches the sky at a
     // grazing angle. Keep the reflection in the ground pass on mobile.
     float film=rainFilm*(1.-.73*green);
@@ -190,6 +220,17 @@ export function roadFinish(mat, plan) {
     diffuseColor.rgb*=1.-film*vec3(.36,.34,.28);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.61,.72),film*splashMask*(.036+.68*sheen)*(.8+.25*fleck.g));
     `,
-      )
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `
+    #include <normal_fragment_begin>
+    {
+      vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+      vec3 r1=cross(sy,normal),r2=cross(normal,sx);
+      float det=dot(sx,r1);
+      normal=normalize(abs(det)*normal-sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2));
+    }`,
+        )
   }
 }

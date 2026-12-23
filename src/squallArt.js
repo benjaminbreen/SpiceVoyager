@@ -6,7 +6,7 @@ import { handheld } from './mesh.js'
 import * as T from 'three'
 import { PaintedMaterial } from './finish.js'
 import { squalls, lightning } from './squalls.js'
-import { puffs, puffNoise, CLOUD_BASE } from './sky.js'
+import { billowNoise, CLOUD_BASE } from './sky.js'
 import { rng } from './world.js'
 
 const SLOTS = 4
@@ -28,7 +28,7 @@ const rainVertex = `uniform vec2 lean;uniform vec3 mid;uniform vec2 size;varying
 const rainFragment =
   `uniform float strength,fade,flash,gold,night,time,inside,seed;uniform vec2 lean;uniform vec3 mid;uniform vec2 size;varying vec3 wp;` +
   horizon +
-  puffNoise +
+  billowNoise +
   `void main(){
  // Stand the leaning fall upright and give it a radius and height of one.
  vec3 a=cameraPosition,r=wp-cameraPosition;
@@ -48,9 +48,9 @@ const rainFragment =
   float m=max(0.,1.-dot(p.xz,p.xz));
   vec2 at=p.xz*size.x;
   // Columns of heavier rain, tall and narrow, sliding slowly downwards.
-  float c=puffAt(vec3(at.x*.085+seed,p.y*.55+time*.05,at.y*.085));
-  float f=puffAt(vec3(at.x*.34,p.y*1.6+time*.32,at.y*.34+seed));
-  float d=m*smoothstep(.2,.8,c)*(.55+.9*f);
+  float c=texture(billow,vec3(at.x*.0121+seed*.37,p.y*.06+time*.006,at.y*.0121)).a;
+  float f=texture(billow,vec3(at.x*.031,p.y*.15+time*.03,at.y*.031+seed*.21)).r;
+  float d=m*smoothstep(.3,.72,c)*(.45+1.1*f);
   // The fall thins as it nears the ground and is densest under the cloud.
   sum+=d*(.45+.55*p.y);wet+=d*(1.-smoothstep(0.,.07,p.y));
  }
@@ -77,11 +77,10 @@ const bowFragment = `uniform vec3 anti;uniform vec4 cells[${SLOTS}];uniform floa
  void main(){
  vec3 ray=normalize(wpos-cameraPosition);
  float ang=degrees(acos(clamp(dot(ray,anti),-1.,1.)));
- float t=(ang-40.1)/2.5;
- float bow=smoothstep(0.,.25,t)*(1.-smoothstep(.75,1.,t));
- vec3 col=mix(vec3(.9),hue(t),.82)*bow;
- float u=(ang-50.2)/3.6;
- col+=mix(vec3(.9),hue(1.-u),.82)*smoothstep(0.,.25,u)*(1.-smoothstep(.75,1.,u))*.2;
+ float t=(ang-39.9)/2.9,s=(t-.5)*2.6;
+ vec3 col=mix(vec3(.72),hue(t),.66)*exp(-s*s);
+ float u=(ang-50.)/4.2,v=(u-.5)*2.6;
+ col+=mix(vec3(.72),hue(1.-u),.66)*exp(-v*v)*.24;
  // The sky inside the bow is a little brighter than outside it.
  col+=vec3(.05)*(1.-smoothstep(36.,40.4,ang));
  float wet=0.;
@@ -102,11 +101,10 @@ const bowFragment = `uniform vec3 anti;uniform vec4 cells[${SLOTS}];uniform floa
  }
  col*=mix(vec3(1.),vec3(1.,.74,.5),gold);
  // Against the sea the bow is faint.
- gl_FragColor=vec4(col,.46*wet*day*(.25+.75*smoothstep(-.1,.03,ray.y)));}`
+ gl_FragColor=vec4(col,.4*wet*day*(.25+.75*smoothstep(-.1,.03,ray.y)));}`
 
-export function squallArt() {
+export function squallArt(billow) {
   const shaft = new T.CylinderGeometry(1, 1, 1, handheld ? 20 : 32, 1, false).translate(0, 0.5, 0)
-  const puff = { value: puffs() }
   const slots = []
   const root = new T.Group()
   root.name = 'Squalls'
@@ -124,7 +122,7 @@ export function squallArt() {
       mid: { value: new T.Vector3() },
       size: { value: new T.Vector2(1, 1) },
       seed: { value: 0 },
-      puff,
+      billow,
     }
     const rain = new T.Mesh(
       shaft,

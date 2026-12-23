@@ -1,6 +1,7 @@
 import { stands } from './solids.js'
 import { Vector3 } from 'three'
-import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path } from './mesh.js'
+import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path, handheld } from './mesh.js'
+import { dissolve } from './finish.js'
 import { height, site, lanes, lodge } from './coasts.js'
 import { rng, dist } from './world.js'
 const timber = '#643626',
@@ -413,6 +414,7 @@ function village(scene, i) {
     const base = m.material,
       mat = (m.material = base.clone())
     mat.customProgramCacheKey = () => 'caravan'
+    mat.alphaToCoverage = !handheld
     mat.onBeforeCompile = (shader) => {
       base.onBeforeCompile(shader)
       shader.uniforms.follow = focus
@@ -425,10 +427,9 @@ function village(scene, i) {
         vec3 delta=brush-cameraPosition;
         float depth=dot(delta,ray)/max(.001,dot(ray,ray));
         if(depth<.94){
-          float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
           float cover=length(delta-depth*ray);
           float keep=1.-smoothstep(.16,.62,brush.y-follow.y+1.1);
-          if(noise>max(keep,smoothstep(.8,1.7,length(delta))*smoothstep(.68,1.44,cover)))discard;
+          ${dissolve('max(keep,smoothstep(.8,1.7,length(delta))*smoothstep(.68,1.44,cover))')}
         }
         #include <color_fragment>`,
         )

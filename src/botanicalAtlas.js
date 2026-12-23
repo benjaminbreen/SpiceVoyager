@@ -2,6 +2,39 @@ import * as T from 'three'
 import { rng } from './world.js'
 import { handheld } from './mesh.js'
 
+// One spray of leaves seen from outside the tree. The deep leaves come first
+// and the ones in the light last. `tones` runs from shade to sun.
+export function spray(g, R, size, tones) {
+  const count = 112
+  for (let j = 0; j < count; j++) {
+    const front = j / count,
+      a = R() * Math.PI * 2,
+      t = Math.sqrt(R()) * (1 - 0.34 * front)
+    const x = size * (0.5 + 0.29 * t * Math.cos(a)),
+      y = size * (0.5 + 0.29 * t * Math.sin(a) - 0.045 * front)
+    const d = size * (0.12 + 0.07 * R()),
+      w = d * (0.25 + 0.08 * R())
+    const lift = 0.72 * front + 0.45 * (0.5 - y / size) + 0.22 * R()
+    const k = Math.max(0, Math.min(tones.length - 2, Math.floor(lift * (tones.length - 1))))
+    g.save()
+    g.translate(x, y)
+    g.rotate(a + (R() - 0.5) * 1.8)
+    for (const [half, tone] of [
+      [1, tones[k]],
+      [0, tones[k + 1]],
+    ]) {
+      g.beginPath()
+      g.fillStyle = tone
+      g.moveTo(0, 0)
+      g.bezierCurveTo(0.2 * d, -w, 0.68 * d, -0.62 * w, d, 0)
+      if (half) g.bezierCurveTo(0.68 * d, 0.62 * w, 0.2 * d, w, 0, 0)
+      else g.quadraticCurveTo(0.5 * d, -0.06 * w, 0, 0)
+      g.fill()
+    }
+    g.restore()
+  }
+}
+
 // One illustrated cutout sheet for all near-field plant and building details.
 // Atlas coordinates start at the top left. Leave a gutter for the mip chain.
 let map
@@ -82,25 +115,7 @@ export function botanicalAtlas() {
         }
       line(128, 252, 128, 18, 6, '#ffeea6')
     } else if (id === 4) {
-      for (let j = 0; j < 22; j++) {
-        const a = j * 2.4,
-          rad = 91 * Math.sqrt(j / 22),
-          x = 128 + rad * Math.sin(a),
-          y = 128 + rad * Math.cos(a)
-        line(128, 160, x, y, 4, '#787555')
-        for (let k = 0; k < 44; k++) {
-          const q = R() * 6.28,
-            d = R() * 29
-          leaf(
-            x + d * Math.sin(q),
-            y + d * Math.cos(q),
-            x + (d + 20) * Math.sin(q),
-            y + (d + 21) * Math.cos(q),
-            14,
-            R() > 0.4 ? (k < 24 ? '#7a996d' : '#d9e6a4') : '#add98c',
-          )
-        }
-      }
+      spray(g, R, 256, ['#4d6b52', '#6d8f66', '#94b57c', '#bdd493', '#e4eeae', '#f6f8cd'])
     } else if (id === 5) {
       for (let j = 0; j < 58; j++) {
         const x = R() * 201 + 24,
@@ -212,6 +227,7 @@ export function botanicalAtlas() {
   }
   map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
+  map.premultiplyAlpha = true
   map.anisotropy = handheld ? 1 : 4
   return map
 }

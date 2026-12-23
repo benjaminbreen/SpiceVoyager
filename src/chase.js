@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { wrap, clamp } from './world.js'
+import { handheld } from './mesh.js'
+import { dissolve } from './finish.js'
 const damp = T.MathUtils.damp
 
 // Retain the user's aim as the control basis. Ease only the view around it.
@@ -47,6 +49,7 @@ export class Chase {
         const m = base.clone()
         const key = base.customProgramCacheKey()
         m.customProgramCacheKey = () => key + '-sight'
+        m.alphaToCoverage = !handheld
         m.onBeforeCompile = (shader) => {
           base.onBeforeCompile(shader)
           shader.uniforms.sightTarget = this.sight
@@ -67,8 +70,7 @@ export class Chase {
                 // The ground underfoot is never in the way. Leave it whole.
                 float high=(inverse(viewMatrix)*vec4(-vViewPosition,1.)).y-sightTarget.y+1.06;
                 aperture=mix(1.,aperture,smoothstep(.16,.62,high));
-                float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
-                if(aperture<=grain)discard;
+                ${dissolve('aperture')}
               }
             }
           `,

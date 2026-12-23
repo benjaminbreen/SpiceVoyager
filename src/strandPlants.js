@@ -47,13 +47,13 @@ function seedHeads(dry) {
   return map
 }
 
-function grasses(root, i, spots) {
+export function grasses(root, i, spots) {
   if (!spots.length) return
   const mat = new T.MeshLambertMaterial({
     map: seedHeads(i === 2),
     side: T.DoubleSide,
     alphaTest: 0.38,
-    alphaToCoverage: true,
+    alphaToCoverage: !handheld,
   })
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = breeze

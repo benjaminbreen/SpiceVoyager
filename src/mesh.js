@@ -238,3 +238,25 @@ export const gold = '#efae38',
   wood = '#6a3425',
   dark = '#361d26',
   cream = '#ffedbb'
+
+// Before each picture three works out where every object in the scene stands,
+// shown or not, and most of a world is hidden at any one time. Leave a hidden
+// branch alone until it is shown.
+export function restHidden(scene) {
+  scene.updateMatrixWorld = () => {
+    for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true)
+  }
+  return scene
+}
+
+// The order in which solid things are drawn. Three goes by material and then by
+// distance. But one material needs a different shader for repeated things and for
+// things that change shape, and it is slow to go back and forth between them.
+const kind = (o) => (o.isInstancedMesh ? 2 : 0) + (o.geometry.morphAttributes.position ? 1 : 0)
+export const likeWithLike = (a, b) =>
+  a.groupOrder - b.groupOrder ||
+  a.renderOrder - b.renderOrder ||
+  a.material.id - b.material.id ||
+  kind(a.object) - kind(b.object) ||
+  a.z - b.z ||
+  a.id - b.id

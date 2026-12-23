@@ -1,7 +1,7 @@
 import { stands } from './solids.js'
 import { ripples } from './surf.js'
 import { receiveSun } from './goaLight.js'
-import { PaintedMaterial } from './finish.js'
+import { PaintedMaterial, dissolve } from './finish.js'
 import { paving } from './paving.js'
 import { riverland } from './riverland.js'
 import { regionOf } from './coasts.js'
@@ -22,7 +22,7 @@ export function beachTime(g, s, t) {
 import { farther } from './hinterland.js'
 import { scatter } from './field.js'
 import * as T from 'three'
-import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock } from './mesh.js'
+import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock, handheld } from './mesh.js'
 import { rng, dist } from './world.js'
 import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts.js'
 import { vegetation, flora, location } from './field.js'
@@ -374,7 +374,12 @@ function silhouette(type) {
   return g.children[0].geometry
 }
 function woodland(scene, focus) {
-  const foliage = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: T.DoubleSide })
+  const foliage = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.94,
+    side: T.DoubleSide,
+    alphaToCoverage: !handheld,
+  })
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.focus = focus
     shader.uniforms.windTime = breeze
@@ -398,8 +403,7 @@ function woodland(scene, focus) {
       vec3 ray=focus-cameraPosition;
       float fraction=dot(stem-cameraPosition,ray)/max(.01,dot(ray,ray));
       float d=length(stem-cameraPosition-ray*fraction);
-      float stipple=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
-      if(fraction<1.015&&stipple>smoothstep(.71,1.85,d)*smoothstep(1.9,3.88,length(stem-cameraPosition)))discard;
+      if(fraction<1.015)${dissolve('smoothstep(.71,1.85,d)*smoothstep(1.9,3.88,length(stem-cameraPosition))')}
       float bark=step(vColor.g*1.15,vColor.r);
       float fibres=sin(stem.y*28.+sin(stem.x*7.4+stem.z*2.6));
       diffuseColor.rgb*=1.-bark*(.143+.21*smoothstep(.78,.96,fibres));
@@ -455,7 +459,7 @@ function brush(scene, i) {
   const m = new T.MeshLambertMaterial({
     map: swatch('leaves'),
     alphaTest: 0.47,
-    alphaToCoverage: true,
+    alphaToCoverage: !handheld,
     side: T.DoubleSide,
   })
   m.onBeforeCompile = (shader) => {
@@ -724,6 +728,11 @@ export function landscape(scene) {
   const sprayNoise = ripples()
   const waters = falls.map(([u, v]) => cataract(scene, u, v, sprayNoise))
   const caves = [passage(scene, 1), passage(scene, 2)]
+  const falling = (s, t, light) => {
+    for (const water of waters) water(s, t, light)
+    for (const c of caves) c.roof.visible = dist(c, s) < 112
+  }
+  const seen = { x: Infinity, z: 0 }
   const ray = new T.Raycaster()
   const pointer = new T.Vector2()
   return {
@@ -791,6 +800,9 @@ export function landscape(scene) {
         p.m.visible = wide <= 0.48 && d < (light ? (s.y > 4.5 ? 58 : 76) : 158)
         if (p.strand) p.strand.visible = wide <= 0.48 && d < (light ? 43 : 59)
       }
+      // What grows in view changes only as the player walks or the eye draws back.
+      if (seen.light === light && seen.wide === wide && dist(seen, s) < 0.5) return falling(s, t, light)
+      Object.assign(seen, { x: s.x, z: s.z, wide, light })
       for (const p of plants) {
         const d = dist(p, s) - p.r
         const mango =
@@ -811,8 +823,7 @@ export function landscape(scene) {
           for (const tuft of p.m.userData.tufts)
             tuft.visible = dist(tuft.boundingSphere.center, s) < (light ? 33 : 68)
       }
-      for (const water of waters) water(s, t, light)
-      for (const c of caves) c.roof.visible = dist(c, s) < 112
+      falling(s, t, light)
     },
   }
 }
