@@ -8,7 +8,7 @@ function jacket(g, key, wide, sculpt, rig, tint) {
   const silk = key === 'broker',
     coat = key === 'pilot'
   const fabric = surface(
-    silk ? 'ajrak' : coat ? 'linen' : 'madder',
+    silk ? 'ajrak' : coat ? 'canvas' : 'madder',
     tint ?? (silk ? '#eeb39a' : coat ? '#385055' : '#ffd5ac'),
     1.35,
     1.42,
@@ -37,7 +37,7 @@ function jacket(g, key, wide, sculpt, rig, tint) {
   if (coat) {
     sculpt(
       border,
-      surface('linen', '#794430', 1, 2, 'xy'),
+      surface('canvas', '#794430', 1, 2, 'xy'),
       [
         [0.326, 0.277, 0.173],
         [0.397, 0.25, 0.162],
@@ -293,7 +293,7 @@ export function dress(rig, id, seed, sculpt) {
         sculpt(
           sleeve,
           surface(
-            key === 'pilot' ? 'linen' : key === 'wrap' ? 'madder' : 'ajrak',
+            key === 'pilot' ? 'canvas' : key === 'wrap' ? 'madder' : 'ajrak',
             tint ?? (key === 'pilot' ? '#385055' : '#ffe3c9'),
             1.55,
             2,

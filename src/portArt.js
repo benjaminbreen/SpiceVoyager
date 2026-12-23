@@ -184,7 +184,12 @@ function paint(key) {
         `#include <color_fragment>
         diffuseColor.rgb=mix(dot(diffuseColor.rgb,vec3(.33,.54,.13))*vec3(${g.slice(1).map((v) => v.toFixed(2))}),diffuseColor.rgb,${g[0].toFixed(2)});`,
       )
-    age(shader)
+    age(
+      shader,
+      ['cane', 'canvas', 'linen', 'ajrak', 'madder', 'ikat', 'rosette', 'pinstripe'].includes(key)
+        ? '0.'
+        : '1.',
+    )
   }
   m.customProgramCacheKey = () => 'port-' + key
   materials.set(key, m)
@@ -1495,24 +1500,24 @@ function foreshore(m, plan) {
       z,
       [
         [0.36, 0],
-        [0.46, 0.09],
-        [0.53, 0.36],
-        [0.52, 0.62],
-        [0.38, 0.8],
-        [0.17, 0.89],
+        [0.44, 0.07],
+        [0.48, 0.34],
+        [0.47, 0.66],
+        [0.36, 0.88],
+        [0.15, 0.99],
       ],
       9,
       'canvas',
     )
-    drum(teak, x, y + 0.88, z, 0.17, 0.05, 0.16, 8)
+    drum(teak, x, y + 0.97, z, 0.17, 0.05, 0.16, 8)
     yard.lathe(
       c,
       x,
-      y + 0.92,
+      y + 1.01,
       z,
       [
         [0.14, 0],
-        [0.25, 0.11],
+        [0.23, 0.15],
         [0, 0.05],
       ],
       9,

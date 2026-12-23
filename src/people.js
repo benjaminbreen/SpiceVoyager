@@ -574,12 +574,12 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       ? coat
       : surface(
           look || (id >= 4 && seed % 4 === 0)
-            ? 'linen'
+            ? 'canvas'
             : id === 0 || id === 6
               ? 'ajrak'
               : id === 1 || id === 5
                 ? 'madder'
-                : 'linen',
+                : 'canvas',
           look || id === 2 || id === 4 || (id >= 4 && seed % 4 === 0) ? coat : '#ffeedb',
           2.1,
           1.88,
@@ -837,7 +837,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     let sleeve = group(upper)
     sculpt(
       sleeve,
-      id === 3 ? coat : surface('linen', clothLight, 2, 2, 'xy'),
+      id === 3 ? coat : surface('canvas', clothLight, 2, 2, 'xy'),
       [
         [-0.301, 0.058, 0.061],
         [-0.223, 0.091, 0.087],

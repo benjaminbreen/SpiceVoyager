@@ -39,7 +39,7 @@ vec3 perturbNormalArb(vec3 at,vec3 n,vec2 dh,float side){
 }
 #endif
 `
-export function age(shader, rub = 1) {
+export function age(shader, rub = '1.') {
   if (!worn) return
   shader.vertexShader =
     'attribute vec4 trim;varying vec4 vTrim;varying vec3 vGrain;\n' +
@@ -74,7 +74,7 @@ float mottle(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    float chips=mottle(vGrain*13.)*.6+mottle(vGrain*41.)*.4;
    float bare=near*(1.-smoothstep(.1,.62+1.5*chips*chips,min(inset.x,inset.y)/arris))*smoothstep(.3,.62,chips)*(1.-.75*smoothstep(.7,2.4,min(vTrim.z,vTrim.w)));
    float g=dot(diffuseColor.rgb,vec3(.3,.55,.15));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(g*1.25+.055)*vec3(1.07,1.,.87),bare*${rub.toFixed(2)}*.62);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(g*1.25+.055)*vec3(1.07,1.,.87),bare*${rub}*.62);
    diffuseColor.rgb*=1.+fine*.11*(chips-.5);
   }
  }
@@ -152,16 +152,28 @@ export function material(color) {
         }
         #include <opaque_fragment>`,
       )
-      age(shader)
+      age(shader, 'craft.y')
     }
     cache.set(color, mat)
   }
   return cache.get(color)
 }
+// A nut, a pebble or a piece of ore: rounded, and not quite a ball.
+function lump() {
+  const geo = new T.SphereGeometry(1, 9, 6),
+    p = geo.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]
+    const r = 1 + 0.09 * Math.sin(4.1 * x + 2.3 * y) + 0.08 * Math.cos(5.3 * z - 3.1 * y)
+    p.setXYZ(i, x * r, y * r, z * r)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
 const cube = new T.BoxGeometry(),
   ball = new T.SphereGeometry(1, handheld ? 9 : 12, handheld ? 6 : 9),
   smallBall = new T.SphereGeometry(1, handheld ? 7 : 11, handheld ? 5 : 8),
-  rock = new T.DodecahedronGeometry(1, 0),
+  rock = handheld ? new T.DodecahedronGeometry(1, 0) : lump(),
   unit = new V(0, 1, 0)
 export function mesh(g, geo, col, x = 0, y = 0, z = 0) {
   let o = new T.Mesh(geo, material(col))
@@ -299,6 +311,8 @@ export function finish(name) {
         { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011 }[name] ?? 0.004
       mat.roughness = name === 'teak' ? 0.7 : 0.91
       if (name === 'teak') mat.userData.craft.set(0.32, 1, 0.3)
+      // Cloth and basketwork do not rub pale at the edges.
+      else if (!['masonry', 'plaster', 'tile', 'rock'].includes(name)) mat.userData.craft.y = 0
       if (name === 'rock') {
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {
