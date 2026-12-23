@@ -280,7 +280,8 @@ export function mountBridge(hud) {
       course.textContent = desc
       prev = desc
     }
-    const value = s.skiff ? 'Home ' + Math.ceil(d) + ' m' : Math.ceil(d) + ' paces'
+    const n = Math.ceil(d)
+    const value = s.skiff ? 'Home ' + n + ' m' : n + (n === 1 ? ' pace' : ' paces')
     if (saved !== value) {
       range.textContent = value
       saved = value

@@ -42,7 +42,7 @@ export function harbourBook(s, k) {
   const wanted =
     i < 3 || s.country
       ? ''
-      : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the market.' : 'Show a sample at ' + order.shop + ' for ' + order.bonus + ' extra silver.'}</p>`
+      : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the market.' : 'Show a sample at the ' + inline(order.shop) + ' for ' + order.bonus + ' extra silver.'}</p>`
   let title = p.name,
     about = p.note,
     directory

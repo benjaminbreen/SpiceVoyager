@@ -33,7 +33,7 @@ import {
 } from './company.js'
 import { orderNote } from './orders.js'
 import { face } from './portraits.js'
-import { people } from './world.js'
+import { people, inline } from './world.js'
 
 const port = (i) => entries[i]?.name
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -70,7 +70,7 @@ function words(s, j) {
   const where = port(j.to)
   if (j.source != null)
     return [
-      'Find ' + place(j.key).toLowerCase(),
+      'Find ' + inline(place(j.key)),
       'Bring one dry, paid lot back to ' +
         where +
         '. My contacts buy it in ' +
@@ -112,7 +112,7 @@ function words(s, j) {
     return [
       p.name + ' seeks a berth',
       'Bring ' +
-        place(j.key).toLowerCase() +
+        inline(place(j.key)) +
         ' from ' +
         port(homeOf(j.key)) +
         ' or news of ' +

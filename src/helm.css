@@ -2651,6 +2651,10 @@ body[data-hud='helm'].underSail {
     &.underSail #hud .windHUD .bearingRail {
       top: calc(var(--top) + 9.1em);
     }
+    /* The rail gives way to the crew button so the distance stays readable. */
+    &.underSail #hud:has(#papersCall:not([hidden])) .windHUD .bearingRail {
+      translate: calc(-50% - 26px) 0;
+    }
     &.underSail .hxNotices {
       padding-top: calc(var(--top) + 14em);
     }
@@ -2670,6 +2674,11 @@ body[data-hud='helm'].underSail {
     }
     & .hxNotices {
       padding-top: calc(var(--top) + 4.6em);
+    }
+    /* The rail starts to the right of the shelf of gauges and the sail button. */
+    &.underSail #hud .windHUD .bearingRail {
+      left: max(50% - 17.5vw, 334px);
+      translate: 0;
     }
     & .hxSplat {
       top: 40%;

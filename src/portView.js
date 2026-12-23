@@ -471,7 +471,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     for (let d = 1.65; d < distance; d += 0.38) {
       const x = look.x - sin(yaw) * d * cos(pitch),
         z = look.z + cos(yaw) * d * cos(pitch)
-      if (!plan.free(x, z) && plan.distance(x, z) > 1.15) {
+      if ((!plan.free(x, z) || plan.veiled?.(x, z)) && plan.distance(x, z) > 1.15) {
         const surface = surfaceAt(i, x, z, s.country)
         if (surface && look.y + d * sin(pitch) > surface.y + 0.24) continue
         dist = Math.max(1.5, d - 0.39)

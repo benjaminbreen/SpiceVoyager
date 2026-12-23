@@ -195,7 +195,6 @@ export function portPlan(i, country = false) {
   const goods = [
     [
       [5, -3, 3, 2],
-      [11, -3, 5, 0.3],
     ],
     [
       [-10, -3, 10, 4],
@@ -214,15 +213,12 @@ export function portPlan(i, country = false) {
       [-8, -2, 3, 2],
     ],
     [
-      [-8, -3, 5, 0.3],
       [6, -4, 3, 2],
       [-10, -5, 3, 2],
     ],
     [
       [6.8, -14, 2.74, 8.7],
       [-6.8, -14, 2.74, 8.7],
-      [7, -4, 5, 0.3],
-      [-8, -4, 5, 0.3],
       [-7, -7, 7, 2],
       [6, -6.47, 3, 1],
     ],
@@ -243,6 +239,19 @@ export function portPlan(i, country = false) {
     ],
   ][i - 3].map((v) => box(...v))
   goods.push(box(marker[0], marker[1] + 1.53, 3, 1))
+  // Cloth hung on a line above head height. A walker passes under it. The camera keeps in front of it.
+  const veils = (
+    {
+      3: [[11, -3]],
+      7: [[-8, -3]],
+      8: [
+        [7, -4],
+        [-8, -4],
+      ],
+      10: [[11, -2]],
+    }[i] ?? []
+  ).map(([x, z]) => box(x, z, 5, 0.3))
+  const veiled = (x, z) => veils.some((q) => inside(x, z, q, 0.38))
   if (i === 3) for (let j = 0; j < 5; j++) goods.push(box(-4.1 - 3.85 * j, -2, 0.46, 1))
   const trunks = new Map()
   const cell = (x, z) => Math.floor(x / 5) * 1024 + Math.floor(z / 5)
@@ -407,6 +416,7 @@ export function portPlan(i, country = false) {
     edge,
     distance,
     free,
+    veiled,
     strand,
     trees: vegetation,
     riverShift,

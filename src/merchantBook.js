@@ -60,9 +60,12 @@ function selling(s, i, local, brief) {
   let rows = ''
   for (const l of t.lots) {
     if (!local.rows.some((r) => r.lot === l)) continue
-    const value = invoice(s, i, l.id).cash
+    const bill = invoice(s, i, l.id),
+      value = bill.cash
     const about = l.hire
-      ? 'Freight for ' + l.owner + '. The fee is paid here.'
+      ? brief
+        ? l.owner + '’s freight. Pays ' + l.hire + (bill.fee ? ', less ' + bill.fee + ' for the passage.' : '.')
+        : 'Freight for ' + l.owner + '. The fee is paid here.'
       : (l.owed ? 'You owe ' + l.owed + ' for it' : 'You paid ' + l.cost) +
         ' in ' +
         port(l.from) +
@@ -224,7 +227,7 @@ function carrying(s, i, to, brief) {
     rows += row(
       label(job.key) + ' for ' + buyer(to),
       'One lot to ' + port(to) + '. The fee is paid there, and your stores for the passage are paid here.',
-      act('carry', to, 'Carry · ' + sum(job.hire, brief), !occupied(s)),
+      act('carry', to, brief ? 'Carry · pays ' + job.hire : 'Carry · ' + sum(job.hire, brief), !occupied(s)),
       job.key,
     )
   }
@@ -378,6 +381,7 @@ function elsewhere(s, i, to) {
         .filter((e) => e.id !== i && e.id !== to)
         .map((e) => ({ to: e.id, value: bid(s, k, e.id) }))
         .sort((a, b) => b.value - a.value)[0]
+      if (best.value <= bid(s, k, to)) return ''
       const route = schedule(s, best.to, false)
       return row(
         label(k),
@@ -395,7 +399,7 @@ function elsewhere(s, i, to) {
     .join('')
   const rank = rankIn(s, i)
   return (
-    fold('Better prices elsewhere', rows) +
+    (rows ? fold('Better prices elsewhere', rows) : '') +
     fold(
       'Your standing in ' + port(i) + ' · ' + ranks[rank].name,
       note(

@@ -149,7 +149,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     if (!o) return voice()
     const q = freightTerms(s, id).find((r) => r.action === o.action && r.lot === o.lot)
     const verb = {
-      reserve: 'Reserve',
+      reserve: helmActive() ? 'Fix the price' : 'Reserve',
       witness: 'Witness opening',
       sample: 'Send swatch',
       passage: 'Take passage',

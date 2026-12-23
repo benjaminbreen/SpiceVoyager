@@ -1377,7 +1377,7 @@ function foreshore(m, plan) {
     box(rope, x, 5.76, z, 5.72, 0.074, 0.074)
     for (let j = -1; j <= 1; j++) {
       const a = x + j * 1.63,
-        y = 2.64 + 0.36 * cos(j * 5.6)
+        y = 2.86 + 0.3 * cos(j * 5.6)
       const c = j ? dye : linen
       face(
         c,
