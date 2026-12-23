@@ -6,7 +6,21 @@ import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
 import { dress } from './costume.js'
 import * as T from 'three'
-import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake, handheld } from './mesh.js'
+import {
+  group,
+  surface,
+  box,
+  cyl,
+  rod,
+  oval,
+  ring,
+  path,
+  cloth,
+  cream,
+  bake,
+  handheld,
+  garment,
+} from './mesh.js'
 import { rng, TAU, clamp } from './world.js'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',
@@ -578,7 +592,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     shirt,
     id === 3
       ? coat
-      : surface(
+      : garment(
           look || (id >= 4 && seed % 4 === 0)
             ? 'canvas'
             : id === 0 || id === 6
@@ -843,7 +857,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     let sleeve = group(upper)
     sculpt(
       sleeve,
-      id === 3 ? coat : surface('canvas', clothLight, 2, 2, 'xy'),
+      id === 3 ? coat : garment('canvas', clothLight, 2, 2, 'xy'),
       [
         [-0.301, 0.058, 0.061],
         [-0.223, 0.091, 0.087],

@@ -1,13 +1,13 @@
 import { localDress } from './drapery.js'
 import * as T from 'three'
-import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, cream } from './mesh.js'
+import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, cream, garment } from './mesh.js'
 const { sin, cos, PI } = Math
 const bronze = surface('brass', '#e5ac59'),
   leather = '#693828'
 function jacket(g, key, wide, sculpt, rig, tint) {
   const silk = key === 'broker',
     coat = key === 'pilot'
-  const fabric = surface(
+  const fabric = garment(
     silk ? 'ajrak' : coat ? 'canvas' : 'madder',
     tint ?? (silk ? '#eeb39a' : coat ? '#385055' : '#ffd5ac'),
     1.35,
@@ -37,7 +37,7 @@ function jacket(g, key, wide, sculpt, rig, tint) {
   if (coat) {
     sculpt(
       border,
-      surface('canvas', '#794430', 1, 2, 'xy'),
+      garment('canvas', '#794430', 1, 2, 'xy'),
       [
         [0.326, 0.277, 0.173],
         [0.397, 0.25, 0.162],
@@ -292,7 +292,7 @@ export function dress(rig, id, seed, sculpt) {
         const sleeve = add(upper)
         sculpt(
           sleeve,
-          surface(
+          garment(
             key === 'pilot' ? 'canvas' : key === 'wrap' ? 'madder' : 'ajrak',
             tint ?? (key === 'pilot' ? '#385055' : '#ffe3c9'),
             1.55,

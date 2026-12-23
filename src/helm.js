@@ -747,10 +747,13 @@ export function mountHelm(hud) {
         const corner = hud.querySelector('.landName strong')
         if (seen(corner)) replay(corner, 'ink')
       }
-      setTimeout(() => {
-        el.remove()
-        settle()
-      }, 2700)
+      // Count from the first picture of the place, which can be slow to come.
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          el.remove()
+          settle()
+        }, 2700),
+      )
     },
   }
 }

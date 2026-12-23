@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { group, surface, box, ring, oval, cyl, path, cloth, bake, handheld } from './mesh.js'
+import { group, surface, box, ring, oval, cyl, path, cloth, bake, handheld, garment } from './mesh.js'
 import { reach } from './gesture.js'
 const { sin, cos, PI } = Math
 const metal = surface('brass', '#edbd69'),
@@ -13,7 +13,7 @@ function hem(rig, p) {
   const { cut, hem: h, edge, dark, dye, pattern, pale } = p
   const flat = cut === 'cassock' || cut === 'robe' || cut === 'cross' || cut === 'coat'
   const fabric = flat
-    ? surface('canvas', p.shirt, 2, 2)
+    ? garment('canvas', p.shirt, 2, 2)
     : surface(pattern, pattern === 'madder' || pattern === 'ajrak' ? pale : dye)
   const rows = [
     [-0.047, 0.196, dark],
@@ -86,7 +86,7 @@ export function localDress(rig, p, sculpt) {
       cyl(hat, i === 1 ? dark : edge, 0, 0.129 + 0.012 * i, -0.021, 0.192, 0.193, 0.012, 20).scale.z = 1.085
     if (p.head === 'brim') hat.rotation.z = 0.135
   } else if (p.head === 'veil') {
-    const linen = surface('canvas', band, 2, 2, 'xy')
+    const linen = garment('canvas', band, 2, 2, 'xy')
     oval(hat, linen, 0, 0.121, -0.046, 0.205, 0.178, 0.22)
     sculpt(
       hat,
@@ -225,7 +225,7 @@ export function localDress(rig, p, sculpt) {
       const sleeve = group(lower)
       sculpt(
         sleeve,
-        surface('canvas', p.shirt, 2, 3, 'xy'),
+        garment('canvas', p.shirt, 2, 3, 'xy'),
         [
           [-0.206, 0.081, 0.084],
           [-0.181, 0.076, 0.084],
@@ -295,7 +295,7 @@ export function localDress(rig, p, sculpt) {
     for (let j = 0; j < (packed ? 3 : 2); j++)
       box(
         load,
-        surface(j === 1 ? pattern : 'canvas', j === 1 ? clothDye : j ? dye : pale),
+        garment(j === 1 ? pattern : 'canvas', j === 1 ? clothDye : j ? dye : pale),
         0,
         0.1 + j * 0.156,
         z,

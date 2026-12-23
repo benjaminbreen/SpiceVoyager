@@ -146,6 +146,7 @@ function paint(key) {
             ? `float board=fract(xy.y*4.5);
         float joint=smoothstep(.014,.049,min(board,1.-board));
         float keep=1.-smoothstep(.05,.53,fwidth(xy.y*4.5));
+        ${handheld ? '' : '// A post or a beam is one piece.\n        if(vTrim.z>0.&&min(vTrim.z,vTrim.w)<.6)keep=0.;'}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33,.54,.13))),.21)*vec3(1.11,1.34,1.49);
         diffuseColor.rgb*=1.-keep*(1.-joint)*.47;`
             : ''
