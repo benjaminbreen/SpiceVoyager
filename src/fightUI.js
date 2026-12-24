@@ -19,7 +19,7 @@ export function battleHUD(g, view, set, touch, pad) {
     '<div class="fightCard"><header>' +
       (c.stake ? 'They want the ' + c.stake.names : 'Robbers') +
       '</header><div class="vigor">' +
-      Array.from({ length: 8 }, (_, i) => '<i class="' + (i < c.hp ? 'full' : '') + '"></i>').join('') +
+      Array.from({ length: c.full }, (_, i) => '<i class="' + (i < c.hp ? 'full' : '') + '"></i>').join('') +
       '</div><div class="guardLine"><i id="guardFill"></i></div></div>',
   )
   const fill = document.getElementById('guardFill')

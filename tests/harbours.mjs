@@ -197,7 +197,7 @@ try {
     assert.ok(await p.evaluate(() => preview.game.s.ship.trade.guide[preview.game.s.port]))
     await click('close')
     if (id === 10) {
-      for (const k of ['bag', 'map', 'orders', 'yard', 'pause']) {
+      for (const k of ['bag', 'map', 'ship', 'pause']) {
         await click(k)
         await p.evaluate(() => advance(2))
         assert.equal(await p.evaluate(() => preview.panel), k)

@@ -950,8 +950,7 @@ body:has(#overlay[data-panel='host']:not([hidden])) #hud {
   [data-panel='line'],
   [data-panel='delivered'],
   [data-panel='wages'],
-  [data-panel='talk'],
-  [data-panel='kit']
+  [data-panel='talk']
 ) {
   background: linear-gradient(90deg, transparent 32%, #140c14a6);
   backdrop-filter: none;
@@ -964,8 +963,7 @@ body:has(#overlay[data-panel='host']:not([hidden])) #hud {
     [data-panel='line'],
     [data-panel='delivered'],
     [data-panel='wages'],
-    [data-panel='talk'],
-    [data-panel='kit']
+    [data-panel='talk']
   )
   .panel {
   width: min(480px, 48vw);
@@ -979,59 +977,12 @@ body:has(
         [data-panel='delivered'],
         [data-panel='wages'],
         [data-panel='talk'],
-        [data-panel='kit']
+        [data-panel='kit'],
+        [data-panel='ship']
       ):not([hidden])
   )
   #hud {
   visibility: hidden;
-}
-[data-panel='kit'] .panel {
-  animation: none;
-}
-[data-panel='kit'] .head {
-  margin-bottom: 0.65em;
-  padding-bottom: 0.6em;
-}
-.kitTabs,
-.kitActions {
-  display: flex;
-  gap: 3px;
-}
-.panel .kitTabs button:not(.round),
-.panel .kitActions button:not(.round) {
-  flex: 1;
-  justify-content: center;
-  font-size: 0.86em;
-  padding: 0.76em 0.26em;
-}
-.panel .kitActions button.main {
-  flex: 2;
-}
-.rail {
-  margin-top: 0.8em;
-}
-.panel button.clothChoice {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 2.4em 1fr auto;
-  align-items: center;
-  gap: 0.75em;
-  padding: 0.55em 0.65em;
-  text-align: left;
-  margin: 0.2em 0;
-  background: transparent;
-  border: 1px solid transparent;
-  border-bottom-color: color-mix(in srgb, var(--gold) 33%, transparent);
-}
-.panel button.clothChoice.on,
-.kitTabs button.on {
-  background: color-mix(in srgb, var(--gold) 17%, transparent);
-  border-color: var(--gold);
-  color: var(--light);
-}
-.clothChoice small {
-  font-size: 0.75em;
-  color: var(--gold);
 }
 .chip {
   display: block;
@@ -1068,10 +1019,6 @@ body:has(
 .chip.none {
   background: linear-gradient(-45deg, transparent 48%, var(--gold) 50%, transparent 52%);
 }
-.cutInfo {
-  min-height: 2.86em;
-  font-size: 0.94em;
-}
 @media (max-width: 720px) {
   #overlay:is(
     [data-panel='parley'],
@@ -1079,8 +1026,7 @@ body:has(
     [data-panel='line'],
     [data-panel='delivered'],
     [data-panel='wages'],
-    [data-panel='talk'],
-    [data-panel='kit']
+    [data-panel='talk']
   ) {
     padding: 0 2vw 1.4vh;
     align-items: end;
@@ -1093,34 +1039,13 @@ body:has(
       [data-panel='line'],
       [data-panel='delivered'],
       [data-panel='wages'],
-      [data-panel='talk'],
-      [data-panel='kit']
+      [data-panel='talk']
     )
     .panel {
     max-height: 49dvh;
     width: 96vw;
     font-size: 0.91em;
     padding: 1em 1.25em;
-  }
-  .panel button.clothChoice {
-    padding: 0.27em 0.45em;
-    grid-template-columns: 1.68em 1fr auto;
-  }
-  .chip {
-    width: 1.64em;
-    height: 1.64em;
-  }
-  [data-panel='kit'] .panel .head h2 {
-    font-size: 1.29em;
-  }
-  [data-panel='kit'] .cutInfo {
-    min-height: 1em;
-    margin: 0.56em 0;
-  }
-  .kitActions {
-    position: sticky;
-    bottom: 0;
-    background: var(--ink);
   }
 }
 
@@ -1195,65 +1120,6 @@ body:has(
   }
 }
 
-/* The shipwright leaves the working side of the vessel in view. */
-#overlay[data-panel='yard'] {
-  justify-items: end;
-  padding-right: 3vw;
-  backdrop-filter: none;
-  background: linear-gradient(100deg, transparent 39%, #120a1166);
-}
-body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
-  visibility: hidden;
-}
-#overlay[data-panel='yard'] .panel {
-  width: min(485px, 46vw);
-  animation: none;
-  padding: 1.44em;
-}
-.paint,
-.yardRow,
-.provisions {
-  display: flex;
-  gap: 0.5em;
-}
-.paint button {
-  flex: 1;
-  padding: 0.55em 0.25em;
-  font-size: 0.86em;
-}
-.paint i {
-  display: block;
-  height: 1.1em;
-  border-radius: 70% 0;
-  margin-bottom: 0.42em;
-}
-.paint .chosen {
-  outline: 2px solid var(--sea);
-  outline-offset: -2px;
-}
-.yardRow {
-  margin: 1em 0;
-  flex-wrap: wrap;
-}
-.yardRow button,
-.part button {
-  font-size: 0.86em;
-  padding: 0.64em;
-}
-.part {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
-  padding: 0.67em 0;
-  gap: 0.62em;
-}
-.part small {
-  display: block;
-  margin-top: 0.25em;
-  font-size: 0.76em;
-  color: var(--gold);
-}
 .decisions {
   display: grid;
   gap: 0.55em;
@@ -1268,6 +1134,7 @@ body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
   width: fit-content;
 }
 .provisions {
+  display: flex;
   gap: 0.9em;
   font:
     600 0.83em Archivo,
@@ -1304,21 +1171,8 @@ body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
   font-size: 0.9em;
   margin-top: 0.52em;
 }
-.indoors #bar [data-a='orders'] {
+.indoors #bar [data-a='ship'] {
   display: none;
-}
-@media (max-aspect-ratio: 1.28) {
-  #overlay[data-panel='yard'] {
-    align-items: end;
-    justify-items: center;
-    padding: 0.65em;
-    background: linear-gradient(transparent 35%, #120a1180);
-  }
-  #overlay[data-panel='yard'] .panel {
-    width: min(98vw, 590px);
-    max-height: 48dvh;
-    padding: 1em;
-  }
 }
 @media (pointer: coarse) {
   .underSail #compass {
@@ -1332,10 +1186,6 @@ body:has(#overlay[data-panel='yard']:not([hidden])) #hud {
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {
-  #overlay[data-panel='yard'] .panel {
-    font-size: 0.82em;
-    padding: 1em;
-  }
   .underSail #compass {
     width: 5em;
     height: 5em;

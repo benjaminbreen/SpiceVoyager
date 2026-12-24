@@ -1,3 +1,4 @@
+import { gustRest, gustTime, jumps, once, pace as skillPace, ringReach } from './skills.js'
 import { slowSky } from './squalls.js'
 import { shoreDay } from './daylight.js'
 import { landmark } from './goodname.js'
@@ -157,7 +158,7 @@ export class Game {
     this.emit('notice', text)
   }
   get range() {
-    return (this.s.id === 2 ? 17 : 13.5) + (this.s.kit.item === 'coil' ? 4 : 0)
+    return 13.5 + ringReach(this.s) + (this.s.kit.item === 'coil' ? 4 : 0)
   }
   get wildRing() {
     return localId(this.s) < 3 && !this.swimming && !this.reel && grapple(this.s)
@@ -305,6 +306,7 @@ export class Game {
     if (what === 'caller') return answerCall(this)
     if (what === 'sight' || what === 'portVisit') {
       if (s.goal === i?.goal || (what === 'portVisit' && s.goal === 'landmark')) s.goal = 'auto'
+      if (what === 'sight') once(s, 'sight-' + i.name, 6, 'New sight')
       return this.emit(what, i)
     }
     if (what === 'takeTender') return takeTender(this, i)
@@ -492,17 +494,19 @@ export class Game {
       // With a gust in the sail Space is for the sheet, not for a burst of speed.
       if (key === ' ' && (this.load > 0.3 || this.lean > 0.1 || this.over)) return
       if ((key === ' ' || key === 'shift') && this.cool <= 0) {
-        this.boost = s.id === 1 ? 2.9 : 1.45
+        this.boost = gustTime(s, 1.45)
         this.emit('gust')
         const surf = surfing(s)
         this.cool =
           (surf ? 1.3 : 2.6) *
+          gustRest(s) *
           (s.kit.coat === 'pilot' ? 0.65 : 1) *
           (orderOn(this, 'cook') || orderOn(this, 'purser') ? 1.35 : 1)
         if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.78) {
           const h = s.ship
           h.chain = Math.min(5, h.chain + 1)
           h.lastRide = s.time
+          if (h.chain === 3) once(s, 'crest-' + h.trade.legs, 5, 'Rode three crests')
           this.boost += 0.42 + 0.12 * h.chain
           this.cool *= 0.62
           this.emit('crest', h.chain)
@@ -529,11 +533,11 @@ export class Game {
     if (floored(this) && !this.swimming) return
     if (key === ' ' && startMove(this)) return
     if (key === ' ' && this.grace > 0) this.jumpCount = 0
-    if (key === ' ' && this.jumpCount >= (s.id === 0 ? 2 : 1) && this.vertical < 0) {
+    if (key === ' ' && this.jumpCount >= jumps(s) && this.vertical < 0) {
       this.jumpBuffer = 0.132
       return
     }
-    if (key === ' ' && this.jumpCount < (s.id === 0 ? 2 : 1)) {
+    if (key === ' ' && this.jumpCount < jumps(s)) {
       this.grace = this.jumpBuffer = 0
       this.jumpCount++
       this.bound =
@@ -763,7 +767,7 @@ export class Game {
       currents.forEach((p, i) => {
         if (dist(p, s) < 2.7 && !s.gusts.includes(i)) {
           s.gusts.push(i)
-          this.boost = s.id === 1 ? 2.9 : 1.7
+          this.boost = gustTime(s, 1.7)
           this.emit('gust')
           this.cool = 0
           this.emit('chime')
@@ -792,7 +796,9 @@ export class Game {
       this.creep = !!slow
       const fast = !slow && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
-      const pace = slow ? 2.35 : (6.3 + 3.82 * this.sprint) * (s.kit.feet === 'runner' ? 1.18 : 1)
+      const pace = slow
+        ? 2.35
+        : (6.3 + 3.82 * this.sprint) * skillPace(s) * (s.kit.feet === 'runner' ? 1.18 : 1)
       this.speed = this.roll
         ? s.kit.head === 'scarf'
           ? 12.6

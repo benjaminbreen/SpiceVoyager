@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { turnBy } from './character.js'
 import { group, bake, surface, ring, cyl, box, rod, oval } from './mesh.js'
 const { sin, cos, PI } = Math
 export function frameSubject(cam) {
@@ -121,19 +122,28 @@ export function tailor() {
   const fill = new T.PointLight('#add6ff', 3, 6)
   fill.position.set(1.43, 1.5, 2.2)
   scene.add(sky, key, edge, fill)
+  let near = 0,
+    was = 0
   return function draw(view, model, t, fit) {
+    const dt = Math.min(0.05, Math.max(0, t - was))
+    was = t
+    // A push keeps turning the figure for a moment. A button turns it to face one way.
+    turnBy(fit, dt)
+    near += (Number(fit.detail) - near) * (1 - Math.exp(-6 * dt))
+    if (fit.act) {
+      fit.act.from ??= t
+      if (t > fit.act.from + fit.act.long) fit.act = null
+    }
     const cam = view.cam,
       narrow = innerWidth <= 720
     scene.add(model.actor)
     model.actor.visible = true
     model.actor.position.set(0, 0.003, 0)
     model.actor.rotation.set(0, fit.turn + 0.13 * sin(t * 0.64), 0)
-    model.animate(t, 0, 0, false, 0, 0, false, true, { fitting: true })
+    model.animate(t, 0, 0, false, 0, 0, false, true, { fitting: true, act: fit.act ? [fit.act] : [] })
     cam.fov = 34
-    const zoom = fit.detail
-    const y = zoom ? 1.33 : 0.94
-    cam.position.set(0, zoom ? 1.52 : 1.31, (zoom ? 2.19 : 3.76) * (narrow ? 1.91 : 1))
-    cam.lookAt(0, y, 0)
+    cam.position.set(0, 1.31 + 0.21 * near, (3.76 - 1.57 * near) * (narrow ? 1.91 : 1))
+    cam.lookAt(0, 0.94 + 0.39 * near, 0)
     frameSubject(cam)
     view.paint(scene, cam, 0.64)
     view.scene.add(model.actor)

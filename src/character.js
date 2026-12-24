@@ -1,0 +1,483 @@
+// The traveler's own page: their figure and what it wears, the skills they can
+// learn, and the things they carry. Skills are drawn as five constellations.
+import { people, goods, clamp } from './world.js'
+import { goods as wardrobe, slots, unlocked, equip } from './kit.js'
+import { exchange, inventory } from './exchange.js'
+import { titleOf } from './factors.js'
+import { state } from './lots.js'
+import { pieceCut } from './pieceArt.js'
+import { asset } from './assets.js'
+import { occupied, capacityOf } from './hold.js'
+import { sign, coins } from './windArt.js'
+import { nightKey } from './windrose.js'
+import {
+  ability,
+  barred,
+  benefit,
+  branches,
+  branchOf,
+  has,
+  learn,
+  MOST,
+  progress,
+  skills,
+  TOP,
+  unspent,
+} from './skills.js'
+const { sin, cos, PI, hypot, round, min } = Math
+const order = Object.keys(branches)
+export const button = (a, label, cls = '', more = '') =>
+  `<button type="button" data-a="${a}" class="${cls}" ${more}>${label}</button>`
+
+// Each star's distance from the middle and how far it stands to one side, on a
+// plate of radius 300. The shapes follow the constellations they are named for.
+const shapes = {
+  sailing: [
+    [96, -3],
+    [152, -57],
+    [150, 53],
+    [206, -1],
+  ],
+  trading: [
+    [96, -10],
+    [154, -61],
+    [151, 52],
+    [206, -3],
+  ],
+  knowledge: [
+    [96, 0],
+    [148, -58],
+    [149, 58],
+    [201, 0],
+  ],
+  agility: [
+    [96, 0],
+    [149, -58],
+    [148, 58],
+    [201, 0],
+  ],
+  fighting: [
+    [96, -9],
+    [151, -63],
+    [150, 47],
+    [206, -7],
+  ],
+}
+// The names stand clear of the outermost star of each.
+const plaques = {
+  sailing: [0, -245],
+  trading: [200, -124],
+  knowledge: [146, 208],
+  agility: [-146, 208],
+  fighting: [-200, -124],
+}
+const spot = (b, [out, side]) => {
+  const a = (order.indexOf(b) * 2 * PI) / order.length
+  return [sin(a) * out + cos(a) * side, -cos(a) * out + sin(a) * side]
+}
+const at = ([x, y]) => `left:${(50 + x / 6).toFixed(2)}%;top:${(50 + y / 6).toFixed(2)}%`
+const starAt = (key) => {
+  const b = branchOf(key)
+  return spot(b, shapes[b][branches[b].skills.indexOf(key)])
+}
+const links = (b) => {
+  const [root, l, r, last] = branches[b].skills
+  return [
+    [root, l],
+    [root, r],
+    [l, last],
+    [r, last],
+  ]
+}
+const glint =
+  '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="rays" d="M0-19 2.6-2.6 19 0 2.6 2.6 0 19-2.6 2.6-19 0-2.6-2.6Z"/><path class="cross" d="M0-10 1.8-1.8 10 0 1.8 1.8 0 10-1.8 1.8-10 0-1.8-1.8Z" transform="rotate(45)"/><circle r="4.4"/></svg>'
+
+// The engraved plate behind the stars.
+const plate = (() => {
+  const ticks = Array.from({ length: 120 }, (_, i) => {
+    const a = (i * PI) / 60,
+      r = i % 24 === 12 ? 268 : i % 2 ? 283 : 278
+    return `M${(sin(a) * 290).toFixed(1)} ${(-cos(a) * 290).toFixed(1)}L${(sin(a) * r).toFixed(1)} ${(-cos(a) * r).toFixed(1)}`
+  }).join('')
+  let n = 7
+  const roll = () => (n = (n * 16807) % 2147483647) / 2147483647
+  const dust = Array.from({ length: 95 }, () => {
+    const a = roll() * 2 * PI,
+      r = 84 + 178 * Math.sqrt(roll())
+    return `<circle cx="${(sin(a) * r).toFixed(1)}" cy="${(cos(a) * r).toFixed(1)}" r="${(0.5 + roll() * 1.1).toFixed(1)}" style="--d:${(-roll() * 7).toFixed(1)}s"/>`
+  }).join('')
+  const spokes = order
+    .map((_, i) => {
+      const a = ((i + 0.5) * 2 * PI) / order.length
+      return `M${(sin(a) * 84).toFixed(1)} ${(-cos(a) * 84).toFixed(1)}L${(sin(a) * 262).toFixed(1)} ${(-cos(a) * 262).toFixed(1)}`
+    })
+    .join('')
+  return `<circle class="ground" r="296"/><g class="dust">${dust}</g><path class="ticks" d="${ticks}"/><path class="spokes" d="${spokes}"/><circle class="rim" r="296"/><circle class="rim thin" r="272"/><circle class="orbit" r="128"/><circle class="orbit" r="184"/>`
+})()
+
+function sky(s, fit) {
+  const { level: l, into, need } = progress(s)
+  const lines = order
+    .flatMap((b) =>
+      links(b).map(([from, to]) => {
+        const [x1, y1] = starAt(from),
+          [x2, y2] = starAt(to)
+        const lit = has(s, from) && has(s, to),
+          fresh = lit && [from, to].includes(fit.fresh)
+        // A fresh line is drawn toward the star that was just learned.
+        const d = fit.fresh === from ? [x2, y2, x1, y1] : [x1, y1, x2, y2]
+        return `<path pathLength="1" class="${lit ? 'lit' : has(s, from) && !barred(s, to) ? 'near' : ''} ${fresh ? 'fresh' : ''}" d="M${d[0].toFixed(1)} ${d[1].toFixed(1)}L${d[2].toFixed(1)} ${d[3].toFixed(1)}"/>`
+      }),
+    )
+    .join('')
+  const stars = Object.keys(skills)
+    .map((key) => {
+      const [name] = skills[key],
+        why = barred(s, key)
+      const kind = has(s, key) ? 'known' : why ? 'shut' : 'open'
+      return button(
+        'star-' + key,
+        glint,
+        `skyStar ${kind} ${fit.pick === key ? 'on' : ''} ${fit.fresh === key ? 'fresh' : ''}`,
+        `style="${at(starAt(key))}" data-star="${key}" aria-label="${name}. ${why ?? 'You can learn this now'}"`,
+      )
+    })
+    .join('')
+  const names = order
+    .map((b) => {
+      const n = ability(s, b)
+      return button(
+        'star-' + b,
+        `<span>${branches[b].name}</span><b>${n}</b>`,
+        `skyName ${fit.pick === b ? 'on' : ''} ${fit.fresh && branchOf(fit.fresh) === b ? 'fresh' : ''}`,
+        `style="${at(plaques[b])}" data-star="${b}" aria-label="${branches[b].name} ${n}. ${benefit(n, b)}"`,
+      )
+    })
+    .join('')
+  return `<div class="sky"><svg class="skyPlate" viewBox="-300 -300 600 600" fill="none" aria-hidden="true">${plate}<g class="lines">${lines}</g><circle class="need" r="70" pathLength="100"/><circle class="got" r="70" pathLength="100" stroke-dasharray="${round((100 * into) / need)} 100" transform="rotate(-90)"/></svg>${names}${stars}${button(
+    'star-level',
+    `<small>Level</small><b>${l}</b>`,
+    `skyLevel ${fit.pick === 'level' ? 'on' : ''}`,
+    'data-star="level"',
+  )}</div>`
+}
+
+function card(s, key, fit) {
+  if (branches[key]) {
+    const n = ability(s, key)
+    const pips = Array.from({ length: MOST }, (_, i) => `<i class="${i < n ? 'full' : ''}"></i>`).join('')
+    return `<div class="skyText"><small>${branches[key].sign}</small><h3>${branches[key].name}</h3><p>${benefit(n, key)}.</p></div><div class="pips" aria-label="${n} of ${MOST}">${pips}</div>`
+  }
+  if (!skills[key]) {
+    const { level: l, into, need } = progress(s)
+    return `<div class="skyText"><small>${l === TOP ? 'Top level' : `${into} of ${need} experience`}</small><h3>Level ${l}</h3><p>Trade, sail, explore, fight and test goods to gain experience. Each level lets you learn one skill.</p></div>`
+  }
+  const b = branchOf(key),
+    n = ability(s, b),
+    why = barred(s, key),
+    [name, does] = skills[key]
+  const rise = has(s, key)
+    ? ''
+    : `<span class="rise">${branches[b].name} ${n} → <b>${n + 1}</b> · ${benefit(n + 1, b)}</span>`
+  return `<div class="skyText"><small>${branches[b].name}</small><h3>${name}</h3><p>${does}</p>${rise}</div>${
+    has(s, key)
+      ? `<span class="skyWhy known">${fit.fresh === key ? 'Just learned' : 'Learned'}</span>`
+      : why
+        ? `<span class="skyWhy">${why}</span>`
+        : button('learn', 'Learn', 'main')
+  }`
+}
+
+const cloths = {
+  wrap: 'madder',
+  pilot: 'linen',
+  broker: 'ajrak',
+  straw: 'cane',
+  soft: 'linen',
+  scarf: 'ajrak',
+  runner: 'linen',
+  coil: 'cane',
+  lamp: 'cane',
+}
+const swatch = (id) =>
+  `<i class="chip ${id}" ${cloths[id] ? `style="--swatch:url('${asset(cloths[id] + '.webp')}')"` : ''}></i>`
+
+function clothes(s, fit) {
+  return `<div class="closet">${Object.entries(slots)
+    .map(([slot, title]) => {
+      const list = Object.entries(wardrobe)
+        .filter(([, v]) => v[0] === slot)
+        .map(([id, [, name, does, price, gate]]) => {
+          const worn = s.kit[slot] === id,
+            mine = unlocked(s, id),
+            tried = !worn && fit.selected === id
+          const note = worn ? 'Worn' : mine ? '' : price ? price + ' silver' : gate
+          const short = price - s.coins
+          return `<div class="garment ${worn ? 'worn' : ''} ${tried ? 'tried' : ''} ${mine || price ? '' : 'locked'}">${button(
+            'try-' + id,
+            `${swatch(id)}<span><b>${name}</b><small>${does}</small></span><em>${note}</em>`,
+            '',
+            `aria-pressed="${worn}"`,
+          )}${tried && !mine && price ? button('buy', short > 0 ? `${short} silver short` : 'Buy and wear', 'main', short > 0 ? 'disabled' : '') : ''}</div>`
+        })
+        .join('')
+      return `<section data-slot="${slot}"><h3>${title}</h3>${list}</section>`
+    })
+    .join('')}</div>`
+}
+
+function carried(s) {
+  const tile = (art, name, line) =>
+    `<div class="thing"><span class="thingArt">${art}</span><b>${name}</b><small>${line}</small></div>`
+  const w = s.bourse ? exchange(s) : null
+  const rare = w
+    ? Object.entries(inventory(s, 'you')).map(([t, n]) => {
+        const lot = w.stones[t],
+          img = goods[t]?.img
+        const art = lot
+          ? pieceCut(lot)
+          : img
+            ? `<img src="${asset(img + '_icon.webp')}" alt="">`
+            : sign('bag')
+        const about = lot ? state(lot) : n > 1 ? n + ' of them' : ''
+        return tile(art, titleOf(t, w), about.charAt(0).toUpperCase() + about.slice(1))
+      })
+    : []
+  const shot = s.life?.ammo ?? 0
+  return `<div class="satchel">${tile(coins, s.coins + ' silver', 'Your purse')}${rare.join('')}${
+    shot ? tile('<i class="shot"></i>', shot + ' shot', 'For the swivel gun') : ''
+  }</div>${button('bag', `${sign('bag')}<span>Cargo aboard · ${occupied(s)} of ${capacityOf(s.ship.trade)}</span>`, 'toCargo')}`
+}
+
+export function openCharacter(s) {
+  const ready = Object.keys(skills).find((k) => !barred(s, k))
+  return {
+    tab: 'skills',
+    pick: ready ?? 'level',
+    selected: s.kit.coat,
+    turn: -0.27,
+    spin: 0,
+    detail: false,
+  }
+}
+export const sheetHead = (title, sub) =>
+  `<header><div><h2>${title}</h2><p>${sub}</p></div>${nightKey()}${button('close', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>', 'round', 'aria-label="Close"')}</header>`
+export function characterPage(s, fit) {
+  const who = people[s.id],
+    free = unspent(s)
+  fit.outfit = { ...s.kit, [wardrobe[fit.selected][0]]: fit.selected }
+  const doll = Object.entries(slots)
+    .map(([slot, title]) => {
+      const id = s.kit[slot]
+      return button(
+        'slot-' + slot,
+        `${swatch(id)}<span><small>${title}</small><b>${wardrobe[id][1]}</b></span>`,
+        'slot',
+        `data-slot="${slot}" aria-label="${title}: ${wardrobe[id][1]}"`,
+      )
+    })
+    .join('')
+  const tabs = [
+    ['skills', 'Skills' + (free > 0 ? `<i class="free">${free}</i>` : '')],
+    ['clothes', 'Clothes'],
+    ['carried', 'Carried'],
+  ]
+    .map(([k, label]) =>
+      button('tab-' + k, label, fit.tab === k ? 'selected' : '', `aria-pressed="${fit.tab === k}"`),
+    )
+    .join('')
+  const body =
+    fit.tab === 'clothes'
+      ? clothes(s, fit)
+      : fit.tab === 'carried'
+        ? carried(s)
+        : `<div class="heavens"><div class="skyRoom">${sky(s, fit)}</div><div class="skyCard" aria-live="polite">${card(s, fit.pick, fit)}</div></div>`
+  return `<section class="panel charPage" tabindex="-1" role="dialog" aria-label="${who.name}" data-tab="${fit.tab}">
+ <div class="doll">${doll}<div class="dollTurn">${button('left', '‹', '', 'aria-label="Turn left"')}<span>Drag to turn</span>${button('right', '›', '', 'aria-label="Turn right"')}</div></div>
+ <div class="charSheet">${sheetHead(who.name, `${who.role} · ${who.origin.replace(/\s+/g, ' ')}`)}
+ <nav class="charTabs">${tabs}</nav><div class="charBody">${body}</div></div></section>`
+}
+
+// Pointing at a star reads it out. Choosing one holds it there.
+export function connectCharacter(root, s, fit) {
+  const text = root.querySelector('.skyCard')
+  if (text) {
+    const read = (e) => {
+      const key = e.target.closest?.('[data-star]')?.dataset.star
+      if (key && key !== text.dataset.at) text.innerHTML = card(s, (text.dataset.at = key), fit)
+    }
+    const back = () => {
+      if (text.dataset.at === fit.pick) return
+      text.dataset.at = fit.pick
+      text.innerHTML = card(s, fit.pick, fit)
+    }
+    const heavens = root.querySelector('.sky')
+    text.dataset.at = fit.pick
+    heavens.addEventListener('pointerover', read)
+    heavens.addEventListener('focusin', read)
+    heavens.addEventListener('pointerleave', back)
+  }
+  turntable(root.querySelector('.doll'), fit)
+}
+// Dragging turns what is shown, and a push keeps it turning for a moment.
+export function turntable(doll, fit) {
+  let held = null
+  doll.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return
+    held = { x: e.clientX, at: e.timeStamp }
+    fit.want = null
+    fit.spin = 0
+    doll.setPointerCapture(e.pointerId)
+  })
+  doll.addEventListener('pointermove', (e) => {
+    if (!held) return
+    const dx = (e.clientX - held.x) * 0.0105,
+      dt = Math.max(1, e.timeStamp - held.at)
+    fit.turn += dx
+    fit.spin = clamp(fit.spin * 0.6 + ((dx * 1000) / dt) * 0.4, -7, 7)
+    held = { x: e.clientX, at: e.timeStamp }
+  })
+  const drop = (e) => {
+    if (held && e.timeStamp - held.at > 90) fit.spin = 0
+    held = null
+  }
+  doll.addEventListener('pointerup', drop)
+  doll.addEventListener('pointercancel', drop)
+}
+export function turnBy(fit, dt) {
+  if (fit.want == null) {
+    fit.turn += fit.spin * dt
+    fit.spin *= Math.exp(-3.2 * dt)
+  } else fit.turn += (fit.want - fit.turn) * (1 - Math.exp(-7 * dt))
+}
+// Arrow keys go from star to star once one has the focus.
+export function characterKey(root, k) {
+  const here = document.activeElement
+  if (!here?.dataset.star || !root.contains(here)) return false
+  const [dx, dy] = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k]
+  const mid = (el) => {
+    const r = el.getBoundingClientRect()
+    return [r.x + r.width / 2, r.y + r.height / 2]
+  }
+  const [x, y] = mid(here)
+  let best = null,
+    least = Infinity
+  for (const el of root.querySelectorAll('[data-star]')) {
+    const [u, v] = mid(el),
+      along = (u - x) * dx + (v - y) * dy
+    if (el === here || along < 4) continue
+    const far = hypot(u - x, v - y) + 1.6 * Math.abs((u - x) * dy + (v - y) * dx)
+    if (far < least) [best, least] = [el, far]
+  }
+  best?.focus()
+  return true
+}
+
+// Returns the sound to play and whether to save, or null for someone else's button.
+export function characterAct(s, fit, a) {
+  const [verb, ...rest] = a.split('-'),
+    key = rest.join('-')
+  fit.fresh = null
+  const face = (slot) => {
+    fit.want = slot === 'item' && fit.selected !== 'lamp' ? PI + 0.57 : -0.29
+    fit.spin = 0
+    fit.detail = slot === 'head'
+  }
+  if (a === 'left' || a === 'right') {
+    fit.want = (fit.want ?? fit.turn) + (a === 'left' ? -0.8 : 0.8)
+    return { still: true }
+  }
+  if (verb === 'tab') {
+    fit.tab = key
+    fit.detail = false
+    return { sound: 'click' }
+  }
+  if (verb === 'star') {
+    fit.pick = key
+    return { sound: 'notch', focus: skills[key] && !barred(s, key) ? 'learn' : a }
+  }
+  if (a === 'learn') {
+    if (!learn(s, fit.pick)) return {}
+    fit.fresh = fit.pick
+    fit.act = { name: 'cheer', long: 1.7 }
+    fit.want = -0.12
+    fit.detail = false
+    return { sound: 'star', save: true, focus: 'star-' + fit.pick }
+  }
+  if (verb === 'slot') {
+    fit.tab = 'clothes'
+    fit.selected = s.kit[key]
+    face(key)
+    return { sound: 'cloth', scroll: key }
+  }
+  if (verb === 'try') {
+    fit.selected = key
+    face(wardrobe[key][0])
+    if (!unlocked(s, key)) return { sound: 'cloth', focus: 'buy' }
+    equip(s, key)
+    return { sound: 'cloth', save: true, focus: a }
+  }
+  if (a === 'buy') {
+    if (!equip(s, fit.selected)) return {}
+    fit.act = { name: 'pleased', long: 1.5 }
+    return { sound: 'silver', save: true, focus: 'try-' + fit.selected }
+  }
+  return null
+}
+
+// ── The level beside the name on the harbour screen ──
+// It fills as experience comes in, says what it was for, and turns into a star
+// when there is a skill to choose.
+export function mountLevel(hud) {
+  const badge = document.createElement('button')
+  Object.assign(badge, { type: 'button', className: 'youLevel' })
+  badge.dataset.a = 'kit'
+  badge.innerHTML = '<b></b>'
+  const gains = document.createElement('div')
+  gains.className = 'youGains'
+  let from, count, shown
+  // Returns the new level when one has just been reached.
+  return (s, menu) => {
+    const host = hud.querySelector(
+      document.body.dataset.hud === 'astrolabe' ? '.asDialHead' : '.landName .landDetails',
+    )
+    if (host && badge.parentNode !== host) host.append(badge, gains)
+    const { level: l, into, need } = progress(s),
+      free = unspent(s),
+      last = s.craft?.last
+    const now = [l, into, free].join()
+    let rose = 0
+    if (from !== s) {
+      from = s
+      count = last?.count ?? 0
+      gains.textContent = ''
+    } else if (last && last.count !== count && !menu) {
+      count = last.count
+      const line = document.createElement('span')
+      line.innerHTML = `<b>+${last.n}</b> `
+      line.append(last.why)
+      gains.append(line)
+      while (gains.children.length > 3) gains.firstChild.remove()
+      setTimeout(() => line.remove(), 2900)
+      if (shown && l > +shown.split(',')[0]) rose = l
+    }
+    if (now !== shown) {
+      shown = now
+      badge.firstChild.textContent = l
+      badge.style.setProperty('--full', min(100, round((100 * into) / need)) + '%')
+      badge.classList.toggle('ready', free > 0)
+      const says = free > 0 ? `Level ${l} · choose a skill (G)` : `Level ${l} (G)`
+      badge.title = says
+      badge.setAttribute('aria-label', says)
+    }
+    return rose
+  }
+}
+// Five short bars for the page where a traveler is chosen.
+export const abilities = (id) =>
+  `<div class="abilities">${order
+    .map((b) => {
+      const n = ability({ id }, b)
+      return `<div><span>${branches[b].name}</span><i class="bar" aria-label="${n}">${Array.from({ length: 4 }, (_, i) => `<i class="${i < n ? 'full' : ''}"></i>`).join('')}</i></div>`
+    })
+    .join('')}</div>`

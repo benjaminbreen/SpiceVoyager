@@ -1,3 +1,4 @@
+import { earn, once } from './skills.js'
 import { draft, fullHold } from './hold.js'
 import { deliver, reservationPrice } from './commerce.js'
 
@@ -283,6 +284,8 @@ export function finishLanding(g, a) {
     news += ' · +' + pay
   }
   if (a.expense) t.profit -= a.expense
+  earn(s, 15, 'Passage made')
+  once(s, 'port-' + s.port, 15, 'New port')
   s.goal = s.arrivalGoal || 'market'
   s.arrivalGoal = null
   g.notice(news)

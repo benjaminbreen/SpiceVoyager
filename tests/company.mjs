@@ -29,8 +29,9 @@ try {
       localStorage.setItem(
         'monsoon.settings',
         JSON.stringify({
-          layout: 'windrose',
+          layout: kind === 'phone' ? 'helm' : 'astrolabe',
           helmFirst: 1,
+          astrolabeFirst: 1,
           tone: kind === 'phone' ? 'dark' : 'light',
           music: false,
           sound: 0,
@@ -56,7 +57,7 @@ try {
     await p.waitForFunction(() => window.preview && window.draw)
     await p.evaluate(() => step(3))
     const click = async (k) => {
-      const el = p.locator(k.startsWith('#') || k.startsWith('[') ? k : '[data-a="co:' + k + '"]').first()
+      const el = p.locator(/^[#.[]/.test(k) ? k : '[data-a="co:' + k + '"]').first()
       await (phone ? el.tap() : el.click())
       await p.evaluate(() => step(2))
     }
@@ -71,7 +72,7 @@ try {
       assert.equal(overflow, false, kind + ' / ' + tag)
     }
     await shot('hud')
-    await click('#papersCall')
+    await click(kind === 'phone' ? '#papersCall' : '.asOrbit [data-a="co:offers"]')
     await shot('offers')
     const talk = async () => {
       await p.locator('.parleyNote summary').click()
@@ -146,6 +147,7 @@ try {
         preview.game.press('e')
         step(2)
       })
+      await click('[data-a="parley"]')
       await click('[data-p=meal]')
       await click('[data-p=sign]')
       assert.equal(await p.evaluate(() => preview.game.s.company.crew.length), 1)

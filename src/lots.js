@@ -330,7 +330,7 @@ const grade = (lot) => {
   return 1
 }
 export function worth(lot) {
-  return price(lot.kind, lot.weight) * grade(lot) * (lot.marked ? 0.9 : 1)
+  return price(lot.kind, lot.weight) * grade(lot) * (lot.marked && !lot.clean ? 0.9 : 1)
 }
 export const flawShare = (lot) =>
   ({
@@ -348,7 +348,7 @@ export const free = (kind) => kinds[kind].trials.filter((t) => !trials[t].own)
 
 export function appraise(lot, known = [], { expert = false, trust = 0, warranted = false } = {}) {
   const weight = known.includes('weigh') ? lot.weight : lot.said
-  const silver = price(lot.kind, weight) * (lot.marked ? 0.9 : 1)
+  const silver = price(lot.kind, weight) * (lot.marked && !lot.clean ? 0.9 : 1)
   if (lot.kind === 'pearl') return silver * (known.includes('light') ? grade(lot) : 1)
   if (lot.kind === 'ambergris')
     return silver * grade(lot) * (known.includes('pin') && lot.flaw === 'gypsum' ? 0.12 : 1)
@@ -361,15 +361,13 @@ export function appraise(lot, known = [], { expert = false, trust = 0, warranted
   if (lot.kind === 'musk')
     return silver * grade(lot) * (known.includes('pin') && lot.flaw === 'lead' ? 0.12 : 1)
   if (lot.kind === 'dragonsblood') {
-    const caught =
-      (known.includes('fracture') && lot.flaw === 'rosin') || (lot.marked && lot.fried)
+    const caught = (known.includes('fracture') && lot.flaw === 'rosin') || (lot.marked && lot.fried)
     return silver * grade(lot) * (caught ? 0.15 : 1)
   }
   if (lot.kind === 'saffron')
     return silver * grade(lot) * (known.includes('stain') && lot.flaw === 'safflower' ? 0.15 : 1)
   if (lot.kind === 'benzoin') {
-    const caught =
-      (known.includes('fracture') && lot.flaw === 'bark') || (lot.marked && lot.fried)
+    const caught = (known.includes('fracture') && lot.flaw === 'bark') || (lot.marked && lot.fried)
     return silver * grade(lot) * (caught ? 0.18 : 1)
   }
   if (known.includes('blow') && lot.flaw === 'paste') return silver * 0.03
@@ -388,7 +386,8 @@ export const trialsFor = (lot) =>
     : kinds[lot.kind].trials.filter(
         (t) => !((t === 'steep' || t === 'iron') && lot.steeped) && !(t === 'iron' && lot.marked),
       )
-export function attempt(lot, trial) {
+// A steady hand tries a sound piece with the iron and leaves no scorch.
+export function attempt(lot, trial, steady = false) {
   if (!trialsFor(lot).includes(trial)) return false
   if (trial === 'steep') {
     lot.steeped = true
@@ -399,6 +398,7 @@ export function attempt(lot, trial) {
   if (trial === 'iron') {
     lot.marked = true
     lot.fried = lot.flaw !== 'none'
+    if (steady && !lot.fried) lot.clean = true
   }
   return true
 }
@@ -449,7 +449,7 @@ export function finding(lot, trial) {
         : 'Sweet vanilla-like incense rises cleanly from the scorch.'
     return lot.fried
       ? 'The hot bodkin went in and the stone fried: there is a mixture.'
-      : 'The hot bodkin would not enter. It left a scorch.'
+      : 'The hot bodkin would not enter. It left ' + (lot.clean ? 'no mark.' : 'a scorch.')
   }
   if (trial === 'pin') {
     if (k === 'musk')
@@ -535,7 +535,9 @@ export const provenance = (lot) =>
 export const state = (lot) =>
   !lot.weight
     ? 'spoiled'
-    : [lot.steeped && 'steeped', lot.marked && 'scorched'].filter(Boolean).join(', ') || 'untried'
+    : [lot.steeped && 'steeped', lot.marked && (lot.clean ? 'tried with the iron' : 'scorched')]
+        .filter(Boolean)
+        .join(', ') || 'untried'
 
 export const claims = (lot) =>
   lot.by === 'your own find' || !lot.weight
@@ -555,10 +557,7 @@ export const claims = (lot) =>
         lot.kind === 'camphor' && !lot.found.includes('light') && 'clear crystal grade',
         lot.kind === 'camphor' && !lot.found.includes('float') && 'unmixed Barus camphor',
         lot.kind === 'musk' && !lot.found.includes('pin') && 'unweighted pod',
-        lot.kind === 'dragonsblood' &&
-          !lot.found.includes('fracture') &&
-          !lot.marked &&
-          'pure Socotra resin',
+        lot.kind === 'dragonsblood' && !lot.found.includes('fracture') && !lot.marked && 'pure Socotra resin',
         lot.kind === 'saffron' && !lot.found.includes('stain') && 'pure saffron threads',
         lot.kind === 'benzoin' && !lot.found.includes('fracture') && !lot.marked && 'clean resin throughout',
       ].filter(Boolean)
@@ -578,7 +577,7 @@ export function verdict(lot) {
   const unproved = (...lines) =>
     say(short ? 'less' : 'open', short ? 'Short weight' : 'Unproved', short, word, ...lines)
   if (k === 'bezoar') {
-    const burn = lot.marked && 'It carries a burn from the iron.'
+    const burn = lot.marked && !lot.clean && 'It carries a burn from the iron.'
     if (lot.steeped)
       return lot.shed
         ? say(
@@ -598,7 +597,13 @@ export function verdict(lot) {
         short,
       )
     if (lot.marked)
-      return say(tone, 'A sound stone', 'The hot iron would not enter, and left its scorch.', short, word)
+      return say(
+        tone,
+        'A sound stone',
+        'The hot iron would not enter, and left ' + (lot.clean ? 'no mark.' : 'its scorch.'),
+        short,
+        word,
+      )
     return unproved(!open.length && 'Paste under the coats shows only in warm water or under the hot iron.')
   }
   if (k === 'pearl') {
@@ -628,7 +633,13 @@ export function verdict(lot) {
     if (!has('light') || !has('float'))
       return unproved(!open.length && 'Hold to the light and drop in water to prove its grade.')
     const fine = lot.clarity === 'crystal'
-    return say(fine ? tone : 'less', fine ? 'Fine Barus camphor' : 'Lower-grade camphor', camphorLook(lot), short, word)
+    return say(
+      fine ? tone : 'less',
+      fine ? 'Fine Barus camphor' : 'Lower-grade camphor',
+      camphorLook(lot),
+      short,
+      word,
+    )
   }
   if (k === 'musk') {
     if (has('pin') && lot.flaw === 'lead')
@@ -637,14 +648,21 @@ export function verdict(lot) {
     return say(
       tone,
       lot.grade === 'grainy' ? 'True Tibetan musk' : 'Dry musk pod',
-      lot.grade === 'grainy' ? 'Rich dark grains, fragrant and clean.' : 'Genuine, though dry and fainter in scent.',
+      lot.grade === 'grainy'
+        ? 'Rich dark grains, fragrant and clean.'
+        : 'Genuine, though dry and fainter in scent.',
       short,
       word,
     )
   }
   if (k === 'dragonsblood') {
     if ((has('fracture') && lot.flaw === 'rosin') || lot.fried)
-      return say('less', 'Dyed pine rosin', 'Not true Socotra resin — dull inside and acrid under heat.', short)
+      return say(
+        'less',
+        'Dyed pine rosin',
+        'Not true Socotra resin — dull inside and acrid under heat.',
+        short,
+      )
     if (!has('fracture') && !lot.marked) return unproved('Snap a corner to check for glassy crimson resin.')
     return say(
       tone,
@@ -656,12 +674,19 @@ export function verdict(lot) {
   }
   if (k === 'saffron') {
     if (has('stain') && lot.flaw === 'safflower')
-      return say('less', 'Oiled safflower', 'Damp paper shows a greasy crimson blot instead of pure gold.', short)
+      return say(
+        'less',
+        'Oiled safflower',
+        'Damp paper shows a greasy crimson blot instead of pure gold.',
+        short,
+      )
     if (!has('stain')) return unproved('Press between damp paper to test for safflower dye.')
     return say(
       tone,
       lot.grade === 'crimson' ? 'Fine saffron' : 'Pale saffron',
-      lot.grade === 'crimson' ? 'Rich crimson stigmas, bright golden stain.' : 'Genuine saffron, paler in strength.',
+      lot.grade === 'crimson'
+        ? 'Rich crimson stigmas, bright golden stain.'
+        : 'Genuine saffron, paler in strength.',
       short,
       word,
     )
@@ -673,7 +698,9 @@ export function verdict(lot) {
   return say(
     tone,
     lot.grade === 'almond' ? 'Fine almond benzoin' : 'Dark benzoin',
-    lot.grade === 'almond' ? 'Sweet balsamic tears marbled with pale almond flecks.' : 'Clean dark Sumatran resin.',
+    lot.grade === 'almond'
+      ? 'Sweet balsamic tears marbled with pale almond flecks.'
+      : 'Clean dark Sumatran resin.',
     short,
     word,
   )

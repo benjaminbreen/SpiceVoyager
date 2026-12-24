@@ -28,7 +28,7 @@ const suites = [
   ['strand', '--phone'],
   ['squalls'],
   ['helm'],
-  ['windrose'],
+  ['astrolabe'],
   ['local-map'],
   ['action'],
   ['water', '--quick'],

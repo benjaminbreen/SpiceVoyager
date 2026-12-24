@@ -28,7 +28,8 @@ import { Chase } from './chase.js'
 import { seaSpray } from './spray.js'
 import { hamlets } from './hamlets.js'
 import { aboardView } from './crewArt.js'
-import { rigging } from './shipyard.js'
+import { rigging, studyShip } from './shipyard.js'
+import { asFitted } from './hold.js'
 import { skyline } from './distant.js'
 import { handheld, restHidden, likeWithLike } from './mesh.js'
 import { tailor, closeup, faceLight, talking, talkView } from './studio.js'
@@ -609,26 +610,30 @@ export class View {
     let b = this.ship,
       d = lost ?? (sea && !s.skiff ? s : (s.moor ?? ports[region].dock))
     b.visible = !s.life?.wreck || s.life.wreck.dive || !!lost
+    const yardAz = ports[region].sign > 0 ? 0.46 : 2.68
+    const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
     const berthed = !lost && (!sea || s.skiff) && !s.moor && !game.yard
     b.position.set(d.x + (berthed ? 3.86 : 0), 0, d.z)
     floatHull(
       b,
       waterClock,
-      lost
-        ? Math.PI - lost.heading
-        : sea && !s.skiff
-          ? Math.PI - s.heading
-          : berthed
-            ? ports[region].sign < 0
-              ? Math.PI
-              : 0
-            : Math.PI * 0.42,
-      lost ? lost.capsized * 1.66 : sea && !s.skiff ? (s.renderHeel ?? game.heel ?? 0) : 0,
+      game.yard
+        ? yardAz + game.yard.turn
+        : lost
+          ? Math.PI - lost.heading
+          : sea && !s.skiff
+            ? Math.PI - s.heading
+            : berthed
+              ? ports[region].sign < 0
+                ? Math.PI
+                : 0
+              : Math.PI * 0.42,
+      lost ? lost.capsized * 1.66 : sea && !s.skiff && !game.yard ? (s.renderHeel ?? game.heel ?? 0) : 0,
       storm,
     )
     if (lost) b.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
     if (sea && !s.skiff) b.userData.gust.value += game.luff || 0
-    this.rigging(s, waterClock, s.skiff ? 0 : speed)
+    this.rigging(shown, waterClock, s.skiff || game.yard ? 0 : speed, !!game.yard)
     this.coastArt(s, waterClock, light, storm)
     this.fleet(s, waterClock, storm, menu || watching)
     if (sea) {
@@ -951,24 +956,7 @@ export class View {
       faceLight(this.rim, cam, who, darkness)
       this.wasMenu = true
     }
-    if (game.yard) {
-      const theta = p.sign > 0 ? 1.11 : -1.11
-      b.rotation.y += game.yard.turn + 1.11 + (p.sign > 0 ? Math.PI : 0)
-      const wide = cam.aspect > 1.28
-      const range = wide ? Math.max(14.7, 24.6 / cam.aspect) : Math.max(27, 15.65 / cam.aspect)
-      cam.position.set(d.x + Math.cos(theta) * range, 6.31, d.z + Math.sin(theta) * range)
-      cam.lookAt(d.x, 3.44, d.z)
-      cam.fov = 39
-      cam.setViewOffset(
-        innerWidth,
-        innerHeight,
-        wide ? innerWidth * 0.218 : 0,
-        wide ? 0 : innerHeight * 0.248,
-        innerWidth,
-        innerHeight,
-      )
-      cam.updateProjectionMatrix()
-    }
+    if (game.yard) studyShip(game.yard, b, cam, yardAz, dt)
     if (wide > 0.001 && !menu && !game.dialog && !watching && !game.yard && !game.fight) {
       let side = sea ? this.chaseYaw : s.yaw
       let pitch = clamp(0.37 + wide * 0.39 + (this.pitch - 0.25) * 0.77, 0.25, 1.46)
@@ -1037,7 +1025,7 @@ export class View {
     if (watching) {
       passageCamera(cam, s, game)
     }
-    this.crewView(game, s, cam, hero, t, dt)
+    this.crewView(game, shown, cam, hero, t, dt)
     const simplify = sea && settings.quality === 'Balanced' && cam.position.y <= 67
     if (simplify) {
       this.country.mirror(true)

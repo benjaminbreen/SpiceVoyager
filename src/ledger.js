@@ -1,7 +1,5 @@
-import { draft, occupied, capacityOf, outfits, currentFit, canFit, fitCost } from './hold.js'
-import { allPorts as ports } from './coasts.js'
 import { reading } from './squalls.js'
-import { swell, capacity, trims, dyes, fittings } from './passage.js'
+import { swell, capacity, trims } from './passage.js'
 import { button, fold } from './parts.js'
 export function gauges(s) {
   const h = s.ship
@@ -52,114 +50,6 @@ const guide =
   '<p class="caption">Steer with A and D, hold W to sail. On touch, push the stick up and steer. Q or Look lines you up. Press Space or Gust as the crest marker reaches green for a faster recharge. Trim cycles full sail, reefed and pressing on. Hold Space or Gust to ease the sheet when a gust lays her over.</p>'
 const trade =
   '<p class="caption">Press for speed at the cost of water and storm damage. Squalls are rain clouds that cross the sea: run before the gust at their leading edge, reef in the rain to fill the jars and protect the hull, and expect light airs behind them. With crew aboard, keys 1 and 2 give them an order. Empty jars, no food or a broken hull mean death.</p>'
-export function ledger(k, s, outing) {
-  const h = s.ship,
-    i = s.port,
-    silver = s.coins + ' silver'
-  let title = 'Sailing orders',
-    sub = (i < 0 ? 'Day ' + (1 + Math.floor(h.day)) : ports[i].name) + ' · ' + silver,
-    body = ''
-  if (k === 'yard') {
-    title = 'The shipwright'
-    body =
-      '<div class="paint">' +
-      dyes
-        .map(
-          ([name, c, d], n) =>
-            '<button class="' +
-            (h.dye === n ? 'chosen' : '') +
-            '" data-a="dye-' +
-            n +
-            '"><i style="background:linear-gradient(114deg,' +
-            c +
-            ' 45%,' +
-            d +
-            ' 46%)"></i>' +
-            name +
-            '</button>',
-        )
-        .join('') +
-      '</div>'
-    body +=
-      '<div class="yardRow">' +
-      button('spin', 'Turn ship') +
-      button('flag', 'Pennants · ' + (h.burgee + 1)) +
-      button('orders', 'Sailing orders', true) +
-      '</div>'
-    const t = h.trade
-    body +=
-      '<div class="tag">' +
-      occupied(s) +
-      ' / ' +
-      capacityOf(t) +
-      ' spaces · ' +
-      draft(s) +
-      ' ft draught · ' +
-      s.coins +
-      ' silver</div>'
-    for (const [k, list] of Object.entries(outfits)) {
-      body += '<h3>' + { rig: 'Sail', deck: 'Deck', furniture: 'Rail', hullType: 'Hull' }[k] + '</h3>'
-      for (const [id, [label, , effect]] of Object.entries(list)) {
-        const cost = fitCost(t, k, id),
-          fitted = currentFit(t, k) === id
-        body +=
-          '<div class="part"><div>' +
-          label +
-          '<small>' +
-          effect +
-          '</small></div>' +
-          button(
-            'outfit-' + k + '-' + id,
-            fitted ? 'Fitted' : cost ? cost + ' silver' : 'Switch',
-            false,
-            !canFit(s, k, id),
-          ) +
-          '</div>'
-      }
-    }
-    for (const [key, [name, price, info]] of Object.entries(fittings)) {
-      if (['sail', 'helm', 'tank'].includes(key)) continue
-      const installed = key === 'sail' ? s.upgrade >= 2 : h.gear[key]
-      body +=
-        '<div class="part"><div>' +
-        name +
-        (key === 'sail' ? ' · ' + s.upgrade + '/2' : '') +
-        '<small>' +
-        info +
-        '</small></div>' +
-        button('fit-' + key, installed ? 'Fitted' : price + ' silver', false, installed || price > s.coins) +
-        '</div>'
-    }
-  } else {
-    title = i < 0 ? 'Ship’s log' : 'Sailing orders'
-    if (outing) sub += ' · practice only'
-    body = gauges(s)
-    if (i >= 0) {
-      body +=
-        '<div class="flex">' +
-        button('yard', 'Shipwright', true) +
-        button(
-          'victual',
-          'Full stores & repairs · 12 silver',
-          false,
-          s.coins < 12 || (h.water >= capacity(h) && h.food === 100 && h.hull === 100),
-        ) +
-        '</div>'
-    } else
-      body +=
-        '<div class="flex">' +
-        button('trim', 'Trim · ' + trims[h.mode], true) +
-        button('close', 'Take the helm') +
-        '</div>'
-    body +=
-      fold('How to sail', guide + trade) +
-      '<div class="tag">Day ' +
-      (1 + Math.floor(h.day)) +
-      '</div>' +
-      h.log.map((msg) => '<div class="caption">' + msg + '</div>').join('')
-  }
-  return [title, sub, body]
-}
 // How to play, and what is from the record and what is invented.
 export function manual(k) {
   if (k === 'sources')
@@ -197,7 +87,7 @@ export function manual(k) {
       ['T', 'Sit down and rest · move to stand'],
       ['M / B / Esc', 'Port map / cargo / pause'],
       ['N / V', 'Captains and crew / the ship'],
-      ['G', 'Clothes and equipment'],
+      ['G', 'Your skills and clothes'],
     ]) +
     fold(
       'At sea',

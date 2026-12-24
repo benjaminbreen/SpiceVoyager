@@ -1,3 +1,4 @@
+import { earn } from './skills.js'
 import { vouch } from './goodname.js'
 import { entries, localKeys, homeOf } from './gazetteer.js'
 import { actors, dealer } from './factors.js'
@@ -548,6 +549,7 @@ export function finish(s, j, ok, note) {
   }
   if (ok) {
     vouch(s, 'captain', c.name)
+    earn(s, 12, 'Promise kept')
     s.coins += j.pay
     if (j.kind !== 'freight') s.ship.trade.profit += j.pay
     if (j.kind === 'guard') f.settled['guard-' + s.ship.trade.legs] = true

@@ -1,3 +1,4 @@
+import { earn, has, pieceSkill } from './skills.js'
 import { freightTerms, validFreight, bindReservation } from './bargains.js'
 import { carried, consignments } from './consignments.js'
 import { province } from './neighbours.js'
@@ -152,7 +153,8 @@ export function inspect(s, id, token, trial) {
   const item = s.bourse.stones[token]
   if (!item || !trials[trial] || !['you', id].includes(item.owner)) return false
   if (trials[trial].own && item.owner !== 'you') return false
-  if (!attempt(item, trial)) return false
+  if (!attempt(item, trial, has(s, 'iron'))) return false
+  earn(s, 4, 'Tested a piece')
   if (!item.found.includes(trial)) item.found.push(trial)
   observe(item, id, trial)
   return true
@@ -341,8 +343,9 @@ export function valuation(s, id, t, as) {
   const wanted = p.need === (item?.kind ?? t)
   const demand = wanted ? (p.deadline - w.day <= 2 ? 1.56 : 1.29) : 1
   const buzz = p.heard.filter((h) => h.subject === t && w.day - h.day < 9).reduce((v, q) => v + q.opinion, 0)
+  const mine = item?.owner === 'you' && as !== 'claim' ? pieceSkill(s, item.found.length > 0) : 1
   const scarcity = amount(s, id, t) > 1 ? 0.89 : 1
-  return Math.max(item ? 1 : 0, Math.round(base * demand * scarcity * (1 + clamp(buzz, -2, 2) * 0.14)))
+  return Math.max(item ? 1 : 0, Math.round(base * demand * scarcity * (1 + clamp(buzz, -2, 2) * 0.14) * mine))
 }
 // Let the buyer beware. A seller asks for what the piece is taken for, and it
 // is taken at the seller's word until the traveler checks. A seller who knows

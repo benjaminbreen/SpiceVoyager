@@ -1,3 +1,4 @@
+import { harmShare, swimEffort } from './skills.js'
 import { slowSky } from './squalls.js'
 import { allPorts, regionOf, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
@@ -26,7 +27,7 @@ export function harm(g, n, cause) {
   const s = g.s,
     l = vitality(s)
   if (l.over || l.safe > s.time) return
-  l.health = Math.max(0, l.health - Math.ceil(n))
+  l.health = Math.max(0, l.health - Math.ceil(n * harmShare(s)))
   l.safe = s.time + 0.75
   g.hit = 1
   g.emit('thud', 3)
@@ -93,7 +94,7 @@ export function breath(g, dt) {
 // Strength spent each second in the water. A spar from the wreck takes
 // part of a swimmer's weight.
 export function effort(g) {
-  return (1.45 + g.speed * 0.49 + (g.kick > 0 ? 3 : 0)) * (g.s.life.wreck?.spar ? 0.6 : 1)
+  return (1.45 + g.speed * 0.49 + (g.kick > 0 ? 3 : 0)) * (g.s.life.wreck?.spar ? 0.6 : 1) * swimEffort(g.s)
 }
 // What a sailor has left on going into the sea: less when hurt, and less
 // when the ship was already short of food or water.

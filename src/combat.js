@@ -1,3 +1,4 @@
+import { earn, fightHealth, guardCost, has, recovery } from './skills.js'
 import { slowSky } from './squalls.js'
 import { harm } from './survival.js'
 import { bearing, clamp, dist, floor, wrap, rng } from './world.js'
@@ -23,7 +24,11 @@ const routes = [
 ]
 // The older western ports and the newer ones keep their ground in different places.
 export const ground = (s, x, z) =>
-  s.wild ? wildHeight(s.wild, x, z) : s.port < 3 ? floor(s.port, x, z) : surfaceHeight(s.port, x, z, s.country)
+  s.wild
+    ? wildHeight(s.wild, x, z)
+    : s.port < 3
+      ? floor(s.port, x, z)
+      : surfaceHeight(s.port, x, z, s.country)
 // The robbers take what the fight was over.
 function loseStake(g) {
   const c = g.fight,
@@ -61,7 +66,10 @@ function clean(g) {
 // A staff fight on open ground. `at` is the middle of the ground, `facing`
 // the way the player looks at the start, `waves` the opponents of each round,
 // and `stake` the lots the fight is over, with their names.
-export function startFight(g, { at, facing, waves, stake = null, title = null, sub = null, onWin = null } = {}) {
+export function startFight(
+  g,
+  { at, facing, waves, stake = null, title = null, sub = null, onWin = null } = {},
+) {
   const s = g.s
   if (s.port < 0 || s.room || g.local?.held) return
   const { x, y, z, yaw, heading } = s
@@ -79,7 +87,8 @@ export function startFight(g, { at, facing, waves, stake = null, title = null, s
     facing: facing ?? [0.47, -1.4, 1.99][s.port] ?? 0,
     round: 0,
     waves: waves ?? routes[s.port] ?? routes[0],
-    hp: 8,
+    hp: fightHealth(g.s),
+    full: fightHealth(g.s),
     meter: 1,
     lock: true,
     clock: 0,
@@ -288,21 +297,21 @@ function incoming(g, e) {
       opening(g, e, false)
       return
     }
-    c.meter = max(0, c.meter - 0.36)
+    c.meter = max(0, c.meter - guardCost(s))
     push(c, e.heading, 4.2)
     impact(g, s, 'clash', 0.036)
     if (c.meter > 0) {
       cue(c, 'Guarded')
       return
     }
-    c.guardLock = 2.4
-    c.stun = 0.6
+    c.guardLock = 2.4 * recovery(s)
+    c.stun = 0.6 * recovery(s)
     c.guarding = false
     cue(c, 'Guard broken')
   } else {
     c.hp = max(0, c.hp - (e.heavy ? 2 : 1))
     c.hits++
-    c.stun = 0.34
+    c.stun = 0.34 * recovery(s)
     c.inv = 0.87
     c.combo = 0
     cue(c, e.heavy ? 'Breakthrough' : 'Staggered')
@@ -314,6 +323,12 @@ function incoming(g, e) {
   g.swing = 0
   push(c, e.heading, e.heavy ? 14 : 9)
   impact(g, s, 'thud', 0.062)
+  if (!c.hp && has(s, 'wind') && !c.stood) {
+    c.stood = true
+    c.hp = 3
+    cue(c, 'Second wind')
+    g.emit('chime')
+  }
   if (!c.hp) end(g, false)
 }
 // Sample each opponent once per swing, using the same arc as the wrist and ribbon.
@@ -342,7 +357,10 @@ function outgoing(g, e) {
     cue(c, e.heavy ? 'Dodge!' : 'Brace!')
     return
   }
-  const damage = a.counter ? 3 : a.aim?.charged && a.n === 3 ? 3 : a.strong || breach ? 2 : 1
+  const damage = a.counter
+    ? 3
+    : (a.aim?.charged && a.n === 3 ? 3 : a.strong || breach ? 2 : 1) +
+      (a.aim?.charged && has(g.s, 'blow') ? 1 : 0)
   if (breach) e.crack = 0
   e.hp = max(0, e.hp - damage)
   e.hit = 1
@@ -385,7 +403,8 @@ function end(g, win) {
   c.result = win ? 'win' : 'loss'
   c.outro = 0.82
   c.win = win
-  if (!win) loseStake(g)
+  if (win) earn(g.s, 20, 'Fight won')
+  else loseStake(g)
 }
 function hero(g, dt, input) {
   const s = g.s,
@@ -409,7 +428,7 @@ function hero(g, dt, input) {
   const guard = input.guard || c.guardBuffer > 0
   if (!c.stun && c.evadeBuffer && !c.cool && (!g.swing || g.swing < 0.196)) {
     c.dodge = 0.355
-    c.cool = s.kit.feet === 'soft' ? 0.46 : 0.56
+    c.cool = (s.kit.feet === 'soft' ? 0.46 : 0.56) * recovery(s)
     c.evadeBuffer = 0
     c.evadeAim = mag > 0.14 ? a : s.heading + PI
     c.evadeSide = sin(c.evadeAim - s.heading)
@@ -622,7 +641,7 @@ export function fightTick(g, dt, input) {
       c.between = dec(c.between, dt)
       if (!c.between) {
         c.round++
-        c.hp = min(8, c.hp + 1)
+        c.hp = min(c.full, c.hp + 1)
         spawn(g)
         g.emit('road')
       }

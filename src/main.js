@@ -6,7 +6,6 @@ import { book, bookAction, atRail, captainTalk, marketCall } from './companyBook
 import { appearance, passerby } from './appearance.js'
 import { strangers, advanceFleet } from './company.js'
 import { marketAction } from './trade.js'
-import { changeFit } from './hold.js'
 import { defaultBuyer } from './commerce.js'
 import { castLead, crossBar } from './landfall.js'
 import { sandbarPage, pilotCall } from './freightBook.js'
@@ -34,14 +33,7 @@ import { officerOf, merchantOf } from './cast.js'
 import { buyFromMaker } from './makers.js'
 import { province, household } from './neighbours.js'
 import { harbourBook, beginnings, pilotFee, opening } from './portBook.js'
-import {
-  page as windPage,
-  wheel,
-  connectWheel,
-  mountBridge,
-  tones,
-  switcher,
-} from './windrose.js'
+import { page as windPage, wheel, connectWheel, mountBridge, tones, switcher } from './windrose.js'
 import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, crest, mountHelm } from './helm.js'
 import {
   astrolabeActive,
@@ -75,18 +67,24 @@ import { leaveFight } from './combat.js'
 import { enterIsland } from './caverns.js'
 import { wildIslands } from './islands.js'
 import { Presentation, step } from './presentation.js'
-import { ledger, manual, instruments } from './ledger.js'
-import { stock, refit, swell, helmHint } from './passage.js'
+import { manual, instruments } from './ledger.js'
+import { shipPage, connectShip, pinShip, shipAct, openShip } from './shipPage.js'
+import { stock, victual, swell, helmHint } from './passage.js'
 import { height, bank } from './coasts.js'
 import { handheld } from './mesh.js'
-import { fitting } from './fitting.js'
-import { equip, goods as wardrobe } from './kit.js'
+import {
+  characterAct,
+  characterKey,
+  characterPage,
+  connectCharacter,
+  mountLevel,
+  openCharacter,
+} from './character.js'
 import { besideBoat, hulls } from './smallboats.js'
 import { vaultAt, approach, link, underfoot, roofStart } from './parkour.js'
 import { resident } from './households.js'
 import { leave } from './work.js'
 import { windAngle } from './world.js'
-import { asset } from './assets.js'
 import { Pad } from './pad.js'
 import { View } from './view.js'
 import { Game } from './game.js'
@@ -325,6 +323,7 @@ function locationTitle(chamber) {
   $('area').style.opacity = 1
   areaTimer = setTimeout(() => ($('area').style.opacity = 0), 2100)
   helm?.arrive($('area'), game.s, !!game.s.room)
+  astrolabe?.arrive($('area'), game.s, !!game.s.room)
 }
 let stopTalking = null
 let returnToCounter = null
@@ -587,6 +586,30 @@ function runHaggle(dt) {
 let watch = 0
 let wheelKey = null,
   heldDial = null
+// Redraws the traveler's page, then puts the focus and the scroll where they were.
+function drawCharacter({ focus, scroll } = {}) {
+  const root = $('overlay'),
+    top = root.querySelector('.charBody')?.scrollTop ?? 0
+  const same = root.querySelector('.charPage')?.dataset.tab === game.fitting.tab
+  if (same) root.dataset.motion = 'still'
+  root.innerHTML = characterPage(game.s, game.fitting)
+  connectCharacter(root, game.s, game.fitting)
+  const body = root.querySelector('.charBody')
+  if (same) body.scrollTop = top
+  if (scroll) body.querySelector(`[data-slot="${scroll}"]`)?.scrollIntoView({ block: 'nearest' })
+  if (focus) root.querySelector(`[data-a="${focus}"]`)?.focus({ preventScroll: true })
+}
+function drawShip({ focus } = {}) {
+  const root = $('overlay'),
+    top = root.querySelector('.charBody')?.scrollTop ?? 0
+  const same = root.querySelector('.shipPage')?.dataset.tab === game.yard.tab
+  if (same) root.dataset.motion = 'still'
+  root.innerHTML = shipPage(game.s, game.yard)
+  connectShip(root, game.s, game.yard)
+  if (same) root.querySelector('.charBody').scrollTop = top
+  root.querySelector('.garment.tried')?.scrollIntoView({ block: 'nearest' })
+  if (focus) root.querySelector(`[data-a="${focus}"]`)?.focus({ preventScroll: true })
+}
 function open(k) {
   // The houses list and the port map are one page.
   if (k === 'journal') k = 'map'
@@ -597,8 +620,7 @@ function open(k) {
   endTalk()
   if (view.site) view.site = null
   if (game.s.ship.trade.crossing && k !== 'crossing') return
-  if (game.s.skiff && ['orders', 'yard', 'passages'].includes(k))
-    return flash('Return to your ship for ocean passages')
+  if (game.s.skiff && ['ship', 'passages'].includes(k)) return flash('Return to your ship first')
   if (k === 'crossing') {
     watch = 0
     const q = game.s.ship.trade.crossing
@@ -612,14 +634,14 @@ function open(k) {
     game.book = null
     game.onDeck = null
   }
-  if (k !== 'yard') game.yard = null
+  if (k !== 'ship') game.yard = null
   if (k !== 'sight') game.view = null
   if (k !== 'haggle') endHaggle()
   if (k !== 'market') game.counter = null
   else if (counterOpen(game.s)) game.counter ??= { clock: 0 }
-  if (k === 'orders' && (game.motion || game.reel || game.s.room))
+  if (k === 'ship' && (game.motion || game.reel || game.s.room))
     return flash('Finish this activity or step outdoors first')
-  if (k === 'yard') game.yard ??= { turn: -1.11 }
+  if (k === 'ship' && game.s.wild) return flash('Your ship is at anchor. Go back to the shore first')
   if (k === 'folio' || k === 'map') sound.fire('paper')
   playing = false
   keys.clear()
@@ -656,6 +678,26 @@ function open(k) {
       }
     return
   }
+  if (k === 'kit') {
+    const root = $('overlay')
+    root.dataset.panel = k
+    root.dataset.motion = previousPanel === k ? 'still' : 'enter'
+    root.classList.remove('underway')
+    root.hidden = false
+    game.fitting ??= openCharacter(s)
+    drawCharacter()
+    return root.firstChild.focus({ preventScroll: true })
+  }
+  if (k === 'ship') {
+    const root = $('overlay')
+    root.dataset.panel = k
+    root.dataset.motion = previousPanel === k ? 'still' : 'enter'
+    root.classList.remove('underway')
+    root.hidden = false
+    game.yard ??= openShip()
+    drawShip()
+    return root.firstChild.focus({ preventScroll: true })
+  }
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
   } else if (k === 'atlas') {
@@ -674,7 +716,7 @@ function open(k) {
     body =
       '<p>' +
       (pause
-        ? 'They contest ' + what + '.'
+        ? 'They want the ' + what + '.'
         : c.win
           ? 'The way is clear. You claim ' + what + '.'
           : 'You were driven back and lost ' + what + '.') +
@@ -694,25 +736,8 @@ function open(k) {
       (pause ? button('close', 'Resume', true) : '') +
       button('road-out', pause ? 'Give them the ' + what : 'Walk on', !pause) +
       '</div>'
-  } else if (['orders', 'yard'].includes(k)) {
-    ;[name, sub, body] = ledger(k, s, excursion)
-    if (k === 'orders')
-      body =
-        '<div class="flex">' +
-        (s.company ? button('co:offers', 'Captains & crew · N') : '') +
-        button('passages', 'Ocean chart', true) +
-        button('map', 'Port map') +
-        button('harbour', 'Ships in sight') +
-        button(station(s) ? 'market' : 'track-market', station(s) ? 'Trade' : 'Find the market') +
-        '</div>' +
-        body
   } else if (['host', 'folio'].includes(k)) {
     ;[name, sub, body] = harbourBook(s, k, richUI())
-  } else if (k === 'kit') {
-    game.fitting ??= { selected: s.kit.coat, turn: -0.27, detail: false }
-    name = 'Outfit'
-    sub = h.name + ' · ' + s.coins + ' silver'
-    body = fitting(s, game.fitting)
   } else if (k === 'settings') {
     name = 'Settings'
     sub = 'Appearance & sound'
@@ -772,7 +797,7 @@ function open(k) {
       '<div class="flex">' +
       buttons([
         ['deals', 'Your deals'],
-        ['kit', 'Outfit · G'],
+        ['kit', 'Skills & clothes · G'],
         ['close', 'Close'],
       ]) +
       '</div>'
@@ -794,40 +819,22 @@ function open(k) {
   }
   const oldPanel = $('overlay').querySelector('.panel')
   const oldScroll = oldPanel?.querySelector('.leafBody')?.scrollTop || 0
-  const scrolling = k === 'yard' && $('overlay').dataset.panel === k && oldPanel ? oldPanel.scrollTop : 0
   const useWheel = k === 'pause'
   const root = $('overlay')
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
   root.innerHTML = useWheel
     ? wheel(game, excursion)
     : windPage(k, name, sub, body, game, menu, btn('close', 'Close'), head)
-  if (useWheel) wheelKey = connectWheel(root, click)
+  if (useWheel) wheelKey = connectWheel(root, click, () => sound.fire('notch'))
   $('overlay').hidden = false
   $('overlay').dataset.panel = k
   $('overlay').classList.toggle('underway', k === 'crossing')
   if (k === 'overboard' || k === 'rendezvous' || k === 'crossing')
     $('overlay').querySelector('[data-a=close]').remove()
-  $('overlay').querySelector('.panel').scrollTop = scrolling
   if (previousPanel === k && oldPanel?.querySelector('.leafBody')) {
     const body = root.querySelector('.leafBody')
     if (body) body.scrollTop = k === 'market' && s.ship.trade.cleared ? 0 : oldScroll
   }
-  if (k === 'kit')
-    for (const el of $('overlay').querySelectorAll('.chip')) {
-      const name = {
-        wrap: 'madder',
-        pilot: 'linen',
-        broker: 'ajrak',
-        straw: 'cane',
-        soft: 'linen',
-        scarf: 'ajrak',
-        runner: 'linen',
-        gourd: 'teak',
-        coil: 'cane',
-        lamp: 'cane',
-      }[el.classList[1]]
-      if (name) el.style.setProperty('--swatch', 'url("' + asset(name + '.webp') + '")')
-    }
   if (k === 'map') drawChart($('map'), s, true)
 }
 document.addEventListener('input', (e) => {
@@ -1171,56 +1178,31 @@ function click(a) {
     saveGame()
     return
   }
-  if (panel === 'yard') {
-    if (a.startsWith('outfit-')) {
-      if (changeFit(s, ...a.split('-').slice(1))) sound.fire('silver')
-    } else if (a === 'spin') game.yard.turn += 0.73
-    else if (a === 'flag') h.burgee = (h.burgee + 1) % 3
-    else if (a.startsWith('dye-')) h.dye = Number(a.at(-1))
-    else if (a.startsWith('fit-') && refit(s, a.slice(4))) sound.fire('silver')
-    else return a === 'orders' ? open('orders') : close()
-    saveGame()
-    return open('yard')
-  }
-  if (panel === 'orders' || panel === 'passages') {
-    if (a === 'trim') {
-      game.press('f')
-      return open('orders')
-    }
-    if (a === 'victual') {
-      const fee = 12
-      if (s.coins >= fee) {
-        s.coins -= fee
-        stock(h)
-        sound.fire('silver')
-        saveGame()
-      }
-      return open(panel)
-    }
-  }
-  if (panel === 'kit' && a !== 'close') {
-    const fit = game.fitting
-    if (a.startsWith('try-')) {
-      sound.fire('cloth')
-      fit.selected = a.slice(4)
-      const slot = wardrobe[fit.selected][0]
-      fit.turn = slot === 'item' && fit.selected !== 'lamp' ? Math.PI + 0.57 : -0.29
-      if (slot === 'feet') fit.detail = false
-    }
-    if (a === 'wear' && equip(s, fit.selected)) {
-      sound.fire('chime')
+  if (panel === 'passages' && a === 'victual') {
+    if (victual(s)) {
+      sound.fire('silver')
       saveGame()
     }
-    if (a === 'left' || a === 'right') {
-      fit.turn += a === 'left' ? -0.62 : 0.62
+    return open(panel)
+  }
+  if (panel === 'ship') {
+    const did = shipAct(game, game.yard, a)
+    if (did) {
+      if (did.sound) sound.fire(did.sound)
+      if (did.knock) sound.fire('thud')
+      if (did.save) saveGame()
+      if (!did.still) drawShip(did)
       return
     }
-    if (a === 'zoom') fit.detail = !fit.detail
-    open('kit')
-    $('overlay')
-      .querySelector('[data-a="try-' + fit.selected + '"]')
-      ?.focus({ preventScroll: true })
-    return
+  }
+  if (panel === 'kit') {
+    const did = characterAct(s, game.fitting, a)
+    if (did) {
+      if (did.sound) sound.fire(did.sound)
+      if (did.save) saveGame()
+      if (!did.still) drawCharacter(did)
+      return
+    }
   }
   if (a === 'prev' || a === 'next' || a.startsWith('hero-')) {
     id = a.startsWith('hero-') ? Number(a.slice(5)) : (id + (a === 'prev' ? 2 : 1)) % 3
@@ -1288,7 +1270,7 @@ $('compass').onclick = () => {
   open('map')
 }
 $('bar').innerHTML =
-  btn('orders', 'Sailing orders (V)', 'sail') +
+  btn('ship', 'Your ship (V)', 'sail') +
   btn('map', 'Port map (M)') +
   btn('survey', 'Wide view (Z)') +
   btn('bag', 'Cabinet (B)') +
@@ -1418,9 +1400,13 @@ function press(k) {
   }
   if (!menu && game.s.company && k === 'n' && (!panel || panel === 'company'))
     return panel ? close() : click('co:offers')
-  if (!menu && !panel && k === 'v') return open('orders')
+  if (!menu && k === 'v' && (!panel || panel === 'ship')) return panel ? close() : open('ship')
+  if (panel === 'ship' && (k === 'arrowleft' || k === 'arrowright')) return click(k.slice(5))
   if (!menu && k === 'g' && (!panel || panel === 'kit')) return panel ? close() : open('kit')
-  if (panel === 'kit' && k.startsWith('arrow')) return click(k === 'arrowleft' ? 'left' : 'right')
+  if (panel === 'kit' && k.startsWith('arrow')) {
+    if (characterKey($('overlay'), k)) return
+    return click(k === 'arrowleft' || k === 'arrowup' ? 'left' : 'right')
+  }
   if (k === 'escape') {
     if (panel) close()
     else if (!menu) open('pause')
@@ -1904,6 +1890,7 @@ $('hud').appendChild(surveyInfo)
 const bridge = mountBridge($('hud'))
 helm = mountHelm($('hud'))
 astrolabe = mountAstrolabe($('hud'))
+const levelFrame = mountLevel($('hud'))
 const orderStrip = mountOrders($('hud'))
 const heelGauge = mountHeel($('hud'), () => (handheld ? padLabels.get(' ') || 'Gust' : 'Space'))
 const surveyBar = document.querySelector('#bar [data-a="survey"]')
@@ -2010,6 +1997,11 @@ function hud(pose = game.s) {
   }
   set('hazards', dangerHUD(game, handheld))
   helm.frame(game)
+  const rose = levelFrame(game.s, menu)
+  if (rose) {
+    sound.fire('level')
+    flash('Level ' + rose + ' · choose a skill' + (handheld ? '' : ' · G'))
+  }
   if (game.s.room || game.fight) bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
   $('hud').classList.toggle('fighting', !!game.fight)
@@ -2094,7 +2086,8 @@ function hud(pose = game.s) {
     )
   let marker = $('mark'),
     off = wrap(bearing(pose, g) - pose.yaw)
-  bridge(pose, desc, d, off, false)
+  // An island has no harbour to steer for, so Astrolabe leaves the strip out.
+  bridge(pose, desc, d, off, !!s.wild && astrolabeActive())
   helm.sail(game, pose, sea && !boat)
   orderStrip.frame(game, sea && !boat)
   heelGauge.frame(game, sea && !boat)
@@ -2252,7 +2245,7 @@ function hud(pose = game.s) {
     if (wind) wind.style.transform = 'rotate(' + wrap(windAngle(pose) - pose.yaw) + 'rad)'
   }
   astrolabe.frame(game, pose, desc)
-  if (astrolabeActive() && !view.site) drawAstrolabeCompass($('compass'), pose, g)
+  if (astrolabeActive() && !view.site) drawAstrolabeCompass($('compass'), pose, g, config.localMap)
   else if (config.localMap && !view.site) updateLocalMap($('compass'), pose, g)
 }
 let last,
@@ -2404,6 +2397,7 @@ function frame(now) {
     !game.fitting &&
     !game.yard
   if (!frozen || stillPanel !== panel) view.render(game, frozen ? 0 : dt, menu, config, pose)
+  if (game.yard) pinShip($('overlay'), game.yard)
   stillPanel = frozen ? panel : null
   identify(now)
   shadeTone()

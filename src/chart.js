@@ -74,7 +74,7 @@ const relief = mapSheet((c, i, west, north, width, depth) => {
 // At most 30 updates per game second. In port most map content is static.
 // The timed refresh keeps changing activity (e.g. a moving contact) visible.
 let lastMap
-export function updateLocalMap(canvas, s, goal) {
+export function updateLocalMap(canvas, s, goal, bare = false) {
   const a = lastMap
   if (
     a &&
@@ -115,14 +115,20 @@ export function updateLocalMap(canvas, s, goal) {
     tone: document.body.dataset.tone,
     theme: document.body.dataset.theme,
   }
-  drawChart(canvas, s, false, goal)
+  drawChart(canvas, s, false, goal, bare)
+  return true
 }
-export function drawChart(canvas, s, large = false, goal) {
-  if (large) return drawSurface(canvas, s, true)
+export function chartScale(s) {
   const region = regionOf(s)
-  const scale =
-    s.port < 0 ? (region >= 3 ? 1 : 1.48) : region >= 3 ? 3 : dist(s, ports[s.port]) > 31 ? 3.35 : 5.15
+  return s.port < 0 ? (region >= 3 ? 1 : 1.48) : region >= 3 ? 3 : dist(s, ports[s.port]) > 31 ? 3.35 : 5.15
+}
+// `bare` leaves out the rim, the marker and the traveler. The Astrolabe draws its own.
+export function drawChart(canvas, s, large = false, goal, bare = false) {
+  if (large) return drawSurface(canvas, s, true)
+  const region = regionOf(s),
+    scale = chartScale(s)
   drawSurface(canvas, s, false, scale)
+  if (bare) return
   const c = canvas.getContext('2d'),
     r = canvas.width / 2
   c.save()

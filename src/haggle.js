@@ -3,6 +3,7 @@
 // sash. Jean-Baptiste Tavernier describes the covered handshake for goods of
 // every kind (Travels in India, Ball's translation, book 2, chapter 15, vol. 2,
 // pp. 67-68). Ball has "waistband", the English of 1678 "girdle".
+import { earn, has } from './skills.js'
 import { allPorts as ports } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { actors } from './factors.js'
@@ -88,7 +89,7 @@ export function openHaggle(s) {
     n: 0,
     won: 0,
     misses: 0,
-    patience: rank === 0 ? 1 : 2,
+    patience: (rank === 0 ? 1 : 2) + Number(has(s, 'patience')),
     rate: known ? 0.06 : 0,
     known,
     rank,
@@ -166,6 +167,7 @@ export function shake(s, h) {
   if (!settle(s, v, requestFor(s, s.port))) return false
   h.sold = { cash: v.cash, over: v.bargain, count: v.count, voyage: s.ship.trade.cleared?.legProfit }
   s.bargains = (s.bargains || 0) + 1
+  if (h.won) earn(s, 4 * h.won, 'Good bargain')
   if (h.known) regard(s).tip = null
   enter(h, 'clasp')
   return true

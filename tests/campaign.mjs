@@ -76,11 +76,11 @@ try {
   })
   await p.evaluate(() => window.advance(10))
   assert.equal(await state(() => window.preview.game.action?.[1]), 'market')
-  // The pause menu's pages and the shipwright have something on them.
+  // The pause menu's pages and the ship have something on them.
   for (const [key, words] of [
     ['help', /merchant with one small ship/],
-    ['sources', /invented/],
-    ['yard', /Sail/],
+    ['sources', /fictional/],
+    ['ship', /Coastal rig/],
   ]) {
     await click(key)
     assert.match(await text(), words, key)

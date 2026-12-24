@@ -53,19 +53,15 @@ function harbourRivals(s, i) {
     .slice(0, 3)
     .map(
       (c) =>
-        '<b>' +
-        c.name +
-        '</b> (' +
-        c.ship +
-        ') loading ' +
-        inline(label(c.cargo)) +
-        ' for ' +
-        port(c.to),
+        '<b>' + c.name + '</b> (' + c.ship + ') loading ' + inline(label(c.cargo)) + ' for ' + port(c.to),
     )
     .join(' · ')
   return group(
     'Captains in harbour',
-    note(list + '.') + '<div class="flex">' + button('co:offers', 'Speak with captains & take orders') + '</div>',
+    note(list + '.') +
+      '<div class="flex">' +
+      button('co:offers', 'Speak with captains & take orders') +
+      '</div>',
   )
 }
 const buyer = (i) => merchantOf(i).name
@@ -213,24 +209,24 @@ function buying(s, i, to, brief) {
         best && best.value >= next + 12 ? ' Best in ' + port(best.to) + ' (~' + best.value + ').' : ''
       rows += row(
         label(k),
-        (brief
+        brief
           ? (tag ? tag + ' · ' : '') +
-            'About ' +
-            next +
-            ' in ' +
-            port(to) +
-            (supply(s, k, to) ? '. ' + buyer(to) + ' has some' : '') +
-            '.' +
-            bestHint
+              'About ' +
+              next +
+              ' in ' +
+              port(to) +
+              (supply(s, k, to) ? '. ' + buyer(to) + ' has some' : '') +
+              '.' +
+              bestHint
           : (info?.note ? info.note + ' ' : '') +
-            buyer(to) +
-            ' pays about ' +
-            next +
-            ' in ' +
-            port(to) +
-            (supply(s, k, to) ? ', and has some already' : '') +
-            '.' +
-            bestHint),
+              buyer(to) +
+              ' pays about ' +
+              next +
+              ' in ' +
+              port(to) +
+              (supply(s, k, to) ? ', and has some already' : '') +
+              '.' +
+              bestHint,
         credit
           ? button('load-' + k, 'On credit · owe ' + (cost + (warrant ? 0 : 5)))
           : s.coins >= cost
@@ -433,7 +429,7 @@ function sailing(s, i, to, brief) {
     (!q.ok || short || h.water < 50 || h.food < 40 || h.hull < 50
       ? button('provision', 'Refill stores · 12')
       : '') +
-    button('yard', 'Refit the ship') +
+    button('ship', 'Refit the ship') +
     '</div>'
   )
 }

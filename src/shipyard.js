@@ -7,6 +7,8 @@ import { group, box, cyl, ring, rod, cloth, bake } from './mesh.js'
 import { dyes } from './passage.js'
 import { waveHeight } from './ocean.js'
 import { squall } from './world.js'
+import { turnBy } from './character.js'
+import { parts } from './shipPage.js'
 
 function launch(scene, freight = false) {
   const g = group(scene)
@@ -55,6 +57,65 @@ function launch(scene, freight = false) {
   rod(g, '#ac7547', [-1.26, 0.34, -2.52], [1.27, 1.02, 0.14], 0.046)
   bake(g)
   return g
+}
+// The ship page. `az` is the direction from the ship to the camera, and the
+// ship's own turn is measured from it, so she looks the same in every port.
+const ease = { near: 0, y: 0, z: 0, dip: 0 },
+  eye = new Vector3(),
+  spot = new Vector3()
+export function studyShip(yard, ship, cam, az, dt) {
+  turnBy(yard, dt)
+  const wide = cam.aspect > 1.28,
+    [, y, z] = parts[yard.tab]?.[1] ?? [0, 2.4, 0],
+    close =
+      { deck: 0.4, stern: 0.4, furniture: 0.52, hullType: 0.14, paint: 0.1 }[
+        Math.cos(yard.want ?? yard.turn) < -0.85 && yard.tab === 'deck' ? 'log' : yard.tab
+      ] ?? 0,
+    k = yard.marks ? 1 - Math.exp(-4.4 * dt) : 1
+  ease.near += (close - ease.near) * k
+  ease.y += (y - ease.y) * k
+  ease.z += (z - ease.z) * k
+  if (yard.knock) {
+    ease.dip = 1
+    yard.knock = 0
+  }
+  ease.dip *= Math.exp(-2.4 * dt)
+  ship.position.y -= 0.34 * ease.dip * Math.sin(ease.dip * 9)
+  ship.updateMatrixWorld()
+  const n = ease.near,
+    range = (wide ? Math.max(18.6, 30.5 / cam.aspect) : Math.max(24, 15.2 / cam.aspect)) * (1 - 0.62 * n),
+    p = ship.position
+  spot
+    .set(0, 0, ease.z)
+    .applyQuaternion(ship.quaternion)
+    .multiplyScalar(n * 1.5)
+  const cx = p.x + spot.x,
+    cz = p.z + spot.z,
+    cy = 3.1 + (ease.y - 3.1) * n * 1.3
+  cam.position.set(cx + Math.sin(az) * range, cy + 0.2 * range, cz + Math.cos(az) * range)
+  cam.lookAt(cx, cy, cz)
+  cam.fov = 38
+  cam.setViewOffset(
+    innerWidth,
+    innerHeight,
+    wide ? innerWidth * 0.235 : 0,
+    wide ? 0 : innerHeight * 0.29,
+    innerWidth,
+    innerHeight,
+  )
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
+  // A part with two sides is marked on the one that faces you.
+  const side = Math.tanh(-5 * Math.sin(yard.turn))
+  yard.marks ??= {}
+  for (const key in parts) {
+    const [u, v, w] = parts[key][1]
+    eye
+      .set(u * side, v, w)
+      .applyMatrix4(ship.matrixWorld)
+      .project(cam)
+    yard.marks[key] = [((eye.x + 1) * innerWidth) / 2, ((1 - eye.y) * innerHeight) / 2]
+  }
 }
 export function rigging(scene, ship) {
   const tender = launch(scene)
@@ -160,9 +221,11 @@ export function rigging(scene, ship) {
     }
   }
   let dye = -1
-  return (s, t, speed) => {
+  // `moored` is set while the ship page is open, where the boat she tows lies astern.
+  return (s, t, speed, moored = false) => {
     const h = s.ship
     if (!h) return
+    const book = h.trade
     if (dye !== h.dye) {
       dye = h.dye
       for (const { c, mask, part } of swatches) {
@@ -179,12 +242,13 @@ export function rigging(scene, ship) {
     })
     const reef = h.mode === 1
     const furl = ship.userData.reef
-    furl.value += ((reef ? 0.55 : 0) - furl.value) * (1 - Math.exp(-9 * Math.abs(t - when)))
+    furl.value +=
+      ((reef ? 0.55 : book?.rig === 'handy' ? 0.15 : 0) - furl.value) *
+      (1 - Math.exp(-9 * Math.abs(t - when)))
     when = t
     if (ship.parent && cord.parent !== ship.parent) ship.parent.add(cord, tender, ...lighters)
     tender.visible = cord.visible = false
-    const book = h.trade,
-      a = book?.approach,
+    const a = book?.approach,
       sea = s.port < 0 && !s.skiff && !s.life?.wreck
     chest.visible = book?.deck === 'chest'
     const count = occupied(s) - (a?.off?.length || 0)
@@ -192,12 +256,13 @@ export function rigging(scene, ship) {
       b.visible = n < count && !(chest.visible && (n === 2 || n === 3))
     })
     if (ship.visible) ship.position.y -= Math.max(0, draft(s, a?.off?.length || 0) - 2) * 0.033
-    if (sea && book?.deck === 'tow' && !a?.off?.length) {
-      const x = s.x - 8 * Math.sin(s.heading),
-        z = s.z + 8 * Math.cos(s.heading)
+    if ((sea || moored) && book?.deck === 'tow' && !a?.off?.length) {
+      const yaw = moored ? Math.PI - ship.rotation.y : s.heading
+      const x = ship.position.x - 8 * Math.sin(yaw),
+        z = ship.position.z + 8 * Math.cos(yaw)
       tender.visible = true
       tender.position.set(x, waveHeight(x, z, t, squall(s)), z)
-      tender.rotation.set(0.08 * Math.cos(t * 2), Math.PI - s.heading, 0.11 * Math.sin(t))
+      tender.rotation.set(0.08 * Math.cos(t * 2), Math.PI - yaw, 0.11 * Math.sin(t))
       p0.set(0, 1, -4).applyQuaternion(ship.quaternion).add(ship.position)
       p1.set(0, 0.84, 2.6).applyQuaternion(tender.quaternion).add(tender.position)
       span()

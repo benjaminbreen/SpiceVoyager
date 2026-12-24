@@ -15,6 +15,7 @@ const errors = []
 try {
   for (const [kind, width, height, touch] of [
     ['desktop', 1340, 850, false],
+    ['astrolabe', 1340, 850, false],
     ['wide', 844, 390, true],
     ['portrait', 390, 844, true],
     ['compact', 960, 620, false],
@@ -34,8 +35,9 @@ try {
           localStorage.setItem(
             'monsoon.settings',
             JSON.stringify({
-              layout: 'windrose',
+              layout: kind === 'astrolabe' ? 'astrolabe' : 'helm',
               helmFirst: 1,
+              astrolabeFirst: 1,
               localMap: false,
               quality: 'Light',
               tone: kind === 'desktop' ? 'dark' : 'light',
@@ -57,7 +59,7 @@ try {
       step(3)
       await document.fonts.ready
     })
-    if (kind === 'desktop') {
+    if (kind === 'desktop' || kind === 'astrolabe') {
       const stats = await p.evaluate(async () => {
         const { drawChart } = await import('/src/chart.js')
         const { Game } = await import('/src/game.js'),
@@ -109,6 +111,10 @@ try {
       assert.ok(stats.idleDraws <= 5)
       assert.ok(stats.turnDraws >= 40 && stats.turnDraws <= 61)
     }
+    if (kind === 'astrolabe') {
+      await p.close()
+      continue
+    }
     await p.waitForTimeout(330)
     await p.screenshot({ path: dir + '/' + kind + '.jpg', quality: 92 })
     const geometry = await p.evaluate(() => {
@@ -138,9 +144,9 @@ try {
     assert.deepEqual(clashes, [], kind + ' map overlaps ' + clashes)
     assert.ok(art.right <= day.left && day.top >= name.bottom - 1, kind + ' drawing and day')
     const press = (selector) => (touch ? p.tap(selector) : p.click(selector))
-    await press('.landDetails button')
+    await press('.landName button')
     assert.equal(await p.evaluate(() => preview.view.reach), 1, kind + ' lookout')
-    await press('.landDetails button')
+    await press('.landName button')
     assert.equal(await p.evaluate(() => preview.view.reach), 0)
     await press('#compass')
     assert.equal(await p.evaluate(() => preview.panel), 'map')

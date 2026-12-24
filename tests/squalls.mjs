@@ -21,7 +21,7 @@ try {
   for (const [kind, width, height, layout] of [
     ['desktop', 1280, 800, 'helm'],
     ['portrait', 390, 844, 'helm'],
-    ['windrose', 1280, 800, 'windrose'],
+    ['astrolabe', 1280, 800, 'astrolabe'],
   ]) {
     if (process.argv[2] && kind !== process.argv[2]) continue
     const mobile = kind === 'portrait'
@@ -48,6 +48,7 @@ try {
           tone: 'dark',
           gauge: 'bars',
           helmFirst: 1,
+          astrolabeFirst: 1,
         }),
       )
       window.clock = 0

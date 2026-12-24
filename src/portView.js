@@ -26,6 +26,10 @@ import { floatHull } from './vessels.js'
 import { squall } from './world.js'
 import { contact } from './cargo.js'
 import { closeup, faceLight, talking, talkView } from './studio.js'
+import { studyShip } from './shipyard.js'
+import { asFitted } from './hold.js'
+// The ship page looks at her from the open side of the anchorage.
+const YARD = -2.14
 import { rainFilm } from './roadSurface.js'
 import { breeze } from './ground.js'
 import { makeRain } from './weather.js'
@@ -206,14 +210,15 @@ export function drawPort(view, game, s, settings, t, dt) {
   floatHull(
     ship,
     time,
-    lost ? PI - lost.heading : sailing ? PI - s.heading : PI,
-    lost ? lost.capsized * 1.66 : sailing ? (s.renderHeel ?? game.heel ?? 0) : 0,
+    game.yard ? YARD + game.yard.turn : lost ? PI - lost.heading : sailing ? PI - s.heading : PI,
+    lost ? lost.capsized * 1.66 : sailing && !game.yard ? (s.renderHeel ?? game.heel ?? 0) : 0,
     storm,
     plan.distance,
   )
   if (lost) ship.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
   if (sailing) ship.userData.gust.value += game.luff || 0
-  view.rigging(s, time, sailing ? speed : 0)
+  const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
+  view.rigging(shown, time, sailing && !game.yard ? speed : 0, !!game.yard)
   hero.actor.position.copy(pos)
   hero.actor.rotation.set(0, PI - s.heading, 0)
   if (sea) {
@@ -413,32 +418,25 @@ export function drawPort(view, game, s, settings, t, dt) {
     foe = duel?.lock ? duel.target : null
   const swing = foe ? (cam.aspect < 0.9 ? 0.26 : 0.68) : 0
   a.orbit = snap ? swing : T.MathUtils.damp(a.orbit || 0, swing, 8, dt)
-  const yaw = game.yard ? -0.84 : s.yaw + a.orbit
-  const pitch = game.yard
-    ? 0.28
-    : duel
-      ? 0.43
-      : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
+  const yaw = s.yaw + a.orbit
+  const pitch = duel ? 0.43 : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
   const distance =
-    (game.yard
-      ? 12
-      : duel
-        ? (cam.aspect < 0.9 ? 8.85 : 6.05) +
-          Math.max(0, (foe ? hypot(foe.x - s.x, foe.z - s.z) : 0) - 3) * 0.34
-        : launch
-          ? launch.userData.sail
-            ? 7.62
-            : 6.24
-          : sea
-            ? cam.aspect < 0.74
-              ? 17
-              : 14.8
-            : game.motion?.edge
-              ? 5.2
-              : 6.25) * view.zoom
-  const look = game.yard ? ship.position.clone() : pos.clone()
+    (duel
+      ? (cam.aspect < 0.9 ? 8.85 : 6.05) + Math.max(0, (foe ? hypot(foe.x - s.x, foe.z - s.z) : 0) - 3) * 0.34
+      : launch
+        ? launch.userData.sail
+          ? 7.62
+          : 6.24
+        : sea
+          ? cam.aspect < 0.74
+            ? 17
+            : 14.8
+          : game.motion?.edge
+            ? 5.2
+            : 6.25) * view.zoom
+  const look = pos.clone()
   if (game.swimming) look.y = 0.43
-  else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea || game.yard ? 2.51 : 1.27
+  else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea ? 2.51 : 1.27
   // Keep the landing and the next few strides in view.
   const lead =
     sea || game.yard || atWall ? 0 : game.motion?.kind === 'leap' ? 0.83 : Math.min(0.67, game.speed * 0.077)
@@ -501,23 +499,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     speaker.actor.rotation.y = PI + 0.17
   }
   if (speaker) faceLight(rim, cam, speaker, night)
-  if (game.yard) {
-    const d = ship.position,
-      landscape = cam.aspect > 1.28
-    const range = landscape ? Math.max(15, 24.6 / cam.aspect) : Math.max(27, 15.65 / cam.aspect)
-    ship.rotation.y += game.yard.turn + 1.11
-    cam.position.set(d.x - 0.84 * range, 6.4, d.z - 0.54 * range)
-    cam.lookAt(d.x, 3.6, d.z)
-    cam.fov = 40
-    cam.setViewOffset(
-      innerWidth,
-      innerHeight,
-      landscape ? innerWidth * 0.234 : 0,
-      landscape ? 0 : innerHeight * 0.248,
-      innerWidth,
-      innerHeight,
-    )
-  }
+  if (game.yard) studyShip(game.yard, ship, cam, YARD, dt)
   if (crossing) passageCamera(cam, s, game)
   if (!sea && !crossing && !game.yard) fallView(view, game, s, cam, dt)
   gaze(view, cam, game.view, 1.34, dt, 0.46)
@@ -527,7 +509,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     s,
     !sea && !crossing && !game.yard && strolling(game) ? a.locals.map((v) => v.npc.actor) : null,
   )
-  view.crewView(game, s, cam, hero, t, dt)
+  view.crewView(game, shown, cam, hero, t, dt)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard || !!crossing
   if (s.country) view.sky.inland(view.r, cam, settings)

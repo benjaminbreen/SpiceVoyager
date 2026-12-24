@@ -1,6 +1,7 @@
+import { earn, salesSkill } from './skills.js'
 import { vouch, letterGain, spendLetter } from './goodname.js'
 import { entries, homeOf, localKeys, foreign } from './gazetteer.js'
-import { outletsOf } from './goods.js'
+import { goodInfo, outletsOf } from './goods.js'
 import { fullHold } from './hold.js'
 import { dutyOn } from './customs.js'
 const jobs = [1, 0, 7, 4, 6, 7, 5, 2, 9, 8, 11, 10]
@@ -49,7 +50,7 @@ export function priceAt(s, k, to, cost, number = 0) {
   const value = k === 19 && to === 9 ? 1.32 + roll * 0.027 : local ? 1.6 + roll * 0.036 : 1.03 + roll * 0.053
   const depth = local ? 2 : 1
   const discount = n >= depth ? (n === 1 ? 0.79 : 0.62) : n === 1 ? 0.81 : 1
-  const skill = (s.id === 2 ? 1.1 : 1) * (s.kit?.coat === 'broker' ? 1.1 : 1)
+  const skill = salesSkill(s, goodInfo(k)?.category === 'drug') * (s.kit?.coat === 'broker' ? 1.1 : 1)
   return Math.round(cost * value * discount * skill)
 }
 export function advanceStores(s) {
@@ -196,6 +197,7 @@ export function settle(s, v, order) {
   if (rows.some(({ lot }) => lot.hire)) vouch(s, 'freight')
   s.coins += v.cash
   t.profit += v.profit
+  earn(s, 6 + Math.max(0, Math.min(24, v.profit / 4)), 'Sale')
   const a = t.arrival,
     from = a?.from
   const direct = a?.to === i && v.origins.includes(from)

@@ -16,9 +16,11 @@ body[data-hud='astrolabe'] {
   --as-verdigris-soft: rgba(92, 189, 176, 0.14);
   --as-vermilion: #d45948;
   --as-cerulean: #5caad6;
-  --as-ochre: #d6a252;
+  --as-ochre: #e0ab58;
+  --as-gold: #e4c588;
+  --as-wash: #13262f;
   --as-ink: #efe5cf;
-  --as-ink-dim: #9eb0b5;
+  --as-ink-dim: #a9b9bc;
   --as-display: 'News', 'HelmSerif', 'Caslon', Georgia, serif;
   --as-wordmark: 'Bodoni', 'News', 'Caslon', Georgia, serif;
   --as-italic: 'Cormorant', 'Caslon', Georgia, serif;
@@ -46,7 +48,9 @@ body[data-hud='astrolabe'][data-tone='light'] {
   --as-verdigris-soft: rgba(31, 114, 105, 0.11);
   --as-vermilion: #ab3b2d;
   --as-cerulean: #296b94;
-  --as-ochre: #9c6b21;
+  --as-ochre: #8f5f16;
+  --as-gold: #85601f;
+  --as-wash: #e9dfc8;
   --as-ink: #182329;
   --as-ink-dim: #526268;
   --as-shadow: 0 12px 28px rgba(26, 20, 12, 0.16);
@@ -56,6 +60,52 @@ body[data-hud='astrolabe'][data-tone='light'] {
   --as-land-hill: #d6ba82;
   --as-coast: #6d5530;
   --as-sealine: #2a6a68;
+}
+
+/* The shared page styles in helm.css and windrose.css read these names. */
+body[data-hud='astrolabe'][data-tone] {
+  --ws: var(--as-bg-solid);
+  --deep: var(--as-ink);
+  --wax: var(--as-gold);
+  --copper: var(--as-brass);
+  --kelp: var(--as-verdigris);
+  --fade: var(--as-ink-dim);
+  --rule: var(--as-rule);
+  --line: var(--as-rule-hi);
+  --wash: var(--as-wash);
+  --glow: var(--as-wash);
+  --good: var(--as-verdigris);
+  --warn: var(--as-ochre);
+  --title: var(--as-display);
+  --type: var(--as-display);
+  --cursive: var(--as-italic);
+  --ui: var(--as-ui);
+  --head-wt: 500;
+  --title-wt: 500;
+  --head-ink: var(--as-brass-hi);
+  --title-track: -0.02em;
+  --caps: 0.1em;
+  --pop: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --sea: var(--as-sea);
+  --shoal: var(--as-shoal);
+  --ground: var(--as-land);
+  --ground2: var(--as-land-hill);
+  --coast: var(--as-coast);
+  --sealine: var(--as-sealine);
+  --ink: var(--as-brass-hi);
+  --isle: var(--as-brass);
+}
+body[data-hud='astrolabe'][data-tone='light'] {
+  --pin: #1f5a55;
+  --pin-rim: #fff8e6;
+  --tag: rgba(255, 250, 238, 0.93);
+  --tag-ink: #1c272c;
+}
+body[data-hud='astrolabe'][data-tone='dark'] {
+  --pin: #0c222d;
+  --pin-rim: #e2c98f;
+  --tag: rgba(9, 21, 29, 0.9);
+  --tag-ink: #f1e7d1;
 }
 
 /* Immediate initial monogram inside un-developed .face discs so they never look blank */
@@ -94,7 +144,7 @@ body[data-hud='astrolabe'][data-tone='light'] {
     background-position-x: 16.6667%;
   }
 }
-.asPortraitWrap[data-mood='happy'] .face.faceMood.in::after {
+.asPortraitWrap:is([data-mood='happy'], [data-mood='calm']:hover) .face.faceMood.in::after {
   animation: none;
   background-position-x: 33.3333%;
   transform: scale(1.05);
@@ -163,24 +213,6 @@ body[data-hud='astrolabe'][data-tone='light'] {
   }
 }
 
-/* Wild / Desert Island diamond pins on Sea Chart (shared across Astrolabe & Helm) */
-.seaMap .berth.wildPin i {
-  width: 11px;
-  height: 11px;
-  border-radius: 1.5px;
-  transform: rotate(45deg);
-  background: #d4b068;
-  border: 2px solid #0b1b24;
-  box-shadow: 0 0 8px rgba(212, 176, 104, 0.55);
-}
-.seaMap .berth.wildPin[aria-pressed='true'] i {
-  background: #5cbdb0;
-  box-shadow: 0 0 12px rgba(92, 189, 176, 0.85);
-}
-.seaMap .berth.wildPin b {
-  font-style: italic;
-}
-
 body:not([data-hud='astrolabe']) .asHud {
   display: none !important;
 }
@@ -188,7 +220,8 @@ body:not([data-hud='astrolabe']) .asHud {
 /* ── Astrolabe Scoped Architecture ──────────────────────────────────────── */
 body[data-hud='astrolabe'] {
   /* Hide legacy HUD chrome (keep #hint only during staff combat) */
-  & #hud .windHUD,
+  & #hud .windHUD:is(.plain, .plain *),
+  & #hud .windHUD :is(.landName, .openRose),
   & #hud #status,
   & #hud #bar,
   & #hud #tools,
@@ -196,6 +229,42 @@ body[data-hud='astrolabe'] {
   & #hud #msg,
   & #hud:not(.fighting) #hint {
     display: none !important;
+  }
+
+  /* The bearing strip: what lies ahead, and how far the place marked is. */
+  & #hud .windHUD {
+    background: none;
+  }
+  & #hud .windHUD .bearingRail {
+    --wax: var(--as-vermilion);
+    top: max(14px, env(safe-area-inset-top));
+    z-index: 15;
+    color: var(--as-ink);
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: -34px -60px -22px;
+      background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--as-bg-solid) 78%, transparent),
+        transparent
+      );
+      pointer-events: none;
+    }
+    & .tape {
+      color: var(--as-brass-hi);
+    }
+    & .indexPoint {
+      background: var(--as-brass-hi);
+    }
+    & .course strong {
+      font: 600 18px/1.15 var(--as-ui);
+      color: var(--as-ink);
+    }
+    & .course em {
+      color: var(--as-brass-hi);
+    }
   }
 
   /* Style combat #hint in Astrolabe lacquer & brass when fighting */
@@ -207,26 +276,33 @@ body[data-hud='astrolabe'] {
     font-family: var(--as-display);
     font-size: 0.95rem;
     color: var(--as-ink);
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.06);
   }
 
-  /* Bottom-left circular engraved astrolabe compass / cavern radar */
+  /* The round compass. Its place and size come from the shared rules, which keep
+     it clear of the stick and the pads on a touch screen. */
+  & #hud {
+    --map-size: clamp(132px, min(12vw, 21dvh), 190px);
+  }
   & #hud #compass {
     display: block !important;
-    position: fixed;
-    left: max(20px, env(safe-area-inset-left));
-    bottom: max(20px, env(safe-area-inset-bottom));
-    width: 136px;
-    height: 136px;
     border-radius: 50%;
-    box-shadow: 0 12px 30px rgba(2, 9, 14, 0.62), 0 0 0 1px var(--as-rule);
+    box-shadow:
+      0 12px 30px rgba(2, 9, 14, 0.62),
+      0 0 0 1px var(--as-rule);
     cursor: pointer;
     z-index: 16;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
   }
   & #hud #compass:hover {
     transform: scale(1.03);
-    box-shadow: 0 14px 34px rgba(2, 9, 14, 0.72), 0 0 0 1.5px var(--as-brass);
+    box-shadow:
+      0 14px 34px rgba(2, 9, 14, 0.72),
+      0 0 0 1.5px var(--as-brass);
   }
   & #hud.fighting #compass {
     display: none !important;
@@ -271,16 +347,22 @@ body[data-hud='astrolabe'] {
     border: 0;
     border-radius: 50%;
     background: #081218;
-    box-shadow: 0 12px 28px rgba(2, 8, 12, 0.66), 0 0 0 1px rgba(212, 176, 104, 0.26);
+    box-shadow:
+      0 12px 28px rgba(2, 8, 12, 0.66),
+      0 0 0 1px rgba(212, 176, 104, 0.26);
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
   }
   & .asPortraitWrap:hover {
     transform: scale(1.03);
     background: #081218;
-    box-shadow: 0 14px 32px rgba(2, 8, 12, 0.74), 0 0 0 1.5px var(--as-brass);
+    box-shadow:
+      0 14px 32px rgba(2, 8, 12, 0.74),
+      0 0 0 1.5px var(--as-brass);
   }
   & .asPortraitWrap.asRecoil {
     animation: asRecoilAnim 0.42s ease-out;
@@ -357,7 +439,9 @@ body[data-hud='astrolabe'] {
     stroke: var(--as-vermilion);
     stroke-width: 4.5;
     stroke-linecap: butt;
-    transition: stroke-dasharray 0.25s ease, stroke 0.2s ease;
+    transition:
+      stroke-dasharray 0.25s ease,
+      stroke 0.2s ease;
   }
   & .asBezelSvg .bzVital.crit {
     stroke: #f05a46;
@@ -368,7 +452,9 @@ body[data-hud='astrolabe'] {
     stroke: var(--as-verdigris);
     stroke-width: 4.5;
     stroke-linecap: butt;
-    transition: stroke-dasharray 0.2s ease, stroke 0.2s ease;
+    transition:
+      stroke-dasharray 0.2s ease,
+      stroke 0.2s ease;
   }
   & .asBezelSvg .bzPoise.warn {
     stroke: #e67c52;
@@ -406,7 +492,9 @@ body[data-hud='astrolabe'] {
     border: 1px solid var(--as-rule-hi);
     border-left: 0;
     border-radius: 0 3px 3px 0;
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.06);
     pointer-events: auto;
   }
   & .asTitleRow {
@@ -425,7 +513,8 @@ body[data-hud='astrolabe'] {
   & .asSubMeta {
     font-family: var(--as-italic);
     font-style: italic;
-    font-size: 0.98rem;
+    font-size: 1.02rem;
+    font-variant-numeric: lining-nums;
     color: var(--as-ink-dim);
     line-height: 1;
   }
@@ -468,27 +557,10 @@ body[data-hud='astrolabe'] {
   & .asCoinDelta.pop {
     animation: asDeltaFloat 1.7s ease-out forwards;
   }
-  & .asRule {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin: 5px 0 4px;
-    color: var(--as-brass-dim);
-  }
-  & .asRule span {
-    flex: 1;
-    height: 1px;
-    background: var(--as-rule);
-  }
-  & .asRule i {
-    font-style: normal;
-    font-size: 0.54rem;
-    line-height: 1;
-    color: var(--as-brass);
-  }
   & .asLedger .asObj {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 7px;
     width: 100%;
     padding: 2px 0;
@@ -526,9 +598,9 @@ body[data-hud='astrolabe'] {
     border: 1px solid var(--as-rule);
     background: rgba(15, 29, 38, 0.72);
     font-family: var(--as-ui);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--as-ink-dim);
   }
@@ -576,8 +648,14 @@ body[data-hud='astrolabe'] {
     border: 1.35px solid var(--as-rule-hi);
     color: var(--as-brass-hi);
     cursor: pointer;
-    box-shadow: var(--as-shadow), inset 0 0 0 3.5px rgba(212, 176, 104, 0.08);
-    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3.5px rgba(212, 176, 104, 0.08);
+    transition:
+      transform 0.16s ease,
+      border-color 0.16s ease,
+      background 0.16s ease,
+      color 0.16s ease;
   }
   & .asOrbit .asMed::before {
     content: '';
@@ -603,7 +681,7 @@ body[data-hud='astrolabe'] {
   }
   & .asKeyTag {
     position: absolute;
-    bottom: -5px;
+    bottom: -7px;
     left: 50%;
     transform: translateX(-50%);
     padding: 0 4px;
@@ -611,7 +689,7 @@ body[data-hud='astrolabe'] {
     background: var(--as-bg-solid);
     border: 1px solid var(--as-rule);
     font-family: var(--as-ui);
-    font-size: 0.56rem;
+    font-size: 0.69rem;
     font-weight: 600;
     line-height: 1.25;
     color: var(--as-brass);
@@ -631,7 +709,7 @@ body[data-hud='astrolabe'] {
   /* ── Top-Center Engraved Copperplate Cartouche Banner ─────────────────── */
   & .asCartouche {
     position: fixed;
-    top: max(76px, calc(env(safe-area-inset-top) + 56px));
+    top: max(112px, calc(env(safe-area-inset-top) + 98px));
     left: 50%;
     transform: translateX(-50%) translateY(-5px);
     display: inline-flex;
@@ -641,7 +719,9 @@ body[data-hud='astrolabe'] {
     border-radius: 2px;
     background: var(--as-bg-elev);
     border: 1px solid var(--as-rule-hi);
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.09);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.09);
     font-family: var(--as-display);
     font-size: 1rem;
     letter-spacing: 0.015em;
@@ -651,7 +731,9 @@ body[data-hud='astrolabe'] {
     overflow: hidden;
     text-overflow: ellipsis;
     opacity: 0;
-    transition: opacity 0.25s ease, transform 0.25s ease;
+    transition:
+      opacity 0.25s ease,
+      transform 0.25s ease;
   }
   & .asCartouche i {
     font-style: normal;
@@ -677,13 +759,18 @@ body[data-hud='astrolabe'] {
     background: var(--as-bg-elev);
     border: 1px solid var(--as-rule-hi);
     border-radius: 3px;
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.07);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.07);
     color: var(--as-ink);
     font-family: var(--as-display);
     font-size: 0.98rem;
     font-weight: 400;
     cursor: pointer;
-    transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    transition:
+      transform 0.14s ease,
+      border-color 0.14s ease,
+      color 0.14s ease;
   }
   & .asHud .asPrompt:hover {
     transform: translateX(-50%) translateY(-1px);
@@ -705,9 +792,9 @@ body[data-hud='astrolabe'] {
     color: var(--as-brass-hi);
     border: 1px solid var(--as-rule-hi);
     font-family: var(--as-ui);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
   }
@@ -729,7 +816,9 @@ body[data-hud='astrolabe'] {
     background: var(--as-bg);
     border: 1px solid var(--as-rule);
     border-radius: 3px;
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.05);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.05);
     font-family: var(--as-ui);
     font-size: 0.76rem;
     letter-spacing: 0.04em;
@@ -755,7 +844,9 @@ body[data-hud='astrolabe'] {
     background: var(--as-bg);
     border: 1px solid var(--as-rule-hi);
     border-radius: 3px;
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+    box-shadow:
+      var(--as-shadow),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.06);
     pointer-events: auto;
   }
   & .asDials {
@@ -817,7 +908,9 @@ body[data-hud='astrolabe'] {
     fill: none;
     stroke-width: 4.4;
     stroke-linecap: butt;
-    transition: stroke-dasharray 0.25s ease, stroke 0.2s ease;
+    transition:
+      stroke-dasharray 0.25s ease,
+      stroke 0.2s ease;
   }
   & .asDial[data-k='water'] .dArc {
     stroke: var(--as-cerulean);
@@ -882,9 +975,9 @@ body[data-hud='astrolabe'] {
   }
   & .asDial .dLbl {
     font-family: var(--as-ui);
-    font-size: 0.62rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.13em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--as-ink-dim);
   }
@@ -984,13 +1077,13 @@ body[data-hud='astrolabe'] {
   & .asHud .asTrim {
     padding: 3px 9px;
     border-radius: 2px;
-    background: rgba(23, 39, 49, 0.92);
+    background: var(--as-bg-solid);
     border: 1px solid var(--as-rule-hi);
     color: var(--as-brass-hi);
     font-family: var(--as-ui);
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     cursor: pointer;
   }
@@ -1000,9 +1093,9 @@ body[data-hud='astrolabe'] {
   }
   & .asCrestLbl {
     font-family: var(--as-ui);
-    font-size: 0.64rem;
+    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--as-ink-dim);
   }
@@ -1010,8 +1103,12 @@ body[data-hud='astrolabe'] {
     color: var(--as-verdigris);
   }
 
+  &:has(#start:not([hidden]) .asTitle) #vignette {
+    display: none;
+  }
+
   /* ── Title Screen: Maritime Folio Bookplate ───────────────────────────── */
-  & #start {
+  &[data-tone] #start {
     background: linear-gradient(
       180deg,
       rgba(6, 14, 20, 0.84) 0%,
@@ -1053,7 +1150,9 @@ body[data-hud='astrolabe'] {
     background: rgba(10, 20, 27, 0.86);
     border: 1.3px solid rgba(212, 176, 104, 0.66);
     color: #edd498;
-    box-shadow: 0 8px 22px rgba(2, 8, 13, 0.56), inset 0 0 0 3px rgba(212, 176, 104, 0.08);
+    box-shadow:
+      0 8px 22px rgba(2, 8, 13, 0.56),
+      inset 0 0 0 3px rgba(212, 176, 104, 0.08);
     cursor: pointer;
   }
   & .asTopNav button:hover {
@@ -1107,7 +1206,9 @@ body[data-hud='astrolabe'] {
     background: rgba(10, 20, 27, 0.92);
     border: 1px solid rgba(212, 176, 104, 0.62);
     border-radius: 3px;
-    box-shadow: 0 22px 54px rgba(2, 8, 13, 0.68), inset 0 0 0 4px rgba(212, 176, 104, 0.08);
+    box-shadow:
+      0 22px 54px rgba(2, 8, 13, 0.68),
+      inset 0 0 0 4px rgba(212, 176, 104, 0.08);
     z-index: 2;
   }
   & .asCast {
@@ -1124,12 +1225,12 @@ body[data-hud='astrolabe'] {
     border: none;
     color: #a4b4b8;
     font-family: var(--as-ui);
-    font-size: 0.7rem;
+    font-size: 0.86rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     cursor: pointer;
-    transition: transform 0.16s ease, color 0.16s ease;
+    transition:
+      transform 0.16s ease,
+      color 0.16s ease;
   }
   & .asDock .asHeroBtn .face {
     width: 66px;
@@ -1137,7 +1238,10 @@ body[data-hud='astrolabe'] {
     border-radius: 50%;
     border: 1.75px solid rgba(212, 176, 104, 0.42);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    transition:
+      border-color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
   }
   & .asDock .asHeroBtn[aria-pressed='true'] {
     color: #edd498;
@@ -1145,7 +1249,9 @@ body[data-hud='astrolabe'] {
   & .asDock .asHeroBtn[aria-pressed='true'] .face {
     border-color: #edd498;
     transform: scale(1.06);
-    box-shadow: 0 0 0 3px rgba(237, 212, 152, 0.2), 0 8px 20px rgba(0, 0, 0, 0.56);
+    box-shadow:
+      0 0 0 3px rgba(237, 212, 152, 0.2),
+      0 8px 20px rgba(0, 0, 0, 0.56);
   }
   & .asBio {
     padding-left: 20px;
@@ -1153,10 +1259,8 @@ body[data-hud='astrolabe'] {
   }
   & .asEyebrow {
     font-family: var(--as-ui);
-    font-size: 0.68rem;
+    font-size: 0.86rem;
     font-weight: 600;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
     color: #d4b068;
   }
   & .asEyebrow em {
@@ -1223,7 +1327,10 @@ body[data-hud='astrolabe'] {
     justify-content: center;
     gap: 9px;
     cursor: pointer;
-    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    transition:
+      transform 0.14s ease,
+      background 0.14s ease,
+      border-color 0.14s ease;
   }
   & .asActions button.main {
     background: #e6cc92;
@@ -1245,406 +1352,150 @@ body[data-hud='astrolabe'] {
     color: #a6b7ba;
   }
 
-  /* ── Cohesive Folio Overlays & Panels ─────────────────────────────────── */
-  & #overlay {
-    background: rgba(5, 12, 17, 0.64);
-    backdrop-filter: blur(4px);
+  /* ── Pages ────────────────────────────────────────────────────────────────
+     Layout and type sizes come from the shared page styles in helm.css. What is
+     set here is the metal: gold leaf on the one main action, brass hairlines on
+     the rest, and a double rule round anything that is a card. */
+  &[data-tone] #overlay button.main,
+  & #overlay[data-panel='company'] .companyBook button.seal {
+    color: #0d1a21;
+    background: linear-gradient(180deg, #f3dfae, #dcb970);
+    border: 1px solid #f7e8c2;
+    box-shadow: 0 6px 18px rgba(3, 10, 15, 0.3);
+    transition:
+      transform 0.2s var(--pop),
+      filter 0.2s;
   }
-  &[data-tone='light'] #overlay {
-    background: rgba(24, 20, 14, 0.34);
+  & #overlay button.main:hover,
+  & #overlay[data-panel='company'] .companyBook button.seal:hover:not(:disabled) {
+    color: #0d1a21;
+    background: linear-gradient(180deg, #fbeac0, #e6c57e);
+    transform: translateY(-1px);
   }
-  & #overlay .panel {
-    background: var(--as-bg-elev);
-    color: var(--as-ink);
-    border: 1px solid var(--as-rule-hi);
-    box-shadow: 0 24px 60px rgba(2, 8, 13, 0.68), inset 0 0 0 4px rgba(212, 176, 104, 0.06);
-    border-radius: 3px;
-    font-family: var(--as-display);
-  }
-  & #overlay .panel :is(h1, h2, h3, strong) {
+  & #overlay .panel :is(h2, h3) {
     color: var(--as-brass-hi);
-    font-family: var(--as-display);
-    font-weight: 500;
-    letter-spacing: -0.012em;
   }
-  & #overlay .panel :is(.tag, .rubric, .legend) {
-    color: var(--as-verdigris);
-    font-family: var(--as-ui);
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    font-size: 0.68rem;
+  & #overlay :is(.minorPage, .companyBook) {
+    border: 1px solid var(--as-rule-hi);
+    box-shadow:
+      0 24px 60px rgba(2, 8, 13, 0.6),
+      inset 0 0 0 4px var(--as-bg-solid),
+      inset 0 0 0 5px var(--as-rule);
   }
-  & #overlay .panel button {
-    background: var(--as-card);
-    color: var(--as-ink);
-    border: 1px solid var(--as-rule);
-    border-radius: 2px;
-    font-family: var(--as-ui);
-    letter-spacing: 0.03em;
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
-  }
-  & #overlay .panel button:hover:not(:disabled) {
-    border-color: var(--as-brass-hi);
-    background: rgba(212, 176, 104, 0.14);
-    color: var(--as-ink);
-  }
-  & #overlay .panel button:is(.main, .seal) {
-    background: #e6cc92;
-    color: #0b161d;
-    border-color: #f4e2b4;
-    font-weight: 700;
-  }
-  & #overlay .panel button:is(.main, .seal):hover:not(:disabled) {
-    background: #f2dca8;
-    color: #071016;
-  }
-  & #overlay .panel :is(.cargoLine, .stockLine, .offerSlip, .part) {
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--as-rule);
-    border-radius: 0;
-    padding: 10px 2px;
-  }
-  & #overlay .panel :is(.caption, small) {
-    color: var(--as-ink-dim);
-  }
-
-  /* Merchant counter header (.hxCrest) */
-  & #overlay .hxCrest {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding-bottom: 14px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid var(--as-rule-hi);
-  }
-  & #overlay .hxCrest .face {
-    width: 60px;
-    height: 60px;
-    flex: none;
+  & #overlay .pageCrown :is(.round, .tideKey) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
     border-radius: 50%;
-    border: 1.75px solid var(--as-rule-hi);
+    border: 1px solid transparent;
+    transition:
+      border-color 0.2s,
+      color 0.2s,
+      transform 0.3s var(--pop);
   }
-  & #overlay .hxCrest > div {
-    flex: 1;
-    min-width: 0;
-  }
-  & #overlay .hxCrest h2 {
-    margin: 0;
-    font-size: 1.58rem;
-    line-height: 1.06;
-  }
-  & #overlay .hxCrest p {
-    margin: 3px 0 0;
-    font-family: var(--as-italic);
-    font-style: italic;
-    font-size: 1rem;
-    color: var(--as-ink-dim);
-  }
-  & #overlay .hxCrest > strong {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    font-family: var(--as-ui);
-    font-size: 1.12rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+  & #overlay .pageCrown :is(.round, .tideKey):is(:hover, :focus-visible) {
+    border-color: var(--as-rule-hi);
     color: var(--as-brass-hi);
-    white-space: nowrap;
   }
-  & #overlay .hxCrest > strong small {
-    font-size: 0.76rem;
-    font-weight: 500;
-    color: var(--as-ink-dim);
+  & #overlay [data-tone='less'] {
+    --tone: var(--as-vermilion);
   }
-
-  /* 3D Examine & Test bench (.verdict, .worth) */
-  & #overlay .specimen.assay .proof {
-    background: radial-gradient(circle at 50% 42%, rgba(34, 68, 82, 0.42), rgba(7, 15, 21, 0.94));
-    border: 1px solid var(--as-rule-hi);
-    border-radius: 3px;
-  }
-  & #overlay .verdict {
-    padding: 10px 14px;
-    border-radius: 2px;
-    border: 1px solid var(--as-rule);
-    border-left-width: 3px;
-    margin: 6px 0 10px;
-  }
-  & #overlay .verdict strong {
-    display: block;
-    font-size: 1.2rem;
-    margin-bottom: 2px;
-  }
-  & #overlay .verdict p {
-    margin: 0;
-    font-size: 0.96rem;
-    color: var(--as-ink);
-  }
-  & #overlay .verdict[data-tone='sound'] {
-    border-color: var(--as-verdigris);
-    background: var(--as-verdigris-soft);
-  }
-  & #overlay .verdict[data-tone='open'] {
-    border-color: var(--as-brass);
-    background: rgba(212, 176, 104, 0.1);
-  }
-  & #overlay .verdict[data-tone='less'] {
+  & #overlay[data-panel='haggle'] .haggleCord i.lost {
     border-color: var(--as-vermilion);
-    background: rgba(212, 89, 72, 0.13);
+    background: linear-gradient(45deg, #0000 40%, var(--as-vermilion) 40% 60%, #0000 60%);
   }
-  & #overlay .worth {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 10px;
-    padding: 8px 0 12px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid var(--as-rule);
+  & #overlay[data-panel='company'] {
+    --stock: var(--as-bg-elev);
+    --tint: var(--as-rule);
+    --lift: var(--as-verdigris-soft);
   }
-  & #overlay .worth > span,
-  & #overlay .worth > small {
-    font-family: var(--as-ui);
-    font-size: 0.84rem;
-    color: var(--as-ink-dim);
+  & #overlay .settingChoice strong {
+    font: 500 21px/1.1 var(--title);
   }
-  & #overlay .worth strong {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 5px;
-    font-size: 1.68rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    color: var(--as-brass-hi);
-  }
-  & #overlay .worth strong small {
-    font-family: var(--as-ui);
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--as-ink-dim);
-  }
-  & #overlay .worth button {
-    margin-left: auto;
-    padding: 8px 16px;
-  }
-  & .localPrompts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 8px 0;
-  }
-  & .localPrompts button {
-    padding: 8px 13px;
-    font-size: 0.8rem;
+  & #overlay .settingChoice small {
+    font: 500 14px/1.2 var(--ui);
   }
 
-  /* ── Interactive Astrolabe Sea Chart (.seaMap & .berth) ───────────────── */
-  & #overlay .seaMap {
-    position: relative;
-    min-width: 0;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--as-sea);
-    border: 1px solid var(--as-rule-hi);
-    box-shadow: inset 0 0 36px rgba(2, 10, 16, 0.45);
+  /* ── The wheel ────────────────────────────────────────────────────────── */
+  & #overlay .binnacle {
+    color: var(--as-ink);
+    background: radial-gradient(
+      circle at center,
+      color-mix(in srgb, var(--as-bg-solid) 58%, transparent),
+      color-mix(in srgb, var(--as-bg-solid) 94%, transparent) 76%
+    );
   }
-  & #overlay .seaMap .seaSheet {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 850 / 500;
+  & #overlay .roseFace {
+    --wax: var(--as-vermilion);
+    color: var(--as-brass-hi);
   }
-  & #overlay .seaMap .passmap {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    max-height: none;
-    outline: 0;
-    box-shadow: none;
-    overflow: hidden;
-    background: var(--as-sea);
+  & #overlay .binnacle .point {
+    color: var(--as-ink);
+    text-shadow:
+      0 0 8px var(--as-bg-solid),
+      0 0 3px var(--as-bg-solid);
   }
-  & #overlay .seaMap .shoal use {
-    fill: none;
-    stroke: var(--as-shoal);
-    stroke-linejoin: round;
+  & #overlay .binnacle .point .woodIcon {
+    filter: drop-shadow(0 0 5px var(--as-bg-solid));
   }
-  & #overlay .seaMap .shoal use:nth-child(1) {
-    stroke-width: 28;
-    stroke-opacity: 0.08;
+  & #overlay .binnacle .point.selected {
+    color: var(--as-gold);
   }
-  & #overlay .seaMap .shoal use:nth-child(2) {
-    stroke-width: 16;
-    stroke-opacity: 0.12;
+  & #overlay .binnacle .point:disabled {
+    opacity: 0.4;
   }
-  & #overlay .seaMap .shoal use:nth-child(3) {
-    stroke-width: 7;
-    stroke-opacity: 0.22;
+  & #overlay .wheelCaption {
+    font: italic 500 21px/1.3 var(--as-italic);
+    color: var(--as-brass-hi);
   }
-  & #overlay .seaMap .coast {
-    fill: none;
-    stroke: var(--as-coast);
-    stroke-width: 2.4;
-    stroke-linejoin: round;
+
+  /* ── Arrival, chart and the older cards over the picture ──────────────── */
+  & .hxLand strong {
+    color: var(--as-brass-hi);
+    font-family: var(--as-wordmark);
+    letter-spacing: 0.04em;
   }
-  & #overlay .seaMap .ground {
-    fill: var(--as-land);
-    stroke: none;
+  & .hxLand small {
+    color: var(--as-ink);
+    font-size: 14px;
   }
-  & #overlay .seaMap .hills {
-    fill: none;
-    stroke: var(--as-land-hill);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  & .hxLand .rules :is(i, svg) {
+    --wax: var(--as-vermilion);
+    color: var(--as-brass);
   }
-  & #overlay .seaMap .seas text {
-    text-anchor: middle;
-    font: italic 500 17px var(--as-italic);
-    letter-spacing: 0.05em;
-    fill: var(--as-sealine);
-    fill-opacity: 0.56;
+  & .hxLand .rules i {
+    background: var(--as-brass);
   }
-  & #overlay .seaMap .seas text:last-child {
-    font-size: 24px;
-    letter-spacing: 0.16em;
+  & #overlay .berth {
+    font: 600 15px/1 var(--as-ui);
+    letter-spacing: 0.01em;
   }
-  & #overlay .seaMap .airs path {
-    fill: none;
-    stroke: var(--as-sealine);
-    stroke-width: 1.3;
-    stroke-linecap: round;
-    stroke-opacity: 0.32;
-    stroke-dasharray: 46 160;
+  & #overlay .berth b {
+    border: 1px solid var(--as-rule);
   }
-  & #overlay .seaMap .lane,
-  & #overlay .seaMap #sailed {
-    fill: none;
-    stroke: var(--as-verdigris);
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  & #overlay .berth[data-here] b {
+    border-color: transparent;
+    color: var(--as-brass-hi);
   }
-  & #overlay .seaMap .lane {
-    stroke-width: 2.8;
-    stroke-dasharray: 2 8;
-  }
-  & #overlay .seaMap #sailed {
-    stroke-width: 3.8;
-    stroke: var(--as-brass-hi);
+  & #overlay .berth.wildPin b {
+    font: italic 500 17px/1 var(--as-italic);
   }
   & #overlay .seaMap #pinShip path {
-    fill: var(--as-brass-hi);
-    stroke: #07141c;
-    stroke-width: 2;
-    paint-order: stroke;
+    fill: #f6e3b3;
+    stroke: #0b1b24;
   }
-  & #overlay .seaMap .berth {
-    --dot: 10px;
-    --reach: 18px;
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    min-width: 30px;
-    margin: 0;
-    padding: 0 calc(var(--reach) - var(--dot) / 2);
-    border: 0;
-    background: none;
+  & #hud #hazards {
     color: var(--as-ink);
-    font: 600 12.5px/1 var(--as-ui);
-    letter-spacing: 0.02em;
-    white-space: nowrap;
-    translate: calc(var(--reach) * -1) -50%;
-    cursor: pointer;
-    z-index: 1;
+    background: var(--as-bg);
+    border: 1px solid var(--as-rule-hi);
+    border-left: 3px solid var(--as-vermilion);
+    border-radius: 3px;
+    font-family: var(--as-ui);
   }
-  & #overlay .seaMap .berth:hover {
-    background: none;
-    border: 0;
-    z-index: 4;
-  }
-  & #overlay .seaMap .berth i {
-    flex: none;
-    width: var(--dot);
-    height: var(--dot);
-    border-radius: 50%;
-    background: var(--as-verdigris);
-    box-shadow: 0 0 0 2px #091720, 0 0 8px rgba(92, 189, 176, 0.5);
-    transition: transform 0.2s ease, background-color 0.2s ease;
-  }
-  & #overlay .seaMap .berth b {
-    font-weight: 600;
-    padding: 3px 6px;
-    border-radius: 2px;
-    background: rgba(9, 19, 26, 0.88);
-    border: 1px solid rgba(212, 176, 104, 0.34);
-    color: #efe5cf;
-    transition: background-color 0.16s ease, border-color 0.16s ease;
-  }
-  &[data-tone='light'] #overlay .seaMap .berth b {
-    background: rgba(250, 244, 232, 0.94);
-    color: #182329;
-    border-color: rgba(138, 102, 39, 0.36);
-  }
-  & #overlay .seaMap .berth[data-side='left'] {
-    flex-direction: row-reverse;
-    translate: calc(-100% + var(--reach)) -50%;
-  }
-  & #overlay .seaMap .berth[data-side='top'] {
-    flex-direction: column-reverse;
-    gap: 4px;
-    padding: 0 0 calc(var(--reach) - var(--dot) / 2);
-    translate: -50% calc(-100% + var(--reach));
-  }
-  & #overlay .seaMap .berth:hover i {
-    transform: scale(1.25);
-    background: var(--as-brass-hi);
-  }
-  & #overlay .seaMap .berth:hover b {
-    border-color: var(--as-brass-hi);
-  }
-  & #overlay .seaMap .berth[aria-pressed='true'] {
-    z-index: 5;
-  }
-  & #overlay .seaMap .berth[aria-pressed='true'] i {
-    background: var(--as-brass-hi);
-    transform: scale(1.28);
-  }
-  & #overlay .seaMap .berth[aria-pressed='true'] b {
-    background: #e6cc92;
-    color: #0b161d;
-    border-color: #f4e2b4;
-    font-weight: 700;
-  }
-  & #overlay .seaMap .berth[data-here] i {
-    background: #fff;
-  }
-  & #overlay .seaMap .berth.wildPin i {
-    border-radius: 1.5px;
-    transform: rotate(45deg);
-    background: #d4b068;
-  }
-  & #overlay .seaMap .berth.wildPin:hover i,
-  & #overlay .seaMap .berth.wildPin[aria-pressed='true'] i {
-    transform: rotate(45deg) scale(1.22);
-    background: var(--as-verdigris);
-  }
-  & #overlay .seaMap .berth.wildPin b {
-    font-family: var(--as-italic);
-    font-style: italic;
-    font-size: 14px;
-    color: #edd498;
-    border-color: rgba(212, 176, 104, 0.54);
-  }
-  & #overlay .seaMap .berth.wildPin[aria-pressed='true'] b {
-    background: var(--as-verdigris);
-    color: #07151b;
-    border-color: #a6eee4;
-  }
-  & #overlay .seaMap.quiet .seas {
-    display: none;
+  & #hud #hazards strong {
+    color: var(--as-brass-hi);
   }
 
   /* ── Responsive / Mobile Layout ───────────────────────────────────────── */
@@ -1668,12 +1519,6 @@ body[data-hud='astrolabe'] {
     & .asKeyTag {
       display: none;
     }
-    & #hud #compass {
-      width: 96px;
-      height: 96px;
-      left: 12px;
-      bottom: 12px;
-    }
     & .asDialHead {
       top: max(10px, env(safe-area-inset-top));
       left: max(10px, env(safe-area-inset-left));
@@ -1692,7 +1537,7 @@ body[data-hud='astrolabe'] {
     }
     & .asLedger {
       margin-left: -12px;
-      margin-top: 40px;
+      margin-top: 50px;
       min-width: 0;
       max-width: calc(100vw - 82px);
       padding: 6px 11px 6px 18px;
@@ -1723,10 +1568,11 @@ body[data-hud='astrolabe'] {
       height: 15px;
     }
     & .asCartouche {
-      top: max(124px, calc(env(safe-area-inset-top) + 112px));
+      top: max(184px, calc(env(safe-area-inset-top) + 172px));
       padding: 6px 14px;
       font-size: 0.85rem;
-      max-width: 92vw;
+      width: max-content;
+      max-width: calc(100vw - 24px);
       white-space: normal;
       text-align: center;
       line-height: 1.25;
@@ -1748,5 +1594,191 @@ body[data-hud='astrolabe'] {
       padding-top: 6px;
       border-top: 1px solid var(--as-rule);
     }
+  }
+}
+
+/* ── Touch: no key names, and every instrument clear of the stick and pads ── */
+@media (pointer: coarse) {
+  body[data-hud='astrolabe'] {
+    & .asKeys,
+    & .asKeyTag,
+    & .asHud .asPrompt kbd {
+      display: none;
+    }
+    & .asHud .asPrompt {
+      min-height: 44px;
+      padding-inline: 18px;
+    }
+    & .asOrbit .asMed {
+      width: 44px;
+      height: 44px;
+    }
+    & #hud {
+      --map-size: 96px;
+    }
+    /* Settings are on the wheel. */
+    & .asOrbit [data-a='settings'] {
+      display: none;
+    }
+    & .asSeaDeck {
+      inset: auto auto max(12px, env(safe-area-inset-bottom)) 50%;
+      translate: -50% 0;
+      flex-direction: row;
+      gap: 10px;
+      padding: 7px 10px;
+    }
+    & .asWindBlock {
+      padding: 0 0 0 9px;
+      border-top: 0;
+      border-left: 1px solid var(--as-rule);
+    }
+    & .asSeaDeck:not([hidden]) ~ .asPrompt,
+    & .asHud:has(.asSeaDeck:not([hidden])) .asPrompt {
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
+    }
+  }
+}
+@media (max-width: 780px) and (orientation: portrait) {
+  body[data-hud='astrolabe'] #hud .windHUD .bearingRail {
+    top: max(104px, calc(env(safe-area-inset-top) + 94px));
+    width: 72vw;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  body[data-hud='astrolabe'] {
+    & .asHud .asPrompt {
+      bottom: 262px;
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+    }
+    & .asSeaDeck {
+      bottom: 254px;
+    }
+    & .asHud:has(.asSeaDeck:not([hidden])) .asPrompt {
+      bottom: 366px;
+    }
+    & .asDialHead {
+      --level-x: 47px;
+      --level-y: 47px;
+      --gain-x: 6px;
+      --gain-y: 212px;
+    }
+  }
+}
+@media (pointer: coarse) and (max-height: 510px) {
+  body[data-hud='astrolabe'] {
+    & .asPortraitWrap {
+      width: 72px;
+      height: 72px;
+    }
+    & .asPortraitWell,
+    & .asPortraitWell .face {
+      --face-size: 50px;
+      width: 50px;
+      height: 50px;
+    }
+    & .asDialHead {
+      --level-x: 49px;
+      --level-y: 48px;
+      --gain-x: 82px;
+      top: max(8px, env(safe-area-inset-top));
+      max-width: 40vw;
+    }
+    & .asHud .asPrompt {
+      bottom: max(14px, env(safe-area-inset-bottom));
+    }
+    & #hud .windHUD .bearingRail {
+      top: max(8px, env(safe-area-inset-top));
+      left: 55%;
+      width: 33vw;
+      font-size: 0.84em;
+    }
+    & .asCartouche {
+      top: 84px;
+      left: 55%;
+      max-width: 38vw;
+      white-space: normal;
+      text-align: center;
+    }
+  }
+}
+/* A small screen shows one thing at a time under the bearing strip. The name
+   plate already says where you are. */
+@media (max-width: 780px), (max-height: 510px) {
+  body[data-hud='astrolabe'] #hud:has(.asCartouche:not([hidden])) .hxLand {
+    visibility: hidden;
+  }
+}
+@media (max-width: 580px) {
+  body[data-hud] #hud:has(#hazards:not(:empty)) .hxLand {
+    visibility: hidden;
+  }
+  body[data-hud='astrolabe'].underSail #hud #hazards {
+    top: max(15.5rem, 30%);
+    max-width: 40vw;
+  }
+}
+/* The title on a phone keeps the traveler in view above the dock. */
+@media (max-width: 780px) {
+  body[data-hud='astrolabe'] {
+    & .asHeroHead {
+      padding-top: 46px;
+    }
+    & .asHeroHead .asCrestSvg {
+      display: none;
+    }
+    & .asSub {
+      text-wrap: balance;
+    }
+    & .asDock .abilities {
+      justify-content: center;
+      text-align: left;
+    }
+  }
+}
+@media (max-height: 510px) {
+  body[data-hud='astrolabe'] {
+    & .asTitle {
+      padding: 12px 16px;
+    }
+    & .asHeroHead {
+      align-self: flex-start;
+      align-items: flex-start;
+      text-align: left;
+    }
+    & .asHeroHead :is(.asCrestSvg, .asSub) {
+      display: none;
+    }
+    & .asHeroHead h1 {
+      font-size: 2.3rem;
+    }
+    & .asDock {
+      width: auto;
+      gap: 18px;
+      padding: 10px 16px;
+    }
+    & .asDock .asHeroBtn .face {
+      width: 50px;
+      height: 50px;
+    }
+    & .asDock .asBio :is(p, .asPerk, .asEyebrow) {
+      display: none;
+    }
+    & .asDock .asBio h2 {
+      font-size: 1.35rem;
+    }
+    & .asDock .abilities {
+      margin-top: 4px;
+    }
+    & .asDock .asActions {
+      min-width: 128px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-hud='astrolabe'] :is(.asHud, .asTitle) :is(*, *::before, *::after) {
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
   }
 }

@@ -1,3 +1,4 @@
+import { climbTime, earn, leapReach } from './skills.js'
 import { postAt, relief } from './habitat.js'
 import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
@@ -210,7 +211,7 @@ export function link(s, auto = false, fast = false) {
     const d = dist(goal, s),
       aim = bearing(s, goal),
       facing = cos(aim - s.yaw)
-    const range = (s.kit?.feet === 'runner' ? 8.7 : 7.1) + (fast ? 3.15 : 0)
+    const range = (s.kit?.feet === 'runner' ? 8.7 : 7.1) + leapReach(s) + (fast ? 3.15 : 0)
     if (d > range || (!auto && facing < 0.71) || goal.y - s.y > (fast ? 3.85 : 2.35) || s.y - goal.y > 10)
       continue
     const score =
@@ -234,6 +235,7 @@ export function visitRoof(g, r) {
   const tag = s.port + '-' + r.id
   if (!s.roofs.includes(tag)) {
     s.roofs.push(tag)
+    earn(s, 6, 'New roof')
     if (s.roofs.length === 2) g.notice('Runner’s shoes are in your outfit now · press G to wear them')
   }
   g.emit('save')
@@ -421,6 +423,7 @@ export function advance(g, dt, input) {
           ? 0.128
           : (0.49 + 0.099 * max(0, grip - m.start.y)) *
             (m.fast ? 0.78 : 1) *
+            climbTime(s) *
             (s.kit?.coat === 'wrap' ? 0.76 : 1)),
     ))
     const weight = ease(min(1, t * 3.2))

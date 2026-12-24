@@ -1,6 +1,7 @@
 // Each merchant keeps one cargo of the port's own for a visiting ship, apart
 // from the lots on the open market. It can be bought plain, or sealed for a
 // named correspondent in another port who pays more if it comes straight there.
+import { earn } from './skills.js'
 import { fullHold } from './hold.js'
 import { watchSeed } from './quay.js'
 import { consignments, carried, quoteDeck } from './consignments.js'
@@ -42,6 +43,7 @@ export function houseDeal(s, action) {
     // A sealed cargo brought straight to the person it was sealed for.
     if (q.lot.to === i && q.lot.due === s.ship.trade.legs) vouch(s, 'freight')
     s.coins += cash
+    earn(s, 6 + Math.max(0, Math.min(24, (cash - q.lot.paid) / 4)), 'Sale')
     if (s.ship.trade.profit != null) s.ship.trade.profit += cash - q.lot.paid
     delete q.lot
     return 'Sold · +' + cash + ' silver' + (duty ? ' after ' + duty + ' duty' : '')

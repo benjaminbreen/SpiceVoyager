@@ -449,8 +449,8 @@ body #hud #papersCall svg {
   }
 }
 
-/* ── Helm: people as faces, details when chosen ─────────────────────────── */
-body[data-hud='helm'] #overlay[data-panel='company'] {
+/* ── People as faces, details when chosen ─────────────────────────── */
+body[data-hud] #overlay[data-panel='company'] {
   --stock: #10272bf2;
   --letter: var(--deep);
   --tint: #bdd1c433;
@@ -460,16 +460,16 @@ body[data-hud='helm'] #overlay[data-panel='company'] {
   --lift: #ffffff0f;
   font: 500 16px/1.4 var(--ui);
 }
-body[data-hud='helm'][data-tone='light'] #overlay[data-panel='company'] {
+body[data-hud][data-tone='light'] #overlay[data-panel='company'] {
   --stock: #fbf5e4f5;
   --tint: #1a322e2b;
   --accent: #fff8e8;
   --lift: #1a322e0d;
 }
-body[data-hud='helm'] #overlay[data-panel='company']:has(.withDeck) {
+body[data-hud] #overlay[data-panel='company']:has(.withDeck) {
   background: linear-gradient(90deg, transparent 52%, #05171966 90%);
 }
-body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+body[data-hud] #overlay[data-panel='company'] .companyBook {
   border-radius: 6px;
   box-shadow: 0 18px 60px #04121459;
   &.withDeck {
@@ -484,7 +484,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
     padding: 0.7em 1.1em 0.1em 1.5em;
   }
   & header strong {
-    font: 700 1.12em/1.2 var(--title);
+    font: var(--head-wt, 700) 1.12em/1.2 var(--title);
   }
   & header strong i {
     color: var(--soft);
@@ -543,7 +543,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
     text-transform: none;
   }
   & h4 {
-    font: 700 17px/1.2 var(--title);
+    font: var(--head-wt, 700) 17px/1.2 var(--title);
     color: var(--letter);
   }
   & h2,
@@ -668,7 +668,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
     color: var(--soft);
   }
   & .berths > p b {
-    font: 700 22px/1 var(--title);
+    font: var(--head-wt, 700) 22px/1 var(--title);
     color: var(--letter);
   }
   & .faces {
@@ -729,7 +729,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
     margin-top: 10px;
   }
   & .sailorCard .cost b {
-    font: 700 21px/1 var(--title);
+    font: var(--head-wt, 700) 21px/1 var(--title);
   }
   & .sailorCard .doing {
     display: flex;
@@ -837,7 +837,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
   }
 }
 @media (max-aspect-ratio: 11/10) {
-  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook.withDeck {
+  body[data-hud] #overlay[data-panel='company'] .companyBook.withDeck {
     width: 100%;
     height: 56dvh;
     margin: 0;
@@ -846,7 +846,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
 }
 /* A wide sheet along the bottom: the person beside the people to choose from. */
 @media (max-aspect-ratio: 11/10) and (min-width: 640px) {
-  body[data-hud='helm'] #overlay[data-panel='company'] .muster {
+  body[data-hud] #overlay[data-panel='company'] .muster {
     & .berths {
       grid-template-columns: repeat(3, 104px) 1fr;
     }
@@ -863,7 +863,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
   }
 }
 @media (max-width: 480px) {
-  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+  body[data-hud] #overlay[data-panel='company'] .companyBook {
     & header {
       padding-inline: 1em 0.5em;
     }
@@ -887,7 +887,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
 }
 /* Little room: the berths become one short line. */
 @media (max-width: 480px), (max-height: 530px) {
-  body[data-hud='helm'] #overlay[data-panel='company'] .muster {
+  body[data-hud] #overlay[data-panel='company'] .muster {
     padding-top: 0.6em;
     & .berths {
       padding-bottom: 0.5em;
@@ -924,7 +924,7 @@ body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
   }
 }
 @media (max-height: 530px) {
-  body[data-hud='helm'] #overlay[data-panel='company'] .companyBook {
+  body[data-hud] #overlay[data-panel='company'] .companyBook {
     &.withDeck {
       width: clamp(370px, 50vw, 480px);
       height: 100dvh;

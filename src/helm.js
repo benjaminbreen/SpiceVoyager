@@ -8,6 +8,7 @@ import { coins, horizon } from './windArt.js'
 import { regionOf, allPorts as ports } from './coasts.js'
 import { people } from './world.js'
 import { face } from './portraits.js'
+import { abilities } from './character.js'
 import { cut } from './prints.js'
 import { button } from './parts.js'
 import { nightKey } from './windrose.js'
@@ -62,7 +63,7 @@ export function helmTitle(id, save, btn) {
  <nav class="hxTop">${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav>
  <header><h1>Monsoon</h1><p>Indian Ocean Trade</p></header>
  <section class="hxPlay"><div class="hxCast" role="group" aria-label="Choose who to play">${cast}</div>
- <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p></div>
+ <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p>${abilities(id)}</div>
  <nav class="hxGo" aria-label="Voyages">${
    save
      ? go('continue', 'Continue', true) +
@@ -86,7 +87,7 @@ const glyphs = {
 const tips = {
   water: 'Water · reef in rain to refill',
   food: 'Food · restock in port',
-  hull: 'Hull · repair at an inn or yard',
+  hull: 'Hull · repair in any port',
 }
 const keys = ['water', 'food', 'hull']
 const storesMarkup = (live) =>
@@ -95,7 +96,7 @@ const storesMarkup = (live) =>
     .map(
       (
         k,
-      ) => `<button class="hxGauge" type="button" data-k="${k}" data-level="ok" ${live ? `data-a="orders" data-tip="${tips[k]}"` : 'tabindex="-1"'}>
+      ) => `<button class="hxGauge" type="button" data-k="${k}" data-level="ok" ${live ? `data-a="ship" data-tip="${tips[k]}"` : 'tabindex="-1"'}>
  <svg class="hxRing" viewBox="0 0 48 48" aria-hidden="true"><circle class="hxBack" cx="24" cy="24" r="23"/><circle class="hxTrack" cx="24" cy="24" r="20"/><circle class="hxGhost" cx="24" cy="24" r="20" pathLength="100"/><circle class="hxLevel" cx="24" cy="24" r="20" pathLength="100"/><circle class="hxTicks" cx="24" cy="24" r="20" pathLength="100"/></svg>
  <svg class="hxGlyph" viewBox="0 0 22 22" aria-hidden="true">${glyphs[k]}</svg>
  <span class="hxBar" aria-hidden="true"><i class="hxGhost"></i><i class="hxFill"><i></i></i><i class="hxTicks"></i><i class="hxDelta"></i></span>
@@ -291,6 +292,27 @@ function demo() {
   d.set.forEach((put, i) => put(demoSteps[d.step][i], demoSteps[d.step][i]))
 }
 setInterval(demo, 1500)
+
+// The card that names a place on arrival. Astrolabe uses it too.
+export function landCard(area, s, root) {
+  const name = area.firstChild?.nodeType === 3 ? area.firstChild.nodeValue.trim() : '',
+    sub = area.querySelector('.small')?.textContent.trim() || '',
+    day = 'Day ' + (1 + Math.floor(s.ship.day))
+  if (!name) return
+  for (const old of root.querySelectorAll('.hxLand')) old.remove()
+  const el = document.createElement('div'),
+    legend = document.createElement('small'),
+    title = document.createElement('strong'),
+    rules = document.createElement('div')
+  el.className = 'hxLand'
+  legend.textContent = sub ? sub + ' · ' + day : day
+  title.textContent = name
+  rules.className = 'rules'
+  rules.innerHTML = '<i></i>' + (horizon[s.port < 0 ? 3 : regionOf(s)] ?? horizon[3]) + '<i></i>'
+  el.append(legend, title, rules)
+  root.append(el)
+  return el
+}
 
 export function mountHelm(hud) {
   const root = document.createElement('div')
@@ -735,23 +757,8 @@ export function mountHelm(hud) {
     // while the rail shows, so Helm announces the place with its own card.
     arrive(area, s, indoors) {
       if (!helmActive() || indoors || hud.hidden) return
-      const name = area.firstChild?.nodeType === 3 ? area.firstChild.nodeValue.trim() : '',
-        sub = area.querySelector('.small')?.textContent.trim() || ''
-      if (!name) return
-      for (const old of root.querySelectorAll('.hxLand')) old.remove()
-      const el = document.createElement('div'),
-        legend = document.createElement('small'),
-        title = document.createElement('strong'),
-        rules = document.createElement('div')
-      el.className = 'hxLand'
-      legend.textContent = sub
-        ? sub + ' · Day ' + (1 + Math.floor(s.ship.day))
-        : 'Day ' + (1 + Math.floor(s.ship.day))
-      title.textContent = name
-      rules.className = 'rules'
-      rules.innerHTML = '<i></i>' + (horizon[s.port < 0 ? 3 : regionOf(s)] ?? horizon[3]) + '<i></i>'
-      el.append(legend, title, rules)
-      root.append(el)
+      const el = landCard(area, s, root)
+      if (!el) return
       const settle = () => {
         const corner = hud.querySelector('.landName strong')
         if (seen(corner)) replay(corner, 'ink')

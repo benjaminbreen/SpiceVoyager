@@ -1,6 +1,7 @@
 // Simulation for uncharted desert islands and glowing subterranean sea caves.
 // No 2D mini-games: real 3D walking, jumping, Zelda-like staff combat against
 // raiders/guardians, foraging rare drugs & spices, and opening glowing vaults.
+import { jumps, once } from './skills.js'
 import { entries } from './gazetteer.js'
 import { wildIslands, portCaveInfo, islandSchedule } from './islands.js'
 import { claimPiece } from './exchange.js'
@@ -98,7 +99,13 @@ export function wildSpots(w) {
     { id: 'ship', kind: 'exit', x: 0, z: 20.5, label: 'Board ship · return to ' + entries[w.fromPort].name },
     { id: 'cave', kind: 'descend', x: 0, z: -18.5, label: 'Descend into ' + isl.caveName },
     { id: 'east', kind: 'cache', x: 12.5, z: 2, label: 'Salvage shipwreck crate' },
-    { id: 'west', kind: 'cache', x: -11.5, z: -4, label: 'Forage wild ' + goodsForSale[isl.cargoKey][0].toLowerCase() },
+    {
+      id: 'west',
+      kind: 'cache',
+      x: -11.5,
+      z: -4,
+      label: 'Forage wild ' + goodsForSale[isl.cargoKey][0].toLowerCase(),
+    },
   ]
 }
 
@@ -152,6 +159,7 @@ export function enterIsland(g, islandId, { free = false } = {}) {
   }
   Object.assign(s, { x: 0, z: 17.5, y: wildHeight(s.wild, 0, 17.5), yaw: 0, heading: 0 })
   g.speed = g.vx = g.vz = g.vertical = g.jumpCount = g.roll = g.swing = 0
+  once(s, 'island-' + isl.id, 15, 'New island')
   g.emit('travel', isl.name)
   g.notice('Landfall · ' + isl.name)
   g.emit('save')
@@ -347,6 +355,7 @@ export function actWild(g, what, id) {
   if (what === 'wild-vault') {
     if (w.vaultOpen) return false
     w.vaultOpen = true
+    once(s, 'vault-' + w.id, 25, 'Vault opened')
     w.vaultOpenedAt = s.time
     const r = rng((s.seed ^ (w.id * 9173 + 41)) >>> 0)
     const silver = 65 + Math.floor(r() * 35)
@@ -381,7 +390,7 @@ export function wildPress(g, key, aim, beginSwing) {
     return
   }
   if (key === 'r' && w.mode === 'cave') return exitWild(g)
-  if (key === ' ' && g.jumpCount < (s.id === 0 ? 2 : 1)) {
+  if (key === ' ' && g.jumpCount < jumps(s)) {
     g.jumpCount++
     g.vertical = 8.4
     g.emit('jump')

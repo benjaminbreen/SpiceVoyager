@@ -10,7 +10,8 @@ import { company } from '../src/company.js'
 import { merchantPage, cargoPage } from '../src/merchantBook.js'
 import { dealsPage } from '../src/dealsBook.js'
 import { homePage } from '../src/homes.js'
-import { ledger as shipPage, manual } from '../src/ledger.js'
+import { manual } from '../src/ledger.js'
+import { shipPage, openShip } from '../src/shipPage.js'
 import { houseDeal } from '../src/house.js'
 import { takeLetter, mayIntroduce, vouch } from '../src/goodname.js'
 import { housesOf } from '../src/neighbours.js'
@@ -102,8 +103,8 @@ export function script() {
       }
     }
     const g = start(port)
-    add(port, 'ship', 'in port', page(shipPage('orders', g.s)))
-    add(port, 'shipwright', 'in port', page(shipPage('yard', g.s)))
+    for (const tab of ['rig', 'deck', 'stern', 'furniture', 'hullType', 'paint', 'log'])
+      add(port, 'ship', tab, words(shipPage(g.s, { ...openShip(), tab })))
     if (!port) for (const k of ['help', 'sources']) add(port, k, 'from the pause menu', page(manual(k)))
     add(port, 'district', 'in port', page(harbourBook(g.s, 'map')))
     add(port, 'ships in sight', 'in port', page(dangerPage(g.s, 'harbour')))

@@ -279,7 +279,7 @@ function roster(s, ui) {
         s.ship.trade.lots.map((l) => place(l.key)).join(' · ') +
         (s.ship.trade.lots.length ? '' : 'Empty hold') +
         '</p><button data-a="bag">Examine cargo</button> ' +
-        (land ? '<button data-a="yard">Shipwright</button>' : '')
+        (land ? '<button data-a="ship">Refit the ship</button>' : '')
       content += crew.map((p) => onBoard(s, p)).join('')
     }
   } else {
@@ -422,7 +422,7 @@ function muster(s, ui) {
   if (guest) card = sailorCard(s, ui, guest)
   else if (deck)
     card = `<article class="sailorCard you"><div><h2>On deck</h2><p class="job">${outfits.hullType[currentFit(s.ship.trade, 'hullType')][0]}</p></div>
- <div class="doing">${btn('aft', 'Walk aft') + btn('bow', 'Walk forward')}<button data-a="bag">Cargo</button>${land ? '<button data-a="yard">Shipwright</button>' : ''}</div></article>`
+ <div class="doing">${btn('aft', 'Walk aft') + btn('bow', 'Walk forward')}<button data-a="bag">Cargo</button>${land ? '<button data-a="ship">Refit the ship</button>' : ''}</div></article>`
   const ask = (action, p, note) =>
     `<div class="caller">${bust(p)}<span><b>${p.name}</b><small>${note}</small></span>${btn(action, 'Welcome aboard', 'seal', f.crew.length >= 2)}</div>`
   let ashore = '<p class="aside">You can take on crew in port.</p>'

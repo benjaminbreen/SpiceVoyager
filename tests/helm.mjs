@@ -44,8 +44,9 @@ try {
             sound: 0,
             music: false,
             quality: 'Light',
-            layout: 'windrose',
+            layout: 'astrolabe',
             helmFirst: 1,
+            astrolabeFirst: 1,
             tone: 'dark',
           }),
         )
@@ -238,18 +239,14 @@ try {
     assert.equal(await p.locator('.hxSplat').count(), 0)
     assert.match(await p.locator('.hxRibbon').last().textContent(), /^Caught the crest/)
 
-    // The other interfaces are untouched.
-    await p.evaluate(() => preview.click('layout-windrose'))
+    // The other interface takes over cleanly, and back.
+    await p.evaluate(() => preview.click('layout-astrolabe'))
     await p.evaluate(() => preview.click('close'))
     await step(3)
-    assert.deepEqual(await body(), {
-      layout: 'windrose',
-      tone: 'dark',
-    })
+    assert.equal((await body()).hud, 'astrolabe')
     assert.equal(await shown('.helmHUD'), false)
-    assert.equal(await shown('#status .bridge'), true)
-    assert.equal(await shown('#tools .wind'), true)
-    await shot('windrose')
+    assert.equal(await shown('.asSeaDeck'), true)
+    await shot('astrolabe')
     await p.evaluate(() => preview.click('layout-helm'))
     await p.evaluate(() => preview.click('close'))
     await step(3)

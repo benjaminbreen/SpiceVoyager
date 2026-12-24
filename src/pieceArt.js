@@ -50,13 +50,19 @@ let serial = 0
 const size = (lot) => 0.56 + 0.44 * Math.min(1, Math.sqrt(shown(lot) / (kinds[lot.kind].keep * 3)))
 // A pearl's water/shape and camphor's clarity are revealed only after holding to the light.
 const lit = (lot) =>
-  (lot.kind !== 'pearl' && lot.kind !== 'camphor') || lot.found.includes('light') || lot.by === 'your own find'
+  (lot.kind !== 'pearl' && lot.kind !== 'camphor') ||
+  lot.found.includes('light') ||
+  lot.by === 'your own find'
 
 function body(lot) {
   const veil = !lit(lot),
     u = 'pc' + ++serial,
     rnd = seeded(
-      hash([lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, lot.shape, lot.clarity, lot.grade].join('|')),
+      hash(
+        [lot.look, lot.kind, lot.place, lot.by, lot.core, lot.colour, lot.shape, lot.clarity, lot.grade].join(
+          '|',
+        ),
+      ),
     ),
     k = size(lot)
   const blur = `<filter id="${u}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter><filter id="${u}s" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1"/></filter>`
@@ -280,9 +286,10 @@ function body(lot) {
         ? `<path d="M12 -18L28 -6L16 8L4 -4Z" fill="#d8a35d" opacity=".88"/><path d="M12 -18L16 8" stroke="#855824" stroke-width=".9"/>`
         : `<path d="M12 -18L28 -6L16 8L4 -4Z" fill="#ff3b47" opacity=".82"/><path d="M12 -18L16 8" stroke="#ffd0d4" stroke-width="1"/>`
       : ''
-    const scorch = lot.marked
-      ? `<ellipse cx="-8" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140806" opacity=".88"/>`
-      : ''
+    const scorch =
+      lot.marked && !lot.clean
+        ? `<ellipse cx="-8" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140806" opacity=".88"/>`
+        : ''
     art =
       `<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">` +
       `<ellipse cx="-11" cy="-12" rx="12" ry="6" transform="rotate(-25 -11 -12)" fill="#ff8f96" opacity=".52" filter="url(#${u}b)"/>` +
@@ -332,9 +339,10 @@ function body(lot) {
         ? `<path d="M10 -16L27 -5L16 9L4 -3Z" fill="#3a281c"/><path d="M11 -10l12 6M9 -3l11 5" stroke="#7d5c3e" stroke-width="1.4"/>`
         : `<path d="M10 -16L27 -5L16 9L4 -3Z" fill="#e6cfa3" opacity=".88"/><ellipse cx="16" cy="-4" rx="4" ry="2.5" fill="#fff9eb"/>`
       : ''
-    const scorch = lot.marked
-      ? `<ellipse cx="-9" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140b06" opacity=".88"/>`
-      : ''
+    const scorch =
+      lot.marked && !lot.clean
+        ? `<ellipse cx="-9" cy="-6" rx="${lot.fried ? 11 : 6}" ry="${lot.fried ? 8 : 5}" fill="#140b06" opacity=".88"/>`
+        : ''
     art =
       `<path d="${d}" fill="url(#${u}g)"/><g clip-path="url(#${u}c)">${almonds}${breakMark}${scorch}` +
       `<ellipse cx="-12" cy="-11" rx="13" ry="5.5" transform="rotate(-20 -12 -11)" fill="#f7deb5" opacity=".28" filter="url(#${u}b)"/></g>` +
@@ -386,7 +394,7 @@ export function pieceLook(lot) {
     tone: seeded(seed)(),
     size: size(lot),
     shed: !!lot.shed,
-    burn: lot.fried ? 'fried' : lot.marked ? 'scorched' : '',
+    burn: lot.fried ? 'fried' : lot.marked && !lot.clean ? 'scorched' : '',
     veiled: !seen,
     short: lot.found.includes('weigh') && lot.said > lot.weight,
     shape: seen ? lot.shape : 'round',
@@ -406,7 +414,8 @@ export function pieceLook(lot) {
             ? 'lead'
             : 'grain'
           : '',
-    floated: lot.kind === 'camphor' && lot.found.includes('float') ? (lot.flaw === 'chalk' ? 'chalk' : 'clear') : '',
+    floated:
+      lot.kind === 'camphor' && lot.found.includes('float') ? (lot.flaw === 'chalk' ? 'chalk' : 'clear') : '',
     stained:
       lot.kind === 'saffron' && lot.found.includes('stain')
         ? lot.flaw === 'safflower'

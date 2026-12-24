@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { pieceSkill } from '../src/skills.js'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { Game } from '../src/game.js'
@@ -205,7 +206,9 @@ test('A warranted stone is paid for in full, and comes back if it sheds its coat
   assert.equal(plain.warrant, undefined)
   // A stranger pays about half for an untried ounce. A warranty brings the rest.
   assert.ok(bond.pay > plain.pay * 1.6, plain.pay + ' ' + bond.pay)
-  assert.equal(bond.pay, Math.round(320 * 0.78))
+  // Dewi's knowledge of drugs adds a little to the plain price.
+  const full = Math.round(320 * 0.78 * pieceSkill(s))
+  assert.equal(bond.pay, full)
   p.offer = { ...bond, due: w.day }
   assert.ok(conclude(s, id, 'settle'))
   assert.deepEqual(w.stones.N.warrant, { to: id, pay: bond.pay })
@@ -240,7 +243,7 @@ test('A warranted stone is paid for in full, and comes back if it sheds its coat
   )
   assert.match(
     w.tidings.join(' '),
-    /you warranted\. .*coats came away.* Isabel sent it back and took 250 silver\./,
+    new RegExp(`you warranted\\. .*coats came away.* Isabel sent it back and took ${full} silver\\.`),
   )
   // Isabel will not take the traveler's warranty again for now.
   assert.equal(quote(s, id, 'N', false, true), null)
@@ -253,7 +256,7 @@ test('A warranted stone is paid for in full, and comes back if it sheds its coat
   advance(s, 12)
   assert.equal(s.coins, 0)
   assert.equal(p.trust, -4)
-  assert.match(w.tidings.join(' '), /took 40 silver of the 250 owed/)
+  assert.match(w.tidings.join(' '), new RegExp(`took 40 silver of the ${full} owed`))
 
   // Sold as it was, a padded stone stays sold. The buyer only thinks the less of the seller.
   ;({ s, w, p } = run({ flaw: 'padded', core: 4 }))

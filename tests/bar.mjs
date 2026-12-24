@@ -91,7 +91,7 @@ try {
               ? walkTo(s, Math.abs(s.x) > 0.32 ? { x: 0, z: 3 } : p.dock)
               : steer(
                   s,
-                  stage === 'passages' ? gate(regionOf(s)) : (approachMark(s.ship.trade.approach) ?? p.dock),
+                  stage === 'crossing' ? gate(regionOf(s)) : (approachMark(s.ship.trade.approach) ?? p.dock),
                 )
         g.tick(1 / 60, dir)
       }
@@ -117,11 +117,11 @@ try {
   await press('load-20')
   await shot('02-loaded')
   await press('depart')
-  await play('launch')
-  await key('e')
-  await play('passages')
   await shot('03-chart')
   await press('ocean-go')
+  await play('launch')
+  await key('e')
+  await play('crossing')
   await press('skipsea')
   await play('cast')
   await key('r')
@@ -152,10 +152,10 @@ try {
   await press('book-witness-4')
   await press('book-carry-8')
   await press('depart')
+  await press('ocean-go')
   await play('launch')
   await key('e')
-  await play('passages')
-  await press('ocean-go')
+  await play('crossing')
   await press('skipsea')
   await play('arrival')
   await key('e')
@@ -164,9 +164,16 @@ try {
   await press('unload')
   await shot('08-return')
   assert.equal(await p.evaluate(() => preview.game.s.ship.trade.lifetime), 1)
-  await press('yard')
+  // Trying a fitting shows it on the ship and costs nothing until it is bought.
+  await press('ship')
+  const purse = await p.evaluate(() => (preview.game.s.coins += 60))
   await press('outfit-rig-handy')
+  await shot('09-try')
+  assert.equal(await p.evaluate(() => preview.game.s.coins), purse)
+  assert.match(await p.locator('.shipStats').innerText(), /Turning\s+\+27%/)
+  await press('refit')
   await shot('09-refit')
+  assert.equal(await p.evaluate(() => preview.game.s.coins), purse - 38)
   assert.equal(await p.evaluate(() => preview.game.s.ship.trade.rig), 'handy')
   assert.deepEqual(errors, [])
 } finally {

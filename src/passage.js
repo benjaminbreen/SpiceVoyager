@@ -1,3 +1,4 @@
+import { hullWear } from './skills.js'
 import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
 import { hands } from './company.js'
@@ -12,13 +13,6 @@ export const dyes = [
   ['Lac', '#ffb394', '#8c2840', '#f3b968'],
   ['Charcoal', '#e2dabe', '#363134', '#c15331'],
 ]
-export const fittings = {
-  sail: ['Lateen sail', 55, 'More speed under sail'],
-  helm: ['Long tiller', 38, 'Tighter turns and quicker response'],
-  tank: ['Water jars', 46, 'Carry 50% more water'],
-  net: ['Stern net', 36, 'Bring in fish while reefed'],
-  ribs: ['Hull braces', 62, 'Halve storm damage and mount a longer-range bow chaser'],
-}
 export function manifest(s) {
   s.ship ??= {
     food: 100,
@@ -45,17 +39,35 @@ export const stock = (h) => {
   h.hull = 100
 }
 export const trims = ['Full', 'Reefed', 'Press']
-export function refit(s, key) {
-  const h = manifest(s),
-    part = fittings[key]
-  if (['sail', 'helm', 'tank'].includes(key)) return false
-  if (s.port < 0 || !part || s.coins < part[1] || (key === 'sail' ? s.upgrade >= 2 : h.gear[key]))
-    return false
-  s.coins -= part[1]
-  if (key === 'sail') s.upgrade++
-  else h.gear[key] = true
-  if (key === 'tank') h.water += 50
+// A yard fills the jars and the food chest and mends the hull for one price.
+export const YARD_FEE = 12
+export function victual(s) {
+  if (s.coins < YARD_FEE) return false
+  s.coins -= YARD_FEE
+  stock(s.ship)
   return true
+}
+// What the ship herself is good for, before wind, trim and orders. The ship
+// page shows these same figures.
+export function handling(s, load = occupied(s)) {
+  const { trade: t = {}, gear } = s.ship,
+    wide = t.rig === 'spread',
+    handy = t.rig === 'handy'
+  return {
+    speed:
+      ((11.8 + s.upgrade * 1.6) *
+        (1 + 0.09 * hands(s, 'topman')) *
+        (handy ? 0.92 : 1) *
+        (t.deck === 'tow' ? 0.93 : 1) *
+        (t.furniture === 'gun' ? 0.95 : 1)) /
+      (1 + 0.038 * load),
+    turn:
+      (((wide ? 0.85 : 1) * (handy ? 1.08 : 1) * (t.hullType === 'trader' ? 0.84 : 1)) / (1 + 0.036 * load)) *
+      (gear.helm ? 2.62 : 2.22) *
+      (1 + 0.18 * hands(s, 'pilot')),
+    // How fast heavy weather wears the hull.
+    strain: (t.hullType === 'coaster' ? 1.45 : 1) * (gear.ribs ? 0.5 : 1) * hullWear(s),
+  }
 }
 export function log(h, msg) {
   h.log.unshift(msg)
@@ -68,9 +80,9 @@ export function reachPort(g, i) {
 export function swell(s) {
   return (1 + Math.cos((s.x * 0.8 + s.z * 0.6) * 0.69 - s.time * 1.68 - Math.PI * 0.5)) * 0.5
 }
-export function changeTrim(g) {
+export function changeTrim(g, to = (g.s.ship.mode + 1) % 3) {
   const h = g.s.ship
-  h.mode = (h.mode + 1) % 3
+  h.mode = to
   g.emit('cloth')
   g.notice(
     ['Full sail · cruising', 'Reefed · catch rain in a squall', 'Press on · more speed, more thirst'][h.mode],
@@ -175,7 +187,7 @@ function squallWatch(g, dt, a, rain, front, reef, press) {
   if (surfing(s) && g.speed > 6) {
     w.ride += dt
     const whole = Math.floor(w.ride)
-    if (whole >= 3 && whole > w.mark && whole % 3 === 0) {
+    if (whole >= 2 && whole > w.mark && whole % 2 === 0) {
       w.mark = whole
       g.notice('Running before the squall · ' + whole + ' s')
     }
@@ -261,12 +273,8 @@ export function sailing(g, dt, x, z, ease = false) {
   const load = occupied(s) - (t.approach?.off?.length || 0),
     wide = t.rig === 'spread',
     handy = t.rig === 'handy'
-  const turn =
-    (((wide ? 0.85 : 1) * (handy ? 1.08 : 1) * (t?.hullType === 'trader' ? 0.84 : 1)) / (1 + 0.036 * load)) *
-    (h.gear.helm ? 2.62 : 2.22) *
-    (1 + 0.18 * hands(s, 'pilot')) *
-    (orderOn(g, 'pilot') ? 1.25 : 1) *
-    (reef ? 1.22 : press ? 0.85 : 1)
+  const ship = handling(s, load)
+  const turn = ship.turn * (orderOn(g, 'pilot') ? 1.25 : 1) * (reef ? 1.22 : press ? 0.85 : 1)
   g.rudder = ((g.rudder || 0) - x * turn) * Math.exp(-dt * (h.gear.helm ? 22 : 16)) + x * turn
   s.heading += g.rudder * dt
   const a = wrap(windAngle(s) - s.heading)
@@ -281,15 +289,10 @@ export function sailing(g, dt, x, z, ease = false) {
   const shortHanded =
     h.trade?.approach?.racing && h.trade.approach.risk === 1 && h.trade.approach.elapsed < 22
   const pace =
-    (((shortHanded ? 0.84 : 1) *
-      (11.8 + s.upgrade * 1.6) *
-      (1 + 0.09 * hands(s, 'topman')) *
-      (orderOn(g, 'topman') ? 1.1 : 1) *
-      (orderOn(g, 'gunner') ? 0.94 : 1) *
-      (handy ? 0.92 : 1) *
-      (t?.deck === 'tow' ? 0.93 : 1) *
-      (t?.furniture === 'gun' ? 0.95 : 1)) /
-      (1 + 0.038 * load)) *
+    ship.speed *
+    (shortHanded ? 0.84 : 1) *
+    (orderOn(g, 'topman') ? 1.1 : 1) *
+    (orderOn(g, 'gunner') ? 0.94 : 1) *
     wind *
     (reef ? 0.65 : press ? 1.32 : 1) *
     // A ship laid over loses way, and so does one with her sheet flying.
@@ -333,13 +336,12 @@ export function sailing(g, dt, x, z, ease = false) {
     0,
     h.hull -
       dt *
-        (t?.hullType === 'coaster' ? 1.45 : 1) *
+        ship.strain *
         0.19 *
         // Rain squalls strain any ship carrying sail. A pressed ship is also
         // strained by the dry front ahead of the rain.
         (reef ? 0 : press ? 6.2 * Math.max(rain, 0.4 * front) : 1.2 * rain) *
-        (g.eased ? 0.35 : 1) *
-        (h.gear.ribs ? 0.5 : 1),
+        (g.eased ? 0.35 : 1),
   )
   for (const key of ['water', 'food', 'hull']) {
     if (h[key] <= 0) {

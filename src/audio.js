@@ -125,6 +125,18 @@ export class Sound {
       if (parry) tone(out, n + 19, t + 0.073, 0.42, 0.071, 'sine', 0.003)
       return
     }
+    // A new level climbs and holds. A skill learned is a small bell with a shimmer.
+    if (kind === 'level') {
+      ;[57, 64, 69, 73, 76, 81].forEach((n, i) =>
+        tone(out, n, t + i * 0.085, i > 3 ? 1.5 : 0.7, 0.075, i % 2 ? 'sine' : 'triangle', 0.004),
+      )
+      return
+    }
+    if (kind === 'star') {
+      ;[76, 83, 88, 95].forEach((n, i) => tone(out, n, t + i * 0.055, 1.1 - i * 0.12, 0.062, 'sine', 0.002))
+      return tone(out, 52, t, 0.9, 0.09, 'triangle', 0.01)
+    }
+    if (kind === 'notch') return tone(out, 91, t, 0.03, 0.017, 'triangle', 0.001)
     if (kind === 'click') {
       tone(out, 71, t, 0.085, 0.056, 'triangle', 0.004)
       tone(out, 83, t + 0.006, 0.094, 0.021, 'sine', 0.003)

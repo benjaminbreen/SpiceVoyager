@@ -1,9 +1,11 @@
 import { province } from './neighbours.js'
 import { allPorts as ports } from './coasts.js'
 import { face, star, coins, horizon, sign, eclipse, arrow } from './windArt.js'
-import { wrap } from './world.js'
+import { people, wrap } from './world.js'
+import { moodFace } from './portraits.js'
 import { regionOf } from './coasts.js'
 import { cut } from './prints.js'
+import { unspent } from './skills.js'
 import { dayOf } from './factors.js'
 
 const button = (key, label, cls = '') =>
@@ -24,15 +26,18 @@ const actions = [
   ['map', 'Port map', 'M', 'Find a person or a place'],
   ['survey', 'Lookout', 'Z', 'See the coast from above'],
   ['bag', 'Cargo', 'B', 'Inspect your cabinet and hold'],
-  ['kit', 'Outfit', 'G', 'Change clothes and equipment'],
-  ['orders', 'Ship', 'V', 'Sails, provisions and charters'],
+  ['kit', 'You', 'G', 'Skills, clothes and what you carry'],
+  ['ship', 'Ship', 'V', 'Stores, repairs and refitting'],
   ['help', 'Controls', 'H', 'Movement and field guide'],
   ['settings', 'Settings', '', 'Display, sound and interface'],
+  ['co:offers', 'Crew', 'N', 'Captains, crew and work on offer'],
 ]
 const round = (v) => Number(v.toFixed(3))
 const labelFor = (key) => actions.find((a) => a[0] === key)?.[1]
 const disabledAt = (key, s, g) =>
-  (key === 'orders' && !!(g.motion || g.reel || s.room)) || (key === 'survey' && !!s.room)
+  (key === 'ship' && !!(g.motion || g.reel || s.room || s.wild)) ||
+  (key === 'survey' && !!s.room) ||
+  (key === 'co:offers' && !!(!s.company || s.room || s.skiff || s.life.wreck))
 export function wheel(game, excursion) {
   const s = game.s,
     radius = 32.3
@@ -40,19 +45,20 @@ export function wheel(game, excursion) {
     .map(([key, label, hot, tip], i) => {
       const theta = (i * Math.PI) / 4
       const disabled = disabledAt(key, s, game)
-      return `<button class="point" type="button" data-point="${i}" data-a="${key}" ${disabled ? 'disabled' : ''} style="--x:${round(50 + radius * Math.sin(theta))}%;--y:${round(50 - radius * Math.cos(theta))}%;--i:${i}" aria-label="${label}${hot ? ' (' + hot + ')' : ''}" title="${disabled ? 'Unavailable here' : tip}">
-    ${sign(key)}<span>${label}</span>${hot ? '<kbd>' + hot + '</kbd>' : ''}</button>`
+      return `<button class="point ${key === 'kit' ? 'you' + (unspent(s) > 0 ? ' ready' : '') : ''}" type="button" data-point="${i}" data-a="${key}" ${disabled ? 'disabled' : ''} style="--x:${round(50 + radius * Math.sin(theta))}%;--y:${round(50 - radius * Math.cos(theta))}%;--i:${i}" aria-label="${label}${hot ? ' (' + hot + ')' : ''}. ${disabled ? 'Unavailable here' : tip}">
+    ${key === 'kit' ? moodFace(s.id, s.kit) : sign(key)}<span>${key === 'kit' ? people[s.id].name.split(' ')[0] : label}</span>${hot ? '<kbd>' + hot + '</kbd>' : ''}</button>`
     })
     .join('')
   return `<section class="panel binnacle" role="dialog" aria-label="Voyage menu">
   <div class="rimTop">${nightKey()}<div>${eyebrow('Day ' + dayOf(s))}<strong>${place(s)}</strong></div>${cash(s.coins)}</div>
   <div class="windWheel" aria-label="Choose an action">${face}${wedges}${button('close', 'Resume', 'hub')}</div>
-  <div class="wheelCaption" aria-live="polite">Tap the centre to resume</div>
+  <div class="wheelCaption" aria-live="polite">${globalThis.matchMedia?.('(pointer: coarse)').matches ? 'Tap' : 'Click'} the centre to resume</div>
   <nav class="rimFoot">${button('title', excursion ? 'End outing' : 'Save & title')}</nav>
  </section>`
 }
 // The printed sectors respond over their full arc, including the space between labels.
-export function connectWheel(el, click) {
+// `notch` is called each time the aim crosses into another sector.
+export function connectWheel(el, click, notch) {
   const wheel = el.querySelector('.windWheel'),
     points = [...wheel.querySelectorAll('.point')]
   const caption = el.querySelector('.wheelCaption'),
@@ -78,6 +84,7 @@ export function connectWheel(el, click) {
     const b = points[i]
     if (b) {
       b.classList.add('selected')
+      notch?.()
       angle += ((((i * 45 - angle) % 360) + 540) % 360) - 180
       wheel.style.setProperty('--angle', angle + 'deg')
     }
@@ -168,7 +175,7 @@ const helmMark =
   '<svg class="cut" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="8" opacity=".35"/><path d="M13 5a8 8 0 1 1-8 8M27 9h9M27 15h6"/><path d="M5 31h30" opacity=".35"/><path d="M5 31h19" stroke-width="4.4"/></svg>'
 export function switcher(layout) {
   return `<div class="chooseLayout">${
-    block('layout-astrolabe', 'Astrolabe', star, 'Abyssal brass & glass', layout === 'astrolabe') +
+    block('layout-astrolabe', 'Astrolabe', star, 'Brass and enamel dials', layout === 'astrolabe') +
     block('layout-helm', 'Helm', helmMark, 'Live instruments', layout === 'helm')
   }</div>`
 }
@@ -187,21 +194,20 @@ const transit = [
   'help',
   'sources',
   'market',
-  'orders',
   'trails',
   'caves',
   'passages',
   'crossing',
   'receipt',
 ]
-const portrait = ['host', 'talk', 'kit', 'yard']
+const portrait = ['host', 'talk']
 // `crest` is a heading with a face in it, where the page has a person to show.
 export function page(k, name, sub, body, g, menu, close, crest = '') {
   const s = g.s
   const full = transit.includes(k)
-  const canBrowse = !menu && !g.fight && ['map', 'bag', 'orders'].includes(k)
+  const canBrowse = !menu && !g.fight && ['map', 'bag'].includes(k)
   const browse = canBrowse
-    ? `<nav class="pageLinks">${['map', 'bag', 'orders']
+    ? `<nav class="pageLinks">${['map', 'bag', 'ship']
         .filter((key) => !disabledAt(key, s, g))
         .map((key) => button(key, sign(key) + labelFor(key), key === k ? 'selected' : ''))
         .join('')}</nav>`

@@ -10,7 +10,8 @@ You sail a swift ship between twelve bustling ports (built to expand cleanly to 
 2. **Examine and test drugs & rarities.** Turn rare spices, resins, stones, pearls, and medicines in 3D and run physical tests—weighing, steeping, scorching, pricking, cracking, smelling, pressing—to tell genuine treasures from counterfeits and adulterants.
 3. **Sail with joy.** Active, snappy, arcade-leaning 3D sailing with wind, gusts, swells, squalls, rival encounters, and both ports and wild desert islands on the chart.
 4. **Explore & fight on foot.** Climb and sneak organically across rooftops (shortcuts, dodging the watch, vantage points—no fake platformer rings or arcade coins), roam coastal hinterlands and desert islands, delve into glowing underground sea caves, and fight bandits, smugglers, and guardians with a responsive Zelda-like staff combat system (lock-on, combos, shield breaks, parries, dodge rolls).
-5. **Two interfaces.** Switch in Settings between **Astrolabe** (luminous midnight-and-brass adventure UI) and **Helm** (crisp dark marine instrument UI).
+5. **Three travelers who grow.** Each starts with set strengths in sailing, trading, knowledge, agility and fighting. Everything they do earns experience, and each level lets the player choose one skill.
+6. **Two interfaces.** Switch in Settings between **Astrolabe** (luminous midnight-and-brass adventure UI) and **Helm** (crisp dark marine instrument UI).
 
 ## Design compass
 

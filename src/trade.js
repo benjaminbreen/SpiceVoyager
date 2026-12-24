@@ -1,3 +1,4 @@
+import { daysSaved, hullWear } from './skills.js'
 import { vouch, present } from './goodname.js'
 import { company, arrival, ashore, hands, wages } from './company.js'
 import { deliver, accounts, loadFreight, priceAt, settle, stamp, reserve, inspect } from './commerce.js'
@@ -14,9 +15,7 @@ import { bank, allPorts as ports, regionOf, site, landHeight, solid, inland } fr
 import { banks } from './banks.js'
 const { min, max, round, hypot, sin, cos } = Math
 const distance = (a, b) => hypot(a.x - b.x, a.z - b.z)
-export const goodsForSale = catalog.map((g) =>
-  g.fixed ? [g.name, g.cost, ...g.fixed] : [g.name, g.cost],
-)
+export const goodsForSale = catalog.map((g) => (g.fixed ? [g.name, g.cost, ...g.fixed] : [g.name, g.cost]))
 for (const [k, g] of goodsForSale.entries()) {
   for (const { id } of entries) {
     if (g[id + 2] != null) continue
@@ -295,7 +294,11 @@ export function schedule(s, to, fast) {
   const following = southwest === projection > 0
   const days = Math.max(
     3,
-    Math.max(6, Math.round(miles / 100) + 2) + (following ? -2 : 1) + (fast ? -2 : 2) - (known ? 1 : 0),
+    Math.max(6, Math.round(miles / 100) + 2) +
+      (following ? -2 : 1) +
+      (fast ? -2 : 2) -
+      (known ? 1 : 0) -
+      daysSaved(s),
   )
   // Long routes include calls for fresh water. Charge stores for the longest leg.
   const calls = Math.max(0, Math.ceil(days / (t.deck === 'jars' ? 39 : 24)) - 1)
@@ -315,10 +318,8 @@ export function schedule(s, to, fast) {
   const riskName = ['A patrol', 'Fever aboard', 'Squalls'][risk]
   const pass = !!t.guide[i]
   const pay = wages(s)
-  const ok =
-    s.coins >= pay &&
-    (terms?.sponsored ||
-      (h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12))
+  const stored = h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12
+  const ok = s.coins >= pay && (terms?.sponsored || stored)
   return {
     to,
     from: i,
@@ -334,6 +335,7 @@ export function schedule(s, to, fast) {
     bonus,
     fee,
     ok,
+    stored: !!terms?.sponsored || stored,
     risk,
     riskName,
     pass,
@@ -491,7 +493,7 @@ export function roadstead(g, dt) {
     s.x = rock.x + sin(angle) * (rock.r + 1)
     s.z = rock.z + cos(angle) * (rock.r + 1)
     if (!t.rockWait && g.speed > 3) {
-      h.hull = max(0, h.hull - (h.gear.ribs ? 3 : 7))
+      h.hull = max(0, h.hull - (h.gear.ribs ? 3 : 7) * hullWear(s))
       g.speed *= 0.21
       t.rockWait = 1.2
       g.emit('thud', 2)
