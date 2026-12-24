@@ -2015,6 +2015,7 @@ function hud(pose = game.s) {
   $('hud').classList.toggle('fighting', !!game.fight)
   if (game.fight) {
     $('mark').hidden = true
+    astrolabe.frame(game, pose, '')
     return battleHUD(game, view, set, handheld, navigator.getGamepads?.()?.[0])
   }
   $('rival0').hidden = $('rival1').hidden = true
@@ -2045,6 +2046,7 @@ function hud(pose = game.s) {
         : '<span>' + resident(s)[1] + ' is on the left · ' + resident(s)[3] + ' on the right</span>',
     )
     set('tools', '<span><kbd>R</kbd> Leave house</span><span><kbd>M</kbd> Port map</span>')
+    astrolabe.frame(game, pose, resident(s)[0])
     return
   }
   let desc = g.label

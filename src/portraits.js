@@ -13,7 +13,11 @@ const printed = new Map(),
   waiting = new Map()
 const pet = (p) => p.role === 'monkey' || p.role === 'parrot'
 const keyOf = (p) =>
-  p.hero != null ? ['hero', p.hero, ...Object.values(p.kit ?? {})].join('-') : pet(p) ? p.key : lookOf(p).key
+  p.hero != null
+    ? [p.moods ? 'mood' : 'hero', p.hero, ...Object.values(p.kit ?? {})].join('-')
+    : pet(p)
+      ? p.key
+      : lookOf(p).key
 
 // A number between 0 and 1 that stays the same for one person.
 const trait = (key) => [...key].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) / 997
@@ -25,7 +29,13 @@ export function face(p) {
     name = p.hero != null ? people[p.hero]?.name : p.name,
     init = (name || '?').slice(0, 1).toUpperCase()
   if (!src) waiting.set(key, p)
-  return `<i class="face${src ? ' in' : ''}" data-face="${key}" data-init="${init}" aria-hidden="true" data-back="${Math.floor(trait(key) * 5)}" style="--wait:${(-9 * trait(key)).toFixed(1)}s${src ? `;--face:url(${src})` : ''}"></i>`
+  return `<i class="face${p.moods ? ' faceMood' : ''}${src ? ' in' : ''}" data-face="${key}" data-init="${init}" aria-hidden="true" data-back="${Math.floor(trait(key) * 5)}" style="--wait:${(-9 * trait(key)).toFixed(1)}s${src ? `;--face:url(${src})` : ''}"></i>`
+}
+
+// 7-expression reactive strip for the Astrolabe HUD portrait medallion:
+// 0 calm, 1 blink, 2 happy, 3 grimace, 4 fierce, 5 sneak, 6 awe.
+export function moodFace(hero, kit) {
+  return face({ hero, kit, moods: true })
 }
 
 let studio, busy
@@ -62,18 +72,82 @@ function sitter(scene, p, key) {
   const look = p.hero != null ? people[p.hero] : lookOf(p)
   const npc = traveller(scene, look, p.hero ?? look.id, p.hero != null ? 0 : look.seed)
   if (p.kit) npc.wear(p.kit)
-  const { head, eyes, brows, articulate } = npc.rig
+  const { head, eyes, brows, pupils, articulate } = npc.rig
   const open = eyes.map((e) => e.scale.y),
-    level = brows.map((b) => b.position.y)
+    level = brows.map((b) => b.position.y),
+    browZ = brows.map((b) => b.rotation.z),
+    pupilX = pupils.map((u) => u.position.x),
+    pupilY = pupils.map((u) => u.position.y)
   return {
     head,
+    frames: p.moods ? 7 : 3,
     pose(i) {
-      npc.actor.rotation.y = turn
+      npc.actor.rotation.y = p.moods ? -0.22 : turn
       npc.animate(0.4, 0, 0, false, 0, 0, false, true)
-      head.rotation.set(i === 2 ? -0.05 : 0.02, -turn * 0.62, i === 2 ? turn * 0.36 : 0)
-      eyes.forEach((e, j) => (e.scale.y = i === 1 ? 0.09 : i === 2 ? open[j] * 0.8 : open[j]))
-      brows.forEach((b, j) => (b.position.y = level[j] + (i === 2 ? 0.009 : 0)))
-      articulate(i === 2 ? 0.34 : 0, i === 2 ? 1.5 : 0.5, 0)
+      brows.forEach((b, j) => {
+        b.position.y = level[j]
+        b.rotation.z = browZ[j]
+      })
+      pupils.forEach((u, j) => {
+        u.position.x = pupilX[j]
+        u.position.y = pupilY[j]
+      })
+      if (!p.moods) {
+        head.rotation.set(i === 2 ? -0.05 : 0.02, -turn * 0.62, i === 2 ? turn * 0.36 : 0)
+        eyes.forEach((e, j) => (e.scale.y = i === 1 ? 0.09 : i === 2 ? open[j] * 0.8 : open[j]))
+        brows.forEach((b, j) => (b.position.y = level[j] + (i === 2 ? 0.009 : 0)))
+        articulate(i === 2 ? 0.34 : 0, i === 2 ? 1.5 : 0.5, 0)
+        return
+      }
+      // 0 calm, 1 blink, 2 happy, 3 grimace, 4 fierce, 5 sneak, 6 awe
+      if (i === 0) {
+        head.rotation.set(0.01, 0.14, 0)
+        eyes.forEach((e, j) => (e.scale.y = open[j]))
+        articulate(0, 0.32, 0)
+      } else if (i === 1) {
+        head.rotation.set(0.02, 0.14, 0)
+        eyes.forEach((e) => (e.scale.y = 0.08))
+        articulate(0, 0.32, 0)
+      } else if (i === 2) {
+        head.rotation.set(-0.07, 0.18, -0.09)
+        eyes.forEach((e, j) => (e.scale.y = open[j] * 0.78))
+        brows.forEach((b, j) => {
+          b.position.y = level[j] + 0.012
+          b.rotation.z = browZ[j] + (j ? -0.06 : 0.06)
+        })
+        articulate(0.36, 1.95, 0)
+      } else if (i === 3) {
+        head.rotation.set(0.08, 0.04, 0.12)
+        eyes.forEach((e, j) => (e.scale.y = open[j] * 0.3))
+        brows.forEach((b, j) => {
+          b.position.y = level[j] - 0.004
+          b.rotation.z = browZ[j] + (j ? -0.24 : 0.24)
+        })
+        articulate(0.46, -1.6, 0.28)
+      } else if (i === 4) {
+        head.rotation.set(0.09, 0.22, -0.03)
+        eyes.forEach((e, j) => (e.scale.y = open[j] * 0.64))
+        brows.forEach((b, j) => {
+          b.position.y = level[j] - 0.009
+          b.rotation.z = browZ[j] + (j ? 0.3 : -0.3)
+        })
+        articulate(0.14, -0.82, 0.1)
+      } else if (i === 5) {
+        head.rotation.set(0.04, -0.08, -0.05)
+        eyes.forEach((e, j) => (e.scale.y = open[j] * 0.58))
+        brows[0].position.y = level[0] + 0.011
+        brows[0].rotation.z = browZ[0] - 0.12
+        brows[1].position.y = level[1] - 0.005
+        brows[1].rotation.z = browZ[1] + 0.12
+        pupils.forEach((u, j) => (u.position.x = pupilX[j] + 0.008))
+        articulate(0.04, 0.85, 0)
+      } else {
+        head.rotation.set(-0.09, 0.16, 0.03)
+        eyes.forEach((e, j) => (e.scale.y = open[j] * 1.18))
+        brows.forEach((b, j) => (b.position.y = level[j] + 0.016))
+        pupils.forEach((u, j) => (u.position.y = pupilY[j] + 0.004))
+        articulate(0.38, 0.55, 0.55)
+      }
     },
     done: () => retire(npc),
   }
@@ -107,7 +181,8 @@ async function take(renderer, key, p) {
     ground = renderer.getClearColor(new T.Color()),
     alpha = renderer.getClearAlpha()
   renderer.setClearColor(0, 0)
-  for (let i = 0; i < 3; i++) {
+  const frames = who.frames ?? 3
+  for (let i = 0; i < frames; i++) {
     who.pose(i)
     const px = new Uint8Array(size * size * 4)
     renderer.setRenderTarget(target)
@@ -118,7 +193,7 @@ async function take(renderer, key, p) {
   renderer.setClearColor(ground, alpha)
   who.done()
   const strip = document.createElement('canvas')
-  strip.width = size * 3
+  strip.width = size * frames
   strip.height = size
   const ink = strip.getContext('2d')
   for (const [i, px] of (await Promise.all(shots)).entries()) {

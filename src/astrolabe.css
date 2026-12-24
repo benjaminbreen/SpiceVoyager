@@ -1,50 +1,59 @@
-/* Astrolabe — Abyssal slate glass, antique brass hairlines, circular gold
-   medallions, double-rule cartouche banners, and luminous sea-teal accents. */
+/* Astrolabe — Horological brass & enamel instruments, early modern folio
+   typography (Newsreader, Cormorant Italic, Bodoni, Condensed Archivo),
+   reactive circular 3D character medallion, and engraved nautical gauges. */
 
 body[data-hud='astrolabe'] {
-  --as-bg: rgba(9, 21, 29, 0.9);
-  --as-bg-solid: #0a1822;
-  --as-bg-elev: rgba(12, 28, 39, 0.95);
-  --as-card: rgba(16, 37, 50, 0.82);
-  --as-gold: #dfc077;
-  --as-gold-bright: #f6df9e;
-  --as-gold-line: rgba(223, 192, 119, 0.42);
-  --as-gold-ring: rgba(223, 192, 119, 0.76);
-  --as-teal: #38d2ca;
-  --as-teal-soft: rgba(56, 210, 202, 0.16);
-  --as-ink: #f5eedb;
-  --as-ink-dim: #b9c9cb;
-  --as-danger: #ee7266;
-  --as-serif: 'EB Garamond', Georgia, serif;
-  --as-sans: 'Archivo', system-ui, sans-serif;
-  --as-shadow: 0 14px 36px rgba(2, 9, 14, 0.58);
-  --as-sea: #0d2736;
-  --as-shoal: #2fb0b2;
-  --as-land: #284047;
-  --as-land-hill: #466669;
-  --as-coast: #d9b566;
-  --as-sealine: #7fd4d4;
+  --as-bg: rgba(10, 20, 27, 0.9);
+  --as-bg-solid: #0a141b;
+  --as-bg-elev: rgba(12, 24, 33, 0.95);
+  --as-card: rgba(17, 32, 43, 0.78);
+  --as-brass: #d4b068;
+  --as-brass-hi: #edd498;
+  --as-brass-dim: #7b6232;
+  --as-rule: rgba(212, 176, 104, 0.36);
+  --as-rule-hi: rgba(212, 176, 104, 0.72);
+  --as-verdigris: #5cbdb0;
+  --as-verdigris-soft: rgba(92, 189, 176, 0.14);
+  --as-vermilion: #d45948;
+  --as-cerulean: #5caad6;
+  --as-ochre: #d6a252;
+  --as-ink: #efe5cf;
+  --as-ink-dim: #9eb0b5;
+  --as-display: 'News', 'HelmSerif', 'Caslon', Georgia, serif;
+  --as-wordmark: 'Bodoni', 'News', 'Caslon', Georgia, serif;
+  --as-italic: 'Cormorant', 'Caslon', Georgia, serif;
+  --as-ui: 'HelmSans', 'Archivo', system-ui, sans-serif;
+  --as-shadow: 0 14px 34px rgba(3, 9, 14, 0.56);
+  --as-sea: #0c222e;
+  --as-shoal: #2d9699;
+  --as-land: #24383e;
+  --as-land-hill: #415c60;
+  --as-coast: #cfa85f;
+  --as-sealine: #7ac7c7;
 }
 
 body[data-hud='astrolabe'][data-tone='light'] {
-  --as-bg: rgba(246, 239, 224, 0.94);
+  --as-bg: rgba(244, 236, 220, 0.94);
   --as-bg-solid: #f4ecdc;
-  --as-bg-elev: rgba(251, 246, 236, 0.98);
-  --as-card: rgba(235, 224, 200, 0.8);
-  --as-gold: #8c6623;
-  --as-gold-bright: #6e4e15;
-  --as-gold-line: rgba(140, 102, 35, 0.38);
-  --as-gold-ring: rgba(140, 102, 35, 0.68);
-  --as-teal: #157d78;
-  --as-teal-soft: rgba(21, 125, 120, 0.12);
-  --as-ink: #162831;
-  --as-ink-dim: #4c6066;
-  --as-danger: #b53a2d;
-  --as-shadow: 0 12px 30px rgba(25, 20, 12, 0.18);
-  --as-sea: #b8d8cc;
+  --as-bg-elev: rgba(250, 244, 232, 0.98);
+  --as-card: rgba(235, 224, 202, 0.72);
+  --as-brass: #8a6627;
+  --as-brass-hi: #664916;
+  --as-brass-dim: #a8884c;
+  --as-rule: rgba(138, 102, 39, 0.34);
+  --as-rule-hi: rgba(138, 102, 39, 0.68);
+  --as-verdigris: #1f7269;
+  --as-verdigris-soft: rgba(31, 114, 105, 0.11);
+  --as-vermilion: #ab3b2d;
+  --as-cerulean: #296b94;
+  --as-ochre: #9c6b21;
+  --as-ink: #182329;
+  --as-ink-dim: #526268;
+  --as-shadow: 0 12px 28px rgba(26, 20, 12, 0.16);
+  --as-sea: #b8d7cb;
   --as-shoal: #2f7d78;
-  --as-land: #f3e2bc;
-  --as-land-hill: #d9be86;
+  --as-land: #f2e1bb;
+  --as-land-hill: #d6ba82;
   --as-coast: #6d5530;
   --as-sealine: #2a6a68;
 }
@@ -54,160 +63,506 @@ body[data-hud='astrolabe'][data-tone='light'] {
   position: relative;
   display: inline-grid;
   place-items: center;
-  background: radial-gradient(circle at 35% 30%, #244a5c, #0f2430);
+  background: radial-gradient(circle at 35% 30%, #244757, #0d1f29);
 }
 .face:not(.in)::after {
   content: attr(data-init);
-  font-family: 'EB Garamond', Georgia, serif;
-  font-size: 1.35rem;
-  font-weight: 600;
-  color: #f3d997;
+  font-family: 'News', 'Caslon', Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 500;
+  color: #edd498;
   letter-spacing: 0.04em;
 }
 
-/* Wild / Desert Island glowing diamond pins on Sea Chart (both Astrolabe & Helm!) */
+/* 7-expression reactive portrait strip (700% wide: calm, blink, happy, grimace, fierce, sneak, awe) */
+.face.faceMood::after {
+  background: var(--face) 0% 0 / 700% 100% no-repeat;
+}
+.face.faceMood.in::after {
+  animation: asMoodBlink 8s steps(1) infinite;
+}
+@keyframes asMoodBlink {
+  0%,
+  46%,
+  48.4%,
+  90%,
+  92.2% {
+    background-position-x: 0%;
+  }
+  47%,
+  91% {
+    background-position-x: 16.6667%;
+  }
+}
+.asPortraitWrap[data-mood='happy'] .face.faceMood.in::after {
+  animation: none;
+  background-position-x: 33.3333%;
+  transform: scale(1.05);
+}
+.asPortraitWrap[data-mood='grimace'] .face.faceMood.in::after {
+  animation: none;
+  background-position-x: 50%;
+  transform: scale(1.03);
+}
+.asPortraitWrap[data-mood='fierce'] .face.faceMood.in::after {
+  animation: none;
+  background-position-x: 66.6667%;
+  transform: scale(1.04);
+}
+.asPortraitWrap[data-mood='sneak'] .face.faceMood.in::after {
+  animation: none;
+  background-position-x: 83.3333%;
+}
+.asPortraitWrap[data-mood='awe'] .face.faceMood.in::after {
+  animation: none;
+  background-position-x: 100%;
+  transform: scale(1.05);
+}
+@keyframes asRecoilAnim {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  20% {
+    transform: translate(-5px, 2px) scale(0.95);
+  }
+  45% {
+    transform: translate(4px, -1px) scale(1.03);
+  }
+  75% {
+    transform: translate(-2px, 0) scale(1);
+  }
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+}
+@keyframes asDeltaFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-7px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-11px);
+  }
+}
+@keyframes asCritPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.48;
+  }
+}
+
+/* Wild / Desert Island diamond pins on Sea Chart (shared across Astrolabe & Helm) */
 .seaMap .berth.wildPin i {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 1.5px;
   transform: rotate(45deg);
-  background: #dfc077;
-  border: 2px solid #0c222d;
-  box-shadow: 0 0 10px rgba(223, 192, 119, 0.72);
+  background: #d4b068;
+  border: 2px solid #0b1b24;
+  box-shadow: 0 0 8px rgba(212, 176, 104, 0.55);
 }
 .seaMap .berth.wildPin[aria-pressed='true'] i {
-  background: #38d2ca;
-  box-shadow: 0 0 14px rgba(56, 210, 202, 0.95);
+  background: #5cbdb0;
+  box-shadow: 0 0 12px rgba(92, 189, 176, 0.85);
 }
 .seaMap .berth.wildPin b {
   font-style: italic;
 }
 
-/* Hide Astrolabe HUD whenever another layout is active */
 body:not([data-hud='astrolabe']) .asHud {
   display: none !important;
 }
 
-/* All Astrolabe styles nested under body[data-hud='astrolabe'] so they cleanly
-   outrank base Windrose element resets without fragile overrides. */
+/* ── Astrolabe Scoped Architecture ──────────────────────────────────────── */
 body[data-hud='astrolabe'] {
-  /* Hide legacy windrose HUD chrome when Astrolabe is active */
+  /* Hide legacy HUD chrome (keep #hint only during staff combat) */
   & #hud .windHUD,
   & #hud #status,
   & #hud #bar,
-  & #hud #hint,
   & #hud #tools,
   & #hud #papersCall,
-  & #hud #msg {
+  & #hud #msg,
+  & #hud:not(.fighting) #hint {
     display: none !important;
   }
 
-  /* Ornate antique-gold circular compass radar in bottom-left */
+  /* Style combat #hint in Astrolabe lacquer & brass when fighting */
+  & #hud.fighting #hint span {
+    background: var(--as-bg-elev);
+    border: 1px solid var(--as-rule-hi);
+    border-radius: 2px;
+    padding: 6px 16px;
+    font-family: var(--as-display);
+    font-size: 0.95rem;
+    color: var(--as-ink);
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+  }
+
+  /* Bottom-left circular engraved astrolabe compass / cavern radar */
   & #hud #compass {
     display: block !important;
     position: fixed;
-    left: max(18px, env(safe-area-inset-left));
-    bottom: max(18px, env(safe-area-inset-bottom));
-    width: 132px;
-    height: 132px;
+    left: max(20px, env(safe-area-inset-left));
+    bottom: max(20px, env(safe-area-inset-bottom));
+    width: 136px;
+    height: 136px;
     border-radius: 50%;
-    box-shadow: 0 10px 28px rgba(2, 10, 16, 0.62), 0 0 0 1px var(--as-gold-line);
+    box-shadow: 0 12px 30px rgba(2, 9, 14, 0.62), 0 0 0 1px var(--as-rule);
     cursor: pointer;
     z-index: 16;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
   }
   & #hud #compass:hover {
     transform: scale(1.03);
-    box-shadow: 0 12px 32px rgba(2, 10, 16, 0.72), 0 0 0 1.5px var(--as-gold);
+    box-shadow: 0 14px 34px rgba(2, 9, 14, 0.72), 0 0 0 1.5px var(--as-brass);
   }
   & #hud.fighting #compass {
     display: none !important;
   }
 
-  /* ── Live Astrolabe HUD ───────────────────────────────────────────────── */
+  /* ── Live HUD Shell ───────────────────────────────────────────────────── */
   & .asHud {
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 18;
-    font-family: var(--as-serif);
+    font-family: var(--as-display);
     color: var(--as-ink);
   }
   & .asHud button {
     pointer-events: auto;
     font-family: inherit;
   }
-
-  /* Top-left stacked abyssal slate plates */
-  & .asTopLeft {
-    position: fixed;
-    top: max(18px, env(safe-area-inset-top));
-    left: max(18px, env(safe-area-inset-left));
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 7px;
-    max-width: min(380px, 56vw);
+  & .asHud.inFight .asOrbit,
+  & .asHud.inFight .asPrompt,
+  & .asHud.inFight .asSeaDeck {
+    display: none !important;
   }
-  & .asPlate {
+
+  /* ── Upper-Left: Living Portrait Medallion + Dual Curved Gauges + Folio ─ */
+  & .asDialHead {
+    position: fixed;
+    top: max(16px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 15px;
-    background: var(--as-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--as-gold-line);
-    border-left: 3px solid var(--as-gold);
-    border-radius: 4px;
-    box-shadow: var(--as-shadow);
-    color: var(--as-ink);
-    text-align: left;
+    pointer-events: none;
+    max-width: min(440px, 62vw);
   }
-  & .asLoc {
-    gap: 9px;
-    flex-wrap: wrap;
-  }
-  & .asWhere {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--as-gold-bright);
-    letter-spacing: 0.02em;
-  }
-  & .asMeta {
-    font-family: var(--as-sans);
-    font-size: 0.76rem;
-    color: var(--as-ink-dim);
-    letter-spacing: 0.03em;
-  }
-  & .asObj {
-    border-left: 3px solid var(--as-teal);
+  & .asPortraitWrap {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    width: 102px;
+    height: 102px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #081218;
+    box-shadow: 0 12px 28px rgba(2, 8, 12, 0.66), 0 0 0 1px rgba(212, 176, 104, 0.26);
+    display: grid;
+    place-items: center;
     cursor: pointer;
-    transition: background 0.18s ease, border-color 0.18s ease;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
-  & .asObj:hover {
-    background: var(--as-bg-elev);
-    border-color: var(--as-gold-ring);
-    color: var(--as-ink);
+  & .asPortraitWrap:hover {
+    transform: scale(1.03);
+    background: #081218;
+    box-shadow: 0 14px 32px rgba(2, 8, 12, 0.74), 0 0 0 1.5px var(--as-brass);
   }
-  & .asObj i {
-    font-style: normal;
-    color: var(--as-teal);
-    font-size: 0.8rem;
+  & .asPortraitWrap.asRecoil {
+    animation: asRecoilAnim 0.42s ease-out;
   }
-  & .asObjText {
-    font-size: 0.96rem;
-    color: var(--as-ink);
+  & .asPortraitWell {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  & .asPortraitWell .face {
+    --face-size: 72px;
+    width: 72px;
+    height: 72px;
+    background: radial-gradient(circle at 38% 26%, #314f5d, #12232c);
+    transition: background 0.35s ease;
+  }
+  & .asPortraitWrap[data-mood='happy'] .asPortraitWell .face {
+    background: radial-gradient(circle at 38% 24%, #826a3a, #27251c);
+  }
+  & .asPortraitWrap[data-mood='grimace'] .asPortraitWell .face {
+    background: radial-gradient(circle at 42% 30%, #6b2e2a, #211013);
+  }
+  & .asPortraitWrap[data-mood='fierce'] .asPortraitWell .face {
+    background: radial-gradient(circle at 38% 24%, #4f3a36, #181a21);
+  }
+  & .asPortraitWrap[data-mood='sneak'] .asPortraitWell .face {
+    background: radial-gradient(circle at 40% 28%, #223b50, #0c1622);
+  }
+  & .asPortraitWrap[data-mood='awe'] .asPortraitWell .face {
+    background: radial-gradient(circle at 38% 24%, #2c6d75, #0e242c);
+  }
+  & .asBezelSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  & .asBezelSvg .bzOuter {
+    fill: none;
+    stroke: var(--as-brass);
+    stroke-width: 1.9;
+  }
+  & .asBezelSvg .bzHair {
+    fill: none;
+    stroke: var(--as-rule);
+    stroke-width: 0.75;
+  }
+  & .asBezelSvg .bzInner {
+    fill: none;
+    stroke: var(--as-brass-hi);
+    stroke-width: 1.35;
+  }
+  & .asBezelSvg .bzTicks line {
+    stroke: rgba(212, 176, 104, 0.45);
+    stroke-width: 0.85;
+  }
+  & .asBezelSvg .bzTicks line.maj {
+    stroke: var(--as-brass-hi);
+    stroke-width: 1.3;
+  }
+  & .asBezelSvg .bzTrack {
+    fill: none;
+    stroke: rgba(6, 13, 18, 0.85);
+    stroke-width: 6.2;
+    stroke-linecap: butt;
+  }
+  & .asBezelSvg .bzVital {
+    fill: none;
+    stroke: var(--as-vermilion);
+    stroke-width: 4.5;
+    stroke-linecap: butt;
+    transition: stroke-dasharray 0.25s ease, stroke 0.2s ease;
+  }
+  & .asBezelSvg .bzVital.crit {
+    stroke: #f05a46;
+    animation: asCritPulse 1.1s ease-in-out infinite;
+  }
+  & .asBezelSvg .bzPoise {
+    fill: none;
+    stroke: var(--as-verdigris);
+    stroke-width: 4.5;
+    stroke-linecap: butt;
+    transition: stroke-dasharray 0.2s ease, stroke 0.2s ease;
+  }
+  & .asBezelSvg .bzPoise.warn {
+    stroke: #e67c52;
+    animation: asCritPulse 0.9s ease-in-out infinite;
+  }
+  & .asBezelSvg .bzJewel {
+    fill: var(--as-brass-hi);
+    stroke: #09141b;
+    stroke-width: 0.9;
+    transition: fill 0.25s ease;
+  }
+  & .asBezelSvg .bzFoot {
+    fill: var(--as-brass-dim);
+  }
+  & .asPortraitWrap[data-mood='happy'] .bzJewel {
+    fill: #ffe08a;
+  }
+  & .asPortraitWrap[data-mood='grimace'] .bzJewel,
+  & .asPortraitWrap[data-mood='fierce'] .bzJewel {
+    fill: #e86250;
+  }
+  & .asPortraitWrap[data-mood='sneak'] .bzJewel,
+  & .asPortraitWrap[data-mood='awe'] .bzJewel {
+    fill: #79e0d3;
   }
 
-  /* Top-right circular antique-brass medallions */
+  /* Editorial folio nameplate flowing cleanly off the portrait bezel */
+  & .asLedger {
+    position: relative;
+    z-index: 2;
+    margin-left: -18px;
+    padding: 8px 16px 8px 26px;
+    min-width: 236px;
+    background: var(--as-bg);
+    border: 1px solid var(--as-rule-hi);
+    border-left: 0;
+    border-radius: 0 3px 3px 0;
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+    pointer-events: auto;
+  }
+  & .asTitleRow {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  & .asWhere {
+    font-family: var(--as-display);
+    font-size: 1.24rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--as-brass-hi);
+    line-height: 1.05;
+  }
+  & .asSubMeta {
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 0.98rem;
+    color: var(--as-ink-dim);
+    line-height: 1;
+  }
+  & .asPurse {
+    position: relative;
+    margin-left: auto;
+    padding-left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--as-ui);
+    font-size: 0.84rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--as-ink);
+  }
+  & .asPurse svg {
+    width: 14px;
+    height: 14px;
+    color: var(--as-brass);
+    flex: none;
+  }
+  & .asCoinDelta {
+    position: absolute;
+    right: 0;
+    top: -16px;
+    font-family: var(--as-ui);
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+  }
+  & .asCoinDelta.up {
+    color: #f3d689;
+  }
+  & .asCoinDelta.down {
+    color: #ef7462;
+  }
+  & .asCoinDelta.pop {
+    animation: asDeltaFloat 1.7s ease-out forwards;
+  }
+  & .asRule {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 5px 0 4px;
+    color: var(--as-brass-dim);
+  }
+  & .asRule span {
+    flex: 1;
+    height: 1px;
+    background: var(--as-rule);
+  }
+  & .asRule i {
+    font-style: normal;
+    font-size: 0.54rem;
+    line-height: 1;
+    color: var(--as-brass);
+  }
+  & .asLedger .asObj {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--as-ink);
+    font-family: var(--as-display);
+    font-size: 0.92rem;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.16s ease;
+  }
+  & .asLedger .asObj:hover {
+    background: transparent;
+    color: var(--as-brass-hi);
+  }
+  & .asLedger .asObj i {
+    font-style: normal;
+    font-size: 0.62rem;
+    color: var(--as-verdigris);
+    flex: none;
+  }
+  & .asSeals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  & .asSeal {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 7px;
+    border-radius: 2px;
+    border: 1px solid var(--as-rule);
+    background: rgba(15, 29, 38, 0.72);
+    font-family: var(--as-ui);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--as-ink-dim);
+  }
+  &[data-tone='light'] .asSeal {
+    background: rgba(235, 224, 200, 0.85);
+  }
+  & .asSeal.gold {
+    border-color: rgba(212, 176, 104, 0.62);
+    color: var(--as-brass-hi);
+  }
+  & .asSeal.teal {
+    border-color: rgba(92, 189, 176, 0.56);
+    color: var(--as-verdigris);
+  }
+  & .asSeal.warn,
+  & .asSeal.vital {
+    border-color: rgba(212, 89, 72, 0.68);
+    color: #f28a7b;
+    background: rgba(82, 22, 19, 0.45);
+  }
+  &[data-tone='light'] .asSeal.warn,
+  &[data-tone='light'] .asSeal.vital {
+    background: rgba(171, 59, 45, 0.12);
+    color: var(--as-vermilion);
+  }
+
+  /* ── Top-Right Engraved Astrolabe Instrument Medallions ───────────────── */
   & .asOrbit {
     position: fixed;
     top: max(18px, env(safe-area-inset-top));
     right: max(18px, env(safe-area-inset-right));
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
   }
   & .asOrbit .asMed {
     position: relative;
@@ -218,244 +573,451 @@ body[data-hud='astrolabe'] {
     display: grid;
     place-items: center;
     background: var(--as-bg);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1.5px solid var(--as-gold-ring);
-    color: var(--as-gold-bright);
+    border: 1.35px solid var(--as-rule-hi);
+    color: var(--as-brass-hi);
     cursor: pointer;
-    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(223, 192, 119, 0.1);
-    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    box-shadow: var(--as-shadow), inset 0 0 0 3.5px rgba(212, 176, 104, 0.08);
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+  }
+  & .asOrbit .asMed::before {
+    content: '';
+    position: absolute;
+    inset: 3.5px;
+    border-radius: 50%;
+    border: 1px dashed rgba(212, 176, 104, 0.25);
+    pointer-events: none;
+    transition: transform 0.38s ease;
   }
   & .asOrbit .asMed:hover {
     transform: translateY(-1px);
-    border-color: var(--as-gold-bright);
+    border-color: var(--as-brass-hi);
     background: var(--as-bg-elev);
-    color: #fff;
-  }
-  &[data-tone='light'] .asOrbit .asMed:hover {
     color: var(--as-ink);
+  }
+  & .asOrbit .asMed:hover::before {
+    transform: rotate(28deg);
   }
   & .asOrbit .asMed svg {
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
+  }
+  & .asKeyTag {
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border-radius: 2px;
+    background: var(--as-bg-solid);
+    border: 1px solid var(--as-rule);
+    font-family: var(--as-ui);
+    font-size: 0.56rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--as-brass);
+    letter-spacing: 0.04em;
+  }
+  & .asPip {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--as-verdigris);
+    border: 1.5px solid var(--as-bg-solid);
   }
 
-  /* Top-center gold double-rule cartouche notification */
+  /* ── Top-Center Engraved Copperplate Cartouche Banner ─────────────────── */
   & .asCartouche {
     position: fixed;
-    top: max(68px, calc(env(safe-area-inset-top) + 46px));
+    top: max(76px, calc(env(safe-area-inset-top) + 56px));
     left: 50%;
-    transform: translateX(-50%) translateY(-6px);
-    padding: 9px 28px;
-    border-radius: 999px;
+    transform: translateX(-50%) translateY(-5px);
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 22px;
+    border-radius: 2px;
     background: var(--as-bg-elev);
-    backdrop-filter: blur(12px);
-    border: 1.25px solid var(--as-gold-ring);
-    box-shadow: var(--as-shadow), 0 0 24px rgba(223, 192, 119, 0.18);
-    font-size: 1.06rem;
-    letter-spacing: 0.02em;
+    border: 1px solid var(--as-rule-hi);
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.09);
+    font-family: var(--as-display);
+    font-size: 1rem;
+    letter-spacing: 0.015em;
     color: var(--as-ink);
     white-space: nowrap;
-    max-width: 86vw;
+    max-width: 84vw;
     overflow: hidden;
     text-overflow: ellipsis;
     opacity: 0;
-    transition: opacity 0.28s ease, transform 0.28s ease;
+    transition: opacity 0.25s ease, transform 0.25s ease;
   }
-  & .asCartouche::before {
-    content: '';
-    position: absolute;
-    inset: 3px;
-    border-radius: 999px;
-    border: 1px solid var(--as-gold-line);
-    pointer-events: none;
+  & .asCartouche i {
+    font-style: normal;
+    font-size: 0.52rem;
+    color: var(--as-brass);
+    flex: none;
   }
   & .asCartouche.in {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
 
-  /* Bottom-center grounded [E] interaction pill */
+  /* ── Bottom-Center Engraved Interaction Plaque ────────────────────────── */
   & .asHud .asPrompt {
     position: fixed;
     left: 50%;
-    bottom: max(56px, calc(env(safe-area-inset-bottom) + 42px));
+    bottom: max(54px, calc(env(safe-area-inset-bottom) + 40px));
     transform: translateX(-50%);
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 18px 9px 12px;
+    gap: 11px;
+    padding: 8px 18px 8px 11px;
     background: var(--as-bg-elev);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1.25px solid var(--as-gold-ring);
-    border-radius: 6px;
-    box-shadow: var(--as-shadow);
+    border: 1px solid var(--as-rule-hi);
+    border-radius: 3px;
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.07);
     color: var(--as-ink);
-    font-family: var(--as-serif);
-    font-size: 1.02rem;
-    font-weight: 500;
+    font-family: var(--as-display);
+    font-size: 0.98rem;
+    font-weight: 400;
     cursor: pointer;
-    transition: transform 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
   & .asHud .asPrompt:hover {
     transform: translateX(-50%) translateY(-1px);
-    border-color: var(--as-gold-bright);
+    border-color: var(--as-brass-hi);
     background: var(--as-bg-elev);
-    color: var(--as-gold-bright);
+    color: var(--as-brass-hi);
   }
+
+  /* Engraved brass-rimmed key plaques (no plastic white caps!) */
   & .asHud .asPrompt kbd,
   & .asHud .asKeys kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 24px;
-    padding: 3px 7px;
-    border-radius: 4px;
-    background: #f5ecda;
-    color: #0b1922;
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    font-family: var(--as-sans);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    min-width: 22px;
+    padding: 2px 7px;
+    border-radius: 2px;
+    background: rgba(23, 39, 49, 0.94);
+    color: var(--as-brass-hi);
+    border: 1px solid var(--as-rule-hi);
+    font-family: var(--as-ui);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  }
+  &[data-tone='light'] .asHud .asPrompt kbd,
+  &[data-tone='light'] .asHud .asKeys kbd {
+    background: #ebe0c8;
+    color: var(--as-ink);
   }
 
-  /* Bottom-right compact keycap action strip */
+  /* ── Bottom-Right Keycap Action Plaque ────────────────────────────────── */
   & .asKeys {
     position: fixed;
     right: max(18px, env(safe-area-inset-right));
     bottom: max(18px, env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     padding: 7px 14px;
     background: var(--as-bg);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--as-gold-line);
-    border-radius: 5px;
-    box-shadow: var(--as-shadow);
-    font-size: 0.88rem;
+    border: 1px solid var(--as-rule);
+    border-radius: 3px;
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.05);
+    font-family: var(--as-ui);
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
     color: var(--as-ink-dim);
   }
   & .asKeys span {
-    margin-right: 6px;
+    margin-right: 7px;
     color: var(--as-ink);
   }
   & .asKeys span:last-child {
     margin-right: 0;
   }
 
-  /* Sea telemetry strip */
-  & .asSea {
+  /* ── Bottom-Right Handcrafted Circular Brass & Enamel Sea Dials ───────── */
+  & .asSeaDeck {
     position: fixed;
     right: max(18px, env(safe-area-inset-right));
-    bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
-    width: 248px;
-    padding: 11px 14px;
-    background: var(--as-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--as-gold-line);
-    border-radius: 6px;
-    box-shadow: var(--as-shadow);
+    bottom: max(62px, calc(env(safe-area-inset-bottom) + 50px));
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  & .asBars {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  & .asBar {
-    display: grid;
-    grid-template-columns: 44px 1fr 28px;
     align-items: center;
-    gap: 8px;
-    font-family: var(--as-sans);
-    font-size: 0.72rem;
+    gap: 14px;
+    padding: 11px 15px 10px;
+    background: var(--as-bg);
+    border: 1px solid var(--as-rule-hi);
+    border-radius: 3px;
+    box-shadow: var(--as-shadow), inset 0 0 0 3px rgba(212, 176, 104, 0.06);
+    pointer-events: auto;
+  }
+  & .asDials {
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+  }
+  & .asDial {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  & .asDialFace {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 30%, #12242e, #081218);
+    box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.55);
+  }
+  &[data-tone='light'] .asDialFace {
+    background: radial-gradient(circle at 40% 30%, #faf3e4, #e5d6b8);
+    box-shadow: inset 0 2px 6px rgba(32, 24, 12, 0.16);
+  }
+  & .asDialFace svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  & .asSeaDeck .dOuter {
+    fill: none;
+    stroke: var(--as-brass);
+    stroke-width: 1.5;
+  }
+  & .asSeaDeck .dHair {
+    fill: none;
+    stroke: var(--as-rule);
+    stroke-width: 0.7;
+  }
+  & .asSeaDeck .dTicks line {
+    stroke: rgba(212, 176, 104, 0.4);
+    stroke-width: 0.85;
+  }
+  & .asSeaDeck .dTicks line.maj {
+    stroke: var(--as-brass-hi);
+    stroke-width: 1.2;
+  }
+  & .asSeaDeck .dTrack {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.1);
+    stroke-width: 4.4;
+    stroke-linecap: butt;
+  }
+  &[data-tone='light'] .asSeaDeck .dTrack {
+    stroke: rgba(24, 35, 41, 0.14);
+  }
+  & .asSeaDeck .dArc {
+    fill: none;
+    stroke-width: 4.4;
+    stroke-linecap: butt;
+    transition: stroke-dasharray 0.25s ease, stroke 0.2s ease;
+  }
+  & .asDial[data-k='water'] .dArc {
+    stroke: var(--as-cerulean);
+  }
+  & .asDial[data-k='food'] .dArc {
+    stroke: var(--as-ochre);
+  }
+  & .asDial[data-k='hull'] .dArc {
+    stroke: var(--as-verdigris);
+  }
+  & .asDial.crit .dArc {
+    stroke: var(--as-vermilion);
+    animation: asCritPulse 1.1s ease-in-out infinite;
+  }
+  & .asDial[data-k='water'] .dIcon {
+    color: #7dc0e3;
+    opacity: 0.88;
+  }
+  & .asDial[data-k='food'] .dIcon {
+    color: #e3ba70;
+    opacity: 0.88;
+  }
+  & .asDial[data-k='hull'] .dIcon {
+    color: #7fd1c4;
+    opacity: 0.88;
+  }
+  & .asDial.crit .dIcon {
+    color: var(--as-vermilion);
+    opacity: 1;
+  }
+  & .asDial .dVal {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    font-family: var(--as-ui);
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--as-ink);
+    line-height: 1;
+  }
+  & .asDial .dDelta {
+    position: absolute;
+    left: 50%;
+    top: -12px;
+    transform: translateX(-50%);
+    font-family: var(--as-ui);
+    font-style: normal;
+    font-size: 0.68rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  & .asDial .dDelta.up {
+    color: var(--as-verdigris);
+  }
+  & .asDial .dDelta.down {
+    color: var(--as-vermilion);
+  }
+  & .asDial .dDelta.pop {
+    animation: asDeltaFloat 1.4s ease-out forwards;
+  }
+  & .asDial .dLbl {
+    font-family: var(--as-ui);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
     color: var(--as-ink-dim);
   }
-  & .asBar i {
+
+  /* Wind Rose & Swell Alidade Sector */
+  & .asWindBlock {
+    padding-left: 12px;
+    border-left: 1px solid var(--as-rule);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 158px;
+  }
+  & .asWindSvg {
+    width: 152px;
+    height: 60px;
     display: block;
-    height: 5px;
-    border-radius: 99px;
-    background: rgba(255, 255, 255, 0.14);
-    overflow: hidden;
+    margin: 0 auto;
   }
-  & .asBar b {
-    display: block;
-    height: 100%;
-    background: linear-gradient(90deg, var(--as-teal), var(--as-gold));
-    border-radius: 99px;
+  & .asWindSvg .wRose .maj {
+    stroke: var(--as-brass-dim);
+    stroke-width: 1.1;
   }
-  & .asBar.low b {
-    background: var(--as-danger);
+  & .asWindSvg .wHull {
+    fill: rgba(239, 229, 207, 0.25);
+    stroke: var(--as-ink-dim);
+    stroke-width: 0.8;
   }
-  & .asBar span {
-    text-align: right;
-    color: var(--as-ink);
-    font-weight: 600;
+  & .asWindSvg .wNeedle line {
+    stroke: var(--as-brass-hi);
+    stroke-width: 1.5;
   }
-  & .asSailRow {
+  & .asWindSvg .wNeedle polygon {
+    fill: var(--as-verdigris);
+  }
+  & .asWindSvg .cTrack {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 3.5;
+  }
+  &[data-tone='light'] .asWindSvg .cTrack {
+    stroke: rgba(24, 35, 41, 0.16);
+  }
+  & .asWindSvg .cZone {
+    fill: none;
+    stroke: var(--as-verdigris);
+    stroke-width: 4.5;
+    opacity: 0.85;
+  }
+  & .asWindSvg .cTicks line {
+    stroke: rgba(212, 176, 104, 0.45);
+    stroke-width: 0.9;
+  }
+  & .asWindSvg .cTicks line.hotTick {
+    stroke: var(--as-verdigris);
+    stroke-width: 1.2;
+  }
+  & .asWindSvg .cNeedle line {
+    stroke: var(--as-brass-hi);
+    stroke-width: 1.7;
+    stroke-linecap: round;
+  }
+  & .asWindSvg .cNeedle circle {
+    fill: var(--as-brass);
+    stroke: #0a141b;
+    stroke-width: 1;
+  }
+  & .asSeaDeck.crestHot .cNeedle line {
+    stroke: #79f0e2;
+    stroke-width: 2.2;
+  }
+  & .asWindFoot {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  & .asWindRead {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  & .asKnots {
+    font-family: var(--as-ui);
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--as-ink);
+  }
+  & .asAir {
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 0.8rem;
+    color: var(--as-ink-dim);
   }
   & .asHud .asTrim {
-    padding: 4px 10px;
-    border-radius: 4px;
-    background: var(--as-teal-soft);
-    border: 1px solid var(--as-teal);
-    color: var(--as-ink);
-    font-family: var(--as-sans);
-    font-size: 0.74rem;
+    padding: 3px 9px;
+    border-radius: 2px;
+    background: rgba(23, 39, 49, 0.92);
+    border: 1px solid var(--as-rule-hi);
+    color: var(--as-brass-hi);
+    font-family: var(--as-ui);
+    font-size: 0.68rem;
     font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     cursor: pointer;
   }
   & .asHud .asTrim:hover {
-    background: rgba(56, 210, 202, 0.28);
-    color: #fff;
+    border-color: var(--as-brass-hi);
+    color: var(--as-ink);
   }
-  & .asCrest {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-family: var(--as-sans);
-    font-size: 0.7rem;
+  & .asCrestLbl {
+    font-family: var(--as-ui);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--as-ink-dim);
   }
-  & .asCrest i {
-    position: relative;
-    display: block;
-    height: 6px;
-    border-radius: 99px;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 76%, rgba(56, 210, 202, 0.75) 78%);
-  }
-  & .asCrest b {
-    position: absolute;
-    top: -2px;
-    width: 6px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--as-gold-bright);
-    transform: translateX(-50%);
-  }
-  & .asCrest.hot span {
-    color: var(--as-teal);
-    font-weight: 700;
+  & .asSeaDeck.crestHot .asCrestLbl {
+    color: var(--as-verdigris);
   }
 
-  /* ── Astrolabe Title Screen ───────────────────────────────────────────── */
+  /* ── Title Screen: Maritime Folio Bookplate ───────────────────────────── */
   & #start {
     background: linear-gradient(
       180deg,
-      rgba(5, 16, 23, 0.82) 0%,
-      rgba(5, 16, 23, 0.24) 26%,
-      rgba(5, 16, 23, 0.14) 60%,
-      rgba(5, 16, 23, 0.88) 100%
+      rgba(6, 14, 20, 0.84) 0%,
+      rgba(6, 14, 20, 0.24) 24%,
+      rgba(6, 14, 20, 0.1) 60%,
+      rgba(6, 14, 20, 0.88) 100%
     );
     padding: 0;
   }
@@ -468,9 +1030,9 @@ body[data-hud='astrolabe'] {
     flex-direction: column;
     justify-content: space-between;
     align-items: center;
-    padding: max(20px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
-    color: #f5eedb;
-    font-family: var(--as-serif);
+    padding: max(22px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom));
+    color: #efe5cf;
+    font-family: var(--as-display);
   }
   & .asTopNav {
     position: absolute;
@@ -478,7 +1040,7 @@ body[data-hud='astrolabe'] {
     right: max(20px, env(safe-area-inset-right));
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     z-index: 3;
   }
   & .asTopNav button {
@@ -488,17 +1050,15 @@ body[data-hud='astrolabe'] {
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: rgba(9, 21, 29, 0.82);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1.5px solid rgba(223, 192, 119, 0.68);
-    color: #f6df9e;
-    box-shadow: 0 8px 22px rgba(2, 9, 14, 0.55);
+    background: rgba(10, 20, 27, 0.86);
+    border: 1.3px solid rgba(212, 176, 104, 0.66);
+    color: #edd498;
+    box-shadow: 0 8px 22px rgba(2, 8, 13, 0.56), inset 0 0 0 3px rgba(212, 176, 104, 0.08);
     cursor: pointer;
   }
   & .asTopNav button:hover {
-    border-color: #f6df9e;
-    background: rgba(15, 34, 46, 0.94);
+    border-color: #f4dfab;
+    background: rgba(15, 29, 38, 0.94);
     color: #fff;
   }
   & .asHeroHead {
@@ -511,71 +1071,63 @@ body[data-hud='astrolabe'] {
     z-index: 2;
   }
   & .asCrestSvg {
-    width: 72px;
-    height: 30px;
-    color: #ebd089;
-    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65));
+    width: 148px;
+    height: 32px;
+    color: #dfc078;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.58));
   }
   & .asHeroHead h1 {
     margin: 0;
-    font-family: var(--as-serif);
-    font-size: clamp(2.6rem, 5.2vw, 4.1rem);
+    font-family: var(--as-wordmark);
+    font-size: clamp(2.8rem, 5.4vw, 4.35rem);
     font-weight: 600;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #f9eac4;
-    text-shadow: 0 6px 28px rgba(4, 12, 18, 0.82);
-    line-height: 1.02;
+    color: #f3e4bf;
+    text-shadow: 0 6px 26px rgba(4, 10, 15, 0.84);
+    line-height: 1;
   }
   & .asSub {
-    margin: 2px 0 0;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    font-family: var(--as-sans);
-    font-size: 0.74rem;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: #d8e7e9;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
-  }
-  & .asSub span {
-    display: block;
-    width: 34px;
-    height: 1px;
-    background: rgba(223, 192, 119, 0.72);
+    margin: 3px 0 0;
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: clamp(1.05rem, 1.45vw, 1.28rem);
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: #d6dfd9;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.78);
   }
   & .asDock {
-    width: min(820px, 94vw);
+    width: min(824px, 94vw);
     display: grid;
     grid-template-columns: auto 1fr auto;
     align-items: center;
-    gap: 24px;
-    padding: 18px 24px;
-    background: rgba(8, 20, 28, 0.9);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1.25px solid rgba(223, 192, 119, 0.58);
-    border-radius: 10px;
-    box-shadow: 0 20px 50px rgba(2, 9, 14, 0.68), inset 0 0 0 4px rgba(223, 192, 119, 0.08);
+    gap: 26px;
+    padding: 18px 26px;
+    background: rgba(10, 20, 27, 0.92);
+    border: 1px solid rgba(212, 176, 104, 0.62);
+    border-radius: 3px;
+    box-shadow: 0 22px 54px rgba(2, 8, 13, 0.68), inset 0 0 0 4px rgba(212, 176, 104, 0.08);
     z-index: 2;
   }
   & .asCast {
     display: flex;
-    gap: 12px;
+    gap: 14px;
   }
   & .asDock .asHeroBtn {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 5px;
+    padding: 4px;
     background: transparent;
     border: none;
-    color: #b8c6c8;
-    font-family: var(--as-sans);
-    font-size: 0.74rem;
-    letter-spacing: 0.05em;
+    color: #a4b4b8;
+    font-family: var(--as-ui);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     cursor: pointer;
     transition: transform 0.16s ease, color 0.16s ease;
   }
@@ -583,104 +1135,120 @@ body[data-hud='astrolabe'] {
     width: 66px;
     height: 66px;
     border-radius: 50%;
-    border: 2px solid rgba(223, 192, 119, 0.44);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    border: 1.75px solid rgba(212, 176, 104, 0.42);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
     transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
   }
   & .asDock .asHeroBtn[aria-pressed='true'] {
-    color: #f6dfa0;
+    color: #edd498;
   }
   & .asDock .asHeroBtn[aria-pressed='true'] .face {
-    border-color: #f6df9e;
-    transform: scale(1.07);
-    box-shadow: 0 0 0 3px rgba(244, 218, 150, 0.24), 0 8px 22px rgba(0, 0, 0, 0.55);
+    border-color: #edd498;
+    transform: scale(1.06);
+    box-shadow: 0 0 0 3px rgba(237, 212, 152, 0.2), 0 8px 20px rgba(0, 0, 0, 0.56);
   }
-  & .asBio h2 {
-    margin: 2px 0 4px;
-    font-family: var(--as-serif);
-    font-size: 1.55rem;
-    font-weight: 600;
-    letter-spacing: 0;
-    color: #f8edd5;
+  & .asBio {
+    padding-left: 20px;
+    border-left: 1px solid rgba(212, 176, 104, 0.28);
   }
   & .asEyebrow {
-    font-family: var(--as-sans);
-    font-size: 0.72rem;
-    letter-spacing: 0.12em;
+    font-family: var(--as-ui);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
-    color: #dfc077;
+    color: #d4b068;
+  }
+  & .asEyebrow em {
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 0.98rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    color: #c2cfd1;
+  }
+  & .asBio h2 {
+    margin: 3px 0 5px;
+    font-family: var(--as-display);
+    font-size: 1.62rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: #f4e8cd;
+    line-height: 1.08;
   }
   & .asBio p {
     margin: 0 0 8px;
+    font-family: var(--as-display);
     font-size: 0.96rem;
-    color: #cfdadc;
-    line-height: 1.38;
+    color: #c8d3d5;
+    line-height: 1.4;
   }
   & .asPerk {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: rgba(56, 210, 202, 0.14);
-    border: 1px solid rgba(56, 210, 202, 0.48);
-    font-family: var(--as-sans);
-    font-size: 0.76rem;
-    color: #93f2ec;
+    gap: 7px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(212, 176, 104, 0.24);
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 0.98rem;
+    color: #8fd4ca;
   }
   & .asPerk i {
     font-style: normal;
-    color: #38d2ca;
+    font-size: 0.58rem;
+    color: #d4b068;
   }
   & .asActions {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
-    min-width: 164px;
+    min-width: 162px;
   }
   & .asActions button {
-    min-height: 46px;
+    min-height: 44px;
     padding: 10px 20px;
-    border-radius: 6px;
-    border: 1px solid rgba(223, 192, 119, 0.58);
-    background: rgba(16, 36, 49, 0.88);
-    color: #f5eedb;
-    font-family: var(--as-sans);
-    font-size: 0.88rem;
+    border-radius: 2px;
+    border: 1px solid rgba(212, 176, 104, 0.56);
+    background: rgba(16, 30, 39, 0.88);
+    color: #efe5cf;
+    font-family: var(--as-ui);
+    font-size: 0.8rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 9px;
     cursor: pointer;
-    transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
   }
   & .asActions button.main {
-    background: linear-gradient(135deg, #e7c87d, #c2933b);
-    color: #0b1922;
-    border: 1px solid #f9e6b2;
+    background: #e6cc92;
+    color: #0b161d;
+    border: 1px solid #f4e2b4;
     font-weight: 700;
-    box-shadow: 0 8px 24px rgba(223, 192, 119, 0.3);
+    box-shadow: 0 8px 20px rgba(3, 10, 15, 0.42);
   }
   & .asActions button.main:hover {
-    background: linear-gradient(135deg, #f2d896, #d1a146);
-    color: #09151d;
+    background: #f2dca8;
+    color: #071016;
     transform: translateY(-1px);
-    box-shadow: 0 12px 28px rgba(223, 192, 119, 0.42);
   }
   & .asActions small {
     text-align: center;
-    font-family: var(--as-sans);
-    font-size: 0.72rem;
-    color: #a8b9bc;
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 0.88rem;
+    color: #a6b7ba;
   }
 
-  /* ── Cohesive Astrolabe Overlays & Panels ─────────────────────────────── */
+  /* ── Cohesive Folio Overlays & Panels ─────────────────────────────────── */
   & #overlay {
-    background: rgba(4, 12, 18, 0.62);
-    backdrop-filter: blur(6px);
+    background: rgba(5, 12, 17, 0.64);
+    backdrop-filter: blur(4px);
   }
   &[data-tone='light'] #overlay {
     background: rgba(24, 20, 14, 0.34);
@@ -688,51 +1256,55 @@ body[data-hud='astrolabe'] {
   & #overlay .panel {
     background: var(--as-bg-elev);
     color: var(--as-ink);
-    border: 1.25px solid var(--as-gold-ring);
-    box-shadow: 0 24px 60px rgba(2, 9, 14, 0.66), inset 0 0 0 4px rgba(223, 192, 119, 0.06);
-    border-radius: 10px;
-    font-family: var(--as-serif);
+    border: 1px solid var(--as-rule-hi);
+    box-shadow: 0 24px 60px rgba(2, 8, 13, 0.68), inset 0 0 0 4px rgba(212, 176, 104, 0.06);
+    border-radius: 3px;
+    font-family: var(--as-display);
   }
   & #overlay .panel :is(h1, h2, h3, strong) {
-    color: var(--as-gold-bright);
-    font-family: var(--as-serif);
-    letter-spacing: -0.01em;
+    color: var(--as-brass-hi);
+    font-family: var(--as-display);
+    font-weight: 500;
+    letter-spacing: -0.012em;
   }
   & #overlay .panel :is(.tag, .rubric, .legend) {
-    color: var(--as-teal);
-    font-family: var(--as-sans);
-    letter-spacing: 0.11em;
+    color: var(--as-verdigris);
+    font-family: var(--as-ui);
+    font-weight: 600;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
   }
   & #overlay .panel button {
     background: var(--as-card);
     color: var(--as-ink);
-    border: 1px solid var(--as-gold-line);
-    border-radius: 6px;
-    font-family: var(--as-sans);
-    transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    border: 1px solid var(--as-rule);
+    border-radius: 2px;
+    font-family: var(--as-ui);
+    letter-spacing: 0.03em;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
   & #overlay .panel button:hover:not(:disabled) {
-    border-color: var(--as-gold);
-    background: rgba(56, 210, 202, 0.16);
+    border-color: var(--as-brass-hi);
+    background: rgba(212, 176, 104, 0.14);
     color: var(--as-ink);
   }
   & #overlay .panel button:is(.main, .seal) {
-    background: linear-gradient(135deg, #e7c87d, #bf9038);
-    color: #0b1821;
-    border-color: #f9e6b2;
+    background: #e6cc92;
+    color: #0b161d;
+    border-color: #f4e2b4;
     font-weight: 700;
   }
   & #overlay .panel button:is(.main, .seal):hover:not(:disabled) {
-    background: linear-gradient(135deg, #f2d896, #d0a045);
-    color: #09151d;
+    background: #f2dca8;
+    color: #071016;
   }
   & #overlay .panel :is(.cargoLine, .stockLine, .offerSlip, .part) {
-    background: var(--as-card);
-    border: 1px solid var(--as-gold-line);
-    border-radius: 8px;
-    padding: 10px 12px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--as-rule);
+    border-radius: 0;
+    padding: 10px 2px;
   }
   & #overlay .panel :is(.caption, small) {
     color: var(--as-ink-dim);
@@ -743,16 +1315,16 @@ body[data-hud='astrolabe'] {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding-bottom: 12px;
+    padding-bottom: 14px;
     margin-bottom: 10px;
-    border-bottom: 1px solid var(--as-gold-line);
+    border-bottom: 1px solid var(--as-rule-hi);
   }
   & #overlay .hxCrest .face {
     width: 60px;
     height: 60px;
     flex: none;
     border-radius: 50%;
-    border: 2px solid var(--as-gold-ring);
+    border: 1.75px solid var(--as-rule-hi);
   }
   & #overlay .hxCrest > div {
     flex: 1;
@@ -760,40 +1332,43 @@ body[data-hud='astrolabe'] {
   }
   & #overlay .hxCrest h2 {
     margin: 0;
-    font-size: 1.55rem;
-    line-height: 1.1;
+    font-size: 1.58rem;
+    line-height: 1.06;
   }
   & #overlay .hxCrest p {
     margin: 3px 0 0;
-    font-size: 0.92rem;
+    font-family: var(--as-italic);
+    font-style: italic;
+    font-size: 1rem;
     color: var(--as-ink-dim);
   }
   & #overlay .hxCrest > strong {
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
-    font-family: var(--as-sans);
+    font-family: var(--as-ui);
     font-size: 1.12rem;
     font-weight: 700;
-    color: var(--as-gold-bright);
+    font-variant-numeric: tabular-nums;
+    color: var(--as-brass-hi);
     white-space: nowrap;
   }
   & #overlay .hxCrest > strong small {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 500;
     color: var(--as-ink-dim);
   }
 
-  /* 3D Examine bench (.verdict, .worth, .trial) */
+  /* 3D Examine & Test bench (.verdict, .worth) */
   & #overlay .specimen.assay .proof {
-    background: radial-gradient(circle at 50% 42%, rgba(36, 86, 102, 0.48), rgba(6, 17, 24, 0.94));
-    border: 1px solid var(--as-gold-ring);
-    border-radius: 10px;
+    background: radial-gradient(circle at 50% 42%, rgba(34, 68, 82, 0.42), rgba(7, 15, 21, 0.94));
+    border: 1px solid var(--as-rule-hi);
+    border-radius: 3px;
   }
   & #overlay .verdict {
     padding: 10px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--as-gold-line);
+    border-radius: 2px;
+    border: 1px solid var(--as-rule);
     border-left-width: 3px;
     margin: 6px 0 10px;
   }
@@ -808,16 +1383,16 @@ body[data-hud='astrolabe'] {
     color: var(--as-ink);
   }
   & #overlay .verdict[data-tone='sound'] {
-    border-color: var(--as-teal);
-    background: var(--as-teal-soft);
+    border-color: var(--as-verdigris);
+    background: var(--as-verdigris-soft);
   }
   & #overlay .verdict[data-tone='open'] {
-    border-color: var(--as-gold);
-    background: rgba(223, 192, 119, 0.12);
+    border-color: var(--as-brass);
+    background: rgba(212, 176, 104, 0.1);
   }
   & #overlay .verdict[data-tone='less'] {
-    border-color: var(--as-danger);
-    background: rgba(232, 104, 92, 0.14);
+    border-color: var(--as-vermilion);
+    background: rgba(212, 89, 72, 0.13);
   }
   & #overlay .worth {
     display: flex;
@@ -826,25 +1401,26 @@ body[data-hud='astrolabe'] {
     gap: 6px 10px;
     padding: 8px 0 12px;
     margin-bottom: 10px;
-    border-bottom: 1px solid var(--as-gold-line);
+    border-bottom: 1px solid var(--as-rule);
   }
   & #overlay .worth > span,
   & #overlay .worth > small {
-    font-family: var(--as-sans);
-    font-size: 0.85rem;
+    font-family: var(--as-ui);
+    font-size: 0.84rem;
     color: var(--as-ink-dim);
   }
   & #overlay .worth strong {
     display: inline-flex;
     align-items: baseline;
     gap: 5px;
-    font-size: 1.65rem;
+    font-size: 1.68rem;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
-    color: var(--as-gold-bright);
+    color: var(--as-brass-hi);
   }
   & #overlay .worth strong small {
-    font-family: var(--as-sans);
-    font-size: 0.82rem;
+    font-family: var(--as-ui);
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--as-ink-dim);
   }
@@ -860,17 +1436,17 @@ body[data-hud='astrolabe'] {
   }
   & .localPrompts button {
     padding: 8px 13px;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
   }
 
   /* ── Interactive Astrolabe Sea Chart (.seaMap & .berth) ───────────────── */
   & #overlay .seaMap {
     position: relative;
     min-width: 0;
-    border-radius: 8px;
+    border-radius: 3px;
     overflow: hidden;
     background: var(--as-sea);
-    border: 1px solid var(--as-gold-ring);
+    border: 1px solid var(--as-rule-hi);
     box-shadow: inset 0 0 36px rgba(2, 10, 16, 0.45);
   }
   & #overlay .seaMap .seaSheet {
@@ -909,7 +1485,7 @@ body[data-hud='astrolabe'] {
   & #overlay .seaMap .coast {
     fill: none;
     stroke: var(--as-coast);
-    stroke-width: 2.6;
+    stroke-width: 2.4;
     stroke-linejoin: round;
   }
   & #overlay .seaMap .ground {
@@ -919,66 +1495,66 @@ body[data-hud='astrolabe'] {
   & #overlay .seaMap .hills {
     fill: none;
     stroke: var(--as-land-hill);
-    stroke-width: 1.5;
+    stroke-width: 1.4;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   & #overlay .seaMap .seas text {
     text-anchor: middle;
-    font: italic 500 16px var(--as-serif);
-    letter-spacing: 0.04em;
+    font: italic 500 17px var(--as-italic);
+    letter-spacing: 0.05em;
     fill: var(--as-sealine);
     fill-opacity: 0.56;
   }
   & #overlay .seaMap .seas text:last-child {
-    font-size: 22px;
+    font-size: 24px;
     letter-spacing: 0.16em;
   }
   & #overlay .seaMap .airs path {
     fill: none;
     stroke: var(--as-sealine);
-    stroke-width: 1.4;
+    stroke-width: 1.3;
     stroke-linecap: round;
-    stroke-opacity: 0.34;
+    stroke-opacity: 0.32;
     stroke-dasharray: 46 160;
   }
   & #overlay .seaMap .lane,
   & #overlay .seaMap #sailed {
     fill: none;
-    stroke: var(--as-teal);
+    stroke: var(--as-verdigris);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   & #overlay .seaMap .lane {
-    stroke-width: 3;
+    stroke-width: 2.8;
     stroke-dasharray: 2 8;
   }
   & #overlay .seaMap #sailed {
-    stroke-width: 4;
-    stroke: var(--as-gold-bright);
+    stroke-width: 3.8;
+    stroke: var(--as-brass-hi);
   }
   & #overlay .seaMap #pinShip path {
-    fill: var(--as-gold-bright);
-    stroke: #07161f;
+    fill: var(--as-brass-hi);
+    stroke: #07141c;
     stroke-width: 2;
     paint-order: stroke;
   }
   & #overlay .seaMap .berth {
-    --dot: 11px;
+    --dot: 10px;
     --reach: 18px;
     position: absolute;
     display: flex;
     align-items: center;
     gap: 6px;
-    min-height: 32px;
-    min-width: 32px;
+    min-height: 30px;
+    min-width: 30px;
     margin: 0;
     padding: 0 calc(var(--reach) - var(--dot) / 2);
     border: 0;
     background: none;
     color: var(--as-ink);
-    font: 600 13px/1 var(--as-sans);
-    letter-spacing: 0.01em;
+    font: 600 12.5px/1 var(--as-ui);
+    letter-spacing: 0.02em;
     white-space: nowrap;
     translate: calc(var(--reach) * -1) -50%;
     cursor: pointer;
@@ -994,23 +1570,23 @@ body[data-hud='astrolabe'] {
     width: var(--dot);
     height: var(--dot);
     border-radius: 50%;
-    background: var(--as-teal);
-    box-shadow: 0 0 0 2px #091a24, 0 0 10px rgba(56, 210, 202, 0.55);
+    background: var(--as-verdigris);
+    box-shadow: 0 0 0 2px #091720, 0 0 8px rgba(92, 189, 176, 0.5);
     transition: transform 0.2s ease, background-color 0.2s ease;
   }
   & #overlay .seaMap .berth b {
     font-weight: 600;
     padding: 3px 6px;
-    border-radius: 4px;
-    background: rgba(8, 21, 30, 0.86);
-    border: 1px solid rgba(223, 192, 119, 0.34);
-    color: #f4ecda;
+    border-radius: 2px;
+    background: rgba(9, 19, 26, 0.88);
+    border: 1px solid rgba(212, 176, 104, 0.34);
+    color: #efe5cf;
     transition: background-color 0.16s ease, border-color 0.16s ease;
   }
   &[data-tone='light'] #overlay .seaMap .berth b {
-    background: rgba(251, 245, 232, 0.92);
-    color: #1c2c34;
-    border-color: rgba(140, 102, 35, 0.36);
+    background: rgba(250, 244, 232, 0.94);
+    color: #182329;
+    border-color: rgba(138, 102, 39, 0.36);
   }
   & #overlay .seaMap .berth[data-side='left'] {
     flex-direction: row-reverse;
@@ -1023,48 +1599,49 @@ body[data-hud='astrolabe'] {
     translate: -50% calc(-100% + var(--reach));
   }
   & #overlay .seaMap .berth:hover i {
-    transform: scale(1.28);
-    background: var(--as-gold-bright);
+    transform: scale(1.25);
+    background: var(--as-brass-hi);
   }
   & #overlay .seaMap .berth:hover b {
-    border-color: var(--as-gold-bright);
+    border-color: var(--as-brass-hi);
   }
   & #overlay .seaMap .berth[aria-pressed='true'] {
     z-index: 5;
   }
   & #overlay .seaMap .berth[aria-pressed='true'] i {
-    background: var(--as-gold-bright);
-    transform: scale(1.3);
-    box-shadow: 0 0 0 2px #081822, 0 0 14px rgba(246, 223, 158, 0.85);
+    background: var(--as-brass-hi);
+    transform: scale(1.28);
   }
   & #overlay .seaMap .berth[aria-pressed='true'] b {
-    background: linear-gradient(135deg, #e7c87d, #c2933b);
-    color: #0b1822;
-    border-color: #f9e6b2;
+    background: #e6cc92;
+    color: #0b161d;
+    border-color: #f4e2b4;
     font-weight: 700;
   }
   & #overlay .seaMap .berth[data-here] i {
     background: #fff;
   }
   & #overlay .seaMap .berth.wildPin i {
-    border-radius: 2px;
+    border-radius: 1.5px;
     transform: rotate(45deg);
-    background: #e3be69;
+    background: #d4b068;
   }
   & #overlay .seaMap .berth.wildPin:hover i,
   & #overlay .seaMap .berth.wildPin[aria-pressed='true'] i {
-    transform: rotate(45deg) scale(1.25);
-    background: var(--as-teal);
+    transform: rotate(45deg) scale(1.22);
+    background: var(--as-verdigris);
   }
   & #overlay .seaMap .berth.wildPin b {
+    font-family: var(--as-italic);
     font-style: italic;
-    color: #f6df9e;
-    border-color: rgba(223, 192, 119, 0.56);
+    font-size: 14px;
+    color: #edd498;
+    border-color: rgba(212, 176, 104, 0.54);
   }
   & #overlay .seaMap .berth.wildPin[aria-pressed='true'] b {
-    background: var(--as-teal);
-    color: #071920;
-    border-color: #aefaf5;
+    background: var(--as-verdigris);
+    color: #07151b;
+    border-color: #a6eee4;
   }
   & #overlay .seaMap.quiet .seas {
     display: none;
@@ -1078,10 +1655,17 @@ body[data-hud='astrolabe'] {
       padding: 14px 16px;
       text-align: center;
     }
+    & .asBio {
+      padding-left: 0;
+      border-left: 0;
+      padding-top: 10px;
+      border-top: 1px solid rgba(212, 176, 104, 0.24);
+    }
     & .asCast {
       justify-content: center;
     }
-    & .asKeys {
+    & .asKeys,
+    & .asKeyTag {
       display: none;
     }
     & #hud #compass {
@@ -1090,31 +1674,44 @@ body[data-hud='astrolabe'] {
       left: 12px;
       bottom: 12px;
     }
-    & .asTopLeft {
-      top: max(12px, env(safe-area-inset-top));
-      left: max(12px, env(safe-area-inset-left));
-      max-width: calc(100vw - 24px);
+    & .asDialHead {
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      max-width: calc(100vw - 20px);
+      align-items: flex-start;
     }
-    & .asLoc {
-      max-width: calc(100vw - 216px);
-      padding: 6px 10px;
-      gap: 4px 8px;
+    & .asPortraitWrap {
+      width: 70px;
+      height: 70px;
+    }
+    & .asPortraitWell,
+    & .asPortraitWell .face {
+      --face-size: 48px;
+      width: 48px;
+      height: 48px;
+    }
+    & .asLedger {
+      margin-left: -12px;
+      margin-top: 40px;
+      min-width: 0;
+      max-width: calc(100vw - 82px);
+      padding: 6px 11px 6px 18px;
     }
     & .asWhere {
-      font-size: 0.94rem;
+      font-size: 1rem;
     }
-    & .asMeta {
-      font-size: 0.66rem;
-    }
-    & .asObj {
-      padding: 6px 11px;
-    }
-    & .asObjText {
+    & .asSubMeta {
       font-size: 0.84rem;
+    }
+    & .asPurse {
+      font-size: 0.74rem;
+    }
+    & .asLedger .asObj {
+      font-size: 0.82rem;
     }
     & .asOrbit {
       top: max(12px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
+      right: max(10px, env(safe-area-inset-right));
       gap: 5px;
     }
     & .asOrbit .asMed {
@@ -1122,13 +1719,34 @@ body[data-hud='astrolabe'] {
       height: 34px;
     }
     & .asOrbit .asMed svg {
-      width: 16px;
-      height: 16px;
+      width: 15px;
+      height: 15px;
     }
     & .asCartouche {
-      top: max(106px, calc(env(safe-area-inset-top) + 96px));
-      padding: 7px 18px;
-      font-size: 0.88rem;
+      top: max(124px, calc(env(safe-area-inset-top) + 112px));
+      padding: 6px 14px;
+      font-size: 0.85rem;
+      max-width: 92vw;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.25;
+    }
+    & .asSeaDeck {
+      right: 10px;
+      bottom: 12px;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 10px;
+    }
+    & .asDialFace {
+      width: 48px;
+      height: 48px;
+    }
+    & .asWindBlock {
+      padding-left: 0;
+      border-left: 0;
+      padding-top: 6px;
+      border-top: 1px solid var(--as-rule);
     }
   }
 }
