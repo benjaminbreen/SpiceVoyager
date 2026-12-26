@@ -61,7 +61,7 @@ try {
       if (!body.visible || arms.length !== 2 || eyes.length !== 2 || legs.length !== 2) throw Error(key)
       npc.animate(0.75, 2, 0.51)
       const lip = mouth.geometry.attributes.position.array.slice()
-      npc.animate(0.98, 3, 0, false, 0, 0, false, false, {
+      npc.animate(0.98, 3, 0, false, 0, 0, false, {
         dialog: { time: 0.42, length: 2.4, emotion: 'pride' },
       })
       if (!lip.some((v, i) => v !== mouth.geometry.attributes.position.array[i]))

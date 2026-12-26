@@ -6,6 +6,7 @@ import { navigation } from './trade.js'
 import { bearing, squall, windAngle, windForce, gustFront, surfing, clamp, wrap } from './world.js'
 import { weather } from './squalls.js'
 import { orderOn, orders, say } from './orders.js'
+import { crestOf } from './tide.js'
 
 export const dyes = [
   ['Madder', '#a22b21', '#ffe4bc', '#206053'],
@@ -42,7 +43,7 @@ export const trims = ['Full', 'Reefed', 'Press']
 // A yard fills the jars and the food chest and mends the hull for one price.
 export const YARD_FEE = 12
 export function victual(s) {
-  if (s.coins < YARD_FEE) return false
+  if (s.port < 0 || s.coins < YARD_FEE) return false
   s.coins -= YARD_FEE
   stock(s.ship)
   return true
@@ -78,7 +79,7 @@ export function reachPort(g, i) {
 }
 // The moving mark follows the dominant swell used by the water shader.
 export function swell(s) {
-  return (1 + Math.cos((s.x * 0.8 + s.z * 0.6) * 0.69 - s.time * 1.68 - Math.PI * 0.5)) * 0.5
+  return (1 + Math.sin(crestOf(3, s.x, s.z, s.time))) * 0.5
 }
 export function changeTrim(g, to = (g.s.ship.mode + 1) % 3) {
   const h = g.s.ship
@@ -140,14 +141,16 @@ function goingOver(g, dt) {
   g.over = null
   g.lean = g.load = 0
   g.eased = false
-  wreck(g, 'Capsized in the squall', undefined, { capsized: o.side })
+  const gale = weather(s).gale > 0.5
+  wreck(g, 'Capsized in the ' + (gale ? 'gale' : 'squall'), undefined, { capsized: o.side, gale })
 }
 // What the squall does to the ship as it arrives and while it lasts.
 function squallWatch(g, dt, a, rain, front, reef, press) {
   const s = g.s,
     h = s.ship,
     air = weather(s),
-    id = air.cell?.id
+    // A gale lays her over too, with no cloud to blame.
+    id = air.cell?.id ?? (air.gale > 0.3 ? 'gale' : null)
   const w = (g.squall ??= { id: null, ride: 0, mark: 0, wet: false, lull: false, full: false })
   if (id !== w.id)
     Object.assign(w, {
@@ -238,13 +241,14 @@ function steerCourse(g, x, z) {
     g.helm = 'player'
     return [x, z]
   }
-  // They reef for a squall, and shake the reef out when it has passed.
+  // They reef for a squall or a gale, and shake the reef out when it has passed.
   const s = g.s,
-    blow = Math.max(squall(s), gustFront(s))
+    { gale } = weather(s),
+    blow = Math.max(squall(s), gustFront(s), gale)
   if (blow > 0.15 && s.ship.mode !== 1) {
     s.ship.mode = 1
     g.reefed = true
-    g.notice('Squall · the crew reef the sail')
+    g.notice((gale > 0.15 ? 'Gale' : 'Squall') + ' · the crew reef the sail')
   } else if (g.reefed && blow < 0.03) {
     s.ship.mode = 0
     g.reefed = false
@@ -260,6 +264,7 @@ export function sailing(g, dt, x, z, ease = false) {
   ;[x, z] = steerCourse(g, x, z)
   const s = g.s,
     h = s.ship,
+    air = weather(s),
     rain = squall(s),
     front = gustFront(s),
     force = windForce(s)
@@ -268,7 +273,7 @@ export function sailing(g, dt, x, z, ease = false) {
   const usage = 0.105
   orders(g, dt)
   h.day += dt / 165
-  if (h.chain && s.time - h.lastRide > 7) h.chain = 0
+  if (h.chain && s.time - h.lastRide > 8.5) h.chain = 0
   const t = h.trade
   const load = occupied(s) - (t.approach?.off?.length || 0),
     wide = t.rig === 'spread',
@@ -299,9 +304,10 @@ export function sailing(g, dt, x, z, ease = false) {
     (1 - 0.35 * (g.lean || 0)) *
     (g.eased ? 0.55 : 1) *
     (h.hull < 30 ? 0.75 : 1)
+  const chainBoost = h.chain >= 2 ? 1 + 0.045 * Math.min(8, h.chain) : 1
   const v =
     (z < 0 ? z * 4.5 : z * pace * (s.waters?.snared > 0 ? 0.46 : 1)) +
-    (g.boost && !g.eased ? (reef ? 5 : 11) : 0)
+    (g.boost && !g.eased ? (reef ? 5 : 11) * chainBoost : 0)
   g.speed += (v - g.speed) * (1 - Math.exp((-dt * (z > 0 ? 3.6 : handy ? 7.8 : 4.8)) / (1 + 0.12 * load)))
   const drift =
     (wide ? 1.9 : 1) *
@@ -310,7 +316,8 @@ export function sailing(g, dt, x, z, ease = false) {
     (0.26 * Math.min(force, 1.6) + rain * 0.72 + front * 0.35) *
     (reef ? 0.3 : g.eased ? 0.45 : 1) *
     (orderOn(g, 'pilot') ? 0.5 : 1)
-  heeling(g, dt, a, rain, front, reef, press, ease)
+  // A gale leans on her steadily, with less weight than the front of a squall.
+  heeling(g, dt, a, rain, Math.max(front, 0.54 * air.gale), reef, press, ease)
   if (g.over) return false
   squallWatch(g, dt, a, rain, front, reef, press)
   s.x += (Math.sin(s.heading) * g.speed + Math.cos(s.heading) * drift) * dt
@@ -321,11 +328,13 @@ export function sailing(g, dt, x, z, ease = false) {
     0,
     100,
   )
+  // A reefed sail makes a catchment. Drizzle fills the jars slowly.
+  const fall = rain > 0.24 ? rain : 0.3 * air.drizzle
   h.water = clamp(
     h.water +
       dt *
-        (reef && rain > 0.24
-          ? 6.6 * rain
+        (reef && fall > 0.05
+          ? 6.6 * fall
           : (press ? -3.15 : reef ? -1.14 : -1.68) * usage * (orderOn(g, 'purser') ? 0.5 : 1)),
     0,
     capacity(h),
@@ -338,9 +347,13 @@ export function sailing(g, dt, x, z, ease = false) {
       dt *
         ship.strain *
         0.19 *
-        // Rain squalls strain any ship carrying sail. A pressed ship is also
-        // strained by the dry front ahead of the rain.
-        (reef ? 0 : press ? 6.2 * Math.max(rain, 0.4 * front) : 1.2 * rain) *
+        // Rain squalls and gales strain any ship carrying sail. A pressed ship
+        // is also strained by the dry front ahead of the rain.
+        (reef
+          ? 0
+          : press
+            ? 6.2 * Math.max(rain, 0.4 * front, 0.4 * air.gale)
+            : 1.2 * Math.max(rain, 0.5 * air.gale)) *
         (g.eased ? 0.35 : 1),
   )
   for (const key of ['water', 'food', 'hull']) {

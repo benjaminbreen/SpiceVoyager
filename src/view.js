@@ -1,13 +1,17 @@
+import { toolOf } from './tools.js'
+import { peering, tension } from './specials.js'
 import { ahead } from './shipping.js'
 import { plantSun } from './sunShadow.js'
 import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight, shoreLamps } from './lamplight.js'
-import { underway, passageCamera } from './passageView.js'
+import { underway, airOver, passageCamera } from './passageView.js'
 import { gaze, clearView } from './gaze.js'
 import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { citizen, retire } from './citizen.js'
 import { drawPort, leavePort } from './portView.js'
-import { drawWild } from './cavernView.js'
+import { drawWild, leaveWild } from './cavernView.js'
+import { holdArt } from './holdArt.js'
+import { seaArt } from './seaArt.js'
 import { localId } from './gazetteer.js'
 import { finishingPass } from './finish.js'
 import { sunMaps, morning, tradeSun } from './goaLight.js'
@@ -32,27 +36,29 @@ import { rigging, studyShip } from './shipyard.js'
 import { asFitted } from './hold.js'
 import { skyline } from './distant.js'
 import { handheld, restHidden, likeWithLike } from './mesh.js'
-import { tailor, closeup, faceLight, talking, talkView } from './studio.js'
+import { besideSheet, tailor, closeup, faceLight, talking, talkView } from './studio.js'
 import { ground, surfaceAt } from './parkour.js'
 import { landscape } from './landscape.js'
 import { coastMarks } from './coastMarks.js'
 import { ranges } from './ranges.js'
 import { lanes, inland, cave, landHeight } from './coasts.js'
-import { breeze, walker } from './ground.js'
+import { blow, walker } from './ground.js'
 import { syncCargo, contact, lay } from './cargo.js'
-import { makeRain } from './weather.js'
+import { makeRain, makeWindRibbons, throughMist } from './weather.js'
+import { still } from './squalls.js'
+import { dolphinArt } from './dolphins.js'
 import { squallArt } from './squallArt.js'
 import { surveyor, solidsAt } from './solids.js'
 import { impact, sway } from './impact.js'
-import { squall } from './world.js'
 import { drawInside } from './rooms.js'
 import { traveller } from './people.js'
 import { places } from './places.js'
 import * as T from 'three'
-import { group, cyl, rod, oval, ring, path, cloth, cream, bake, toon, V } from './mesh.js'
+import { group, rod, oval, ring, path, cloth, cream, bake, toon, V } from './mesh.js'
 import { ports, people, priest, whale, clamp, TAU, dist, floor, homes, wrap, target } from './world.js'
 import { makeLand } from './land.js'
-import { boat, floatHull, shipping } from './vessels.js'
+import { floatHull, playerShip, shipping, takeHelm } from './vessels.js'
+import { berth, hullOf } from './hulls.js'
 import { ocean, waveHeight } from './ocean.js'
 function wildlife(scene) {
   const fish = group(scene)
@@ -209,16 +215,19 @@ export class View {
     this.coastArt = coastArt(scene)
     this.sprayContacts = footSpray(scene)
     this.rain = makeRain(scene)
+    this.wind = makeWindRibbons(scene)
+    this.dolphins = dolphinArt(scene)
     this.squallArt = squallArt(this.sky.billow)
     this.survey = surveyor()
     Object.assign(this, makeLand(scene), wildlife(scene))
-    this.landmarks = places(scene)
+    places(scene)
     this.marks = coastMarks(scene)
     this.country = landscape(scene)
     this.hamlets = hamlets(scene)
     this.ranges = ranges(scene)
     this.towns = ports.map((_, i) => skyline(scene, i))
-    this.people = people.map((p, i) => traveller(scene, p, i))
+    // Each traveler is made the first time they are chosen.
+    this.people = []
     this.sellers = ports.map((p, i) => {
       let a = citizen(scene, i + '-m')
       a.actor.position.set(p.market.x + 0.45, 1.46, p.market.z - 0.9)
@@ -230,19 +239,18 @@ export class View {
     this.shades = Array.from({ length: 5 }, () => contact(scene, 0.63))
     this.sellers.forEach((a) => (a.actor.visible = false))
     this.monk.actor.visible = false
-    this.ship = boat(scene)
-    this.rigging = rigging(scene, this.ship)
-    this.crewView = aboardView(this.ship)
+    this.seaArt = seaArt()
     this.fleet = shipping(scene)
     this.chase = new Chase()
     for (const port of this.bases) this.chase.screen(port)
-    this.chase.screen(this.ship)
+    this.ship = playerShip(scene, (hull) => this.chase.screen(hull))
+    this.rigging = rigging(scene, this.ship)
+    this.crewView = aboardView(this.ship)
     this.torch = new T.PointLight(0xffac46, 0, 9, 1.35)
     scene.add(this.torch)
     this.sailorShadow = contact(scene, 0.68)
     this.highlight = ring(scene, '#ffc429', 0, 1, 0, 1.24, 0.039)
     this.highlight.rotation.x = -Math.PI / 2
-    this.rope = cyl(scene, '#ffcf60', 0, 0, 0, 0.036, 0.036, 1)
     this.effects = impactArt(scene)
     this.seabirds = Array.from({ length: 12 }, (_, i) => {
       let g = group(scene)
@@ -276,6 +284,9 @@ export class View {
     this.pitch = 0.34
     this.zoom = 1
     this.reach = this.overview = 0
+    this.spyglass = false
+    this.glass = 0
+    this.rollTilt = 0
     this.focus = new V()
     this.eye = new V()
   }
@@ -315,25 +326,32 @@ export class View {
       pos = new V(s.x, s.y, s.z)
     toon.value = settings.style === 'Cel print' ? 0.89 : 0
     if (cam.view?.enabled) cam.clearViewOffset()
-    const hero = this.people[s.id]
+    const hero = (this.people[s.id] ??= traveller(this.scene, people[s.id], s.id))
     if (game.fitting || s.room) hero.distant(false, t, 0, 0)
     hero.wear(game.fitting?.outfit ?? s.kit)
     if (game.fitting) {
       this.tailor ??= tailor()
       return this.tailor(this, hero, t, game.fitting)
     }
+    if (game.hold) {
+      this.hold ??= holdArt()
+      return this.hold(this, game, t, dt, settings)
+    }
     if (!menu && s.wild) return drawWild(this, game, t, dt)
+    if (this.wildScene) leaveWild(this)
     if (!menu && s.port >= 3 && s.room) return drawInside(this, game, t, dt)
     if (!menu && localId(s) >= 3) return drawPort(this, game, s, settings, t, dt)
     if (this.remote?.active) leavePort(this)
     if (s.room) return drawInside(this, game, t, dt)
-    const storm = underway(s) ? (game.gale ?? 0) : menu ? 0 : squall(s)
+    // `storm` is the state of the sea, for whatever floats on it.
+    const air = airOver(game, s, menu),
+      storm = air.sea
     const radius = sea ? 29 : menu ? 9 : 17
     if (this.sun.shadow.camera.right !== radius) {
       Object.assign(this.sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
       this.sun.shadow.camera.updateProjectionMatrix()
     }
-    breeze.value = t
+    blow(dt, air)
     walker.value.set(s.x, s.z)
     const watching = !!underway(s)
     const sun0 = lightAt(
@@ -344,7 +362,8 @@ export class View {
     const darkness = T.MathUtils.smoothstep(-cycle, 0.41, 0.79)
     const waterClock = watching ? s.time + (game.seaTime ?? 0) * 1.3 : menu || game.yard ? t : s.time
     this.sky.contacts(game, s)
-    this.sky(waterClock, cam, settings, storm, dusk, darkness, sun0.x)
+    this.sky(waterClock, cam, settings, air, dusk, darkness, sun0.x)
+    this.sky.puffs(s)
     this.sprayContacts(game, s, settings.quality === 'Light', cam)
     beachTime(game, s, waterClock)
 
@@ -352,6 +371,9 @@ export class View {
     const region = regionOf(s)
     const goa = region === 1
     if (menu || game.fight || game.dialog || game.yard || s.ship.trade.crossing) this.reach = 0
+    if (!sea || menu || game.fight || game.dialog || game.yard || watching || this.reach > 0.05)
+      this.spyglass = false
+    this.glass = T.MathUtils.damp(this.glass || 0, this.spyglass || peering(game) ? 1 : 0, 10, dt)
     const wide = (this.overview = T.MathUtils.damp(this.overview, this.reach, 6.8, dt))
     cam.near = 0.12 + wide * 0.7
     cam.far = goa || wide > 0.004 ? 1400 : 510
@@ -370,12 +392,11 @@ export class View {
       s,
       wide,
       light,
-      Math.max(storm, darkness),
+      Math.max(air.cloud, 0.8 * air.mist, darkness),
     )
     this.ranges(s, sea ? waterClock : t, game.herd)
     if (game.fight) this.rivals ??= fightArt(this.scene)
     this.rivals?.(game, t)
-    this.landmarks(s, t)
     this.marks(s, wide)
     // The sun crosses from east to west. Goa lies under the southern sky.
     const base = goa ? morning : tradeSun
@@ -404,14 +425,14 @@ export class View {
       this.fill.color.lerp(new T.Color('#a97998'), dusk).lerp(new T.Color('#757fce'), darkness)
       this.fill.groundColor.lerp(new T.Color('#563b52'), dusk)
     }
-    if (storm > 0) {
-      this.sun.intensity *= 1 - 0.81 * storm
-      this.fill.color.lerp(new T.Color('#adcae4'), storm * 0.83)
-      this.scene.fog.density += 0.009 * storm
-      this.scene.fog.color.lerp(new T.Color('#849cab'), storm * 0.84)
+    if (air.cloud > 0) {
+      this.sun.intensity *= 1 - 0.81 * air.cloud
+      this.fill.color.lerp(new T.Color('#adcae4'), air.cloud * 0.83)
+      this.scene.fog.density += 0.009 * air.rain
+      this.scene.fog.color.lerp(new T.Color('#849cab'), air.cloud * 0.84)
     }
     if (goa || wide > 0.001) {
-      const density = (goa ? 0.00355 : this.scene.fog.density) + storm * 0.00185
+      const density = (goa ? 0.00355 : this.scene.fog.density) + air.rain * 0.00185
       this.scene.fog.density = density + (0.00108 - density) * T.MathUtils.smoothstep(wide, 0, 1)
     }
     this.rim.intensity = goa ? 0.42 : 0.53
@@ -429,6 +450,8 @@ export class View {
       if (region === 2) this.scene.fog.color.lerp(new T.Color(0xf1cbae), 0.64 * (1 - darkness))
       this.scene.fog.density *= 0.81
     }
+    throughMist(this.scene.fog, this.sun, air, cam, dusk, night ? 1 : darkness)
+    if (air.gloom) this.scene.fog.color.multiplyScalar(1 - 0.8 * air.gloom)
     const street = !sea && dist(s, p) < 41 ? game.street : null
     const [u, vv] = !sea ? inland(s.port, s.x, s.z) : [0, 0]
     const inside = s.port > 0 && Math.abs(u - cave[s.port][0]) < 11 && Math.abs(vv - cave[s.port][1]) < 3
@@ -444,7 +467,13 @@ export class View {
         day: this.sky.day,
         wide: game.view ? 1 : wide,
       })
-    this.rain(t, s, inside ? 0 : storm)
+    this.rain(t, s, inside ? still : air)
+    this.wind.update(waterClock, s, air, {
+      show: sea && !menu && !watching && !game.yard,
+      gold: dusk,
+      night: night ? 1 : darkness,
+    })
+    this.dolphins.update(game, s, waterClock, storm)
     if (inside) {
       this.torch.intensity = 5.1
       this.torch.position.set(s.x, s.y + 1.85, s.z)
@@ -470,10 +499,9 @@ export class View {
         t,
         this.phase,
         sea || game.swimming ? 0 : Math.min(1, speed / 6.3),
-        !!game.jumpCount || !!game.reel,
+        !!game.jumpCount,
         game.swing,
         game.roll,
-        !!game.reel,
         sea || game.swimming,
         {
           held: street?.held || s.holding,
@@ -547,7 +575,6 @@ export class View {
             0,
             0,
             false,
-            false,
             dialog ? { dialog } : { ...a, act },
           )
         const blob = this.shades[i]
@@ -595,7 +622,7 @@ export class View {
         const f = fleeing ? t * 15 : t * 5.6 + 3 * j,
           m = fleeing ? 0.93 : d < 2.9 ? 0 : speed
         if (!actor.distant(d > (light ? 8.8 - (this.guests || 0) * 2.4 : 18), t, f, m))
-          actor.animate(t + j, f, m, false, 0, 0, false, false, { greet: d < 3 })
+          actor.animate(t + j, f, m, false, 0, 0, false, { greet: d < 3 })
         this.shades[j].visible = true
         this.shades[j].position.copy(q.position)
         this.shades[j].position.y += 0.03
@@ -613,7 +640,8 @@ export class View {
     const yardAz = ports[region].sign > 0 ? 0.46 : 2.68
     const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
     const berthed = !lost && (!sea || s.skiff) && !s.moor && !game.yard
-    b.position.set(d.x + (berthed ? 3.86 : 0), 0, d.z)
+    b.userData.fit(hullOf(shown).type)
+    b.position.set(d.x + (berthed ? berth(s, region) : 0), 0, d.z)
     floatHull(
       b,
       waterClock,
@@ -633,17 +661,15 @@ export class View {
     )
     if (lost) b.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
     if (sea && !s.skiff) b.userData.gust.value += game.luff || 0
-    this.rigging(shown, waterClock, s.skiff || game.yard ? 0 : speed, !!game.yard)
+    this.rigging(shown, waterClock, s.skiff || game.yard ? 0 : speed, game.yard?.tab)
     this.coastArt(s, waterClock, light, storm)
     this.fleet(s, waterClock, storm, menu || watching)
     if (sea) {
       if (darkness > 0.05 || night) {
-        this.torch.position.set(s.x, 2.79, s.z)
+        this.torch.position.set(s.x, b.userData.hull.rail + 1.6, s.z)
         this.torch.intensity = 6.3 * (night ? 1 : darkness)
       }
-      let actor = this.people[s.id].actor
-      actor.position.set(0, 0.646, -1.52).applyQuaternion(b.quaternion).add(b.position)
-      actor.quaternion.copy(b.quaternion)
+      takeHelm(b, this.people[s.id].actor)
     }
     const launch = shoreBoats(
       this,
@@ -714,22 +740,7 @@ export class View {
     if (game.fight) this.highlight.visible = false
     if (this.highlight.visible)
       this.highlight.position.set(goal.x, sea ? 0.32 : floor(s.port, goal.x, goal.z) + 0.14, goal.z)
-    this.rope.visible = !!game.reel
-    if (this.rope.visible) {
-      let a = this.people[s.id].grip.getWorldPosition(new V()),
-        q = new V(game.reel.to.x, (game.reel.to.y ?? 4.8) + 2.66, game.reel.to.z)
-      q.lerpVectors(a, q, Math.min(1, game.reel.t * 9))
-      this.rope.position.copy(a).lerp(q, 0.5)
-      q.sub(a)
-      this.rope.scale.y = q.length()
-      this.rope.quaternion.setFromUnitVectors(new V(0, 1, 0), q.normalize())
-    }
-    this.chase.sight.value.set(
-      s.x,
-      s.y + 1.06,
-      s.z,
-      !sea && !menu && !game.yard && !game.dialog && s.y < 4.9 ? 1 : 0,
-    )
+    this.chase.spy(s, !menu && !game.yard && !game.dialog)
     // Follow the body with a short obstruction probe. Hold the horizon during airtime.
     if (menu) {
       let narrow = innerWidth < 681 && innerHeight > innerWidth
@@ -777,8 +788,15 @@ export class View {
       let a = sea ? this.chaseYaw : s.yaw,
         pitch = inside ? 0.135 : sea ? clamp(this.pitch + 0.035, 0.16, 0.88) : this.pitch,
         size =
-          (inside ? 3.3 : launch ? (launch.userData.sail ? 7.62 : 6.24) : sea ? 14.91 : 6.35 - over * 3.14) *
-          this.zoom
+          (inside
+            ? 3.3
+            : launch
+              ? launch.userData.sail
+                ? 7.62
+                : 6.24
+              : sea
+                ? 14.91 * b.userData.hull.size
+                : 6.35 - over * 3.14) * this.zoom
       const snap = this.wasMenu || this.lastPort !== s.port || Math.abs(this.eye.z - s.z) > 500
       const duel = game.fight,
         enemy = duel?.target
@@ -788,7 +806,15 @@ export class View {
       }
       if (game.motion?.edge) size = 5.28 * this.zoom
       if (game.swimming) size = 4.87 * this.zoom
-      let aim = pos.clone().add(new V(0, launch ? 0.92 + launch.position.y * 0.62 : sea ? 2.53 : 1.21, 0))
+      let aim = pos
+        .clone()
+        .add(
+          new V(
+            0,
+            launch ? 0.92 + launch.position.y * 0.62 : sea ? 1.1 + 1.45 * b.userData.hull.size : 1.21,
+            0,
+          ),
+        )
       if (game.swimming) aim.y = 0.53 + 0.14 * (s.y + 1)
       if (!sea) {
         a = this.chase.follow(s, game, dt, pitch, snap, aim)
@@ -895,7 +921,7 @@ export class View {
       const arm = snap ? size : T.MathUtils.damp(this.len, size, size < this.len ? 11 : 6, dt)
       this.len = size < 3.7 ? Math.min(arm, size) : arm
       if (!snap) {
-        let h = T.MathUtils.damp(this.focus.y, aim.y, game.reel ? 6.9 : game.jumpCount ? 6.2 : 14, dt)
+        let h = T.MathUtils.damp(this.focus.y, aim.y, game.jumpCount ? 6.2 : 14, dt)
         aim.y = clamp(h, aim.y - 1.06, aim.y + 0.79)
       }
       this.focus.copy(aim)
@@ -920,33 +946,69 @@ export class View {
         this.eye.y = baseY + this.clearance
       }
       cam.position.copy(this.eye)
-      if (duel?.shake) {
-        cam.position.y += 0.055 * Math.sin(duel.shake * 17) * duel.shake
-        cam.position.x += 0.064 * Math.sin(duel.shake * 22) * duel.shake
+      if (duel?.shake && impact.level) {
+        cam.position.y += 0.055 * Math.sin(duel.shake * 17) * duel.shake * impact.level
+        cam.position.x += 0.064 * Math.sin(duel.shake * 22) * duel.shake * impact.level
       }
       if (!sea && game.recoil > 0) {
         const t = 1 - game.recoil / 0.14
         cam.position.addScaledVector(v, 0.088 * Math.sin(Math.PI * t) * (1 - t))
       }
-      cam.lookAt(this.focus)
+      if (this.glass > 0.002 && !watching && !game.yard) {
+        const gEye = new V(
+          s.x,
+          sea ? (launch ? 2.1 : b.userData.hull.rail + 2.65) + Math.max(0, b.position.y) : s.y + 1.64,
+          s.z,
+        )
+        const gPitch = clamp((this.pitch - 0.214) * 0.72, -0.22, 0.34)
+        const gLook = gEye
+          .clone()
+          .add(
+            new V(
+              Math.sin(a) * Math.cos(gPitch),
+              -Math.sin(gPitch),
+              -Math.cos(a) * Math.cos(gPitch),
+            ).multiplyScalar(140),
+          )
+        cam.position.lerp(gEye, this.glass)
+        cam.lookAt(this.focus.clone().lerp(gLook, this.glass))
+        if (this.glass > 0.55) {
+          if (sea) b.visible = false
+          hero.actor.visible = false
+          if (launch) launch.visible = false
+        }
+      } else {
+        cam.lookAt(this.focus)
+      }
+      const wantRoll =
+        sea && !launch && !watching && !game.yard && impact.level
+          ? clamp((game.heel || 0) * 0.085, -0.065, 0.065) * impact.level * (1 - 0.75 * this.glass)
+          : 0
+      this.rollTilt = T.MathUtils.damp(this.rollTilt || 0, wantRoll, 7, dt)
+      if (Math.abs(this.rollTilt) > 1e-4) cam.rotateZ(-this.rollTilt)
       sway(cam, t)
       this.wasMenu = false
       this.lastPort = s.port
     }
-    cam.fov = T.MathUtils.damp(
-      cam.fov,
-      menu
-        ? 41
-        : sea
-          ? 59 + 5 * T.MathUtils.smoothstep(speed, 10, 22) + 4.5 * impact.punch
-          : game.reel
-            ? 63
-            : game.roll
-              ? 59
-              : 53 + Math.min(1, game.dash * 2) * 3.5 + game.sprint * 4.1,
-      9,
-      dt,
-    )
+    const baseFov = menu
+      ? 41
+      : sea
+        ? 59 +
+          5 * T.MathUtils.smoothstep(speed, 10, 22) +
+          4.5 * impact.punch +
+          3.6 * (game.gustKick || 0) * impact.level
+        : game.roll
+          ? 59
+          : 53 +
+            Math.min(1, game.dash * 2) * 3.5 +
+            game.sprint * 4.1 -
+            6.5 * (game.fight?.finishZoom || 0) -
+            6 * tension(game)
+    const targetFov =
+      (sea || this.glass > 0.002) && !menu && !watching && !game.yard
+        ? T.MathUtils.lerp(baseFov, 23.5 / (toolOf(s).sight ?? 1), this.glass)
+        : baseFov
+    cam.fov = T.MathUtils.damp(cam.fov, targetFov, this.glass > 0.01 ? 11 : 9, dt)
     cam.updateProjectionMatrix()
     if (game.dialog) {
       hero.actor.visible = false
@@ -955,7 +1017,7 @@ export class View {
       else closeup(cam, who, game.dialog.market)
       faceLight(this.rim, cam, who, darkness)
       this.wasMenu = true
-    }
+    } else if (!menu) besideSheet(cam, s)
     if (game.yard) studyShip(game.yard, b, cam, yardAz, dt)
     if (wide > 0.001 && !menu && !game.dialog && !watching && !game.yard && !game.fight) {
       let side = sea ? this.chaseYaw : s.yaw
@@ -1024,7 +1086,8 @@ export class View {
     )
     if (watching) {
       passageCamera(cam, s, game)
-    }
+      this.seaArt(this, this.scene, game, s, { time: waterClock, storm, t, dt })
+    } else this.seaArt.clear?.()
     this.crewView(game, shown, cam, hero, t, dt)
     const simplify = sea && settings.quality === 'Balanced' && cam.position.y <= 67
     if (simplify) {

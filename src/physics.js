@@ -241,7 +241,7 @@ export class Street {
     b.wakeUp()
   }
   prompt(g) {
-    if (!this.open || this.port !== g.s.port || g.s.room || g.reel) return
+    if (!this.open || this.port !== g.s.port || g.s.room) return
     if (this.carried) return ['Throw ' + this.carried.kind, 'toss']
     if (!g.jumpCount && !g.swing && !g.roll && this.clock > (this.pickAfter || 0)) {
       const obj = this.near(g.s)

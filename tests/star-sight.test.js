@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newSight, tickSight, keepSight, canSight, edge, starFor, tries } from '../src/starSight.js'
+import { newSight, tickSight, keepSight, canSight, edge, sway, starFor, tries } from '../src/starSight.js'
 import { entries } from '../src/gazetteer.js'
 import { daylight, hourOf, passageHour, shoreDay } from '../src/daylight.js'
 
@@ -69,4 +69,13 @@ test('a voyage opens in the morning, and lamps are lit before dark', () => {
   assert.ok(daylight(17).x < 0 && daylight(7).x > 0, 'the sun crosses from one side to the other')
   assert.equal(passageHour({ watch: 0 }), 14)
   assert.ok(shoreDay >= 600)
+})
+test('swell sway resumes on subsequent sight tries after the first release', () => {
+  const v = newSight(passage(), false)
+  take(v, 2)
+  assert.equal(v.tries, 1)
+  assert.equal(v.steady, false)
+  assert.equal(sway(v), 0)
+  tickSight(v, 0.3, true)
+  assert.notEqual(sway(v), 0)
 })

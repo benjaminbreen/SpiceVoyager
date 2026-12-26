@@ -5,10 +5,12 @@ import { actors, dealer } from './factors.js'
 import { lane } from './seaLanes.js'
 import { goodsForSale } from './trade.js'
 import { supply, deliver, priceAt } from './commerce.js'
+import { hear, landedAt, wordTime } from './market.js'
+import { rankIn } from './goodname.js'
 
 // No wall time, frame ticks or calls to Math.random. The same save and
 // decisions produce the same shipping news, including after a reload.
-function roll(s, ...parts) {
+export function roll(s, ...parts) {
   let n = s.seed >>> 0
   for (const ch of parts.join('/')) n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
@@ -165,6 +167,7 @@ export function company(s) {
     f.captains.push(c)
   }
   visit(s, port)
+  post(s, port)
   return f
 }
 export function remember(s, c, delta, what) {
@@ -233,7 +236,14 @@ export function advanceFleet(s) {
         c.laidUp = false
         c.cash -= price
         const witness = f.captains.find((q) => q !== c && q.port === c.port && !q.retired && !q.wreck)
-        c.sighting = { id: witness.id, port: c.port, day: d, to: witness.to, cargo: witness.cargo }
+        c.sighting = {
+          id: witness.id,
+          port: c.port,
+          day: d,
+          to: witness.to,
+          cargo: witness.cargo,
+          landed: landedAt(s, c.port, d - 1),
+        }
         c.at = c.port
         c.port = -1
         c.wake = d + c.duration
@@ -243,9 +253,9 @@ export function advanceFleet(s) {
         const glut = supply(s, c.cargo, i, d - 1)
         const receipt = loss ? 0 : Math.round(cost * (1.37 - (glut ? 0.36 : 0))) - Math.ceil(c.duration / 4)
         c.cash = Math.max(0, c.cash + receipt)
-        // Most of a ship's cargo goes to other factors. Only some compete at
-        // the player's scales. Preserve the authored race for Coromandel cloth.
-        if (!loss && i !== 9 && !glut && roll(s, 'scales', c.id, c.trip) % 3 === 0) {
+        // What a rival lands, the player's buyers have to sell on first. Blue
+        // cloth at Aceh is left to the race with the Red Kite.
+        if (!loss && glut < 2 && !(i === 9 && c.cargo === 20)) {
           deliver(s, c.cargo, i, 1, d - 1)
           c.lastSale = { port: i, key: c.cargo, day: d }
         }
@@ -277,6 +287,7 @@ export function visit(s, i, d = day(s)) {
   const imports = [21, 25, 15, 22, 13, 27, 30, 32, 39, 43, 44, 48, 53, 54].filter((k) => homeOf(k) !== i)
   const key = imports[(i + s.ship.trade.legs) % imports.length]
   f.charts[i] = { day: d, key, bid: priceAt(s, key, i, goodsForSale[key][1]) }
+  hear(s, i, d - 1)
   const locals = captainsAt(s, i)
   for (const c of locals) {
     c.report = { port: i, day: d, to: c.to, cargo: c.cargo }
@@ -292,8 +303,10 @@ export function visit(s, i, d = day(s)) {
       c.told = c.lastSale.day
     }
   }
-  // A visiting master brings one dated sighting from the previous harbour.
+  // A visiting master brings the prices of the previous harbour and one dated sighting.
   for (const c of locals) {
+    const from = c.sighting?.port
+    if (from >= 0 && from !== i) hear(s, from, c.sighting.day - 1, shipName(c), c.sighting.landed)
     const seen = f.captains[c.sighting?.id]
     if (seen && seen.report.day < c.sighting.day) seen.report = { ...c.sighting }
   }
@@ -726,8 +739,21 @@ export function arrival(s, q) {
   if (q.aided) remember(s, kite, 2, 'You took Red Kite in tow')
   if (q.wages) log(s, 'Paid ' + q.wages + ' silver to the crew')
 }
+// What the port's own merchant has heard of the others. Letters come straight
+// from a port where the player is known. Other word waits for a ship.
+function post(s, i) {
+  for (const { id } of entries) {
+    if (id === i) continue
+    const known = rankIn(s, id) >= 2
+    const late = known ? 0 : 8 + (roll(s, 'post', i, id, s.ship.trade.legs) % 25)
+    hear(s, id, s.ship.day - wordTime(i, id) - late, known ? 'a letter' : '')
+  }
+}
 export function ashore(s) {
+  // What was expected here, to set beside what is offered.
+  s.ship.trade.hoped = { port: s.port, word: s.ship.trade.heard?.[s.port] ?? null }
   advanceFleet(s)
+  post(s, s.port)
   visit(s, s.port)
   payCrew(s)
   const f = s.company

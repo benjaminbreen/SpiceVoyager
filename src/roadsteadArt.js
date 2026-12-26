@@ -1,7 +1,9 @@
 import { aimLoad } from './looseCargo.js'
 import { detailArt } from './detailArt.js'
 import * as T from 'three'
-import { group, box, cyl, rod, cloth, surface, bake, handheld } from './mesh.js'
+import { group, box, cyl, rod, cloth, bake, handheld } from './mesh.js'
+import { buildShip } from './shipModel.js'
+import { shape } from './hulls.js'
 import { floatHull } from './vessels.js'
 import { parcel } from './portGoods.js'
 import { consignments } from './consignments.js'
@@ -36,172 +38,67 @@ export function badge(g, home, y, z, size = 1) {
   }
   return f
 }
-function makeShip(root, b) {
+// `b.look` is how the master looks, for a ship whose captain you can speak to.
+export function makeShip(root, b) {
   const parent = group(root),
-    body = group(parent)
+    hull = shape(b.shape),
+    [, color, border] = houses[b.home]
   parent.userData.gust = { value: 0 }
-  const [, color, border] = houses[b.home]
-  const junk = b.shape === 'junk',
-    low = b.shape === 'galley',
-    flat = b.shape === 'barge'
-  const L = low ? 6.1 : junk ? 5.7 : flat ? 4.38 : 4.94,
-    B = low ? 1.05 : flat ? 1.63 : junk ? 1.87 : 1.48
-  const rail = low ? 0.85 : flat ? 0.94 : 1.31
-  const plank = surface('teak', '#d79a64', 0.4, 0.74, 'zy')
-  const segment = (f, k, h) => [
-    k * B * (1 - (flat ? 0.32 : 0.95) * Math.pow(abs(f), flat ? 5 : 2.9)) * (0.53 + 0.47 * h),
-    -0.44 + (0.44 + rail) * h + f ** 4 * (flat ? 0.17 : 0.79),
-    f * L,
-  ]
-  const bands = [0, 0.32, 0.64, 0.73, 0.91, 1]
-  for (let j = 0; j < 14; j++) {
-    const f = j / 7 - 1,
-      v = f + 1 / 7
-    for (const k of [-1, 1])
-      for (let m = 0; m < 5; m++) {
-        const a = bands[m],
-          c = bands[m + 1]
-        cloth(
-          body,
-          [wood, plank, border, color, wood][m],
-          [segment(f, k, a), segment(v, k, a), segment(v, k, c), segment(f, k, c)],
-          faces,
-        )
-      }
-    cloth(
-      body,
-      j % 2 ? '#965c36' : '#a36943',
-      [segment(f, -1, 0.78), segment(f, 1, 0.78), segment(v, 1, 0.78), segment(v, -1, 0.78)],
-      faces,
-    )
+  const kite = b.id === 'kite'
+  const dressing = {
+    paint: color,
+    cloth: kite ? '#b32e20' : b.cloth === 2 ? '#e1af73' : '#fce6ba',
+    band: kite ? '#ffe7ad' : b.cloth === 1 ? color : border,
+    kite,
   }
-  for (const k of [-1, 1]) {
-    const a = segment(k, 1, 1)
-    rod(body, wood, [0, 0, k * L], [0, a[1] + 0.35, k * (L + 0.29)], 0.17, 0.083)
-    cloth(body, color, [segment(k, 1, 0), segment(k, 1, 1), segment(k, -1, 1), segment(k, -1, 0)], faces)
-  }
-  if (!flat) {
-    const masts = junk ? [-2.41, 1.4] : [0.52]
-    for (const z of masts) {
-      const h = low ? 5.3 : junk ? (z < 0 ? 6.62 : 8.3) : 8.41
-      rod(body, wood, [0, rail, z], [0, h + 0.49, z], 0.124, 0.062)
-      const canvas = surface('canvas', b.cloth === 2 ? '#e1af73' : '#fce6ba', 0.7, 0.7, 'zy')
-      const sheet = (u, v) => [
-        0.14 + 1.53 * u + 0.63 * sin(PI * u) * sin(PI * v),
-        rail + 0.44 + v * (h - rail - 0.6) + (junk ? 0.46 * u : 1.26 * u),
-        z + (junk ? 1.27 : 3.24) * (1 - 2 * u) * (junk ? 1 - v * 0.16 : 1 - v) - v * 1.61,
-      ]
-      for (let r = 0; r < 6; r++) {
-        const v = r / 6,
-          w = (r + 1) / 6
-        for (let j = 0; j < 6; j++) {
-          const a = j / 6,
-            t = (j + 1) / 6
-          cloth(
-            body,
-            b.id === 'kite'
-              ? (j === 2 && r === 2) || (j === 3 && r === 3)
-                ? '#ffe7ad'
-                : '#b32e20'
-              : (j === 1 && b.cloth === 1) || r === 0
-                ? color
-                : canvas,
-            [sheet(a, v), sheet(t, v), sheet(t, w), sheet(a, w)],
-            faces,
-          )
-        }
-        if (junk) rod(body, wood, sheet(0, v), sheet(1, v), 0.034)
-      }
-      rod(body, wood, sheet(0, 0), sheet(0, 1), 0.067)
-      rod(body, trim, sheet(1, 0), sheet(1, 1), 0.027)
-      for (const k of [-1, 1]) rod(body, trim, [0, h + 0.29, z], [B * k, rail, 0], 0.02)
+  // Each picture of her is made the first time it is wanted.
+  const pictures = {}
+  function draw(kind) {
+    if (pictures[kind]) return pictures[kind]
+    const g = (pictures[kind] = group(parent)),
+      coarse = kind === 'distant'
+    buildShip(g, b.shape, { ...dressing }, coarse, parent.userData.gust)
+    // Her house's flag, on a staff at the stern.
+    const z = hull.aft * 0.93,
+      top = hull.deckAt(z) + 4.4,
+      dress = group(g)
+    badge(dress, b.home, top, z, 1.35)
+    rod(dress, wood, [0, hull.deckAt(z), z], [0, top - 1.4, z], 0.055, 0.048, 5)
+    if (!coarse && ['swivel', 'chase', 'chain'].includes(b.arm)) {
+      const z = hull.fore * 0.6,
+        y = hull.railY(z) + 0.24
+      cyl(dress, wood, 0, y - 0.55, z, 0.137, 0.16, 1.1)
+      rod(dress, iron, [0, y, z - 0.35], [0, y + 0.21, z + 1.4], 0.17, 0.1, 9)
+      rod(dress, trim, [0, y + 0.19, z + 1.2], [0, y + 0.2, z + 1.32], 0.128, 0.13, 9)
     }
+    bake(dress)
+    return g
   }
-  if (low)
-    for (let j = 0; j < 6; j++)
-      for (const k of [-1, 1])
-        rod(body, wood, [0.3 * k, 0.87, j * 0.89 - 2.5], [k * 2.59, 0.06, j * 0.89 - 3.62], 0.049)
-  if (junk || b.shape === 'pinnace') {
-    box(body, color, 0, rail + 0.34, -2.91, B * 1.53, 1.22, 1.82)
-    box(body, wood, 0, rail + 1.04, -2.91, B * 1.8, 0.18, 2.02)
-    for (const k of [-1, 1])
-      for (let j = 0; j < 3; j++)
-        box(body, border, 0.775 * B * k, rail + 0.5, -3.49 + j * 0.58, 0.046, 0.36, 0.29)
-  }
-  if (b.arm === 'swivel' || b.arm === 'chase' || b.arm === 'chain') {
-    const y = rail + 0.55
-    cyl(body, wood, 0, rail, 2.85, 0.137, 0.16, 1.44)
-    rod(body, iron, [0, y, 2.63], [0, y + 0.21, 4.36], 0.21, 0.12, 9)
-    rod(body, trim, [0, y + 0.19, 4.15], [0, y + 0.19, 4.27], 0.148, 0.15, 9)
-  }
-  badge(body, b.home, flat ? 3.59 : 5.14, -L * 0.72)
-  bake(body)
-  // The silhouette has one material and preserves hull, pennant and rig.
-  const distant = group(parent)
-  for (let n = -3; n < 3; n++) {
-    const a = n / 3,
-      b = (n + 1) / 3
-    for (const side of [-1, 1]) {
-      cloth(
-        distant,
-        wood,
-        [segment(a, side, 0), segment(a, side, 0.85), segment(b, side, 0.85), segment(b, side, 0)],
-        faces,
-      )
-      cloth(
-        distant,
-        color,
-        [segment(a, side, 0.85), segment(a, side, 1), segment(b, side, 1), segment(b, side, 0.85)],
-        faces,
-      )
-    }
-    cloth(
-      distant,
-      '#9a613a',
-      [segment(a, 1, 0.84), segment(a, -1, 0.84), segment(b, -1, 0.84), segment(b, 1, 0.84)],
-      faces,
-    )
-  }
-  if (!flat)
-    for (const z of junk ? [-2.41, 1.4] : [0.52]) {
-      const h = low ? 5.3 : junk && z < 0 ? 6.62 : 8.4
-      rod(distant, wood, [0, rail, z], [0, h + 0.49, z], 0.12, 0.08, 4)
-      const d = junk ? 1.27 : 3.24
-      cloth(
-        distant,
-        b.cloth === 2 ? '#e1af73' : '#fce6ba',
-        [
-          [0.14, rail + 0.44, z + d],
-          [1.67, rail + 1.66, z - d],
-          [1.67, h + 0.88, z - 1.61 - (junk ? 1.18 : 0)],
-          [0.14, h - 0.16, z - 1.61 + (junk ? 1.18 : 0)],
-        ],
-        faces,
-      )
-    }
-  badge(distant, b.home, flat ? 3.59 : 5.14, -L * 0.72)
-  bake(distant)
-  const cargo = group(parent)
+  const cargo = group(parent),
+    [from, to] = hull.hatch ?? hull.load
   for (let j = 0; j < 3; j++) {
-    const kind = consignments[b.cargo]
-    const z = flat ? 1 + j * 0.74 : -1.44 + j * 0.71
-    if (!handheld) parcel(cargo, kind, 0.14, rail - 0.27, z, 0.93)
-    else box(cargo, kind.dye, 0.14, rail, z, 0.69, 0.45, 0.55)
+    const kind = consignments[b.cargo],
+      x = j === 2 ? 0 : j ? 0.42 : -0.42,
+      z = (from + to) / 2,
+      y = hull.deckAt(z) + (hull.hatch ? 0.26 : 0.02) + (j === 2 ? 0.52 : 0)
+    if (!handheld) parcel(cargo, kind, x, y, z, 0.93)
+    else box(cargo, kind.dye, x, y + 0.24, z, 0.69, 0.45, 0.55)
   }
   bake(cargo)
   const sailors = []
   function show(v, light, t, wide) {
     const far = wide > 0.33 || v > (light ? 36 : 86)
-    body.visible = !far
-    distant.visible = far
-    const count = !far && v < (light ? 22 : 58) ? (light ? 1 : Math.min(3, b.crew)) : 0
+    draw(far ? 'distant' : 'near')
+    for (const k in pictures) pictures[k].visible = (k === 'distant') === far
+    const count = !far && v < (light ? 22 : 58) ? (light ? 1 : Math.min(hull.crew.length, b.crew)) : 0
     while (sailors.length < count) {
       const j = sailors.length
       const npc = passer(
         parent,
-        appearance({ port: b.home, key: 'sea-' + b.id + '-' + j, model: j === 1 ? 5 : 4, load: 'none' }),
+        (j === 0 && b.look) ||
+          appearance({ port: b.home, key: 'sea-' + b.id + '-' + j, model: j === 1 ? 5 : 4, load: 'none' }),
       )
-      npc.root.position.set(j % 2 ? 0.72 : -0.67, rail - 0.29, [0.8, -1.4, 1.95][j])
+      npc.root.position.set(...hull.on(...hull.crew[j], 0.02))
       sailors.push(npc)
     }
     sailors.forEach((npc, j) => {
@@ -219,8 +116,24 @@ function makeShip(root, b) {
   return {
     parent,
     show,
+    // The crew stand at the rail and the master lifts a hand.
+    hail(t) {
+      sailors.forEach((npc, j) => {
+        npc.root.rotation.y = -PI / 2 + 0.2 * (j - 1)
+        npc.move(t + j, 0, 0, true, 0.1 * sin(t + j), (r) => {
+          if (j) return
+          r.arms[1].upper.rotation.x -= 2.3
+          r.arms[1].upper.rotation.z += 0.3 * sin(t * 4.2)
+        })
+      })
+    },
     dispose() {
       sailors.forEach((n) => n.dispose())
+      parent.traverse((m) => {
+        m.geometry?.dispose()
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+        for (const mat of mats) if (!mat.userData?.shared) mat.dispose()
+      })
     },
   }
 }
@@ -285,7 +198,7 @@ function make(view, scene, s) {
       // She rolls as the water comes in, then goes down by the stern.
       h.rotation.z += min(1.05, age * age * 0.07) + min(0.11, b.flash ?? 0) * sin(48 * t)
       h.rotation.x -= T.MathUtils.smoothstep(age, 2.2, 7.5) * 0.62
-      h.position.y -= max(0, age - 1.1) ** 1.8 * 0.21
+      h.position.y -= max(0, age - 1.1) ** 1.8 * 0.21 * shape(b.shape).size
       show(v, light, t, wide)
     }
     const m = s.alarm
@@ -359,9 +272,9 @@ function make(view, scene, s) {
         const k = (age * (0.7 + 0.3 * abs(sin(j * 7))) + j * 0.37) % 1.3,
           r = (0.6 + 2.6 * abs(sin(j * 2.3))) * min(1, 0.35 + age * 0.12)
         bit(
-          b.x + r * sin(j * 2.4),
+          b.x + 1.8 * r * sin(j * 2.4),
           0.1 + 0.55 * k * (1.3 - k),
-          b.z + r * cos(j * 2.4),
+          b.z + 1.8 * r * cos(j * 2.4),
           0.17 * (1 - k * 0.7) * min(1, (9 - age) * 0.7),
           j % 4 ? '#fffaec' : '#9fe0e0',
           0.6,
@@ -424,7 +337,8 @@ function make(view, scene, s) {
         rig.arms[1].upper.rotation.z = 0.4 * sin(t * 5)
       })
     }
-    for (const b of w.ships) if (b.alert > 0) bit(b.x, 3, b.z, 0.16 + 0.1 * b.alert, '#ff6432', 2.3)
+    for (const b of w.ships)
+      if (b.alert > 0) bit(b.x, shape(b.shape).deck + 2.2, b.z, 0.16 + 0.1 * b.alert, '#ff6432', 2.3)
     effects.visible = n > 0
     effects.count = n
     if (n) {
@@ -448,7 +362,11 @@ function make(view, scene, s) {
       }
       objects.dispose()
       details.dispose()
-      root.traverse((m) => m.geometry?.dispose())
+      root.traverse((m) => {
+        m.geometry?.dispose()
+        const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+        for (const mat of mats) if (!mat.userData?.shared) mat.dispose()
+      })
       effects.dispose()
       effects.material.dispose()
       rescue.material.dispose()

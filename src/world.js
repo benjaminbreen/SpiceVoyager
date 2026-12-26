@@ -1,3 +1,4 @@
+import { travelers } from './travelers.js'
 import { placeMark } from './landmarks.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
@@ -16,6 +17,8 @@ export function rng(seed) {
     return a / 4294967296
   }
 }
+// What a traveler is called in passing: a surname, for a man known by one.
+export const shortName = (p) => p.short ?? p.name.split(' ')[0]
 export const people = [
   {
     name: 'Kit Ward',
@@ -25,6 +28,7 @@ export const people = [
     sash: '#de5634',
     skin: '#d68b57',
     hair: '#582a20',
+    tool: 'boathook',
     perk: 'Can jump a second time in the air',
     story: 'An English sailor, now a private merchant with one small ship.',
   },
@@ -36,6 +40,7 @@ export const people = [
     sash: '#ffbd3c',
     skin: '#aa5c31',
     hair: '#211526',
+    tool: 'paddle',
     perk: 'Rides a gust for twice as long',
     story: 'A pilot from Makassar, now a private merchant with one small ship.',
   },
@@ -47,62 +52,12 @@ export const people = [
     sash: '#dd4990',
     skin: '#bb6b40',
     hair: '#301823',
+    tool: 'pestle',
     perk: 'Sells for a tenth more',
     story: 'An apothecary from Goa, now a private merchant with one small ship.',
   },
+  ...travelers,
 ]
-export const goods = {
-  cinnamon: {
-    label: 'Cinnamon',
-    price: 75,
-    img: 'cinnamon',
-  },
-  ambergris: {
-    label: 'Ambergris',
-    price: 185,
-    img: '',
-  },
-  bark: {
-    label: 'Jesuit’s bark',
-    price: 155,
-    img: 'cinchona_bark',
-  },
-  bezoar: {
-    label: 'Goat bezoar',
-    price: 220,
-    img: 'bezoar_stone',
-  },
-  pearl: {
-    label: 'Gulf pearl',
-    price: 24,
-    img: 'pearls',
-  },
-  camphor: {
-    label: 'Bornean camphor',
-    price: 135,
-    img: '',
-  },
-  musk: {
-    label: 'Musk pod',
-    price: 210,
-    img: '',
-  },
-  dragonsblood: {
-    label: 'Dragon’s blood',
-    price: 120,
-    img: '',
-  },
-  saffron: {
-    label: 'Saffron cake',
-    price: 165,
-    img: '',
-  },
-  benzoin: {
-    label: 'Almond benzoin',
-    price: 96,
-    img: '',
-  },
-}
 export { ports } from './coasts.js'
 // Bento, a Jesuit of the college, keeps to its garden in Goa.
 export const priest = pt(-46, 950)
@@ -187,22 +142,9 @@ export function walkable(i, x, z, y) {
     )
   })
 }
-export const pearls = [
-  pt(-10, -13),
-  pt(11, 1),
-  pt(2, 15),
-  pt(-60, 937),
-  pt(-39, 952),
-  pt(-30, -1121),
-  pt(-10, -1131),
-  pt(12, -22),
-  pt(26, -58),
-  pt(-35, 916),
-  pt(-34, -36),
-]
 // A goods name inside a sentence. Places and peoples keep their capitals.
 const proper =
-  /^(Gulf|Mannar|Goa|Thatta|Kirimba|Martaban|Mocha|Muscat|Broach|Gujarat|Gujarati|Sumatran?|Perak|Banda|Surat|Madras|Aceh|Melaka|Batavia|Ceylon|Kandy|Malabar|Coromandel|Bengal|Persian|Chinese|Japanese|Javanese|Dutch|Basra|Hormuz|Zanzibar|Swahili|Yemeni|Omani|Deccan|Burma|Pegu|Siam|Siamese|Timor|Moluccan|Tamil|Jesuit)\b/
+  /^(Gulf|Mannar|Goa|Thatta|Kirimba|Martaban|Mocha|Muscat|Broach|Gujarat|Gujarati|Sumatran?|Perak|Banda|Surat|Madras|Aceh|Melaka|Batavia|Ceylon|Kandy|Malabar|Coromandel|Bengal|Persian|Chinese|Japanese|Javanese|Dutch|Basra|Hormuz|Zanzibar|Swahili|Yemeni|Omani|Deccan|Burma|Pegu|Siam|Siamese|Timor|Moluccan|Tamil|Jesuit|Bornean|Kashmiri|Malwa|Socotrine|China)\b/
 export const inline = (name) => (proper.test(name) ? name : name[0].toLowerCase() + name.slice(1))
 export const towards = (a) =>
   ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][
@@ -275,6 +217,17 @@ function quest(s) {
   let goal = s.goal
   if (goal === 'caller' || goal === 'parcel') goal = 'auto'
   if (/^(door|stall)-(\d+)/.test(goal) && Number(goal.split('-')[1]) >= 3) goal = 'market'
+  if (goal === 'garden') {
+    if (s.port === 1) return { ...priest, label: 'Speak with Bento · College garden', hint: 'E', goal }
+    if (s.port >= 0)
+      return {
+        ...(s.moor?.beach ?? ports[s.port].dock),
+        goal,
+        label: 'Board for ' + ports[1].name,
+        hint: 'E',
+      }
+    return { ...ports[1].dock, goal, label: 'Land at ' + ports[1].name, hint: 'E' }
+  }
   if (goal?.startsWith('stall-')) {
     const i = Number(goal.split('-')[1])
     if (s.port === i) return { ...ports[i].market, label: 'Visit the market', hint: 'E', goal }
@@ -319,17 +272,17 @@ function quest(s) {
   return { ...ports[i].market, label: 'Trade at the striped stall', hint: 'E', goal: 'market' }
 }
 export const fleetBerths = [
-  [-18, -19, 0.76, 1],
-  [8, 27, 0.54, 2],
-  [-68, 973, 1.21, 2],
-  [-117, 1005, 0.67, 1],
-  [-88, 984, 1.33, 0],
-  [-126, 993, 0.96, 1],
-  [-148, 1007, 1.26, 2],
-  [26, 980, 1.14, 0],
-  [50, 972, 1.29, 1],
-  [76, 974, 0.91, 2],
-  [2, -1112, 0.68, 0],
+  [-18, -19, 'fisher', 1],
+  [8, 27, 'fisher', 2],
+  [-68, 973, 'standard', 2],
+  [-117, 1005, 'fisher', 1],
+  [-88, 984, 'trader', 0],
+  [-126, 993, 'coaster', 1],
+  [-148, 1007, 'dhow', 2],
+  [26, 980, 'standard', 0],
+  [50, 972, 'trader', 1],
+  [76, 974, 'coaster', 2],
+  [2, -1112, 'fisher', 0],
 ]
 export const currents = [
   pt(-11, -26),
@@ -346,6 +299,11 @@ export const currents = [
 export function squall(s) {
   return weather(s).rain
 }
+// Rain of any kind on the traveller, a squall's or a drizzle's.
+export const wetness = (s) => weather(s).wet
+// How far the weather has raised the swell. Light airs lay it, below 0. Whatever
+// floats has to use this figure, because the sea is drawn with it.
+export const seaState = (s) => weather(s).sea
 // The way the wind blows at the traveller, as a heading.
 export function windAngle(s) {
   return weather(s).angle

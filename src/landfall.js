@@ -1,6 +1,8 @@
+import { nurses } from './gifts.js'
 import { earn, once } from './skills.js'
 import { draft, fullHold } from './hold.js'
 import { deliver, reservationPrice } from './commerce.js'
+import { roll } from './company.js'
 
 export const tideNames = ['Low', 'Rising', 'High']
 export const feet = [4, 5.5, 8.5]
@@ -54,10 +56,15 @@ export function loadNightBoat(s, choice) {
   s.goal = 'outward'
   return true
 }
+// In squalls a pale light may settle on the ship. Seamen hold that aloft it means
+// the worst of the storm is past, and that on the deck it is a bad sign.
+export const mastLight = (s, q) =>
+  q.fast && q.risk === 2 ? (roll(s, 'light', s.ship.trade.legs, q.to) % 2 ? 'aloft' : 'deck') : null
 export function onDecision(g, q, answer) {
   const s = g.s,
     t = s.ship.trade
   if (answer === 'pilot' && q.pass) delete t.guide[q.from]
+  else if (answer === 'treat' && nurses(s, q)) q.treated = true
   else if (answer === 'wait') {
     q.days += 2
     q.food += 4
@@ -96,7 +103,7 @@ export function arriveAtBar(s, q) {
     }
     if (t.sailHp === 0) t.lostSail = true
   }
-  if (q.racing && q.risk === 2) wetBale(s)
+  if (q.racing && q.risk === 2 && q.light !== 'aloft') wetBale(s)
   if (q.racing && q.risk === 0) s.ship.hull = Math.max(1, s.ship.hull - 7)
   t.surf = null
 }
@@ -200,7 +207,7 @@ export function quayWatch(g, dt) {
     if (!a.won) g.notice('The Red Kite sold her cloth first · the price here has dropped')
   }
 }
-function wetBale(s) {
+export function wetBale(s) {
   const t = s.ship.trade
   const privateLots = t.lots.filter((l) => !l.hire && !l.reserved && [2, 8, 17, 19, 20].includes(l.key))
   const lot = privateLots[t.deck === 'chest' ? 1 : 0]
@@ -284,6 +291,11 @@ export function finishLanding(g, a) {
     news += ' · +' + pay
   }
   if (a.expense) t.profit -= a.expense
+  if (a.carriage) {
+    s.coins += a.carriage
+    t.profit += a.carriage
+    news += ' · other merchants’ goods landed +' + a.carriage
+  }
   earn(s, 15, 'Passage made')
   once(s, 'port-' + s.port, 15, 'New port')
   s.goal = s.arrivalGoal || 'market'

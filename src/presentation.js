@@ -44,6 +44,7 @@ export class Presentation {
     )
       return s
     const f = Math.min(1, Math.max(0, acc / step))
+    for (const k in this.pose) if (!(k in s) && !k.startsWith('render')) delete this.pose[k]
     const p = Object.assign(this.pose, s)
     for (const k of ['x', 'y', 'z', 'time']) p[k] = b[k] + (s[k] - b[k]) * f
     for (const k of ['heading', 'yaw']) {

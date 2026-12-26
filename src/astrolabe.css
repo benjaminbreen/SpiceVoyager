@@ -304,7 +304,10 @@ body[data-hud='astrolabe'] {
       0 14px 34px rgba(2, 9, 14, 0.72),
       0 0 0 1.5px var(--as-brass);
   }
-  & #hud.fighting #compass {
+  & #hud:is(.fighting, .indoors, .surveying, .readingCity) #compass {
+    display: none !important;
+  }
+  & #hud:is(.surveying, .readingCity) .asHud {
     display: none !important;
   }
 
@@ -519,6 +522,7 @@ body[data-hud='astrolabe'] {
     line-height: 1;
   }
   & .asPurse {
+    --coin: 0.45px;
     position: relative;
     margin-left: auto;
     padding-left: 10px;
@@ -530,12 +534,6 @@ body[data-hud='astrolabe'] {
     font-weight: 600;
     font-variant-numeric: tabular-nums lining-nums;
     color: var(--as-ink);
-  }
-  & .asPurse svg {
-    width: 14px;
-    height: 14px;
-    color: var(--as-brass);
-    flex: none;
   }
   & .asCoinDelta {
     position: absolute;
@@ -1197,9 +1195,9 @@ body[data-hud='astrolabe'] {
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.78);
   }
   & .asDock {
-    width: min(824px, 94vw);
+    width: min(1210px, 95vw);
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 0.86fr) auto;
     align-items: center;
     gap: 26px;
     padding: 18px 26px;
@@ -1212,29 +1210,25 @@ body[data-hud='astrolabe'] {
     z-index: 2;
   }
   & .asCast {
-    display: flex;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 6px;
+  }
+  & .asKit > :first-child {
+    margin-top: 0;
+  }
+  & .asKit .toolMark {
+    color: #edd498;
   }
   & .asDock .asHeroBtn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
     padding: 4px;
     background: transparent;
     border: none;
-    color: #a4b4b8;
-    font-family: var(--as-ui);
-    font-size: 0.86rem;
-    font-weight: 600;
     cursor: pointer;
-    transition:
-      transform 0.16s ease,
-      color 0.16s ease;
   }
   & .asDock .asHeroBtn .face {
-    width: 66px;
-    height: 66px;
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
     border: 1.75px solid rgba(212, 176, 104, 0.42);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
@@ -1242,9 +1236,6 @@ body[data-hud='astrolabe'] {
       border-color 0.18s ease,
       box-shadow 0.18s ease,
       transform 0.18s ease;
-  }
-  & .asDock .asHeroBtn[aria-pressed='true'] {
-    color: #edd498;
   }
   & .asDock .asHeroBtn[aria-pressed='true'] .face {
     border-color: #edd498;
@@ -1351,6 +1342,93 @@ body[data-hud='astrolabe'] {
     font-size: 0.88rem;
     color: #a6b7ba;
   }
+  &[data-tone='light'] #start {
+    background: linear-gradient(
+      180deg,
+      rgba(247, 241, 227, 0.82) 0%,
+      rgba(247, 241, 227, 0.22) 26%,
+      rgba(247, 241, 227, 0.08) 60%,
+      rgba(244, 236, 218, 0.9) 100%
+    );
+  }
+  &[data-tone='light'] .asTitle {
+    color: #16222c;
+  }
+  &[data-tone='light'] .asTopNav button {
+    background: rgba(248, 242, 229, 0.92);
+    border-color: rgba(145, 108, 44, 0.56);
+    color: #5b4319;
+    box-shadow: 0 8px 20px rgba(24, 34, 42, 0.16);
+  }
+  &[data-tone='light'] .asTopNav button:hover {
+    background: #fffaf0;
+    border-color: #8c6523;
+    color: #16222c;
+  }
+  &[data-tone='light'] .asCrestSvg {
+    color: #7c581e;
+    filter: drop-shadow(0 1px 4px rgba(255, 250, 238, 0.72));
+  }
+  &[data-tone='light'] .asHeroHead h1 {
+    color: #1b2a34;
+    text-shadow: 0 2px 18px rgba(247, 241, 227, 0.92);
+  }
+  &[data-tone='light'] .asSub {
+    color: #364952;
+    text-shadow: 0 1px 10px rgba(247, 241, 227, 0.86);
+  }
+  &[data-tone='light'] .asDock {
+    background: rgba(248, 242, 229, 0.94);
+    border-color: rgba(145, 108, 44, 0.56);
+    box-shadow:
+      0 20px 46px rgba(18, 28, 36, 0.2),
+      inset 0 0 0 4px rgba(145, 108, 44, 0.1);
+  }
+  &[data-tone='light'] .asKit .toolMark {
+    color: #7c581e;
+  }
+  &[data-tone='light'] .asDock .asHeroBtn[aria-pressed='true'] .face {
+    border-color: #916c2c;
+    box-shadow:
+      0 0 0 3px rgba(145, 108, 44, 0.2),
+      0 8px 18px rgba(18, 28, 36, 0.22);
+  }
+  &[data-tone='light'] .asBio {
+    border-left-color: rgba(145, 108, 44, 0.3);
+  }
+  &[data-tone='light'] .asEyebrow {
+    color: #7c581e;
+  }
+  &[data-tone='light'] .asEyebrow em {
+    color: #4a5b62;
+  }
+  &[data-tone='light'] .asBio h2 {
+    color: #16222c;
+  }
+  &[data-tone='light'] .asBio p {
+    color: #31424a;
+  }
+  &[data-tone='light'] .asPerk {
+    border-top-color: rgba(145, 108, 44, 0.24);
+    color: #1d645e;
+  }
+  &[data-tone='light'] .asActions button {
+    background: rgba(243, 235, 217, 0.95);
+    border-color: rgba(145, 108, 44, 0.56);
+    color: #16222c;
+  }
+  &[data-tone='light'] .asActions button.main {
+    background: #162a34;
+    border-color: #162a34;
+    color: #f6ebd1;
+  }
+  &[data-tone='light'] .asActions button.main:hover {
+    background: #213c4a;
+    color: #fff;
+  }
+  &[data-tone='light'] .asActions small {
+    color: #516269;
+  }
 
   /* ── Pages ────────────────────────────────────────────────────────────────
      Layout and type sizes come from the shared page styles in helm.css. What is
@@ -1375,29 +1453,12 @@ body[data-hud='astrolabe'] {
   & #overlay .panel :is(h2, h3) {
     color: var(--as-brass-hi);
   }
-  & #overlay :is(.minorPage, .companyBook) {
+  & #overlay .minorPage {
     border: 1px solid var(--as-rule-hi);
     box-shadow:
       0 24px 60px rgba(2, 8, 13, 0.6),
       inset 0 0 0 4px var(--as-bg-solid),
       inset 0 0 0 5px var(--as-rule);
-  }
-  & #overlay .pageCrown :is(.round, .tideKey) {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: 1px solid transparent;
-    transition:
-      border-color 0.2s,
-      color 0.2s,
-      transform 0.3s var(--pop);
-  }
-  & #overlay .pageCrown :is(.round, .tideKey):is(:hover, :focus-visible) {
-    border-color: var(--as-rule-hi);
-    color: var(--as-brass-hi);
   }
   & #overlay [data-tone='less'] {
     --tone: var(--as-vermilion);
@@ -1499,12 +1560,38 @@ body[data-hud='astrolabe'] {
   }
 
   /* ── Responsive / Mobile Layout ───────────────────────────────────────── */
+  @media (max-width: 1120px) {
+    & .asDock {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 18px;
+      padding: 14px 18px;
+    }
+    & .asKit .abilities {
+      display: none;
+    }
+    & .asBio {
+      grid-column: 2;
+    }
+    & .asKit {
+      grid-area: 2 / 1 / auto / 3;
+    }
+    & .asActions {
+      grid-area: 1 / 3 / 3 / 4;
+    }
+    & .asDock .asHeroBtn .face {
+      width: 48px;
+      height: 48px;
+    }
+  }
   @media (max-width: 780px) {
     & .asDock {
       grid-template-columns: 1fr;
       gap: 12px;
       padding: 14px 16px;
       text-align: center;
+    }
+    & .asDock > * {
+      grid-area: auto;
     }
     & .asBio {
       padding-left: 0;
@@ -1568,7 +1655,7 @@ body[data-hud='astrolabe'] {
       height: 15px;
     }
     & .asCartouche {
-      top: max(184px, calc(env(safe-area-inset-top) + 172px));
+      top: max(196px, calc(env(safe-area-inset-top) + 186px));
       padding: 6px 14px;
       font-size: 0.85rem;
       width: max-content;
@@ -1640,7 +1727,7 @@ body[data-hud='astrolabe'] {
 }
 @media (max-width: 780px) and (orientation: portrait) {
   body[data-hud='astrolabe'] #hud .windHUD .bearingRail {
-    top: max(104px, calc(env(safe-area-inset-top) + 94px));
+    top: max(136px, calc(env(safe-area-inset-top) + 126px));
     width: 72vw;
   }
 }
@@ -1758,11 +1845,26 @@ body[data-hud='astrolabe'] {
       padding: 10px 16px;
     }
     & .asDock .asHeroBtn .face {
-      width: 50px;
-      height: 50px;
+      width: 42px;
+      height: 42px;
     }
-    & .asDock .asBio :is(p, .asPerk, .asEyebrow) {
+    & .asDock :is(.asBio p, .asPerk, .asEyebrow) {
       display: none;
+    }
+    & .asDock {
+      row-gap: 4px;
+    }
+    & .asCast {
+      grid-row: 1 / 3;
+    }
+    & .asBio {
+      align-self: end;
+      border: 0;
+      padding: 0;
+    }
+    & .asKit {
+      grid-area: 2 / 2 / auto / 3;
+      align-self: start;
     }
     & .asDock .asBio h2 {
       font-size: 1.35rem;

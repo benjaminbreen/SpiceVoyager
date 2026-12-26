@@ -17,7 +17,7 @@ import {
   tenderPapers,
   damagePlayer,
 } from './shipping.js'
-import { burst, intersects, breakCargo, scare } from './action.js'
+import { burst, cutting, intersects, breakCargo, scare } from './action.js'
 import { rollingImpact } from './watch.js'
 import { harm } from './survival.js'
 
@@ -226,7 +226,7 @@ export function loose(s) {
 }
 export function cargoAction(g) {
   const s = g.s
-  if (s.port < 0 || s.room || g.local?.held || g.reel || g.swimming || g.jumpCount) return
+  if (s.port < 0 || s.room || g.local?.held || g.swimming || g.jumpCount) return
   let d = Infinity,
     found
   for (const o of loose(s)) {
@@ -331,10 +331,10 @@ function strike(g, o) {
   const s = g.s,
     a = g.attack,
     r = shapes[o.kind].r
-  if (!a || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(o) || !intersects(s, a, o, r, r)) return
+  if (!cutting(a) || a.hit.has(o) || !intersects(s, a, o, r, r)) return
   a.hit.add(o)
   const yaw = bearing(s, o) + (a.aim?.dir ?? 0) * 0.12
-  const speed = min(16, (a.strong || a.aim?.charged ? 760 : 455) / (shapes[o.kind].mass + 3))
+  const speed = min(16, (a.strong ? 760 : 455) / (shapes[o.kind].mass + 3))
   o.vx += sin(yaw) * speed
   o.vz -= cos(yaw) * speed
   o.vy += speed * (a.aim?.zone === 'low' ? 0.23 : 0.066)
@@ -411,7 +411,7 @@ function hullHit(g, i, o) {
   burst(g, o, 'cask')
   o.gone = true
 }
-function shatter(g, o, speed) {
+export function shatter(g, o, speed) {
   if (o.gone || !(speed > shapes[o.kind].fragile)) return
   o.gone = true
   g.emit(o.kind === 'jar' ? 'clatter' : 'thud', {
@@ -611,7 +611,7 @@ export function cargoTick(g, dt) {
         })
       if (o.gone) continue
     }
-    if (s.port >= 0 && !g.reel && !g.swimming && dist(s, o) < 2.5) {
+    if (s.port >= 0 && !g.swimming && dist(s, o) < 2.5) {
       strike(g, o)
       const d = dist(s, o),
         r = shapes[o.kind].r

@@ -471,7 +471,7 @@ export function hamlets(scene) {
         const look = close ? s : toward
         npc.actor.rotation.y = Math.atan2(look.x - q.x, look.z - q.z)
         if (!npc.distant(dist(s, q) > (light ? 8.8 : 17), t, t * 6, speed))
-          npc.animate(t + j, t * 6, speed, false, 0, 0, false, false, { greet: close && Math.sin(t) > 0 })
+          npc.animate(t + j, t * 6, speed, false, 0, 0, false, { greet: close && Math.sin(t) > 0 })
         const blob = shades[j]
         blob.visible = true
         blob.position.set(q.x, y + 0.047, q.z)

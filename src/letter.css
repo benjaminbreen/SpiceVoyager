@@ -397,6 +397,12 @@ body #overlay .haggleMoves button:not(.move) {
     min-height: 3em;
   }
 }
+@media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  body #overlay .haggleMoves button.move {
+    min-height: 0;
+    padding-block: 0.3em;
+  }
+}
 @media (max-height: 535px) and (orientation: landscape) {
   body #overlay[data-panel='haggle'] .panel,
   body #overlay[data-panel='haggle'] .panel.windPage.minorPage {
@@ -439,95 +445,185 @@ body #hud #parcelSlip i.on {
   background: #97271d;
 }
 
-/* A star sight at sea. The page steps aside and the horizon is the page. */
+/* Something to do at sea: a star, a leak, a fish, another ship. The page steps
+   aside and the sea is the page. */
 body.sighting #overlay.underway {
   visibility: hidden;
 }
-#starSight {
+#seaBeat {
   position: fixed;
   inset: 0;
   z-index: 12;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  &[hidden] {
+    display: none;
+  }
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 15em;
+    background: linear-gradient(#060d1ca6, #060d1c00);
+    pointer-events: none;
+  }
+  &[data-kind='leak'] {
+    cursor: none;
+  }
+  &:is([data-kind='storm'], [data-kind='reef']) {
+    cursor: ew-resize;
+  }
+  & button {
+    font: 600 16px/1.2 var(--ui, Archivo, sans-serif);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+    &[hidden] {
+      display: none;
+    }
+    &:focus-visible {
+      outline: 2px solid #ffd98a;
+      outline-offset: 3px;
+    }
+  }
 }
-#starSight[hidden] {
-  display: none;
-}
-#starSight > svg {
+.beatWords {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.sightWords {
-  position: absolute;
-  left: max(1.4em, env(safe-area-inset-left));
-  top: max(1.2em, env(safe-area-inset-top));
-  max-width: min(25em, 40vw);
+  left: max(24px, env(safe-area-inset-left));
+  top: max(20px, env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+  max-width: min(480px, 58vw);
   color: #fff3d6;
   text-shadow: 0 1px 8px #050a1c;
+  pointer-events: none;
+  & b {
+    grid-column: 2;
+    font: 600 26px/1.15 var(--title, Newsreader, Georgia, serif);
+  }
+  & p {
+    grid-column: 2;
+    margin: 6px 0 4px;
+    font: 500 17px/1.4 var(--ui, Archivo, sans-serif);
+  }
+  &[data-tone='true'] p {
+    color: #ffdc86;
+  }
+  &[data-tone='warn'] p {
+    color: #ffb27a;
+  }
+  &[data-tone='bad'] p {
+    color: #ffc2ae;
+  }
 }
-.sightWords b {
-  font: 600 1.5em/1.15 var(--title, Newsreader, Georgia, serif);
+.beatFace {
+  grid-row: 1 / 3;
+  width: 74px;
+  height: 74px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff3d6;
+  &:empty {
+    display: none;
+  }
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
-.sightWords p {
-  margin: 0.4em 0 0.3em;
-  font-size: 1.06em;
+.beatTries {
+  grid-column: 2;
+  font: 500 14px/1.3 var(--ui, Archivo, sans-serif);
+  opacity: 0.85;
 }
-.sightWords[data-grade='true'] p {
-  color: #ffdc86;
-}
-.sightTries {
-  font-size: 0.84em;
-  opacity: 0.8;
-}
-#starSight button {
+.beatActs {
   position: absolute;
-  right: max(1.4em, env(safe-area-inset-right));
-  font: 600 1em/1.2 var(--ui, Archivo, sans-serif);
-  border: 0;
-  cursor: pointer;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  width: 300px;
 }
-#starSight .sightHold {
-  bottom: max(1.5em, env(safe-area-inset-bottom));
-  padding: 1em 1.3em;
-  min-width: 15em;
-  background: #f6ead0;
+.beatChoices {
+  display: grid;
+  gap: 8px;
+  &:empty {
+    display: none;
+  }
+}
+#seaBeat .beatHold,
+#seaBeat .beatChoices button {
+  min-height: 56px;
+  padding: 12px 18px;
   color: #17282a;
+  background: #f6ead0;
+  & small {
+    display: block;
+    margin-top: 3px;
+    font: 500 14px/1.25 var(--ui, Archivo, sans-serif);
+    opacity: 0.8;
+  }
+  &:hover {
+    background: #fff6e2;
+  }
+}
+#seaBeat .beatChoices button {
+  display: block;
+  text-align: left;
+}
+#seaBeat .beatHold {
   touch-action: none;
+  &:active {
+    background: #ffd98a;
+  }
+  &[data-tone='warn'] {
+    color: #fff3e2;
+    background: #a63a22;
+  }
+  &:disabled {
+    opacity: 0;
+  }
+  & kbd {
+    margin-left: 12px;
+    padding: 3px 7px;
+    font-size: 13px;
+    color: #f6ead0;
+    background: #17282a;
+    border-radius: 4px;
+  }
 }
-#starSight .sightHold:active {
-  background: #ffd98a;
-}
-#starSight .sightHold:disabled {
-  opacity: 0;
-}
-#starSight .sightHold kbd {
-  margin-left: 0.8em;
-  font-size: 0.8em;
-  padding: 0.2em 0.5em;
-  background: #17282a;
-  color: #f6ead0;
-}
-#starSight .sightSkip {
-  top: max(1.2em, env(safe-area-inset-top));
-  padding: 0.7em 1em;
+#seaBeat .beatSkip {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  top: max(20px, env(safe-area-inset-top));
+  min-height: 44px;
+  padding: 0 16px;
   background: #0b1530b0;
   color: #fff3d6;
 }
 @media (pointer: coarse) {
-  #starSight kbd {
+  #seaBeat kbd {
     display: none;
   }
 }
 @media (orientation: portrait) {
-  .sightWords {
-    top: 4.6em;
-    max-width: calc(100vw - 2.8em);
+  .beatWords {
+    top: calc(max(16px, env(safe-area-inset-top)) + 56px);
+    left: 18px;
+    right: 18px;
+    max-width: none;
   }
-  #starSight .sightHold {
-    left: 1.4em;
+  .beatActs {
+    left: 18px;
+    right: 18px;
+    width: auto;
+  }
+  #seaBeat::before {
+    height: 20em;
   }
 }
 
@@ -554,55 +650,6 @@ body #overlay.underway .leafBody {
   body #overlay.underway .panel {
     width: auto !important;
     margin: 0 0.8em 0.8em !important;
-  }
-}
-
-/* The market and the clerk's page leave room for the people you deal with. */
-body[data-layout='windrose']
-  #overlay:is([data-panel='market'], [data-panel='quay']):has(.scenePage)
-  .panel.scenePage {
-  background: linear-gradient(90deg, transparent, var(--ws) 9%);
-  padding-left: 6.5vw;
-  width: 51vw;
-  & .quay {
-    display: block;
-  }
-  & .frontTitle {
-    margin-block: 0.2em 0.7em;
-  }
-  & .frontTitle h2 {
-    font-size: clamp(1.7em, 2.6vw, 2.7em);
-  }
-}
-@media (orientation: portrait) and (max-width: 760px) {
-  body[data-layout='windrose']
-    #overlay:is([data-panel='market'], [data-panel='quay']):has(.scenePage)
-    .panel.scenePage {
-    width: 100%;
-    height: 60dvh;
-    margin-top: 40dvh;
-    padding: 3.4dvh 5vw 0;
-    background: linear-gradient(transparent, var(--ws) 9%);
-  }
-}
-@media (orientation: portrait) and (max-width: 760px) {
-  body[data-layout='windrose']
-    #overlay:is([data-panel='market'], [data-panel='quay'], [data-panel='host'])
-    .panel.scenePage {
-    & .pageCrown {
-      left: auto;
-      right: 4vw;
-      top: 2.4dvh;
-      gap: 1.2em;
-      border: 0;
-    }
-    & .pageCrown::after,
-    & .pageCrown::before {
-      display: none;
-    }
-    & .frontTitle {
-      padding-right: 7em;
-    }
   }
 }
 

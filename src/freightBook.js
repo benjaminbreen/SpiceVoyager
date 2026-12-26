@@ -1,3 +1,4 @@
+import { nurses } from './gifts.js'
 import { inline } from './world.js'
 import { button } from './parts.js'
 import { cargoCut } from './prints.js'
@@ -140,7 +141,7 @@ export function sandbarPage(s) {
   const r = a.rival
   return [
     'The Aceh bar',
-    tideNames[a.tide] + ' water · ' + s.coins + ' silver',
+    tideNames[a.tide] + ' water',
     '<div class="bills">' +
       line(
         'Deepest cut · ' + o.depth + ' ft',
@@ -166,23 +167,19 @@ export function sandbarPage(s) {
         : o.need
           ? note('The crews need ' + o.cost + ' silver or more bales to lift.')
           : '') +
-      (!a.sample &&
-      (s.bourse?.people['9-m']?.cash ?? Infinity) >= 43 &&
-      r &&
-      !r.sold &&
-      !s.ship.trade.lostSail &&
-      !s.ship.trade.lots.some((l) => l.reserved) &&
-      s.ship.trade.lots.some((l) => l.key === 20 && !l.hire)
-        ? button(
-            'bar-sample',
-            'Send a swatch · fix one bale at ' +
-              reservationPrice(
-                s,
-                s.ship.trade.lots.find((l) => l.key === 20),
-                9,
-              ),
-          )
-        : '') +
+      (() => {
+        const cloth = s.ship.trade.lots.find((l) => l.key === 20 && !l.hire)
+        const price = cloth ? reservationPrice(s, cloth, 9) : 0
+        return !a.sample &&
+          cloth &&
+          (s.bourse?.people['9-m']?.cash ?? Infinity) >= price &&
+          r &&
+          !r.sold &&
+          !s.ship.trade.lostSail &&
+          !s.ship.trade.lots.some((l) => l.reserved)
+          ? button('bar-sample', 'Send a swatch · fix one bale at ' + price)
+          : ''
+      })() +
       (a.tide < 2 ? button('bar-wait', 'Wait 4 hours · 8½ ft') : '') +
       button('close', 'Steer myself') +
       shore +
@@ -213,22 +210,31 @@ export function pilotCall(s, touch = false) {
     (touch ? 'Tap Lead' : 'Hold R to sound')
   )
 }
-export function seaDecision(q) {
+export function seaDecision(q, s) {
   const ahead = [
     'A patrol ship signals you to stop and be searched. If you press on she fires as you pull away.',
     'Two of the crew have a fever. If you press on, the ship will be slow to handle when you make land.',
-    'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
+    q.light === 'aloft'
+      ? 'Squalls all night, and now a small pale light stands at the masthead. Seamen say that when it is seen aloft the worst of the storm is past.'
+      : q.light === 'deck'
+        ? 'Squalls all night, and a small pale light creeps along the deck. Seamen say that is a bad sign. If you press on, the wrapper of one bale will take water.'
+        : 'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
   ][q.risk]
   const reason = q.rival
     ? 'Aminah, master of the Red Kite, signals you. Her spar has split. Tow her to Aceh and she will lend you one of her boats at the river bar.</p><p>' +
       ahead
     : ahead
-  const cost = ['7 hull damage', 'short-handed at landfall', 'one wet wrapper'][q.risk]
+  const cost = [
+    '7 hull damage',
+    'short-handed at landfall',
+    q.light === 'aloft' ? 'the worst is past' : 'one wet wrapper',
+  ][q.risk]
   return (
     '<p>' +
     reason +
     '</p><div class="nextWatch">' +
     (q.pass ? button('risk-pilot', 'Let your pilot find a way round · no loss', true) : '') +
+    (nurses(s, q) ? button('risk-treat', 'Treat them yourself · no loss', true) : '') +
     (q.rival ? button('risk-tow', 'Tow her · 1 day more, and a boat at the bar') : '') +
     button('risk-race', (q.rival ? 'Leave her and press on · ' : 'Press on · ') + cost, true) +
     button(

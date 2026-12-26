@@ -6,265 +6,17 @@ import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
 import { dress } from './costume.js'
 import * as T from 'three'
-import {
-  group,
-  surface,
-  box,
-  cyl,
-  rod,
-  oval,
-  ring,
-  path,
-  cloth,
-  cream,
-  bake,
-  handheld,
-  garment,
-} from './mesh.js'
+import { sculpt, strand, skullOf, visage, scalp, coil, hairlines } from './anatomy.js'
+import { person } from './figure.js'
+import { holding } from './heldArt.js'
+import { tools } from './tools.js'
+import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake, garment } from './mesh.js'
 import { rng, TAU, clamp } from './world.js'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',
   cord = '#b48158',
   sole = '#362320',
   ink = '#26191c'
-// Elliptic cross sections, with independent cheek, brow, jaw and chin profiles.
-// How finely to draw someone: 0 for the street on a phone, 1 for the street on a
-// desktop screen, 2 for whoever the player is talking to.
-const fineness = (g) => (g.userData.street ? (handheld ? 0 : 1) : 2)
-function sculpt(parent, color, sections, n = 18, power = 1, fold = 0) {
-  const level = fineness(parent)
-  if (level < 2) n = Math.min(n, n > 30 ? [20, 34][level] : [12, 20][level])
-  const points = [],
-    tri = []
-  for (let [j, [y, xr, zr, z = 0, x = 0]] of sections.entries()) {
-    for (let i = 0; i < n; i++) {
-      const a = (TAU * i) / n,
-        s = sin(a),
-        c = cos(a),
-        p = (v) => Math.sign(v) * Math.pow(abs(v), power)
-      const r = 1 + fold * sin(7 * a + 0.33 * j)
-      points.push([x + xr * p(s) * r, y, z + zr * p(c) * r])
-      const a0 = j * n + i,
-        a1 = j * n + ((i + 1) % n)
-      if (j) tri.push([a0 - n, a1 - n, a1, a0 - n, a1, a0])
-    }
-  }
-  let N = points.length - n
-  for (let i = 1; i < n - 1; i++) tri.push([0, i + 1, i, N, N + i, N + i + 1])
-  return cloth(parent, color, points, tri)
-}
-// One lock. The cross section is carried along the curve from ring to ring, so
-// it cannot flip over where the lock points at the viewer.
-function strand(g, col, a, b, c, r) {
-  const q = new T.QuadraticBezierCurve3(...[a, b, c].map((p) => new T.Vector3(...p)))
-  const ps = [],
-    faces = [],
-    level = fineness(g),
-    segments = [3, 5, handheld ? 6 : 9][level],
-    n = level < 2 || handheld ? 7 : 9
-  const first = q.getTangent(0)
-  let side = new T.Vector3(0, 0, 1).cross(first)
-  if (side.lengthSq() < 0.04) side = new T.Vector3(1, 0, 0).cross(first)
-  for (let i = 0; i <= segments; i++) {
-    const f = i / segments,
-      p = q.getPoint(f),
-      v = q.getTangent(f)
-    side.addScaledVector(v, -side.dot(v)).normalize()
-    const depth = v.clone().cross(side)
-    const w = r * (0.66 + 0.54 * sin(PI * f)) * (1 - f ** 3) + 0.001
-    for (let j = 0; j < n; j++) {
-      const angle = (j * TAU) / n
-      ps.push(
-        p
-          .clone()
-          .addScaledVector(side, w * cos(angle))
-          .addScaledVector(depth, w * 0.62 * sin(angle))
-          .toArray(),
-      )
-      const k = i * n + j,
-        l = i * n + ((j + 1) % n)
-      if (i) faces.push([k - n, l - n, l, k - n, l, k])
-    }
-  }
-  return cloth(g, col, ps, faces)
-}
-// A smooth curve through a table of rows, read at any height in the first column.
-function profile(rows) {
-  const slope = rows.map((_, i) => {
-    const a = rows[Math.max(0, i - 1)],
-      b = rows[Math.min(rows.length - 1, i + 1)]
-    return a.map((v, k) => (b[k] - v) / (b[0] - a[0]))
-  })
-  return (y) => {
-    let i = 0
-    while (i < rows.length - 2 && y > rows[i + 1][0]) i++
-    const d = rows[i + 1][0] - rows[i][0],
-      u = clamp((y - rows[i][0]) / d, 0, 1),
-      u2 = u * u,
-      u3 = u2 * u
-    return rows[i].map(
-      (v, k) =>
-        v * (2 * u3 - 3 * u2 + 1) +
-        slope[i][k] * d * (u3 - 2 * u2 + u) +
-        rows[i + 1][k] * (3 * u2 - 2 * u3) +
-        slope[i + 1][k] * d * (u3 - u2),
-    )
-  }
-}
-const bump = (x, sx, y, sy) => Math.exp(-((x / sx) ** 2) - (y / sy) ** 2)
-const boxy = (v) => Math.sign(v) * Math.pow(abs(v), 0.84)
-// How far the features stand out from the plain egg of the head.
-function relief(x, y, nose) {
-  const u = abs(x),
-    [wide, tall, deep] = nose
-  const tip = -0.05 * tall,
-    down = clamp((0.036 - y) / (0.036 - tip), 0, 1),
-    under = smooth(tip - 0.017, tip - 0.002, y)
-  const width = (0.0125 + 0.0075 * down * down) * (0.6 + 0.4 * wide)
-  return (
-    deep * (0.0045 + 0.027 * down ** 1.3) * under * smooth(0.05, 0.02, y) * bump(x, width, 0, 1) +
-    deep * 0.007 * bump(x, 0.0125 * wide, y - tip - 0.002, 0.0115) +
-    deep * 0.0125 * bump(u - 0.0165 * wide, 0.0085, y - tip + 0.004, 0.0085) +
-    // Lids above and below the eye, the brow, the cheekbone and the chin.
-    0.0045 * bump(u - 0.06, 0.036, y - 0.027, 0.008) +
-    0.003 * bump(u - 0.06, 0.03, y + 0.0235, 0.007) +
-    0.0035 * bump(u - 0.055, 0.036, y - 0.042, 0.013) +
-    0.006 * bump(u - 0.086, 0.032, y + 0.042, 0.026) +
-    0.006 * bump(x, 0.032, y + 0.142, 0.016) -
-    0.0035 * bump(x, 0.03, y + 0.1165, 0.0085)
-  )
-}
-// The whole head is one surface. Points crowd toward the features.
-function skullOf(jaw) {
-  return profile([
-    [-0.171, 0.028, 0.038, 0.064],
-    [-0.164, 0.056, 0.061, 0.055],
-    [-0.15, jaw * 0.36 + 0.043, 0.088, 0.037],
-    [-0.106, jaw, 0.112, 0.023],
-    [-0.078, jaw * 0.5 + 0.067, 0.131, 0.013],
-    [-0.045, 0.141, 0.14, 0.01],
-    [-0.024, 0.146, 0.143, 0.008],
-    [0.003, 0.148, 0.142, 0.004],
-    [0.028, 0.148, 0.142, 0.002],
-    [0.051, 0.148, 0.145, 0.006],
-    [0.085, 0.147, 0.147, 0.002],
-    [0.151, 0.12, 0.125, 0],
-    [0.194, 0.066, 0.075, 0],
-    [0.203, 0.01, 0.02, 0],
-  ])
-}
-function visage(parent, skin, skull, nose) {
-  const level = fineness(parent),
-    low = !level,
-    n = [18, 34, handheld ? 36 : 60][level],
-    step = [0.019, 0.0105, handheld ? 0.0095 : 0.0056][level]
-  const ys = low ? [-0.171, -0.155, -0.13] : [-0.171, -0.168, -0.162, -0.154, -0.146, -0.137, -0.128]
-  for (let y = -0.119; y < 0.05; y += step) ys.push(y)
-  ys.push(
-    ...(low ? [0.06, 0.11, 0.165, 0.203] : [0.056, 0.072, 0.092, 0.116, 0.142, 0.168, 0.187, 0.198, 0.203]),
-  )
-  const points = [],
-    tri = []
-  ys.forEach((y, j) => {
-    const [, xr, zr, z0] = skull(y)
-    for (let i = 0; i < n; i++) {
-      const v = (2 * i) / n - 1,
-        a = PI * (0.36 * v + 0.64 * v ** 3),
-        x = xr * boxy(sin(a))
-      const front = smooth(0.12, 0.6, cos(a))
-      points.push([x, y, z0 + zr * boxy(cos(a)) + front * relief(x, y, nose)])
-      const p = j * n + i,
-        q = j * n + ((i + 1) % n)
-      if (j) tri.push([p - n, q - n, q, p - n, q, p])
-    }
-  })
-  const top = points.length - n
-  for (let i = 1; i < n - 1; i++) tri.push([0, i + 1, i, top, top + i, top + i + 1])
-  return cloth(parent, skin, points, tri)
-}
-// Hair combed over the skull from a hairline to the crown. The comb marks run
-// toward `knot`, where the hair is tied or falls. `edge` is the hairline: how
-// high it sits at each angle round from the forehead to the nape.
-const hairlines = {
-  drawn: profile([
-    [0, 0.103],
-    [0.45, 0.099],
-    [0.85, 0.073],
-    [1.2, 0.036],
-    [1.55, 0.006],
-    [1.95, -0.055],
-    [2.5, -0.108],
-    [PI, -0.121],
-  ]),
-  short: profile([
-    [0, 0.096],
-    [0.6, 0.101],
-    [0.95, 0.075],
-    [1.12, 0.024],
-    [1.42, 0.012],
-    [1.75, -0.012],
-    [2.3, -0.07],
-    [PI, -0.085],
-  ]),
-}
-function scalp(parent, color, skull, { edge, knot, thick, parted = false, wave = 0 }) {
-  const level = fineness(parent),
-    n = [16, 44, handheld ? 44 : 104][level],
-    m = [4, 9, handheld ? 8 : 14][level]
-  const marks = [0, 7, handheld ? 7 : 15][level]
-  const centre = new T.Vector3(0, 0.05, -0.02),
-    axis = new T.Vector3(...knot).sub(centre).normalize(),
-    across = new T.Vector3(1, 0, 0),
-    along = axis.clone().cross(across),
-    points = [],
-    tri = []
-  for (let j = 0; j <= m; j++) {
-    const f = j / m
-    for (let i = 0; i < n; i++) {
-      const a = (TAU * i) / n - PI,
-        from = edge(abs(a))[1],
-        y = from + (0.2025 - from) * sin((f * PI) / 2)
-      const [, xr, zr, z0] = skull(y)
-      const at = new T.Vector3(xr * boxy(sin(a)), y, z0 + zr * boxy(cos(a)))
-      const away = at.clone().sub(centre).normalize()
-      const turn = Math.atan2(away.dot(across), away.dot(along))
-      let rise = 0.003 + (thick - 0.003) * smooth(0, 0.24, f)
-      rise += 0.0042 * smooth(0, 0.2, f) * (marks ? abs(sin(marks * turn + wave * sin(at.y * 41))) - 0.5 : 0)
-      if (parted && at.z > -0.06)
-        rise -= 0.008 * smooth(0.02, 0.2, f) * smooth(-0.06, 0, at.z) * Math.exp(-((at.x / 0.0075) ** 2))
-      at.addScaledVector(away, rise)
-      points.push(at.toArray())
-      const p = j * n + i,
-        q = j * n + ((i + 1) % n)
-      if (j) tri.push([p - n, q - n, q, p - n, q, p])
-    }
-  }
-  const top = points.length - n
-  for (let i = 1; i < n - 1; i++) tri.push([top, top + i, top + i + 1])
-  return cloth(parent, color, points, tri)
-}
-// Hair wound into a knot, with the turns showing.
-function coil(parent, color, x, y, z, r) {
-  const level = fineness(parent),
-    low = !level,
-    g = group(parent, x, y, z),
-    n = [8, 18, 26][level],
-    m = [4, 9, 12][level],
-    points = [],
-    tri = []
-  for (let j = 0; j <= m; j++)
-    for (let i = 0; i < n; i++) {
-      const f = (PI * j) / m,
-        a = (TAU * i) / n
-      const w = r * (1 + (low ? 0 : 0.07 * abs(sin(3.1 * f + a)) - 0.035))
-      points.push([w * 1.08 * sin(f) * cos(a), w * sin(f) * sin(a), w * 0.86 * cos(f)])
-      const p = j * n + i,
-        q = j * n + ((i + 1) % n)
-      if (j) tri.push([p - n, q, q - n, p - n, p, q])
-    }
-  cloth(g, color, points, tri)
-  return g
-}
 function faceModel(parent, s, hair, id, R, variant, look) {
   const head = group(parent, 0, 0.672, 0.011),
     base = group(head),
@@ -545,36 +297,8 @@ function faceModel(parent, s, hair, id, R, variant, look) {
   complexion(base, s, hair)
   return { head, headdress, eyes, brows, mouth, articulate, pupils }
 }
-export function traveller(root, h, id = 0, seed = 0, rival = false) {
-  const R = rng(8899 + id * 7851 + seed * 975)
-  let player = id < 3,
-    actor = group(root),
-    body = group(actor),
-    hips = group(body, 0, 0.911, 0),
-    spine = group(hips)
-  let skin = h.skin,
-    coat = h.coat,
-    trim = h.sash,
-    hair = h.hair
-  const look = h.kit ? h : null
-  if (h.street)
-    actor.userData.street = body.userData.street = hips.userData.street = spine.userData.street = true
-  if (look) {
-    actor.scale.fromArray(look.scale)
-    actor.userData.resident = look.key
-  } else if (!player) {
-    skin = id === 3 ? '#bd805c' : ['#b26440', '#8e492d', '#bd774e', '#99522e'][Math.floor(R() * 4)]
-    coat =
-      id === 3
-        ? '#272331'
-        : ['#724740', '#7d3028', '#347274', '#677447', '#703a55', '#bc7641'][Math.floor(R() * 6)]
-    trim = id === 3 ? '#302624' : [cream, '#bd482a', '#456068'][seed % 3]
-    hair =
-      id === 3
-        ? '#6b6255'
-        : ['#706252', '#1d1214', '#281b1d', '#3d2421', '#241714', '#36231a', '#413333'][seed % 7]
-    actor.scale.set(0.84 + R() * 0.28, 0.86 + R() * 0.14, 0.92 + R() * 0.14)
-  }
+// Everyone else is cut from one pattern, by number.
+function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, trim, hair, look }) {
   let { head, headdress, eyes, brows, mouth, articulate, pupils } = faceModel(
     spine,
     skin,
@@ -902,46 +626,51 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     const pose = glove(hand, s, skin, sculpt, actor.userData.street)
     arms.push({ s, upper, lower, hand, pose })
   }
-  let pole = group(arms[1].hand, -0.032, -0.08, 0.029)
-  if (player || rival) {
-    rod(pole, '#6e3b23', [0, -0.66, 0], [0, 0.824, 0], 0.017, 0.024, 10)
-    for (let y of [-0.634, -0.12, 0.107, 0.71, 0.8]) cyl(pole, metal, 0, y, 0, 0.026, 0.026, 0.035)
-    path(
-      pole,
-      '#524043',
-      [
-        [0, 0.81, 0],
-        [0, 0.919, 0],
-        [0, 0.933, 0.064],
-        [0, 0.875, 0.101],
-      ],
-      0.016,
-    )
-    for (let i = 0; i < 12; i++)
-      cyl(pole, i % 2 ? cord : leather, 0, 0.44 + 0.014 * i, 0, 0.024, 0.024, 0.013)
-    bake(pole)
+  return { head, headdress, eyes, brows, mouth, articulate, pupils, arms, legs, ribbon, tip }
+}
+export function traveller(root, h, id = 0, seed = 0, rival = false) {
+  const R = rng(8899 + id * 7851 + seed * 975)
+  let player = !!h.figure || id < 3,
+    actor = group(root),
+    body = group(actor),
+    hips = group(body, 0, 0.911, 0),
+    spine = group(hips)
+  let skin = h.skin,
+    coat = h.coat,
+    trim = h.sash,
+    hair = h.hair
+  const look = h.kit ? h : null
+  if (h.street)
+    actor.userData.street = body.userData.street = hips.userData.street = spine.userData.street = true
+  if (look) {
+    actor.scale.fromArray(look.scale)
+    actor.userData.resident = look.key
+  } else if (!player) {
+    skin = id === 3 ? '#bd805c' : ['#b26440', '#8e492d', '#bd774e', '#99522e'][Math.floor(R() * 4)]
+    coat =
+      id === 3
+        ? '#272331'
+        : ['#724740', '#7d3028', '#347274', '#677447', '#703a55', '#bc7641'][Math.floor(R() * 6)]
+    trim = id === 3 ? '#302624' : [cream, '#bd482a', '#456068'][seed % 3]
+    hair =
+      id === 3
+        ? '#6b6255'
+        : ['#706252', '#1d1214', '#281b1d', '#3d2421', '#241714', '#36231a', '#413333'][seed % 7]
+    actor.scale.set(0.84 + R() * 0.28, 0.86 + R() * 0.14, 0.92 + R() * 0.14)
   }
-  const rig = {
-    body,
-    look,
-    head,
-    headdress,
-    eyes,
-    brows,
-    mouth,
-    articulate,
-    pupils,
-    arms,
-    legs,
-    actor,
-    spine,
-    hips,
-    pole,
-  }
+  if (h.figure) actor.scale.setScalar(h.figure.height)
+  const made = h.figure
+    ? person({ actor, body, hips, spine }, h)
+    : mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, trim, hair, look })
+  const { head, eyes, arms, legs, ribbon, tip } = made
+  const kind = player || rival ? (h.tool ?? 'boathook') : null,
+    held = tools[kind] ?? tools.boathook
+  const pole = holding(arms[1].hand, kind)
+  const rig = Object.assign(made, { body, look, actor, spine, hips, pole, held })
   const stunt = player ? acrobat(rig) : null
   const perform = performer(rig),
     play = performances(rig),
-    wear = dress(rig, id, seed, sculpt)
+    wear = dress(rig, h.figure ? 0 : id, seed, sculpt)
   let hold = 0,
     bank = 0,
     lastYaw = 0,
@@ -949,22 +678,11 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     brake = 0
   let energy = 0,
     air = 0,
-    reach = 0,
     prev = 0,
     impact = 0
-  function animate(
-    t,
-    phase = 0,
-    run = 0,
-    jump = false,
-    swing = 0,
-    roll = 0,
-    grapple = false,
-    sea = false,
-    motion = null,
-  ) {
+  function animate(t, phase = 0, run = 0, jump = false, swing = 0, roll = 0, sea = false, motion = null) {
     const dt = clamp(t - prev, 0, 0.05)
-    prev = t
+    rig.clock = prev = t
     const damp = (a, b, k) => T.MathUtils.damp(a, b, k, dt)
     // Smooth secondary movement independently of the distance-driven foot cycle.
     const limp =
@@ -984,7 +702,6 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     energy = damp(energy, run, 14)
     if (air > 0.82 && !jump) impact = 1
     air = damp(air, +jump, 18)
-    reach = damp(reach, +grapple, 16)
     impact = damp(impact, 0, 10)
     const idle = t * (2.21 + id * 0.13) + id,
       step = phase,
@@ -1037,18 +754,22 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     head.rotation.x += 0.16 * lifting - 0.31 * shock + 0.07 * greeting * sin(t * 5)
     for (let eye of eyes)
       eye.scale.y = 1.14 - 1.105 * Math.exp(-Math.pow((((t + 0.571 * id) % 3.73) - 1.24) / 0.048, 2))
-    ribbon.rotation.set(
-      0.28 + energy * 0.76 + fast * 0.59 + air * 0.46 + 0.15 * sin(t * 4.9),
-      0.25 * sin(idle),
-      -0.27 - 0.17 * sin(step) * energy,
-    )
-    tip.rotation.x = 0.35 + 0.29 * sin(t * 5.5 - 0.9)
-    tip.rotation.z = 0.24 * cos(t * 5.1) - bank * 1.6
-    ribbon.rotation.z -= 0.66 * bank
-    ribbon.rotation.x += 0.27 * brake + 0.51 * shock
-    tip.rotation.x += 0.18 * energy * sin(step * 2 - 0.34) + 0.3 * bank
+    if (ribbon) {
+      ribbon.rotation.set(
+        0.28 + energy * 0.76 + fast * 0.59 + air * 0.46 + 0.15 * sin(t * 4.9),
+        0.25 * sin(idle),
+        -0.27 - 0.17 * sin(step) * energy,
+      )
+      tip.rotation.x = 0.35 + 0.29 * sin(t * 5.5 - 0.9)
+      tip.rotation.z = 0.24 * cos(t * 5.1) - bank * 1.6
+      ribbon.rotation.z -= 0.66 * bank
+      ribbon.rotation.x += 0.27 * brake + 0.51 * shock
+      tip.rotation.x += 0.18 * energy * sin(step * 2 - 0.34) + 0.3 * bank
+    }
     for (let { s, thigh, shin, foot } of legs) {
       const f = step + (s === 1 ? PI : 0)
+      // The special moves turn these joints every way. A gait only bends them.
+      thigh.rotation.y = shin.rotation.y = shin.rotation.z = foot.rotation.y = foot.rotation.z = 0
       thigh.rotation.x = -0.115 - air * (s > 0 ? 1.04 : 0.04) - impact * 0.39
       thigh.rotation.z = s * (0.081 + 0.076 * air - 0.045 * jog)
       shin.rotation.x = 0.226 + air * (s > 0 ? 0.58 : 1.12) + impact * 0.83
@@ -1089,7 +810,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
           0.12 * jog +
           amp * arm * (0.38 * walk + (1 - walk) * (0.66 + 0.42 * fast)) -
           air * 0.65 -
-          (s < 0 ? reach * 2.04 : sw * 1.51),
+          (s < 0 ? 0 : sw * 1.51),
         (s > 0 ? -slash * 1.1 : 0) - s * jog * 0.16,
         s * (0.17 + 0.05 * jog + 0.61 * air + 0.2 * sw + 0.024 * breath),
       )
@@ -1099,8 +820,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
         0.013 * breath -
         amp * walk * (0.1 + 0.14 * Math.max(0, -arm)) -
         jog * (1.02 + 0.18 * fast - (0.3 + 0.32 * fast) * back) +
-        0.19 * sw +
-        0.18 * reach
+        0.19 * sw
       if (split) {
         const lead = s !== flight
         upper.rotation.x += ((lead ? -1.42 : 1.11) - upper.rotation.x) * split
@@ -1121,7 +841,11 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     pole.visible = !sea && hold < 0.12 && !toss
     pole.position.set(-0.032, -0.08, 0.029)
     pole.rotation.order = 'YXZ'
-    pole.rotation.set(0.21 + 0.97 * energy + sw * 2.56 + air * 0.66, slash * 1.94, -0.19)
+    pole.rotation.set(
+      held.tilt ? held.tilt - 0.4 * energy + sw : 0.21 + 0.97 * energy + sw * 2.56 + air * 0.66,
+      slash * 1.94,
+      -0.19,
+    )
     if (limp) {
       const down = Math.max(0, cos(step - PI * plant)) * amp * limp
       hips.position.y -= 0.055 * down
@@ -1187,13 +911,13 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       shin.rotation.set(0.76 - 0.47 * glide + 0.24 * s * cos(2 * cycle), 0, 0)
       foot.rotation.x = 0.43 + 0.43 * glide - 0.17 * kick
     }
-    ribbon.rotation.x = 0.09
+    if (ribbon) ribbon.rotation.x = 0.09
     for (let i = 0; i < joints.length; i++) joints[i].quaternion.slerp(dry[i], 1 - blendWater)
     stunt?.(game, dt, false, true)
     if (blendWater > 0.31 || game.swimming) pole.visible = false
   }
   function swim(t, speed) {
-    animate(t, 0, 0, false, 0, 0, false, true)
+    animate(t, 0, 0, false, 0, 0, true)
     let cycle = t * 3.1 + speed * 0.094
     hips.rotation.set(1.38 + 0.086 * sin(cycle), 0.114 * cos(cycle), 0)
     head.rotation.x = -0.92
@@ -1207,7 +931,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
       shin.rotation.x = 0.31 + 0.29 * s * cos(t * 6.4)
       foot.rotation.x = 0.81
     }
-    ribbon.rotation.x = 0.06
+    if (ribbon) ribbon.rotation.x = 0.06
   }
   let proxy
   function distant(low, t, f, speed) {

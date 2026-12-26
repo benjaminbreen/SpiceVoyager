@@ -1,15 +1,26 @@
 import { daysSaved, hullWear } from './skills.js'
+import { perSpace, spareSpace } from './gifts.js'
+import { toolOf } from './tools.js'
 import { vouch, present } from './goodname.js'
 import { company, arrival, ashore, hands, wages } from './company.js'
 import { deliver, accounts, loadFreight, priceAt, settle, stamp, reserve, inspect } from './commerce.js'
 import { fullHold, capacityOf, prepareHold } from './hold.js'
-import { arriveAtBar, portWatch, finishLanding, sailingTerms, onDecision, loadNightBoat } from './landfall.js'
+import {
+  arriveAtBar,
+  portWatch,
+  finishLanding,
+  sailingTerms,
+  mastLight,
+  onDecision,
+  loadNightBoat,
+} from './landfall.js'
 import { carried } from './consignments.js'
 import { markFor } from './country.js'
 import { portPlan } from './portPlan.js'
 import { lane } from './seaLanes.js'
 import { overseas, entries, homeOf, foreign, localKeys } from './gazetteer.js'
 import { catalog } from './goods.js'
+import { fairWind, southwest } from './market.js'
 import { fairway } from './pilotage.js'
 import { bank, allPorts as ports, regionOf, site, landHeight, solid, inland } from './coasts.js'
 import { banks } from './banks.js'
@@ -267,7 +278,7 @@ export function marketAction(s, op, id, to) {
   if (op === 'wrap' && l?.wet && s.coins >= 4) {
     s.coins -= 4
     l.wet = false
-    l.baseCost = l.cost
+    l.baseCost ??= l.cost
     l.cost += 4
     return true
   }
@@ -286,12 +297,8 @@ export function schedule(s, to, fast) {
     t = h.trade
   const known = t.charts.includes(i + '-' + to)
   const miles = lane(i, to).miles
-  // The game year comprises two sailing seasons. Weight north/south
-  // travel as well as longitude on the African and Indian coasts.
-  const southwest = (Math.floor(h.day) + s.seed) % 360 < 180
-  const season = southwest ? 'SW monsoon' : 'NE monsoon'
-  const projection = entries[to].lon - entries[i].lon + 0.63 * (entries[to].lat - entries[i].lat)
-  const following = southwest === projection > 0
+  const season = southwest(s.seed, h.day) ? 'SW monsoon' : 'NE monsoon'
+  const following = fairWind(s.seed, h.day, i, to)
   const days = Math.max(
     3,
     Math.max(6, Math.round(miles / 100) + 2) +
@@ -304,7 +311,10 @@ export function schedule(s, to, fast) {
   const calls = Math.max(0, Math.ceil(days / (t.deck === 'jars' ? 39 : 24)) - 1)
   const stores = Math.ceil(days / (calls + 1))
   const special = carried(s)
-  const food = max(0, Math.ceil(stores * 2 * (1 - 0.25 * hands(s, 'cook'))) + (special?.food ?? 0)),
+  const food = max(
+      0,
+      Math.ceil(stores * 2 * (1 - 0.25 * hands(s, 'cook')) * (toolOf(s).fish ?? 1)) + (special?.food ?? 0),
+    ),
     water = max(0, stores * 3 + (special?.water ?? 0))
   const v = invoice(s, to)
   const terms = sailingTerms(s, i, to, fast, days)
@@ -318,6 +328,9 @@ export function schedule(s, to, fast) {
   const riskName = ['A patrol', 'Fever aboard', 'Squalls'][risk]
   const pass = !!t.guide[i]
   const pay = wages(s)
+  // Other merchants' goods in the space that is left, paid for on landing.
+  const spare = spareSpace(s),
+    carriage = perSpace * spare
   const stored = h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12
   const ok = s.coins >= pay && (terms?.sponsored || stored)
   return {
@@ -341,7 +354,9 @@ export function schedule(s, to, fast) {
     pass,
     following,
     wages: pay,
-    profit: v.profit - fee + bonus - pay,
+    spare,
+    carriage,
+    profit: v.profit - fee + bonus - pay + carriage,
     count: v.count,
   }
 }
@@ -403,6 +418,7 @@ export function castOff(g, to, fast) {
     phase: 'out',
     buyer: requestFor(s, to)?.j,
   }
+  t.crossing.light = mastLight(s, t.crossing)
   g.speed = 0
   g.emit('save')
   return true
@@ -450,6 +466,7 @@ export function advancePassage(g) {
   arrival(s, q)
   arriveAtBar(s, q)
   t.approach.expense = (t.approach.expense || 0) + (q.wages || 0)
+  if (q.carriage) t.approach.carriage = q.carriage
   const key = q.from + '-' + q.to
   if (!t.charts.includes(key)) t.charts.push(key)
   t.crossing = null

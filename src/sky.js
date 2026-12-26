@@ -252,6 +252,17 @@ vec4 squallCloud(vec3 eye,vec3 ray,vec3 air,vec3 sunlight,vec3 skylight,float di
   return sum*squallClear;
 }
 `
+// Mist lies on the water and the land. The scene's own fog takes the same
+// colour, so that hills fade into the sky behind them.
+const misty = { day: '#c3d0d6', dust: '#d8b98c', gold: '#e6ac86', night: '#2b3954' }
+const tone = Object.fromEntries(Object.entries(misty).map(([k, c]) => [k, new T.Color(c)]))
+export const mistTone = (to, { dust = 0, cloud = 0 }, gold, night) =>
+  to
+    .copy(tone.day)
+    .lerp(tone.dust, dust)
+    .lerp(tone.gold, gold * 0.72)
+    .lerp(tone.night, night)
+    .multiplyScalar(1 - 0.3 * cloud)
 // Everything the eye sees above the horizon.
 const heaven =
   billowNoise +
@@ -260,7 +271,8 @@ const heaven =
 uniform sampler2D paneA,paneB;
 uniform vec3 sunDir,eye;
 uniform vec2 blown;
-uniform float blend,ageA,ageB,time,grade,storm,dusk,darkness,mandovi;
+uniform float blend,ageA,ageB,time,grade,storm,gloom,dusk,darkness,mandovi;
+uniform vec2 mist;
 float nightfall(){return grade==1.?1.:darkness;}
 float evening(){return max(dusk,grade==2.?.46:0.);}
 vec3 clearAir(float y,float gold,float night){
@@ -288,6 +300,16 @@ vec3 sunColour(float gold,float night){
 }
 vec3 shadeColour(float gold,float night){
   return mix(mix(${lit('#8db5e2')},${lit('#9c7093')},gold),${lit('#22304f')},night);
+}
+// The eye looks through a mile of it along the water and a little overhead.
+vec3 throughMist(vec3 c,vec3 ray,float gold,float night){
+  if(mist.x<=.004)return c;
+  float thick=mist.x*.3/(max(ray.y,0.)+.05),facing=max(0.,dot(ray,sunDir));
+  vec3 m=mix(mix(${lit(misty.day)},${lit(misty.dust)},mist.y),${lit(misty.gold)},gold*.72);
+  m=mix(m,${lit(misty.night)},night)*(1.-.3*storm);
+  // The sun makes a pale place in it.
+  m+=sunColour(gold,night)*(.12*pow(facing,4.)+.2*pow(facing,40.))*(1.-storm);
+  return mix(c,m,1.-exp(-thick));
 }
 // The inland ridges behind Goa. The western seaward arc stays open.
 vec3 distanceSky(vec3 base,vec3 ray,float gold,float night,float rain){
@@ -360,7 +382,7 @@ vec3 firmament(vec3 ray,float disc){
   cloud+=${lit('#ff8a58', 0.42)}*gold*(1.-night)*(1.-open)*(.4+.6*sunset);
   cloud=mix(cloud,clearAir(.045,gold,night),.7*far);
   vec3 c=mix(air,cloud,cover*smoothstep(.0,.035,y));
-  c=mix(c,overcast(y,gold,night)*(.78+.34*shine*cover+.22*open*cover),storm*.93);
+  c=mix(c,overcast(y,gold,night)*(.78+.34*shine*cover+.22*open*cover)*(1.-gloom),storm*.93);
   return c;
 }
 `
@@ -375,7 +397,7 @@ void main(){
   vec3 c=firmament(ray,0.);
   vec4 q=squallCloud(eye,ray,clearAir(.02,gold,night),sunColour(gold,night),shadeColour(gold,night)*.62,dot(mod(floor(gl_FragCoord.xy),2.),vec2(.5,.25))+.125);
   c=c*(1.-q.a)+q.rgb;
-  gl_FragColor=vec4(distanceSky(c,ray,gold,night,storm),1.);
+  gl_FragColor=vec4(throughMist(distanceSky(c,ray,gold,night,storm),ray,gold,night),1.);
 }`
 const veilShader =
   heaven +
@@ -421,7 +443,7 @@ void main(){
   }
   vec3 c=firmament(ray,(1.-.96*storm)*(1.-q.a)*(1.-q.a));
   c=c*(1.-q.a)+q.rgb;
-  c=distanceSky(c,ray,gold,night,storm);
+  c=throughMist(distanceSky(c,ray,gold,night,storm),ray,gold,night);
   // The high-range picture is coarse in the blues. A little noise hides it.
   c*=1.+.022*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))-.5);
   gl_FragColor=vec4(c,1.);
@@ -541,6 +563,8 @@ export function heavens(shared) {
   }
   const begin = (sun, t) => {
     bakeSun.value.copy(sun)
+    // More cloud with drizzle and strong wind, less in light airs.
+    clouded.value = 0.462 - shared.heaps.value
     done[1 - front].copy(sun)
     born[1 - front] = t
     drift.value.copy(wind).multiplyScalar(t % 4000)

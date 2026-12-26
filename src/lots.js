@@ -403,6 +403,45 @@ export function attempt(lot, trial, steady = false) {
   return true
 }
 
+// Goods sold by the lot can be false as well: what is passed off for each, the
+// trial that shows it, and what the false article is worth beside the true.
+const blends = {
+  cinnamon: { flaw: 'cassia', trial: 'fracture', share: 0.35 },
+  bark: { flaw: 'cherry', trial: 'fracture', share: 0.1 },
+  pearl: { flaw: 'yellow', trial: 'light', share: 0.35 },
+  bezoar: { flaw: 'paste', trial: 'blow', share: 0.08 },
+  ambergris: { flaw: 'gypsum', trial: 'pin', share: 0.12 },
+  camphor: { flaw: 'chalk', trial: 'float', share: 0.14 },
+  musk: { flaw: 'lead', trial: 'pin', share: 0.12 },
+  dragonsblood: { flaw: 'rosin', trial: 'fracture', share: 0.15 },
+  saffron: { flaw: 'safflower', trial: 'stain', share: 0.15 },
+  benzoin: { flaw: 'bark', trial: 'fracture', share: 0.18 },
+}
+export const falseShare = (key) => blends[key].share
+export const sampleTrial = (key) => blends[key].trial
+// What the trial of a sample shows. The reader has to judge what it means.
+export function sampleShows(key, bad) {
+  const { flaw, trial } = blends[key]
+  if (key === 'cinnamon')
+    return bad
+      ? 'It breaks hard and woody, in one thick curl, and tastes slimy.'
+      : 'It crumbles into many thin quills, sweet and clean on the tongue.'
+  if (key === 'bark')
+    return bad
+      ? 'The bitterness is all on the outside. The wood under it is pale and tastes of nothing.'
+      : 'It snaps short and is bitter all the way through.'
+  const sound = {
+    kind: key,
+    flaw: bad ? flaw : 'none',
+    colour: 'pale grey',
+    clarity: 'crystal',
+    grade: key === 'benzoin' ? 'almond' : 'grainy',
+    water: bad ? 'yellowish' : 'white',
+    shape: bad ? 'baroque' : 'round',
+  }
+  return finding(sound, trial)
+}
+
 const looks = (lot) =>
   (lot.water === 'white' ? 'White water' : 'A yellowish water') +
   ({ round: ' and round', 'off-round': ', a little off the round', baroque: ', and of an uneven shape' }[

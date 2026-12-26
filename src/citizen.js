@@ -62,7 +62,7 @@ export function passer(scene, look) {
       if (worker) worker.actor.visible = near
       root.userData.detailed = near
       if (!near) return
-      worker.animate(t, phase, speed, false, 0, 0, false, false, motion)
+      worker.animate(t, phase, speed, false, 0, 0, false, motion)
       worker.rig.head.rotation.y += glance
       pose?.(worker.rig)
     },

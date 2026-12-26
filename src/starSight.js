@@ -1,7 +1,7 @@
 // A star sight at midnight with the kamal, a small board on a knotted cord.
 // Indian Ocean pilots held its lower edge on the horizon and moved it until the
 // upper edge touched the star, then counted knots. Heights are in isba,
-// "fingers", of about 1.6 degrees. README lists the sources and what is invented.
+// "fingers", of about 1.6 degrees.
 import { entries } from './gazetteer.js'
 import { clamp } from './world.js'
 
@@ -17,7 +17,7 @@ export function starFor(to) {
 }
 export const canSight = (q) => !!q && !q.fast && q.phase === 'out' && !q.sight
 export const tries = 3
-export function newSight(q, steady = false) {
+export function newSight(q, steady = false, pilot = false) {
   return {
     ...starFor(q.to),
     to: q.to,
@@ -29,10 +29,14 @@ export function newSight(q, steady = false) {
     tries: 0,
     over: 0,
     steady,
+    // A pilot who has done this all his life holds the board nearly still.
+    still: pilot ? 0.35 : 1,
+    frozen: false,
   }
 }
 // The hand rides the swell. The slower beat is the ship and the quicker one the arm.
-export const sway = (v) => (v.steady ? 0 : 0.34 * Math.sin(v.t * 1.55) + 0.12 * Math.sin(v.t * 3.7 + 1))
+export const sway = (v) =>
+  v.steady || v.frozen ? 0 : (v.still ?? 1) * (0.34 * Math.sin(v.t * 1.55) + 0.12 * Math.sin(v.t * 3.7 + 1))
 export const edge = (v) => v.size + (v.size > 0.2 ? sway(v) : 0)
 // A hand can judge a low star more finely than a high one.
 export const slack = (v) => 0.12 + v.fingers * 0.03
@@ -45,7 +49,10 @@ export function tickSight(v, dt, held) {
     return v.over > 1.9
   }
   if (held) {
-    if (!v.held) v.size = 0
+    if (!v.held) {
+      v.size = 0
+      v.frozen = false
+    }
     v.held = true
     v.last = null
     v.size = Math.min(v.fingers * 1.5 + 2, v.size + (dt * v.fingers) / 2.7)
@@ -58,7 +65,7 @@ export function tickSight(v, dt, held) {
     const read = edge(v),
       miss = Math.abs(read - v.fingers)
     v.size = read
-    v.steady = true
+    v.frozen = true
     v.tries++
     v.last = { read, miss, grade: grade(miss, v), high: read > v.fingers }
     if (!v.best || miss < v.best.miss) v.best = v.last
@@ -66,22 +73,28 @@ export function tickSight(v, dt, held) {
   }
   return false
 }
+// Days taken off a passage, with the food and water they would have used.
+export function shorten(q, days) {
+  const part = days / q.days,
+    water = Math.floor(q.water * part)
+  q.water -= water
+  q.food -= Math.floor(q.food * part)
+  q.days -= days
+  return water
+}
+export const spareDays = (q) => (q.days > 12 ? 2 : q.days > 3 ? 1 : 0)
 // What a good sight is worth: a shorter passage, less water drunk, and time in
 // hand before the next boat unloads.
 export function keepSight(q, v) {
   if (q.sight) return q.sight
   const got = v?.best?.grade ?? 'none',
-    saved = got === 'true' ? (q.days > 12 ? 2 : q.days > 3 ? 1 : 0) : 0
-  const part = saved / q.days
+    saved = got === 'true' ? spareDays(q) : 0
   q.sight = {
     grade: got,
     saved,
-    water: Math.floor(q.water * part),
+    water: shorten(q, saved),
     lead: got === 'true' ? 24 : got === 'near' ? 8 : 0,
   }
-  q.water -= q.sight.water
-  q.food -= Math.floor(q.food * part)
-  q.days -= saved
   return q.sight
 }
 export const count = (n) =>

@@ -67,3 +67,15 @@ test('Starting on land after a boat chase clears the interpolated boat and watch
   assert.equal(pose.skiff, undefined)
   assert.equal(pose.foreignSea, undefined)
 })
+
+test('Deleting s.holding clears holding from the interpolated pose immediately', () => {
+  const display = new Presentation()
+  const g = { s: { x: 0, y: 1, z: 0, heading: 0, yaw: 0, time: 0, port: 0, holding: 'stone', ship: { day: 0 } }, speed: 0 }
+  display.sample(g)
+  g.s.time += step
+  assert.equal(display.state(g, 0.008).holding, 'stone')
+  display.sample(g)
+  delete g.s.holding
+  g.s.time += step
+  assert.equal(display.state(g, 0.008).holding, undefined)
+})

@@ -1,6 +1,6 @@
 // Robbers on the inland road. A lot bought from a workshop in the country is
 // carried back to the town gate on foot, and on some calls robbers wait on
-// that road for it. See DESIGN.md, "Robbers on the road".
+// that road for it.
 import { watchSeed } from './quay.js'
 import { portPlan } from './portPlan.js'
 import { startFight } from './combat.js'
@@ -84,7 +84,7 @@ const foes = [
 ]
 export function roadTick(g) {
   const s = g.s
-  if (!s.country || s.port < 3 || s.room || g.fight || s.alarm || s.life.over) return
+  if (!s.country || s.port < 3 || s.room || s.wild || g.fight || s.alarm || s.life.over) return
   if (!roadWatched(s)) return
   const lots = carried(s)
   const at = lots.length && ambush(s.port)

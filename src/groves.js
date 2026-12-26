@@ -1,4 +1,4 @@
-import { breeze } from './ground.js'
+import { breeze, bluster } from './ground.js'
 import { margins } from './strandPlants.js'
 import * as T from 'three'
 import { building, precincts, cloisters, lots } from './velha.js'
@@ -294,8 +294,9 @@ function broadTrees(root, list, i, district) {
   mat.customProgramCacheKey = () => 'crown' + district
   mat.onBeforeCompile = (s) => {
     s.uniforms.windClock = breeze
+    s.uniforms.bluster = bluster
     s.vertexShader =
-      'uniform float windClock;attribute float leafy;varying float leaf;\n' +
+      'uniform float windClock,bluster;attribute float leafy;varying float leaf;\n' +
       s.vertexShader
         .replace(
           '#include <color_vertex>',
@@ -307,7 +308,7 @@ function broadTrees(root, list, i, district) {
       #include <begin_vertex>
       vec2 stand=instanceMatrix[3].xz;
       float gustOf=windClock*1.5+dot(stand,vec2(.31,.43));
-      float loose=smoothstep(1.4,6.,position.y)*.05+.012*length(position.xz);
+      float loose=bluster*(smoothstep(1.4,6.,position.y)*.05+.012*length(position.xz));
       transformed.xz+=loose*(vec2(1.,.55)*(sin(gustOf)+.5*sin(gustOf*2.3+1.))+.8*sin(windClock*2.9+position.zx*1.7+stand));
     `,
         )
@@ -384,17 +385,18 @@ export function trees(root, list, palm, i, district = false) {
     `,
     )
     s.uniforms.windClock = breeze
+    s.uniforms.bluster = bluster
     s.vertexShader =
-      'uniform float windClock;\n' +
+      'uniform float windClock,bluster;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec2 base=instanceMatrix[3].xz;
       float feel=windClock*1.9+dot(base,vec2(.43,.55));
-      float sway=sin(feel)+.48*sin(feel*2.51+position.x+position.z);
+      float sway=bluster*(sin(feel)+.48*sin(feel*2.51+position.x+position.z));
       transformed.y+=uv.x*uv.x*(.147*sway+.036*sin(feel*4.+position.z));
-      transformed.x+=.102*sin(feel)*uv.x;
+      transformed.x+=.102*bluster*sin(feel)*uv.x;
     `,
       )
     leafLight(s)

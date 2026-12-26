@@ -1,6 +1,6 @@
 // Feet on the ground: how a runner stops, turns and loses the footing, and
 // how a body stands at the edge of a drop.
-import { squall, wrap, clamp } from './world.js'
+import { wetness, wrap, clamp } from './world.js'
 import { ground } from './parkour.js'
 import { burst } from './action.js'
 const { sin, cos, abs, hypot, min, max, exp } = Math
@@ -46,7 +46,7 @@ export function skidding(g, dt, mag, a) {
     if (!stop && abs(turn) < 1.75) return false
     // A roof or a quay edge is no place to slide.
     if (brink(s, dir, 0.6 + v * 0.17, 0.8)) return false
-    const slick = !s.room && s.port >= 0 && squall(s) > 0.3
+    const slick = !s.room && s.port >= 0 && wetness(s) > 0.3
     const slide = v > 8.4 && (slick || g.dash > 0.15 || v > 11.4)
     q = g.skid = {
       kind: slide ? 'slide' : stop ? 'stop' : 'turn',

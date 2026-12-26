@@ -3,7 +3,9 @@ import { sweep } from './action.js'
 import { nearby } from './wildlife.js'
 import { handheld } from './mesh.js'
 import { dustArt } from './dustArt.js'
+import { specialArt } from './specialArt.js'
 import { floor } from './world.js'
+import { toolOf } from './tools.js'
 
 // Batch all nearby chips, clay fragments, grit and flashes in one draw.
 export function impactArt(scene) {
@@ -31,31 +33,27 @@ export function impactArt(scene) {
     health.add(pip)
   }
   scene.add(trail, bits, health)
-  const dust = dustArt(scene)
+  const dust = dustArt(scene),
+    moves = (scene.userData.moves = specialArt(scene))
   const rand = (n) => {
     const a = Math.sin(n * 819.91) * 7121.57
     return a - Math.floor(a)
   }
   return (g, s, cam) => {
     dust(g, s, cam)
+    moves(g, cam, scene.userData.weapons)
     const a = g.attack
-    trail.visible = !!(a && g.swing && a.phase > 0.25 && a.phase < 0.86)
+    trail.visible = !!(a && g.swing && !a.special && a.phase > 0.25 && a.phase < 0.86)
     if (trail.visible) {
       trail.position.set(s.x, s.y, s.z)
       trail.rotation.y = Math.PI - s.heading
       trail.material.opacity = Math.sin((Math.PI * (a.phase - 0.25)) / 0.61) * 0.68
       trail.material.color.set(
-        a.counter || a.aim?.charged
-          ? 0x8fffe2
-          : a.aim?.zone === 'low'
-            ? 0xb0eeef
-            : a.strong
-              ? 0xff915c
-              : 0xfff2d1,
+        a.counter ? 0x8fffe2 : a.aim?.zone === 'low' ? 0xb0eeef : a.strong ? 0xff915c : 0xfff2d1,
       )
       for (let j = 0; j <= 20; j++) {
         const k = j / 20
-        const q = sweep(a.n, Math.max(0.22, a.phase - 0.24 * (1 - k)), a.aim)
+        const q = sweep(a.n, Math.max(0.22, a.phase - 0.24 * (1 - k)), a.aim, a.tool ?? toolOf(s))
         const w = Math.sin(k * Math.PI) * (a.counter ? 0.373 : a.strong ? 0.265 : 0.184)
         coords.setXYZ(2 * j, q.tx, q.ty, q.tz)
         coords.setXYZ(2 * j + 1, q.tx - q.dx * w, q.ty - q.dy * w + 0.42 * w, q.tz - q.dz * w)
@@ -81,7 +79,7 @@ export function impactArt(scene) {
       const age = Math.max(0, s.time - hit.t),
         grit = hit.kind === 'dust',
         parry = hit.kind === 'deflect',
-        spark = parry || hit.kind === 'spark'
+        spark = parry || hit.kind === 'spark' || hit.kind === 'powder'
       const f = age / (grit ? 0.38 : parry ? 0.3 : spark ? 0.17 : 1.14)
       if (f >= 1) continue
       const ground = grit || spark ? hit.y : floor(s.port, hit.x, hit.z)

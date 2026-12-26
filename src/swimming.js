@@ -1,7 +1,8 @@
-import { squall } from './world.js'
+import { seaState } from './world.js'
 import { bank, ports, smooth, seaBounds } from './coasts.js'
 import { waveHeight } from './tide.js'
 import { clamp, floor } from './world.js'
+import { berth, hullOf } from './hulls.js'
 
 const { sin, cos, PI, hypot } = Math
 // Use still depth to decide when the feet leave the ground. A single passing
@@ -13,12 +14,13 @@ export function bed(s, x = s.x, z = s.z) {
 export function nearBoat(s, x = s.x, z = s.z) {
   const p = ports[s.port],
     b = s.moor ?? p.dock
-  const dx = x - b.x - (s.moor ? 0 : 3.86),
+  const dx = x - b.x - (s.moor ? 0 : berth(s)),
     dz = z - b.z
   const a = s.moor ? PI * 0.42 : 0
   const side = dx * cos(a) - dz * sin(a),
     fore = dx * sin(a) + dz * cos(a)
-  return hypot(side / 1.36, fore / 3.54)
+  const h = hullOf(s)
+  return hypot(side / h.beam, fore / (h.length * 0.45))
 }
 export function inBay(s, x, z) {
   if (x < seaBounds[0] || x > seaBounds[1] || z < seaBounds[2] || z > seaBounds[3]) return false
@@ -46,7 +48,7 @@ export function restoreWater(g) {
   const bottom = bed(s)
   if (bottom < 0.16 && inBay(s, s.x, s.z)) {
     g.swimming = bottom <= -0.94 && s.y < -0.4
-    g.wading = clamp(waveHeight(s.x, s.z, s.time, squall(s)) - s.y, 0, 1)
+    g.wading = clamp(waveHeight(s.x, s.z, s.time, seaState(s)) - s.y, 0, 1)
   }
 }
 function foot(s, side, w, along) {
@@ -63,7 +65,7 @@ function splash(g, kind, power, side = 0) {
   const s = g.s,
     stroke = kind === 'stroke'
   const q = foot(s, side, stroke ? 0.39 : 0.14, stroke ? 0.24 + 0.46 * g.glide : 0.05)
-  q.y = waveHeight(q.x, q.z, q.t, squall(s))
+  q.y = waveHeight(q.x, q.z, q.t, seaState(s))
   q.power = power
   // A forward step carries the sheet ahead of the foot. The hand pulls water aft.
   q.vx = g.vx * (stroke ? -0.19 : 0.36)
@@ -119,7 +121,7 @@ export function immersion(g, dt, bottom) {
   g.splashWait = Math.max(0, g.splashWait - dt)
   g.kick = Math.max(0, g.kick - dt)
   const was = g.swimming
-  const level = bottom < 0.65 ? waveHeight(s.x, s.z, s.time, squall(s)) : 0
+  const level = bottom < 0.65 ? waveHeight(s.x, s.z, s.time, seaState(s)) : 0
   const depth = level - Math.max(s.y, bottom)
   const plunge = g.vertical < -4.6 && depth > 0 && !g.wading
   // The first touch, with the speed it was met at.
@@ -138,7 +140,7 @@ export function immersion(g, dt, bottom) {
   }
   // A breaking wave can erase prints even after the player has left the beach.
   for (const p of g.prints)
-    if (p.side && s.time - p.t < 12 && p.port === s.port && waveHeight(p.x, p.z, s.time, squall(s)) > p.y)
+    if (p.side && s.time - p.t < 12 && p.port === s.port && waveHeight(p.x, p.z, s.time, seaState(s)) > p.y)
       p.side = 0
   g.swimming = was
     ? bottom < -0.74

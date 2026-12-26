@@ -1,0 +1,429 @@
+/* The sheet. A page stands beside the picture it belongs to: flat, the full
+   height of the window, with a clean edge and a soft shadow on the picture.
+   Every page in both interfaces is one, except a conversation, a bargain and a
+   landmark's card. */
+body[data-hud] {
+  --gutter: clamp(22px, 2.7vw, 42px);
+}
+body[data-hud] #overlay :is(.charSheet, .scenePage, .landfall, .companyBook) {
+  background: var(--ws);
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: -18px 0 50px #02101255;
+}
+body[data-hud] #overlay .scenePage {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  width: clamp(440px, 46vw, 860px);
+  height: 100%;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0 var(--gutter);
+  & > .leafBody {
+    align-self: stretch;
+    margin-inline: -12px;
+    width: auto;
+    padding: 2px 12px max(30px, env(safe-area-inset-bottom));
+    mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+  }
+  & .leafBody > :first-child {
+    margin-top: 0;
+  }
+  & .freight {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  & .bills > .tag:first-child {
+    margin-top: 0.2em;
+  }
+  & .leafBody > details {
+    border-top: 1px solid var(--rule);
+  }
+  & .leafBody > details:last-of-type {
+    border-bottom: 1px solid var(--rule);
+  }
+  & .leafBody > * + details:not(details + details) {
+    margin-top: 18px;
+  }
+}
+
+/* ── The head: the name, a line under it, your silver, and Close ── */
+body[data-hud] #overlay :is(.hxCrest, .charSheet > header, .companyBook > header) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: start;
+  gap: 0 6px;
+  & h2 {
+    margin: 0;
+    font: var(--title-wt, 700) clamp(30px, 2.7vw, 40px) / 1 var(--title);
+    letter-spacing: var(--title-track, -0.02em);
+    color: var(--head-ink, var(--deep));
+  }
+  /* The line under the name has the whole width to itself. */
+  & > div {
+    display: contents;
+  }
+  & > div > p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 8px 0 0;
+    font: 500 15px/1.35 var(--ui);
+    color: var(--fade);
+  }
+  & > .purse {
+    align-items: center;
+    height: 36px;
+    margin-right: 8px;
+  }
+}
+/* On a chart the name of the port is the head of the sheet. */
+body[data-hud] #overlay .landfall .landfallBody {
+  padding: max(24px, env(safe-area-inset-top)) var(--gutter) 12px;
+  & h3 {
+    margin-right: 92px;
+    font: var(--title-wt, 700) clamp(30px, 2.7vw, 40px) / 1 var(--title);
+  }
+}
+body[data-hud] #overlay .landfall footer {
+  padding-inline: var(--gutter);
+  & button.main {
+    padding-inline: 12px;
+    font-size: 18px;
+  }
+}
+body[data-hud] #overlay .scenePage > .frontTitle {
+  container-type: inline-size;
+  margin: 0 100px 22px 0;
+}
+body[data-hud] #overlay .hxCrest {
+  gap: 0 14px;
+  & > .face {
+    display: none;
+  }
+  & > .purse {
+    margin-right: 0;
+  }
+  & > button {
+    min-height: 40px;
+    margin: -2px 0;
+    padding: 0 16px;
+    border: 1px solid var(--line, var(--rule));
+    border-radius: 3px;
+    font: 640 15px/1 var(--ui);
+    &:hover {
+      border-color: var(--wax);
+    }
+  }
+}
+body[data-hud] #overlay .scenePage > .pageCrown {
+  position: absolute;
+  z-index: 3;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(calc(var(--gutter) - 10px), env(safe-area-inset-right));
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+body[data-hud] #overlay :is(.pageCrown, .charSheet > header, .companyBook > header) > button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--deep);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  & svg {
+    width: 25px;
+    height: 25px;
+  }
+  &:is(:hover, :focus-visible) {
+    border-color: var(--line, var(--rule));
+  }
+}
+body[data-hud] #overlay :is(.charSheet > header, .companyBook > header) > button {
+  margin: -4px 0;
+  &:last-child {
+    margin-right: -10px;
+  }
+}
+/* In a shop the scene is lit for the picture, and the silver needs the room. */
+body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) {
+  & .pageCrown .tideKey {
+    display: none;
+  }
+  & .frontTitle {
+    margin-right: 50px;
+  }
+}
+
+/* ── Settings and the keys ── */
+body[data-hud] #overlay .preferences {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 30px;
+  margin: 14px 0 0;
+  & .tag {
+    margin: 14px 0 4px;
+  }
+  & .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr);
+    align-items: center;
+    gap: 10px;
+    min-height: 50px;
+    margin: 0;
+    padding: 3px 0;
+    font: 600 15px/1.2 var(--ui);
+    & > label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font: inherit;
+    }
+  }
+  & .row.tune {
+    grid-template-columns: auto minmax(0, 1fr);
+    & label {
+      gap: 12px;
+    }
+  }
+  & :is(select, input[type='range']) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  & select {
+    min-height: 38px;
+    padding: 0 8px;
+    font: 600 15px/1.2 var(--ui);
+    text-overflow: ellipsis;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+}
+body[data-hud] #overlay .toneOptions {
+  margin: 14px 0 0;
+  & button {
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  & button[aria-pressed='true'] {
+    outline: 2px solid var(--wax);
+    outline-offset: -1px;
+  }
+}
+body[data-hud] #overlay .keys {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  margin: 14px 0;
+  & :is(dt, dd) {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    font: 500 16px/1.3 var(--ui);
+  }
+  & dt {
+    padding-right: 26px;
+  }
+  & kbd {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font: 650 14px/1.2 var(--ui);
+    letter-spacing: 0.03em;
+    color: var(--wax);
+  }
+}
+
+/* ── The map of a port. It is laid out as the ocean chart is. ── */
+body[data-hud] #overlay[data-panel='map'] {
+  /* The sheet carries the name of the port. */
+  & .panel.fullPage .frontTitle {
+    display: none;
+  }
+  & .landfall footer {
+    grid-template-columns: 1fr 1fr;
+  }
+  & .landfall .caption {
+    font-size: 15px;
+  }
+}
+body[data-hud] #overlay[data-panel='map'] .panel.fullPage .voyage > .townMap {
+  position: relative;
+  padding: 0;
+  & #map {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+  }
+}
+body[data-hud] #overlay .stop i,
+body[data-hud] #overlay button.stopPin {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  font: 700 14px/1 var(--ui);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: #fff6e2;
+  background: #702919;
+  border-radius: 50%;
+  &[data-kind='pass'] {
+    background: #a62e1c;
+  }
+  &[data-kind='walker'] {
+    background: #275769;
+  }
+  &[data-kind='house'] {
+    background: #1b553c;
+  }
+}
+body[data-hud] #overlay[data-panel='map'] .townMap button.stopPin {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  translate: -50% -50%;
+  color: #fff6e2;
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px #fff6e2,
+    0 2px 7px #0006;
+  transition: scale 0.2s var(--pop);
+  &:is(.lit, :focus-visible) {
+    z-index: 2;
+    scale: 1.35;
+  }
+  &[aria-pressed='true'] {
+    box-shadow:
+      0 0 0 2px #fff6e2,
+      0 0 0 5px #b52d24;
+  }
+}
+body[data-hud] #overlay .stops .tag {
+  margin: 20px 0 4px;
+}
+body[data-hud] #overlay .landfall button.stop {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: calc(100% + 20px);
+  min-height: 54px;
+  margin: 0 -10px;
+  padding: 7px 10px;
+  text-align: left;
+  color: var(--deep);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  transition: background 0.15s;
+  & i {
+    font-style: normal;
+    &:empty {
+      width: 7px;
+      height: 7px;
+      margin-left: 9px;
+    }
+  }
+  & b {
+    display: block;
+    font: 660 16px/1.25 var(--ui);
+  }
+  & small {
+    display: block;
+    margin-top: 1px;
+    font: 450 14px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  &:is(.lit, :hover, [aria-pressed='true']) {
+    background: var(--wash);
+  }
+}
+body[data-hud] #overlay .word {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  & p {
+    margin: 0;
+    font: 500 15px/1.4 var(--ui);
+    text-wrap: pretty;
+  }
+  & .flex.shopFoot {
+    margin: 0 0 -10px;
+  }
+}
+
+/* ── A narrow window: the picture above, the sheet below ── */
+@media (max-width: 760px) and (orientation: portrait), (max-width: 720px) {
+  body[data-hud] {
+    --gutter: 18px;
+  }
+  body[data-hud] #overlay :is(.charSheet, .scenePage, .landfall, .companyBook) {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    box-shadow: 0 -14px 34px #02101255;
+  }
+  body[data-hud] #overlay :is(.hxCrest, .companyBook > header) h2 {
+    font-size: 27px;
+  }
+  body[data-hud] #overlay .scenePage {
+    width: 100%;
+    padding-top: max(18px, env(safe-area-inset-top));
+    & > .pageCrown {
+      top: max(14px, env(safe-area-inset-top));
+    }
+    & > .frontTitle {
+      margin-bottom: 14px;
+    }
+  }
+  body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) .scenePage {
+    height: 60dvh;
+    margin-top: 40dvh;
+  }
+  body[data-hud] #overlay .preferences {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-hud] #overlay[data-panel='map'] {
+    & .panel.fullPage .voyage {
+      grid-template-rows: 38dvh minmax(0, 1fr);
+    }
+    & .panel.fullPage .pageCrown > button {
+      background: var(--ws);
+    }
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  body[data-hud] {
+    --gutter: 20px;
+  }
+  body[data-hud] #overlay .scenePage {
+    width: 54vw;
+    padding-top: 12px;
+    & > .pageCrown {
+      top: 8px;
+    }
+    & > .frontTitle {
+      margin-bottom: 10px;
+    }
+  }
+  body[data-hud] #overlay .preferences {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-hud] #overlay :is(.hxCrest, .charSheet > header, .companyBook > header) h2 {
+    font-size: 25px;
+  }
+}

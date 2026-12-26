@@ -151,6 +151,18 @@ export class Sound {
       }
       return
     }
+    if (kind === 'crest') {
+      const chain = Math.max(1, Math.min(8, value || 1))
+      const n = steps[chain - 1]
+      play(out, this.samples, 'harp', n, t, 0.92, 0.28, 0.04)
+      tone(out, n, t, 0.34, 0.085, 'triangle', 0.004)
+      tone(out, n + 12, t + 0.015, 0.44, 0.075, 'sine', 0.003)
+      if (chain >= 4) {
+        tone(out, n + 7, t + 0.05, 0.48, 0.058, 'sine', 0.003)
+        tone(out, n + 19, t + 0.09, 0.56, 0.048, 'sine', 0.004)
+      }
+      return
+    }
     if (kind === 'pluck') {
       const pitch = steps[value % steps.length]
       play(out, this.samples, 'harp', pitch, t, 0.86, 0.32, 0.09)

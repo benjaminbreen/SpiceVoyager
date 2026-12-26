@@ -185,17 +185,6 @@ export class Foley {
       else voice.clip(this.samples.goat, 1.47, 0.89, 1.43)
     } else if (kind === 'thud' || kind === 'clatter') {
       this.impact(kind === 'clatter', value?.kind ? value : { force: value })
-    } else if (kind === 'hook') {
-      // Line pays out, hits the ring about a tenth of a second into the
-      // animation and tightens. The last rush crests at the top of the arc.
-      const line = new Gesture(this, 0.22, 1, 0.55)
-      line.rustle(0, 550, 0.2, 0.25, 3750, 0.042)
-      line.rustle(0.093, 3524, 0.112, 0.151)
-      line.tone(0.093, 858, 0.47, 0.116)
-      line.tone(0.093, 1905, 0.64, 0.08)
-      line.tone(0.093, 3408, 0.39, 0.051)
-      line.tone(0.132, 192, 0.405, 0.071, 295)
-      line.rustle(0.173, 1040, 0.73, 0.339, 228, 0.24, 1.62)
     } else if (kind === 'skid') {
       // Soles dragging over grit, or hissing over wet stone.
       const power = Math.min(1.3, Math.max(0.6, value?.power ?? 1))
@@ -256,6 +245,16 @@ export class Foley {
       const iron = new Gesture(this, -0.12, 1)
       iron.rustle(1.1, 6200, 1.3, 0.17, 3600, 0.02, 0.7)
       iron.rustle(1.14, 2100, 0.7, 0.1, 900, 0.01, 2)
+    } else if (kind === 'spurt') {
+      // Water running in through a seam, louder and brighter as you come to it.
+      const { near, open, side } = value
+      const run = new Gesture(
+        this,
+        Math.max(-0.7, Math.min(0.7, side * 1.6)),
+        (0.1 + 0.9 * near * near) * (0.25 + 0.75 * open),
+      )
+      run.rustle(0, 900 + 1900 * near, 0.3, 0.12, 2600, 0.04, 0.7)
+      run.tone(between(0, 0.12), between(620, 1300), 0.05, 0.03, 1700)
     } else if (kind === 'prick') {
       // and a pin going in.
       new Gesture(this, -0.12, 1).tone(0.9, 2400, 0.04, 0.03, 1800)

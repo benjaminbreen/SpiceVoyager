@@ -246,6 +246,7 @@ export function surveyor() {
           mesh.getMatrixAt(job.copy, job.m)
           job.m.premultiply(mesh.matrixWorld)
         } else job.m.copy(mesh.matrixWorld)
+        job.flip = job.m.determinant() < 0
       }
       for (; job.at < count; job.at += 3) {
         if (budget-- <= 0) return 0
@@ -257,7 +258,8 @@ export function surveyor() {
         // Mouldings, pegs and carving are too small to stop anyone.
         const wide = max(a.distanceToSquared(b), b.distanceToSquared(c), c.distanceToSquared(a))
         if (wide < 0.03) continue
-        solids.face(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, job.tag)
+        if (job.flip) solids.face(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z, job.tag)
+        else solids.face(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, job.tag)
       }
       job.at = 0
       job.copy++

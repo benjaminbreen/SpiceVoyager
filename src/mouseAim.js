@@ -1,5 +1,6 @@
 import { shapes } from './looseCargo.js'
 import { bearing, clamp, dist } from './world.js'
+import { filling } from './specials.js'
 
 // Use the opponent's apparent height, not a fixed screen partition. The neutral
 // band and the outside of the capture area both give an ordinary assisted hit.
@@ -26,7 +27,7 @@ export function flick(aim, dx, dy, ms, size) {
 function pickCargo(g, view, x, y) {
   const s = g.s,
     st = g.local
-  if (s.holding || st?.room || st?.held || g.motion || g.reel || g.jumpCount || s.port < 0) return
+  if (s.holding || st?.room || st?.held || g.motion || g.jumpCount || s.port < 0) return
   let best,
     score = 1
   const cargo = ((s.country ? s.waters?.inland : s.waters?.loose) ?? [])
@@ -150,7 +151,7 @@ export function mouseAim(canvas, view, config, enabled) {
     if (idle) press.aim = preview = null
     else if (same && prior) press.aim = preview = prior
     gesture(e)
-    if (hybrid(g)) g.windup = { time: 0, aim: press.aim }
+    g.pressStrike(press.aim)
     return c.lock
   }
   function move(g, e) {
@@ -165,7 +166,10 @@ export function mouseAim(canvas, view, config, enabled) {
     } else if (guard && !(e.buttons & 2)) guard = false
     if (guard) return
     if (press && (press.prop || press.free)) {
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press = null
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) {
+        if (press.free) g.windup = null
+        press = null
+      }
       return
     }
     if (!hybrid(g)) return
@@ -184,26 +188,20 @@ export function mouseAim(canvas, view, config, enabled) {
     if (e.button !== 0 || !press) return
     const start = press
     press = null
-    const wind = g.windup
-    g.windup = null
-    if (!enabled() || owner !== g) return
+    if (!enabled() || owner !== g) {
+      g.windup = null
+      return
+    }
     if (start.prop) {
       if (!g.fight && Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 6) g.press('f', start.prop)
       return
     }
-    if (!active(g) || focus !== g.fight.target) return
-    if (!hybrid(g)) {
-      g.press('f')
+    if (!active(g) || focus !== g.fight.target) {
+      g.windup = null
       return
     }
-    if (!wind) return
-    const selected = start.aim
-    const charge = clamp(wind.time / 0.54, 0, 1)
-    const aim =
-      selected || charge === 1
-        ? { zone: selected?.zone ?? 'mid', dir: selected?.dir ?? 0, charged: charge === 1 }
-        : null
-    g.press('f', aim)
+    const aim = hybrid(g) ? start.aim : null
+    g.letStrike(aim ? { zone: aim.zone ?? 'mid', dir: aim.dir ?? 0 } : null)
   }
   function draw(g) {
     if (owner !== g || focus !== g.fight?.target) {
@@ -227,11 +225,12 @@ export function mouseAim(canvas, view, config, enabled) {
       hide()
       return
     }
-    const power = held ? clamp(g.windup.time / 0.54, 0, 1) : 0
+    const power = held ? filling(g)[0] : 0
     const dir = aim?.dir || 0,
       zone = aim?.zone || 'mid'
     const name = zone === 'high' ? 'High' : zone === 'low' ? 'Low' : dir ? 'Sweep' : 'Auto'
-    const text = power === 1 ? 'Ready · ' + name : name
+    label.hidden = power > 0.3
+    const text = name
     const center = view.project(focus.x, focus.y + 1, focus.z)
     // Keep the mouse where the hand expects it. A second pair of ticks follows the selected band.
     const pin = view.project(
@@ -283,6 +282,9 @@ export function mouseAim(canvas, view, config, enabled) {
     wheel,
     get guarding() {
       return guard
+    },
+    get holding() {
+      return !!press
     },
   }
 }

@@ -14,7 +14,7 @@ export class Chase {
   }
   follow(s, g, dt, pitch, snap, aim) {
     const climbing = g.motion?.edge,
-      air = g.jumpCount || g.reel || g.motion
+      air = g.jumpCount || g.motion
     const tilt = climbing ? (g.motion.kind === 'pull' ? 0.235 : 0.087) : pitch
     if (snap) {
       this.yaw = s.yaw
@@ -32,13 +32,17 @@ export class Chase {
       this.yaw += clamp(this.turn * dt, -Math.abs(d), Math.abs(d))
     } else this.yaw += clamp(d * (1 - Math.exp(-23 * dt)), -limit * dt, limit * dt)
     this.pitch = damp(this.pitch, tilt, 14, dt)
-    const amount = g.fight || g.motion || g.reel || g.street?.held ? 0 : Math.min(0.67, g.speed * 0.095)
+    const amount = g.fight || g.motion || g.street?.held ? 0 : Math.min(0.67, g.speed * 0.095)
     this.axis.set(Math.sin(s.heading) * amount, 0, -Math.cos(s.heading) * amount)
     this.lead.lerp(this.axis, 1 - Math.exp(-dt * (air ? 6 : 10)))
     aim.add(this.lead)
     return this.yaw
   }
 
+  // Where the traveller stands, and whether anything may be opened to show them.
+  spy(s, open) {
+    this.sight.value.set(s.x, s.y + 1.06, s.z, open && s.port >= 0 && s.y < 4.9 ? 1 : 0)
+  }
   // A near obstruction can occupy the space between the camera and the
   // traveller. Open just that sightline, without popping a whole building.
   screen(group) {

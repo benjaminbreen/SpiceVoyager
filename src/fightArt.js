@@ -4,6 +4,9 @@ import { traveller } from './people.js'
 import { people, clamp } from './world.js'
 import { ground } from './combat.js'
 import { contact } from './cargo.js'
+import { reach } from './gesture.js'
+import { specialArt } from './specialArt.js'
+import { fists } from './tools.js'
 
 const dyes = ['#ad3626', '#157066', '#68233d']
 const bright = ['#ffba72', '#a5ecbf', '#f9977e']
@@ -79,25 +82,109 @@ function rival(parent, type) {
     new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false }),
   )
   parent.add(guide)
+  // Tapered 3D 4-point star glint attached to the rival's weapon hand for parry/dodge telegraphing.
+  const starGeo = new T.BufferGeometry()
+  starGeo.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [
+        // Elongated horizontal diamond ray
+        -0.78, 0, 0, 0, 0.11, 0, 0.78, 0, 0, -0.78, 0, 0, 0.78, 0, 0, 0, -0.11, 0,
+        // Elongated vertical diamond ray
+        0, -0.78, 0, 0.11, 0, 0, 0, 0.78, 0, 0, -0.78, 0, 0, 0.78, 0, -0.11, 0, 0,
+      ],
+      3,
+    ),
+  )
+  const starMat = new T.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+    fog: false,
+    side: T.DoubleSide,
+  })
+  const parryStar = group(arms[1].hand, 0, -0.06, 0.24)
+  parryStar.renderOrder = 20
+  for (const ry of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+    const spike = new T.Mesh(starGeo, starMat)
+    spike.rotation.y = ry
+    spike.renderOrder = 20
+    parryStar.add(spike)
+  }
+  const core = new T.Mesh(new T.SphereGeometry(0.11, 8, 6), starMat)
+  core.renderOrder = 20
+  parryStar.add(core)
+  parryStar.visible = false
   const proxy = { s: {}, sprint: 0, roll: 0, vertical: 0, hitSide: 1, landing: 0 }
-  return { r, shade, glint, guide, proxy }
+  return { r, shade, glint, guide, parryStar, starMat, proxy }
 }
+
+// How far over he is, in radians about the ankles, and how high off the ground.
+// On his back, on his face, or turning in the air on the way there.
+const over = { pitch: 0, roll: 0, up: 0, back: 0 }
+function tumble(e, f) {
+  Object.assign(over, { pitch: 0, roll: 0, up: 0, back: 0 })
+  if (e.mode === 'aloft') {
+    const { turns, high } = e.over
+    over.pitch = turns > 1 ? (PI * 2 - 1.5) * f : -1.5 * f
+    // He turns about his belt, and ends with his heels toward the way he came.
+    const belt = 0.9 + (0.21 - 0.9) * f + 4 * high * f * (1 - f)
+    over.up = belt - 0.9 * Math.cos(over.pitch)
+    over.back = -0.898 * f - 0.9 * Math.sin(over.pitch)
+  } else if (e.mode === 'floored' || e.mode === 'tripped') {
+    const drop = clamp((f * e.duration) / (e.landed ? 0.001 : 0.26), 0, 1),
+      rise = clamp((f - 0.7) / 0.3, 0, 1)
+    const k = drop * drop * (1 - rise * rise * (3 - 2 * rise))
+    over.pitch = (e.mode === 'tripped' ? 1.46 : -1.5) * k
+    over.roll = 0.1 * k
+    over.up = 0.15 * k + (e.landed ? 0.22 : 0.34) * Math.sin(PI * clamp((f * e.duration - 0.2) / 0.3, 0, 1))
+  }
+  return over
+}
+// A hand to the eyes, and a sneeze now and then.
+const eyes = new T.Vector3()
+function groping(r, e, clock) {
+  const { arms, head, spine } = r.rig
+  reach(arms[0], eyes.set(-0.05 + 0.02 * Math.sin(clock * 19), 0.53, 0.25), 1)
+  head.rotation.y += 0.3 * Math.sin(clock * 11)
+  head.rotation.x += 0.16
+  if (e.sneeze === undefined) return
+  const k = ((clock - e.sneeze) % 1.15) / 1.15,
+    jerk = k > 0.55 ? Math.sin(PI * ((k - 0.55) / 0.45)) ** 3 : -0.35 * Math.sin((PI * k) / 0.55)
+  spine.rotation.x += 0.75 * jerk
+  head.rotation.x += 0.35 * jerk
+}
+const { PI } = Math
 
 export function fightArt(scene) {
   const root = group(scene),
     cast = new Map()
+  // The caves have no other drawing of blows, so they get it from here.
+  let moves = scene.userData.moves,
+    eye = null
+  if (!moves) {
+    moves = specialArt(scene)
+    scene.onBeforeRender = (renderer, of, camera) => (eye = camera)
+  } else moves = null
+  scene.userData.weapons = (type) => cast.get(type)?.r.rig.pole.clone()
   return (g, t) => {
+    moves?.(g, eye, scene.userData.weapons)
     const c = g.fight
     root.visible = !!c
     if (!c) return
-    for (const { r, shade, glint, guide } of cast.values())
-      r.actor.visible = shade.visible = glint.visible = guide.visible = false
+    for (const { r, shade, glint, guide, parryStar } of cast.values())
+      r.actor.visible = shade.visible = glint.visible = guide.visible = parryStar.visible = false
     for (const e of c.foes) {
       if (!e.hp && !e.timer) continue
       if (!cast.has(e.type)) cast.set(e.type, rival(root, e.type))
-      const { r, shade, glint, guide, proxy } = cast.get(e.type)
+      const { r, shade, glint, guide, parryStar, starMat, proxy } = cast.get(e.type)
       const down = e.mode === 'down' ? 1 - e.timer / e.duration : 0
-      const scale = [0.96, 1.12, 1.055][e.type] * clamp((1 - down) * 5, 0, 1)
+      const f = 1 - e.timer / e.duration,
+        away = e.mode === 'flee' ? clamp(e.timer * 3, 0, 1) : 1
+      const scale = [0.96, 1.12, 1.055][e.type] * clamp((1 - down) * 5, 0, 1) * away
       r.actor.visible = shade.visible = true
       r.actor.scale.setScalar(scale)
       r.actor.position.set(
@@ -108,17 +195,34 @@ export function fightArt(scene) {
         e.z,
       )
       r.actor.rotation.order = 'YXZ'
-      r.actor.rotation.set(-1.39 * clamp(down * 2, 0, 1), Math.PI - e.heading, down * 0.35)
+      r.actor.rotation.set(-1.39 * (e.landed ? 1 : clamp(down * 2, 0, 1)), PI - e.heading, down * 0.35)
+      const { pitch, roll, up, back } = tumble(e, f)
+      if (pitch || up) {
+        r.actor.rotation.x = pitch
+        r.actor.rotation.z = roll
+        r.actor.position.y += up * scale
+        r.actor.position.x += Math.sin(e.heading) * back * scale
+        r.actor.position.z -= Math.cos(e.heading) * back * scale
+      }
       shade.position.set(e.x, e.y + 0.055, e.z)
       const wind = e.mode === 'wind',
         cut = e.mode === 'strike'
-      const f = 1 - e.timer / e.duration
+      const flail = e.mode === 'blind' ? 1 - e.flail / 0.95 : 0
       proxy.s = e
       proxy.hit = e.hit
       proxy.hitSide = e.sway || 1
       proxy.sprint = clamp((e.speed - 2) / 3, 0, 1)
       proxy.attack =
-        wind || cut ? { n: e.n, strong: e.heavy, phase: wind ? 0.21 * f : 0.21 + f * 0.79 } : null
+        wind || cut
+          ? { n: e.n, strong: e.heavy, phase: wind ? 0.21 * f : 0.21 + f * 0.79 }
+          : flail
+            ? {
+                n: e.index % 2 ? 1 : 2,
+                strong: true,
+                phase: flail < 0.68 ? 0.3 * flail : 0.2 + (flail - 0.68) * 2.5,
+              }
+            : null
+      if (proxy.attack && e.unarmed) proxy.attack.tool = fists
       proxy.swing = proxy.attack ? 0.4 : 0
       proxy.duel = {
         stumble: (e.stumble || 0) / 0.38,
@@ -126,12 +230,21 @@ export function fightArt(scene) {
         block: e.block,
         wind: wind ? f : 0,
         heavy: e.heavy,
-        rest: e.mode === 'rest' || e.mode === 'stagger' ? Math.sin(f * Math.PI) : 0,
+        rest:
+          e.mode === 'rest' || e.mode === 'stagger'
+            ? Math.sin(f * PI)
+            : pitch && e.mode !== 'aloft'
+              ? 0.9 * Math.sin(PI * clamp((f - 0.62) / 0.38, 0, 1))
+              : 0,
         braced: e.brace,
       }
-      r.animate(t + e.type * 9, e.stride, Math.min(1, e.speed / 5.5), false, proxy.swing, 0, false, false, {
+      const flying = e.mode === 'aloft'
+      proxy.duel = e.mode === 'flee' ? null : proxy.duel
+      r.animate(t + e.type * 9, e.stride, Math.min(1, e.speed / 5.5), flying, proxy.swing, 0, false, {
         game: proxy,
       })
+      if (flail) groping(r, e, g.s.time)
+      if (e.unarmed) r.rig.pole.visible = false
       glint.visible = !!(c.lock && c.target === e && e.hp)
       if (glint.visible) onTrail(glint, g.s, e, 0, 1)
       glint.material.opacity = 0.8
@@ -141,6 +254,17 @@ export function fightArt(scene) {
         onTrail(guide, g.s, e, e.heading, 0.39 + f * 0.83)
         guide.material.color.set(e.heavy ? 0xff2d0d : 0xffb34c)
         guide.material.opacity = 0.12 + 0.32 * f
+      }
+      const startFlash = e.heavy ? 0.34 : 0.38
+      parryStar.visible = !!(wind && e.hp && f > startFlash)
+      if (parryStar.visible) {
+        const u = clamp((f - startFlash) / (1 - startFlash), 0, 1)
+        const pulse = Math.sin(u * Math.PI)
+        // Bright cyan-gold sweet spot for parryable strikes; blazing crimson for unblockable heavies.
+        starMat.color.set(e.heavy ? 0xff3814 : u > 0.42 ? 0x9efcff : 0xffe680)
+        starMat.opacity = clamp(0.35 + pulse * 0.95, 0, 1)
+        parryStar.scale.setScalar(0.42 + pulse * (e.heavy ? 1.35 : 1.12))
+        parryStar.rotation.set(t * 5.2, t * 4.1, t * 6.5)
       }
     }
   }

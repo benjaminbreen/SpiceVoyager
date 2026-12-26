@@ -1,15 +1,17 @@
 // The traveler's own page: their figure and what it wears, the skills they can
 // learn, and the things they carry. Skills are drawn as five constellations.
-import { people, goods, clamp } from './world.js'
-import { goods as wardrobe, slots, unlocked, equip } from './kit.js'
+import { toolLine } from './tools.js'
+import { people, clamp } from './world.js'
+import { goods as wardrobe, nameOf, slots, unlocked, equip } from './kit.js'
 import { exchange, inventory } from './exchange.js'
 import { titleOf } from './factors.js'
 import { state } from './lots.js'
 import { pieceCut } from './pieceArt.js'
 import { asset } from './assets.js'
+import { tokenCut } from './prints.js'
 import { occupied, capacityOf } from './hold.js'
-import { sign, coins } from './windArt.js'
-import { nightKey } from './windrose.js'
+import { sign } from './windArt.js'
+import { sheetHead } from './parts.js'
 import {
   ability,
   barred,
@@ -196,7 +198,6 @@ const cloths = {
   soft: 'linen',
   scarf: 'ajrak',
   runner: 'linen',
-  coil: 'cane',
   lamp: 'cane',
 }
 const swatch = (id) =>
@@ -207,7 +208,7 @@ function clothes(s, fit) {
     .map(([slot, title]) => {
       const list = Object.entries(wardrobe)
         .filter(([, v]) => v[0] === slot)
-        .map(([id, [, name, does, price, gate]]) => {
+        .map(([id, [, , does, price, gate]]) => {
           const worn = s.kit[slot] === id,
             mine = unlocked(s, id),
             tried = !worn && fit.selected === id
@@ -215,7 +216,7 @@ function clothes(s, fit) {
           const short = price - s.coins
           return `<div class="garment ${worn ? 'worn' : ''} ${tried ? 'tried' : ''} ${mine || price ? '' : 'locked'}">${button(
             'try-' + id,
-            `${swatch(id)}<span><b>${name}</b><small>${does}</small></span><em>${note}</em>`,
+            `${swatch(id)}<span><b>${nameOf(s, id)}</b><small>${does}</small></span><em>${note}</em>`,
             '',
             `aria-pressed="${worn}"`,
           )}${tried && !mine && price ? button('buy', short > 0 ? `${short} silver short` : 'Buy and wear', 'main', short > 0 ? 'disabled' : '') : ''}</div>`
@@ -227,26 +228,24 @@ function clothes(s, fit) {
 }
 
 function carried(s) {
-  const tile = (art, name, line) =>
-    `<div class="thing"><span class="thingArt">${art}</span><b>${name}</b><small>${line}</small></div>`
+  // A piece opens on the Cargo page, where it can be turned over and tried.
+  const line = (art, name, about, a) => {
+    const inside = `<span class="thingArt">${art}</span><span><b>${name}</b><small>${about}</small></span>`
+    return a ? button(a, inside + '<i class="go"></i>', 'thing') : `<div class="thing">${inside}</div>`
+  }
   const w = s.bourse ? exchange(s) : null
   const rare = w
     ? Object.entries(inventory(s, 'you')).map(([t, n]) => {
         const lot = w.stones[t],
-          img = goods[t]?.img
-        const art = lot
-          ? pieceCut(lot)
-          : img
-            ? `<img src="${asset(img + '_icon.webp')}" alt="">`
-            : sign('bag')
+          art = lot ? pieceCut(lot) : tokenCut(t)
         const about = lot ? state(lot) : n > 1 ? n + ' of them' : ''
-        return tile(art, titleOf(t, w), about.charAt(0).toUpperCase() + about.slice(1))
+        return line(art, titleOf(t, w), about.charAt(0).toUpperCase() + about.slice(1), 'rare-' + t)
       })
     : []
   const shot = s.life?.ammo ?? 0
-  return `<div class="satchel">${tile(coins, s.coins + ' silver', 'Your purse')}${rare.join('')}${
-    shot ? tile('<i class="shot"></i>', shot + ' shot', 'For the swivel gun') : ''
-  }</div>${button('bag', `${sign('bag')}<span>Cargo aboard · ${occupied(s)} of ${capacityOf(s.ship.trade)}</span>`, 'toCargo')}`
+  return `<div class="satchel"><div class="thing inHand">${toolLine(s.id, s)}</div>${rare.join('')}${
+    shot ? line('<i class="shot"></i>', shot + ' shot', 'For the swivel gun') : ''
+  }${line(sign('bag'), 'Cargo aboard', `${occupied(s)} of ${capacityOf(s.ship.trade)} spaces filled`, 'bag')}</div>`
 }
 
 export function openCharacter(s) {
@@ -260,8 +259,6 @@ export function openCharacter(s) {
     detail: false,
   }
 }
-export const sheetHead = (title, sub) =>
-  `<header><div><h2>${title}</h2><p>${sub}</p></div>${nightKey()}${button('close', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>', 'round', 'aria-label="Close"')}</header>`
 export function characterPage(s, fit) {
   const who = people[s.id],
     free = unspent(s)
@@ -271,9 +268,9 @@ export function characterPage(s, fit) {
       const id = s.kit[slot]
       return button(
         'slot-' + slot,
-        `${swatch(id)}<span><small>${title}</small><b>${wardrobe[id][1]}</b></span>`,
+        `${swatch(id)}<span><small>${title}</small><b>${nameOf(s, id)}</b></span>`,
         'slot',
-        `data-slot="${slot}" aria-label="${title}: ${wardrobe[id][1]}"`,
+        `data-slot="${slot}" aria-label="${title}: ${nameOf(s, id)}"`,
       )
     })
     .join('')
@@ -294,7 +291,7 @@ export function characterPage(s, fit) {
         : `<div class="heavens"><div class="skyRoom">${sky(s, fit)}</div><div class="skyCard" aria-live="polite">${card(s, fit.pick, fit)}</div></div>`
   return `<section class="panel charPage" tabindex="-1" role="dialog" aria-label="${who.name}" data-tab="${fit.tab}">
  <div class="doll">${doll}<div class="dollTurn">${button('left', '‹', '', 'aria-label="Turn left"')}<span>Drag to turn</span>${button('right', '›', '', 'aria-label="Turn right"')}</div></div>
- <div class="charSheet">${sheetHead(who.name, `${who.role} · ${who.origin.replace(/\s+/g, ' ')}`)}
+ <div class="charSheet">${sheetHead(who.name, `${who.role} · ${who.origin.replace(/\s+/g, ' ')}`, s.coins)}
  <nav class="charTabs">${tabs}</nav><div class="charBody">${body}</div></div></section>`
 }
 
@@ -304,7 +301,9 @@ export function connectCharacter(root, s, fit) {
   if (text) {
     const read = (e) => {
       const key = e.target.closest?.('[data-star]')?.dataset.star
-      if (key && key !== text.dataset.at) text.innerHTML = card(s, (text.dataset.at = key), fit)
+      if (!key) return
+      if (e.type === 'focusin') fit.pick = key
+      if (key !== text.dataset.at) text.innerHTML = card(s, (text.dataset.at = key), fit)
     }
     const back = () => {
       if (text.dataset.at === fit.pick) return
@@ -481,3 +480,21 @@ export const abilities = (id) =>
       return `<div><span>${branches[b].name}</span><i class="bar" aria-label="${n}">${Array.from({ length: 4 }, (_, i) => `<i class="${i < n ? 'full' : ''}"></i>`).join('')}</i></div>`
     })
     .join('')}</div>`
+
+// The part of the window a page leaves to its picture: the middle, and how wide
+// and tall, as shares of the window.
+export function pictureOf(root) {
+  const b = root.querySelector('.doll').getBoundingClientRect(),
+    sheet = root.querySelector('.charSheet').getBoundingClientRect(),
+    head = root.querySelector('.charSheet > header').getBoundingClientRect(),
+    beside = sheet.left > b.left + 40,
+    // On a phone the name stands over the picture and the sheet is below it.
+    top = beside ? b.top : Math.max(b.top, Math.min(head.bottom, sheet.top) - 8),
+    low = beside ? b.bottom : sheet.top
+  return [
+    (b.left + b.width / 2) / innerWidth,
+    (top + low) / 2 / innerHeight,
+    b.width / innerWidth,
+    (low - top) / innerHeight,
+  ]
+}

@@ -71,8 +71,8 @@ export function lamplight(scene, lamps) {
       fragmentShader: `varying float glow;
  void main(){
   float r=length(2.*gl_PointCoord-1.);
-  float halo=pow(max(0.,1.-r),2.6),core=1.-smoothstep(.045,.13,r);
-  gl_FragColor=vec4((vec3(1.,.55,.19)*halo*.62+vec3(1.,.9,.62)*core)*glow,1.);
+  float halo=pow(max(0.,1.-r),2.3),core=1.-smoothstep(.045,.14,r);
+  gl_FragColor=vec4((vec3(1.15,.58,.18)*halo*.74+vec3(1.32,1.08,.7)*core)*glow,1.);
  }`,
     }),
   )
@@ -101,6 +101,53 @@ export function lamplight(scene, lamps) {
  void main(){float f=max(0.,1.-length(q));gl_FragColor=vec4(vec3(1.,.56,.23)*f*f*.56*glow,1.);}`,
     }),
   )
+  // Drifting warm fireflies and bazaar embers near dusk/night lamps.
+  const moteCount = n ? (handheld ? 28 : 72) : 0
+  let motes = null
+  if (moteCount) {
+    const pos = [],
+      meta = []
+    for (let j = 0; j < moteCount; j++) {
+      const q = lamps[(j * 7 + 3) % n]
+      const a = j * 2.39996,
+        rad = 1.1 + ((j * 0.618) % 1) * 5.2
+      pos.push(q.x + Math.cos(a) * rad, (q.ground ?? 1.39) + 0.7 + ((j * 0.37) % 1) * 2.7, q.z + Math.sin(a) * rad)
+      meta.push((j * 0.731) % 1, 0.55 + ((j * 0.41) % 1) * 0.9, j % 3 === 0 ? 1 : 0)
+    }
+    const mg = new T.BufferGeometry()
+    mg.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    mg.setAttribute('meta', new T.Float32BufferAttribute(meta, 3))
+    motes = new T.Points(
+      mg,
+      new PaintedMaterial({
+        ...share,
+        vertexShader: `attribute vec3 meta;uniform float lit,t,height;varying float pulse,warm;
+ void main(){
+  vec3 p=position;
+  float ph=meta.x*6.283+t*meta.y;
+  p.x+=sin(ph*.73+meta.x*9.)*.72;
+  p.y+=sin(ph*1.17)*.34+fract(t*.07*meta.y+meta.x)*meta.z*1.1;
+  p.z+=cos(ph*.61+meta.x*13.)*.72;
+  vec4 v=modelViewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*v;
+  float blink=.35+.65*pow(.5+.5*sin(t*(1.8+meta.y*1.4)+meta.x*19.),2.);
+  pulse=smoothstep(.08,.55,lit)*blink*(1.-smoothstep(26.,64.,-v.z));
+  warm=meta.z;
+  gl_PointSize=pulse<.02?0.:clamp((.18+.13*meta.y)*height/max(.5,-v.z),3.5,22.);
+ }`,
+        fragmentShader: `varying float pulse,warm;
+ void main(){
+  float r=length(2.*gl_PointCoord-1.);
+  float a=pow(max(0.,1.-r),2.);
+  vec3 c=mix(vec3(1.5,1.24,.48),vec3(1.6,.78,.24),warm);
+  gl_FragColor=vec4(c*a*pulse,1.);
+ }`,
+      }),
+    )
+    motes.frustumCulled = false
+    motes.visible = false
+    scene.add(motes)
+  }
   for (const m of [sparks, pools]) {
     m.frustumCulled = false
     m.visible = false
@@ -114,6 +161,7 @@ export function lamplight(scene, lamps) {
       const on = day.lamps > 0.01
       lampGlow.value = day.lamps
       sparks.visible = pools.visible = on && n > 0
+      if (motes) motes.visible = on && s.port >= 0 && !s.room
       uniforms.t.value = t
       uniforms.height.value = height
       if (!near) return
@@ -132,7 +180,7 @@ export function lamplight(scene, lamps) {
       if (best) near.position.lerp(new T.Vector3(best.x, best.y + 0.1, best.z), near.intensity < 1 ? 1 : 0.12)
     },
     dispose() {
-      for (const m of [sparks, pools]) {
+      for (const m of [sparks, pools, ...(motes ? [motes] : [])]) {
         m.geometry.dispose()
         m.material.dispose()
         m.removeFromParent()

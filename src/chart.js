@@ -1,6 +1,11 @@
-import { portChart } from './portBook.js'
+import { apart, portChart } from './portBook.js'
+import { housesOf } from './neighbours.js'
+import { merchantOf } from './cast.js'
 import { lots, precincts, cloisters, customs } from './velha.js'
 import { regionOf } from './coasts.js'
+import { localId } from './gazetteer.js'
+import { portPlan } from './portPlan.js'
+import { sightsIn } from './landmarks.js'
 import { outposts, reefs, gate, traffic } from './trade.js'
 import { doors, ports, dist, TAU, bearing, target } from './world.js'
 import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts.js'
@@ -84,7 +89,7 @@ export function updateLocalMap(canvas, s, goal, bare = false) {
     a.goal === s.goal &&
     a.label === goal.label &&
     a.tone === document.body.dataset.tone &&
-    a.theme === document.body.dataset.theme &&
+    a.theme === (document.body.dataset.theme || document.body.dataset.layout) &&
     a.time <= s.time
   ) {
     const age = s.time - a.time
@@ -113,7 +118,7 @@ export function updateLocalMap(canvas, s, goal, bare = false) {
     gx: goal.x,
     gz: goal.z,
     tone: document.body.dataset.tone,
-    theme: document.body.dataset.theme,
+    theme: document.body.dataset.theme || document.body.dataset.layout,
   }
   drawChart(canvas, s, false, goal, bare)
   return true
@@ -122,9 +127,35 @@ export function chartScale(s) {
   const region = regionOf(s)
   return s.port < 0 ? (region >= 3 ? 1 : 1.48) : region >= 3 ? 3 : dist(s, ports[s.port]) > 31 ? 3.35 : 5.15
 }
+// The port map page: the chart fills its side, with a button on every stop.
+export function layPortMap(root, s) {
+  const canvas = root.querySelector('#map'),
+    page = root.querySelector('.voyage'),
+    goal = (q) => 'track-' + (s.port < 0 ? 'market' : q.goal)
+  for (const old of page.querySelectorAll('.stopPin')) old.remove()
+  canvas.insertAdjacentHTML(
+    'afterend',
+    (drawChart(canvas, s, true) ?? [])
+      .map(
+        (q) =>
+          `<button type="button" class="stopPin" data-a="${goal(q)}" data-kind="${q.kind}" aria-label="${q.label}" title="${q.label}" aria-pressed="${s.port >= 0 && s.goal === q.goal}" style="left:${q.x.toFixed(1)}px;top:${q.y.toFixed(1)}px">${q.n}</button>`,
+      )
+      .join(''),
+  )
+  // A stop pointed at on the map lights up in the list, and the other way round.
+  page.onpointerover = (e) => {
+    const a = e.target.closest?.('[data-a^="track-"]')?.dataset.a
+    for (const el of page.querySelectorAll('.stopPin, .stop')) el.classList.toggle('lit', el.dataset.a === a)
+  }
+}
 // `bare` leaves out the rim, the marker and the traveler. The Astrolabe draws its own.
 export function drawChart(canvas, s, large = false, goal, bare = false) {
-  if (large) return drawSurface(canvas, s, true)
+  if (large) {
+    const dots = Math.min(2, devicePixelRatio || 1)
+    canvas.width = Math.round(canvas.clientWidth * dots)
+    canvas.height = Math.round(canvas.clientHeight * dots)
+    return drawSurface(canvas, s, true)
+  }
   const region = regionOf(s),
     scale = chartScale(s)
   drawSurface(canvas, s, false, scale)
@@ -200,16 +231,19 @@ export function drawChart(canvas, s, large = false, goal, bare = false) {
 function drawSurface(canvas, s, large, localScale) {
   if (regionOf(s) >= 3) return portChart(canvas, s, large, localScale)
   const region = regionOf(s),
-    cx = ports[region].x,
-    cz = ports[region].z,
-    west = cx - 512,
-    north = cz - 384,
-    east = cx + 512,
-    south = cz + 384
+    west = ports[region].x - 512,
+    north = ports[region].z - 384
+  // From the sea the large chart takes in the whole coast. Ashore it keeps to the town.
+  const stops = large && s.port >= 0 ? townStops(region) : null
+  const near = stops ? [...stops, ports[region].dock, s] : []
+  const [cx, wide] = stops ? middle(near.map((q) => q.x)) : [ports[region].x, 1024]
+  const [cz, deep] = stops ? middle(near.map((q) => q.z)) : [ports[region].z, 768]
   let c = canvas.getContext('2d'),
-    w = canvas.width,
-    h = canvas.height,
+    fine = large ? canvas.width / canvas.clientWidth : 1,
+    w = canvas.width / fine,
+    h = canvas.height / fine,
     r = w * 0.47
+  c.setTransform(fine, 0, 0, fine, 0, 0)
   c.clearRect(0, 0, w, h)
   c.save()
   const [ink, water, trim] = {
@@ -222,8 +256,8 @@ function drawSurface(canvas, s, large, localScale) {
     indigo: ['#20162f', '#432f68', '#f69a8c'],
     paper: ['#5b3521', '#996f45', '#f4dfaa'],
     jade: ['#0b2822', '#145a48', '#79edb7'],
-  }[document.body.dataset.theme] || ['#271716', '#294340', '#edbe80']
-  const scale = large ? Math.min(w / (east - west), h / (south - north)) * 0.98 : localScale
+  }[document.body.dataset.theme || document.body.dataset.layout] || ['#271716', '#294340', '#edbe80']
+  const scale = large ? Math.min(w / wide, h / deep) * 0.98 : localScale
   const dir = region === 1 ? -1 : 1
   const map = (p) => {
     if (large) return [w * 0.5 + (p.x - cx) * scale * dir, h * 0.5 + (p.z - cz) * scale * dir]
@@ -275,7 +309,7 @@ function drawSurface(canvas, s, large, localScale) {
   c.restore()
   // Squalls: the rain as a hatched disc and the gust front as an arc ahead of
   // it. One beyond the edge of the round chart shows as a mark on the rim.
-  if (s.port < 0 || large)
+  if (!stops && (s.port < 0 || large))
     for (const q of squalls(s)) {
       if (q.id === 'landfall' || q.e < 0.2) continue
       const [x, y] = map(q),
@@ -311,7 +345,7 @@ function drawSurface(canvas, s, large, localScale) {
     }
   c.textAlign = 'center'
   c.font = 'italic 19px Caslon'
-  if (large || s.port < 0) {
+  if (!stops && (large || s.port < 0)) {
     for (const q of reefs[region]) disc(...map(q), large ? 3 : 5, '#fa8057', '#692c1f')
     if (region < 2) disc(...map(traffic(region, s.time)), 5, '#ddffed', '#102b28')
     for (const [j, q] of [...outposts[region], { ...gate(region), name: 'Open sea' }].entries()) {
@@ -333,12 +367,16 @@ function drawSurface(canvas, s, large, localScale) {
   if (large && region === 1) {
     c.fillStyle = '#f5dbaf'
     c.font = 'italic 16px Caslon'
-    c.fillText('Mandovi', w / 2 + 106, h / 2 - 39)
+    if (stops) {
+      const [x, y] = map(ports[1].dock)
+      c.fillText('Mandovi', x + 120, y - 62)
+    } else c.fillText('Mandovi', w / 2 + 106, h / 2 - 39)
     c.font = '14px Caslon'
-    c.fillText('N ↑', w - 28, 30)
+    c.fillText('N ↑', 30, 34)
   }
   for (let [i, p] of ports.entries()) {
     if (i !== region) continue
+    if (stops) continue
     if (large || dist(s, lodge(i)) * scale < r - 14) disc(...map(lodge(i)), 5, '#85f4cf', '#472e26')
     for (const [k, area] of [camp, cave, lookout].entries()) {
       const q = site(i, ...area[i])
@@ -372,16 +410,17 @@ function drawSurface(canvas, s, large, localScale) {
     c.restore()
     return
   }
-  let [x, y] = map(target(s))
-  c.save()
-  c.translate(x, y)
-  c.rotate(Math.PI * 0.25)
-  c.fillStyle = '#ffd344'
-  c.strokeStyle = '#74410f'
-  c.lineWidth = 3
-  c.fillRect(-8, -8, 16, 16)
-  c.strokeRect(-8, -8, 16, 16)
-  c.restore()
+  if (!stops) {
+    c.save()
+    c.translate(...map(target(s)))
+    c.rotate(Math.PI * 0.25)
+    c.fillStyle = '#ffd344'
+    c.strokeStyle = '#74410f'
+    c.lineWidth = 3
+    c.fillRect(-8, -8, 16, 16)
+    c.strokeRect(-8, -8, 16, 16)
+    c.restore()
+  }
   c.save()
   c.translate(...map(s))
   c.rotate(s.heading + (region === 1 ? Math.PI : 0))
@@ -398,4 +437,36 @@ function drawSurface(canvas, s, large, localScale) {
   c.stroke()
   c.restore()
   c.restore()
+  return stops && apart(stops.map((q) => ({ ...q, x: map(q)[0], y: map(q)[1] })))
+}
+// The merchant and the houses of one of the first three towns, in the order the page lists them.
+const townStops = (i) => [
+  { ...ports[i].market, n: 1, goal: 'market', label: merchantOf(i).place },
+  ...housesOf(i).map((a, j) => {
+    const { x, z } = doors[i].find((q) => q.name === a.name)
+    return { x, z, n: j + 2, kind: 'house', goal: 'door-' + a.key, label: a.place }
+  }),
+]
+// Everything ashore with a name, and what to call it when marking the way there.
+export function placesIn(s) {
+  const i = localId(s),
+    plan = i >= 3 ? portPlan(i, s.country) : null
+  const seen = plan
+    ? plan.country
+      ? plan.places
+      : [...plan.stops, ...plan.places]
+    : i >= 0
+      ? townStops(i)
+      : []
+  return [
+    ...seen.map((q) => ({ x: q.x, z: q.z, label: q.label, goal: q.goal })),
+    ...(plan?.country || i < 0
+      ? []
+      : sightsIn(i).map((q) => ({ x: q.X, z: q.Z, label: q.name, goal: q.goal }))),
+  ].filter((q) => q.label && q.goal)
+}
+const middle = (list) => {
+  const low = Math.min(...list),
+    high = Math.max(...list)
+  return [(low + high) / 2, high - low + 90]
 }

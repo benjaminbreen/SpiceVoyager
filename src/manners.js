@@ -6,6 +6,7 @@ import { postAt } from './habitat.js'
 import { doors, walkable, dist, priest } from './world.js'
 import { goodsForSale } from './trade.js'
 import { priceAt } from './commerce.js'
+import { hear as bringWord, wordTime } from './market.js'
 import { entries, localKeys } from './gazetteer.js'
 import { passerby } from './appearance.js'
 import { stations } from './quay.js'
@@ -138,7 +139,10 @@ export function word(s) {
   return best
 }
 export function hear(s, who) {
-  const w = word(s)
+  let w = word(s)
+  // A friend has it from someone lately come from there.
+  if (bringWord(s, w.to, s.ship.day - wordTime(s.port, w.to), who))
+    w = { ...w, price: priceAt(s, w.key, w.to, w.cost) }
   regard(s).tip = { key: w.key, to: w.to, who }
   return `${w.item} costs ${w.cost} here and fetches ${w.price} in ${entries[w.to].name}. ${who ? 'Say ' + who + ' sent you.' : ''}`.trim()
 }
@@ -199,7 +203,6 @@ export function restTick(g, dt, input) {
     !g.wading &&
     !g.jumpCount &&
     !g.motion &&
-    !g.reel &&
     !g.fight &&
     !g.roll
   if (!can || hypot(input.x || 0, input.z || 0) > 0.12 || input.slow || g.swing > 0) {

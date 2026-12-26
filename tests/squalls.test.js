@@ -11,6 +11,7 @@ import {
   quarter,
   track,
   prevailing,
+  spell,
   SPEED,
 } from '../src/squalls.js'
 import { Game } from '../src/game.js'
@@ -63,13 +64,11 @@ test('Rain falls under the cloud, the front runs ahead of it and the lee is slac
   assert.ok(gustFront(s) < 0.2)
   assert.ok(weather(s).lull > 0.6)
   assert.ok(windForce(s) < 0.6)
-  // Well clear of every cell the prevailing breeze is untouched.
+  // Well clear of every cell the wind is that of the day's weather and no more.
   const quiet = Object.assign(newRun(0, 41), { port: -1, time: 90, x: 1e5, z: 1e5 })
-  const far = squalls(quiet).every((q) => !influence(q, quiet.x, quiet.z))
-  if (far) {
-    assert.ok(Math.abs(windForce(quiet) - 1) < 1e-9)
-    assert.ok(Math.abs(wrap(windAngle(quiet) - prevailing(quiet))) < 1e-9)
-  }
+  assert.ok(squalls(quiet).every((q) => !influence(q, quiet.x, quiet.z)))
+  assert.ok(Math.abs(windForce(quiet) - spell(quiet).wind) < 1e-9)
+  assert.ok(Math.abs(wrap(windAngle(quiet) - prevailing(quiet))) < 1e-9)
 })
 
 test('Rain is local: most of the sea is dry at any moment, and a cell is usually in sight', () => {

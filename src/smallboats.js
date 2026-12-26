@@ -1,6 +1,8 @@
+import { toolOf } from './tools.js'
 import { slowSky } from './squalls.js'
 import { credit, tenderPapers, damagePlayer } from './shipping.js'
 import { hitsLighter } from './quay.js'
+import { berth, hullOf } from './hulls.js'
 import { allPorts, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { bearing, dist, walkable, floor, clamp, wrap } from './world.js'
@@ -114,12 +116,13 @@ const reef = (i, x, z) => reefs[i].some((q) => hypot(x - q.x, z - q.z) < q.r + 0
 function nearShip(s, i, x, z) {
   const q =
     i >= 3
-      ? { x: 6.8, z: i === 8 ? -36 : -27.2 }
-      : (s.moor ?? { x: allPorts[i].dock.x + 3.86, z: allPorts[i].dock.z })
+      ? { x: berth(s, i), z: i === 8 ? -36 : -27.2 }
+      : (s.moor ?? { x: allPorts[i].dock.x + berth(s, i), z: allPorts[i].dock.z })
   const yaw = i < 3 && s.moor ? PI * 0.42 : 0
   const side = (x - q.x) * cos(yaw) - (z - q.z) * sin(yaw),
     fore = (x - q.x) * sin(yaw) + (z - q.z) * cos(yaw)
-  return hypot(side / 2.25, fore / 5.3) < 1
+  const h = hullOf(s)
+  return hypot(side / (h.beam + 0.9), fore / (h.length * 0.5 + 1)) < 1
 }
 function landing(i, x, z) {
   if (i >= 3 ? !portPlan(i).free(x, z) : !walkable(i, x, z, Infinity)) return
@@ -348,7 +351,8 @@ export function driveTender(g, dt, input) {
   s.heading += g.rudder * dt
   g.heel += (clamp(-g.rudder * 0.05, -0.19, 0.19) - g.heel) * (1 - Math.exp(-dt * 7))
   const wind = h.sail ? 1 + 0.23 * cos(s.heading - (s.wind ?? 0)) : 1
-  const pace = h.pace * wind * (s.waters?.snared > 0 ? 0.45 : 1) * (b.hull < 14 ? 0.74 : 1)
+  const pace =
+    h.pace * (toolOf(s).row ?? 1) * wind * (s.waters?.snared > 0 ? 0.45 : 1) * (b.hull < 14 ? 0.74 : 1)
   const target = pivot ? 0 : pace * input.z * (input.z < 0 ? 0.44 : 1)
   g.speed +=
     (target - g.speed) * (1 - Math.exp(-dt * (pivot ? 5.6 : g.boost ? 0.64 : input.z ? h.pull : 0.89)))

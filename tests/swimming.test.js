@@ -1,3 +1,4 @@
+import { berth } from '../src/hulls.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
@@ -77,12 +78,12 @@ test('Kicks accelerate a swimmer and cannot be spammed. Offshore limit leaves a 
   assert.ok(!g.swimming)
 })
 test('Swim around the dock, board the actual hull and clear water input', () => {
-  const s = { ...newRun(1, 11), x: 3.86, z: -28.7, y: -1.2 }
+  const s = { ...newRun(1, 11), x: 4.6, z: -30.9, y: -1.2 }
   const g = new Game(s)
   assert.ok(g.swimming && nearBoat(s) > 1)
   assert.equal(g.action?.[1], 'sail')
   g.press('e')
   assert.equal(s.port, -1)
-  assert.equal(s.x, 3.86)
+  assert.equal(s.x, berth(s, 0))
   assert.ok(!g.swimming && !g.wading && !g.kick && g.splashes.length === 0)
 })

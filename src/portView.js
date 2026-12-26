@@ -1,3 +1,5 @@
+import { toolOf } from './tools.js'
+import { peering, tension } from './specials.js'
 import { ahead } from './shipping.js'
 import { gaze, clearView } from './gaze.js'
 import { surveyor, solidsAt } from './solids.js'
@@ -19,26 +21,27 @@ import { streetCast } from './appearance.js'
 import { walkPosition } from './country.js'
 import * as T from 'three'
 import { portPlan } from './portPlan.js'
-import { air } from './streetArt.js'
+import { air as districtAir } from './streetArt.js'
 import { portArt, disposePort } from './portArt.js'
 import { localId } from './gazetteer.js'
-import { floatHull } from './vessels.js'
-import { squall } from './world.js'
+import { floatHull, takeHelm } from './vessels.js'
+import { berth, hullOf } from './hulls.js'
 import { contact } from './cargo.js'
-import { closeup, faceLight, talking, talkView } from './studio.js'
+import { besideSheet, closeup, faceLight, talking, talkView } from './studio.js'
 import { studyShip } from './shipyard.js'
 import { asFitted } from './hold.js'
 // The ship page looks at her from the open side of the anchorage.
 const YARD = -2.14
 import { rainFilm } from './roadSurface.js'
-import { breeze } from './ground.js'
-import { makeRain } from './weather.js'
-import { sway } from './impact.js'
+import { blow } from './ground.js'
+import { makeRain, makeWindRibbons, throughMist } from './weather.js'
+import { dolphinArt } from './dolphins.js'
+import { impact, sway } from './impact.js'
 import { seaSpray } from './spray.js'
 import { handheld, restHidden } from './mesh.js'
 import { daylight as lightAt, hourOf, passageHour } from './daylight.js'
 import { lamplight } from './lamplight.js'
-import { underway, passageCamera } from './passageView.js'
+import { underway, airOver, passageCamera } from './passageView.js'
 const { cos, sin, PI, hypot } = Math
 // People on the road keep clear of a robbery.
 const atFight = (game, x, z) => !!game.fight && hypot(x - game.fight.center.x, z - game.fight.center.z) < 11
@@ -85,6 +88,8 @@ function harbour() {
     shadows,
     traders: [],
     rain: makeRain(scene),
+    wind: makeWindRibbons(scene),
+    dolphins: dolphinArt(scene),
     spray: seaSpray(scene),
   }
 }
@@ -124,7 +129,7 @@ export function leavePort(view) {
   const a = view.remote
   a.active = false
   view.sky.bindPort()
-  view.scene.add(view.ship, ...view.people.map((p) => p.actor))
+  view.scene.add(view.ship, ...Object.values(view.people).map((p) => p.actor))
   view.wasMenu = true
 }
 export function drawPort(view, game, s, settings, t, dt) {
@@ -138,14 +143,18 @@ export function drawPort(view, game, s, settings, t, dt) {
     ship = view.ship
   if (ship.parent !== scene) scene.add(ship)
   if (hero.actor.parent !== scene) scene.add(hero.actor)
-  for (const h of view.people) h.actor.visible = h === hero && !game.dialog
+  view.people.forEach((h) => (h.actor.visible = h === hero && !game.dialog))
   const speed = s.renderSpeed ?? game.speed
-  const time = s.time + (game.seaTime ?? 0) * 1.3
+  // The sea keeps moving while the ship page is open.
+  const time = game.yard ? view.t : s.time + (game.seaTime ?? 0) * 1.3
   const crossing = underway(s)
   const sun0 = lightAt(settings.style === 'Moon indigo' ? 23 : crossing ? passageHour(game) : hourOf(s)),
     { night, gold } = sun0
-  const storm = crossing ? (game.gale ?? 0) : squall(s)
+  const air = airOver(game, s),
+    storm = air.sea
   const dry = i === 5 || i === 6
+  if (!sea || game.dialog || game.yard || game.fight || crossing || view.reach > 0.05) view.spyglass = false
+  view.glass = T.MathUtils.damp(view.glass || 0, view.spyglass || peering(game) ? 1 : 0, 10, dt)
   const wide = (view.overview = T.MathUtils.damp(
     view.overview,
     game.dialog || game.yard ? 0 : view.reach,
@@ -153,7 +162,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     dt,
   ))
   const pos = new V(s.x, s.y, s.z)
-  const [haze, daylight, thick] = air[i]
+  const [haze, daylight, thick] = districtAir[i]
   // Dusk warms the air first, then the hills, and the lamps come on as it goes.
   const warm = gold * (1 - night)
   scene.fog.color
@@ -161,10 +170,11 @@ export function drawPort(view, game, s, settings, t, dt) {
     .lerp(tones.duskAir, warm * 0.82)
     .lerp(tones.nightAir, night)
   scene.fog.density =
-    ((dry ? 0.0051 : 0.0041 + storm * 0.0012) * thick * (1 + warm * 0.12)) / (1 + wide * 1.84)
+    ((dry ? 0.0051 : 0.0041 + air.rain * 0.0012) * thick * (1 + warm * 0.12) * (game.yard ? 0.4 : 1)) /
+    (1 + wide * 1.84)
   plantSun(sun, pos, ray.set(sun0.x, sun0.y, sun0.z).normalize().multiplyScalar(58))
   if (view.r.shadowMap.enabled) a.town.follow(plan, pos, ray)
-  sun.intensity = (3.28 - storm * 1.93) * (1 - night * 0.72) * sun0.direct
+  sun.intensity = (3.28 - air.cloud * 1.93) * (1 - night * 0.72) * sun0.direct
   sun.color
     .set(daylight)
     .lerp(tones.duskSun, warm * 0.9)
@@ -177,15 +187,18 @@ export function drawPort(view, game, s, settings, t, dt) {
     .set(0xad8680)
     .lerp(tones.duskGround, warm * 0.6)
     .lerp(tones.nightGround, night)
-  sky.intensity = 1.46 + storm * 0.17 - night * 0.52
+  sky.intensity = 1.46 + air.cloud * 0.17 - night * 0.52
   rim.intensity = 0.73 - night * 0.46
   rim.position.set(-4, 2, -8)
   rim.color.set('#d4ebff')
-  rainFilm.value = storm
-  breeze.value = t
+  throughMist(scene.fog, sun, air, cam, warm, night)
+  if (air.gloom) scene.fog.color.multiplyScalar(1 - 0.8 * air.gloom)
+  rainFilm.value = air.wet
+  blow(dt, air)
   view.sky.contacts(game, s)
   ;(view.surveyPort ??= surveyor())(scene, s)
-  view.sky(time, cam, settings, storm, gold, night, sun0.x)
+  view.sky(time, cam, settings, air, gold, night, sun0.x)
+  view.sky.puffs(s)
   a.lamps.update(time, s, sun0, view.r.domElement.height)
   view.sky.squalls(s, !!crossing, game.view ? 1 : wide)
   sky.intensity +=
@@ -202,8 +215,12 @@ export function drawPort(view, game, s, settings, t, dt) {
   const lost = s.life?.wreck?.capsized ? s.life.wreck : null
   ship.visible = !s.country && (!s.life?.wreck || s.life.wreck.dive || !!lost)
   const sailing = sea && !s.skiff
+  view.chase.spy(s, !game.yard && !game.dialog)
+  const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
+  ship.userData.fit(hullOf(shown).type)
   ship.position.set(
-    lost ? lost.x : sailing ? s.x : 6.8,
+    // The ship page brings her out clear of the pier, so she can turn.
+    lost ? lost.x : sailing ? s.x : berth(s, i) + (game.yard ? ship.userData.length / 2 : 0),
     0,
     lost ? lost.z : sailing ? s.z : i === 8 ? -36 : -27.2,
   )
@@ -217,14 +234,10 @@ export function drawPort(view, game, s, settings, t, dt) {
   )
   if (lost) ship.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
   if (sailing) ship.userData.gust.value += game.luff || 0
-  const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
-  view.rigging(shown, time, sailing && !game.yard ? speed : 0, !!game.yard)
+  view.rigging(shown, time, sailing && !game.yard ? speed : 0, game.yard?.tab)
   hero.actor.position.copy(pos)
   hero.actor.rotation.set(0, PI - s.heading, 0)
-  if (sea) {
-    hero.actor.position.set(0, 0.646, -1.52).applyQuaternion(ship.quaternion).add(ship.position)
-    hero.actor.quaternion.copy(ship.quaternion)
-  }
+  if (sea) takeHelm(ship, hero.actor)
   if (!hero.distant(wide > 0.39, t, game.stride, 0))
     hero.animate(
       t,
@@ -233,7 +246,6 @@ export function drawPort(view, game, s, settings, t, dt) {
       game.jumpCount > 0,
       game.swing,
       game.roll,
-      false,
       sea || game.swimming,
       {
         game,
@@ -283,7 +295,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       actor.visible &&
       !npc.distant(!active && !dealing && (d > (light ? 9 - spare : 20) || wide > 0.31), t, j, 0)
     )
-      npc.animate(t + j * 0.68, fleeing ? t * 14 : 0, fleeing ? 0.82 : 0, false, 0, 0, false, false, {
+      npc.animate(t + j * 0.68, fleeing ? t * 14 : 0, fleeing ? 0.82 : 0, false, 0, 0, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
@@ -313,7 +325,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       actor.visible &&
       !npc.distant(!active && (wide > 0.31 || d > (light ? 9 - spare : 20)), t, phase, speed)
     )
-      npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, false, {
+      npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
@@ -405,7 +417,13 @@ export function drawPort(view, game, s, settings, t, dt) {
     y: () => 1.36,
   })
   a.spray(s, time, sea ? speed : 0, pos, false, light, night, view.r.domElement.height, storm, plan.distance)
-  a.rain(t, s, storm)
+  a.rain(t, s, air)
+  a.wind.update(time, s, air, {
+    show: sea && !crossing && !game.yard,
+    gold: warm,
+    night,
+  })
+  a.dolphins.update(game, s, time, storm, plan.distance)
   cam.far = 1350
   cam.near = 0.12 + wide * 0.5
   const snap = view.wasMenu || a.port !== s.port || !!game.yard
@@ -428,15 +446,13 @@ export function drawPort(view, game, s, settings, t, dt) {
           ? 7.62
           : 6.24
         : sea
-          ? cam.aspect < 0.74
-            ? 17
-            : 14.8
+          ? (cam.aspect < 0.74 ? 17 : 14.8) * ship.userData.hull.size
           : game.motion?.edge
             ? 5.2
             : 6.25) * view.zoom
   const look = pos.clone()
   if (game.swimming) look.y = 0.43
-  else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea ? 2.51 : 1.27
+  else look.y += launch ? 0.92 + launch.position.y * 0.62 : sea ? 1.1 + 1.45 * ship.userData.hull.size : 1.27
   // Keep the landing and the next few strides in view.
   const lead =
     sea || game.yard || atWall ? 0 : game.motion?.kind === 'leap' ? 0.83 : Math.min(0.67, game.speed * 0.077)
@@ -483,12 +499,49 @@ export function drawPort(view, game, s, settings, t, dt) {
   view.focus.lerp(look, k)
   view.eye.lerp(eye, k)
   cam.position.copy(view.eye)
-  cam.lookAt(view.focus)
+  if (duel?.shake && impact.level) {
+    cam.position.y += 0.055 * sin(duel.shake * 17) * duel.shake * impact.level
+    cam.position.x += 0.064 * sin(duel.shake * 22) * duel.shake * impact.level
+  }
+  if (view.glass > 0.002 && !crossing && !game.yard) {
+    const gEye = new V(
+      s.x,
+      sea ? (launch ? 2.1 : ship.userData.hull.rail + 2.65) + Math.max(0, ship.position.y) : s.y + 1.64,
+      s.z,
+    )
+    const gPitch = Math.max(-0.22, Math.min(0.34, (view.pitch - 0.214) * 0.72))
+    const gLook = gEye
+      .clone()
+      .add(new V(sin(yaw) * cos(gPitch), -sin(gPitch), -cos(yaw) * cos(gPitch)).multiplyScalar(140))
+    cam.position.lerp(gEye, view.glass)
+    cam.lookAt(view.focus.clone().lerp(gLook, view.glass))
+    if (view.glass > 0.55) {
+      if (sea) ship.visible = false
+      hero.actor.visible = false
+      if (launch) launch.visible = false
+    }
+  } else {
+    cam.lookAt(view.focus)
+  }
+  const wantRoll =
+    sea && !launch && !crossing && !game.yard && impact.level
+      ? Math.max(-0.065, Math.min(0.065, (game.heel || 0) * 0.085)) * impact.level * (1 - 0.75 * view.glass)
+      : 0
+  view.rollTilt = T.MathUtils.damp(view.rollTilt || 0, wantRoll, 7, dt)
+  if (Math.abs(view.rollTilt) > 1e-4) cam.rotateZ(-view.rollTilt)
   sway(cam, t)
-  const lens = sea
-    ? 59 + Math.min(5, speed * 0.26)
-    : 54 + game.sprint * 4.1 + Math.min(1, game.dash * 2) * 3.5
-  cam.fov += (lens - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * 9))
+  const baseLens = sea
+    ? 59 + Math.min(5, speed * 0.26) + 4.5 * impact.punch + 3.6 * (game.gustKick || 0) * impact.level
+    : 54 +
+      game.sprint * 4.1 +
+      Math.min(1, game.dash * 2) * 3.5 -
+      6.5 * (duel?.finishZoom || 0) -
+      6 * tension(game)
+  const lens =
+    (sea || view.glass > 0.002) && !crossing && !game.yard
+      ? T.MathUtils.lerp(baseLens, 23.5 / (toolOf(s).sight ?? 1), view.glass)
+      : baseLens
+  cam.fov += (lens - cam.fov) * (snap ? 1 : 1 - Math.exp(-dt * (view.glass > 0.01 ? 11 : 9)))
   if (speaker && talking()) talkView(cam, speaker, -1)
   else if (speaker) {
     closeup(cam, speaker, true)
@@ -500,7 +553,10 @@ export function drawPort(view, game, s, settings, t, dt) {
   }
   if (speaker) faceLight(rim, cam, speaker, night)
   if (game.yard) studyShip(game.yard, ship, cam, YARD, dt)
-  if (crossing) passageCamera(cam, s, game)
+  if (crossing) {
+    passageCamera(cam, s, game)
+    view.seaArt(view, scene, game, s, { time, storm, coast: plan.distance, t, dt })
+  } else view.seaArt.clear?.()
   if (!sea && !crossing && !game.yard) fallView(view, game, s, cam, dt)
   gaze(view, cam, game.view, 1.34, dt, 0.46)
   stageView(view, cam, game, dt)
@@ -510,6 +566,7 @@ export function drawPort(view, game, s, settings, t, dt) {
     !sea && !crossing && !game.yard && strolling(game) ? a.locals.map((v) => v.npc.actor) : null,
   )
   view.crewView(game, shown, cam, hero, t, dt)
+  if (!speaker && !cam.view?.enabled) besideSheet(cam, s)
   cam.updateProjectionMatrix()
   view.wasMenu = !!game.dialog || !!game.yard || !!crossing
   if (s.country) view.sky.inland(view.r, cam, settings)

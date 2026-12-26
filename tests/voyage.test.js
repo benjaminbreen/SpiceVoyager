@@ -30,17 +30,11 @@ function pilot(g) {
     assert.equal(g.action?.[1], k, 'expected ' + k + ' at ' + s.x + ',' + s.z)
     g.press('e')
   }
-  function grapple() {
-    assert.ok(g.canHook)
-    g.press('r')
-    wait()
-    assert.equal(s.y, 4.8)
-  }
   function hit() {
     g.press('f')
     wait(28)
   }
-  return { tick, wait, walk, sail, act, grapple, hit }
+  return { tick, wait, walk, sail, act, hit }
 }
 test('Kit vaults twice. Other travelers have one jump.', () => {
   for (let id = 0; id < 3; id++) {

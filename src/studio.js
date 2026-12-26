@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { turnBy } from './character.js'
+import { nearestShip } from './shipping.js'
 import { group, bake, surface, ring, cyl, box, rod, oval } from './mesh.js'
-const { sin, cos, PI } = Math
+const { sin, cos, min, max, PI } = Math
 export function frameSubject(cam) {
   if (document.querySelector('#overlay')?.hidden) {
     cam.updateProjectionMatrix()
@@ -21,13 +22,40 @@ export function frameSubject(cam) {
     return
   }
   const dx = narrow ? 0 : Math.min(300, innerWidth * 0.232)
-  cam.setViewOffset(innerWidth, innerHeight, dx, narrow ? innerHeight * 0.225 : 0, innerWidth, innerHeight)
+  // On a phone the head clears the traveler's name.
+  const dy = document.querySelector('#overlay')?.dataset.panel === 'kit' ? 0.185 : 0.225
+  cam.setViewOffset(innerWidth, innerHeight, dx, narrow ? innerHeight * dy : 0, innerWidth, innerHeight)
 }
 // Helm's conversation: near enough to read the face, and to one side of the
 // words. `side` is the way the speaker's counter opens, along z.
 export const talking = () => {
   const o = document.querySelector('#overlay')
-  return document.body.dataset.hud === 'helm' && o?.dataset.panel === 'parley' && !o.hidden
+  return Boolean(document.body.dataset.hud) && o?.dataset.panel === 'parley' && !o.hidden
+}
+// Beside a sheet, the middle of the picture is the middle of what the sheet leaves in view.
+export function besideSheet(cam, s) {
+  const o = document.getElementById('overlay'),
+    sheet = o && !o.hidden && o.querySelector('.scenePage, .companyBook:not(.withDeck)')
+  if (!sheet) return
+  const q = sheet.getBoundingClientRect(),
+    tall = q.width > innerWidth * 0.9
+  // A ship you hail is off to one side, so the picture is centred on her.
+  let x = innerWidth / 2
+  const hailed = o.dataset.panel === 'hailShip' && nearestShip(s, 16)
+  if (hailed && !tall) {
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    const at = new T.Vector3(hailed.x, 2.5, hailed.z).project(cam)
+    if (at.z < 1) x = innerWidth * min(1.2, max(-0.2, (at.x + 1) / 2))
+  }
+  cam.setViewOffset(
+    innerWidth,
+    innerHeight,
+    tall ? 0 : x - (innerWidth - q.width) / 2,
+    tall ? (innerHeight - q.top) / 2 : 0,
+    innerWidth,
+    innerHeight,
+  )
 }
 export function talkView(cam, npc, side = 1) {
   const p = npc.actor.position,
@@ -68,6 +96,19 @@ export function closeup(cam, npc, stall = false) {
   cam.fov = stall ? (narrow ? 66 : 50) : 37
   frameSubject(cam)
   npc.actor.rotation.y = 0.32
+}
+// Far enough back to read the hands, with the figure above the words. On an
+// upright screen the words take about 440 pixels, so a short one stands farther off.
+export function acrossTable(cam, npc, { clock }) {
+  const p = npc.actor.position,
+    k = npc.actor.scale.y,
+    tall = innerWidth < innerHeight,
+    away = tall ? min(4.6, 1.52 / max(0.2, 1 - 440 / innerHeight)) : 2.35
+  cam.clearViewOffset()
+  cam.position.set(p.x + 0.22 + 0.06 * sin(clock * 0.35), p.y + 1.5 * k, p.z + away * k)
+  cam.lookAt(p.x, p.y + (tall ? 2.1 - 0.42 * away : 1.04) * k, p.z)
+  cam.fov = tall ? 46 : 40
+  npc.actor.rotation.y = 0.1
 }
 export function tailor() {
   const scene = new T.Scene()
@@ -140,7 +181,7 @@ export function tailor() {
     model.actor.visible = true
     model.actor.position.set(0, 0.003, 0)
     model.actor.rotation.set(0, fit.turn + 0.13 * sin(t * 0.64), 0)
-    model.animate(t, 0, 0, false, 0, 0, false, true, { fitting: true, act: fit.act ? [fit.act] : [] })
+    model.animate(t, 0, 0, false, 0, 0, true, { fitting: true, act: fit.act ? [fit.act] : [] })
     cam.fov = 34
     cam.position.set(0, 1.31 + 0.21 * near, (3.76 - 1.57 * near) * (narrow ? 1.91 : 1))
     cam.lookAt(0, 0.94 + 0.39 * near, 0)

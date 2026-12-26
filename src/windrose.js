@@ -1,10 +1,13 @@
 import { province } from './neighbours.js'
 import { allPorts as ports } from './coasts.js'
-import { face, star, coins, horizon, sign, eclipse, arrow } from './windArt.js'
-import { people, wrap } from './world.js'
+import { face, star, sign, eclipse, arrow } from './windArt.js'
+import { portScene, showScene } from './portScenes.js'
+import { people, shortName, wrap } from './world.js'
 import { moodFace } from './portraits.js'
 import { regionOf } from './coasts.js'
 import { cut } from './prints.js'
+import { heap, purse } from './silver.js'
+import { nightKey } from './parts.js'
 import { unspent } from './skills.js'
 import { dayOf } from './factors.js'
 
@@ -19,9 +22,7 @@ const place = (s) =>
     : s.port < 0
       ? 'At sea'
       : ports[s.port].name
-const cash = (n) => `<span class="coinMark">${coins} ${n} silver</span>`
-export const nightKey = () =>
-  `<button class="tideKey" type="button" data-a="flip-tone" aria-label="Switch light and dark modes" title="Switch light and dark modes">${eclipse}</button>`
+const cash = (n) => `<span class="coinMark">${heap(n)} ${n} silver</span>`
 const actions = [
   ['map', 'Port map', 'M', 'Find a person or a place'],
   ['survey', 'Lookout', 'Z', 'See the coast from above'],
@@ -33,9 +34,8 @@ const actions = [
   ['co:offers', 'Crew', 'N', 'Captains, crew and work on offer'],
 ]
 const round = (v) => Number(v.toFixed(3))
-const labelFor = (key) => actions.find((a) => a[0] === key)?.[1]
 const disabledAt = (key, s, g) =>
-  (key === 'ship' && !!(g.motion || g.reel || s.room || s.wild)) ||
+  (key === 'ship' && !!(g.motion || s.room || s.wild)) ||
   (key === 'survey' && !!s.room) ||
   (key === 'co:offers' && !!(!s.company || s.room || s.skiff || s.life.wreck))
 export function wheel(game, excursion) {
@@ -46,7 +46,7 @@ export function wheel(game, excursion) {
       const theta = (i * Math.PI) / 4
       const disabled = disabledAt(key, s, game)
       return `<button class="point ${key === 'kit' ? 'you' + (unspent(s) > 0 ? ' ready' : '') : ''}" type="button" data-point="${i}" data-a="${key}" ${disabled ? 'disabled' : ''} style="--x:${round(50 + radius * Math.sin(theta))}%;--y:${round(50 - radius * Math.cos(theta))}%;--i:${i}" aria-label="${label}${hot ? ' (' + hot + ')' : ''}. ${disabled ? 'Unavailable here' : tip}">
-    ${key === 'kit' ? moodFace(s.id, s.kit) : sign(key)}<span>${key === 'kit' ? people[s.id].name.split(' ')[0] : label}</span>${hot ? '<kbd>' + hot + '</kbd>' : ''}</button>`
+    ${key === 'kit' ? moodFace(s.id, s.kit) : sign(key)}<span>${key === 'kit' ? shortName(people[s.id]) : label}</span>${hot ? '<kbd>' + hot + '</kbd>' : ''}</button>`
     })
     .join('')
   return `<section class="panel binnacle" role="dialog" aria-label="Voyage menu">
@@ -186,37 +186,24 @@ export function tones(cfg) {
  </div>`
 }
 
-const transit = [
-  'atlas',
-  'map',
-  'bag',
-  'settings',
-  'help',
-  'sources',
-  'market',
-  'trails',
-  'caves',
-  'passages',
-  'crossing',
-  'receipt',
-]
-const portrait = ['host', 'talk']
-// `crest` is a heading with a face in it, where the page has a person to show.
-export function page(k, name, sub, body, g, menu, close, crest = '') {
-  const s = g.s
-  const full = transit.includes(k)
-  const canBrowse = !menu && !g.fight && ['map', 'bag'].includes(k)
-  const browse = canBrowse
-    ? `<nav class="pageLinks">${['map', 'bag', 'ship']
-        .filter((key) => !disabledAt(key, s, g))
-        .map((key) => button(key, sign(key) + labelFor(key), key === k ? 'selected' : ''))
-        .join('')}</nav>`
-    : ''
-  const pic = portrait.includes(k) || (k === 'market' && !!g.counter)
-  const center = k === 'crossing'
-  return `<section class="panel windPage ${pic ? 'scenePage' : center ? 'watchPage' : full ? 'fullPage' : 'minorPage'}" role="dialog" aria-label="${name}">
- <header class="pageCrown">${k === 'crossing' || k === 'rendezvous' ? '' : nightKey()}${browse}${close}</header>
- <div class="frontTitle">${crest || `${eyebrow(sub)}<h2>${name}</h2>`}${pic || center || crest ? '' : (horizon[s.port < 0 ? 3 : s.port] ?? horizon[3])}</div>
+// A chart fills the page with its map. A few cards lie over the scene. Every other
+// page is a sheet beside it. `crest` is a heading for a page about one person, and
+// `silver` is given where the page has something to pay for.
+const frames = {
+  atlas: 'fullPage',
+  passages: 'fullPage',
+  map: 'fullPage',
+  crossing: 'watchPage',
+  sight: 'minorPage',
+  haggle: 'minorPage',
+}
+export function page(k, name, sub, body, close, { crest = '', silver = null } = {}) {
+  const title = frames[k]
+    ? `<h2>${name}</h2>${eyebrow(sub)}`
+    : `<div class="hxCrest"><div><h2>${name}</h2><p>${sub}</p></div>${silver == null ? '' : purse(silver)}</div>`
+  return `<section class="panel windPage ${frames[k] ?? 'scenePage'}" role="dialog" aria-label="${name}">
+ <header class="pageCrown">${k === 'crossing' ? '' : nightKey()}${close}</header>
+ <div class="frontTitle">${crest || title}</div>
  <div class="leafBody">${body}</div></section>`
 }
 
@@ -253,7 +240,7 @@ export function mountBridge(hud) {
     root.classList.toggle('plain', special)
     if (special) return
     const region = regionOf(s),
-      port = s.port < 0 ? 3 : region,
+      port = s.port < 0 ? -1 : region,
       day = dayOf(s),
       key = [s.port, day, s.coins, region, s.country].join('/')
     if (key !== last) {
@@ -263,11 +250,8 @@ export function mountBridge(hud) {
           ? ports[region].sub.split(' · ')[0]
           : ports[region].name
       sun.textContent = 'Day ' + day
-      coin.innerHTML = coins + ' ' + s.coins + ' silver'
-      if (emblem.dataset.port !== String(port)) {
-        emblem.innerHTML = horizon[port] ?? horizon[3]
-        emblem.dataset.port = port
-      }
+      coin.innerHTML = heap(s.coins) + ' ' + s.coins + ' silver'
+      showScene(emblem, port)
       last = key
     }
     if (prev !== desc) {
@@ -298,10 +282,10 @@ export function mountBridge(hud) {
 
 // Dialogue and examination share the same exchange state. No second set of offers.
 import { actors, titleOf } from './factors.js'
-import { pieceCut, pieceView, cargoCut } from './prints.js'
-import { ready, inventory, quote, errand, reckon } from './exchange.js'
+import { pieceCut, pieceView, tokenCut } from './prints.js'
+import { ready, reckon } from './exchange.js'
+import { shopRows } from './shopRows.js'
 import { greeting, referral, remark } from './homes.js'
-import { asset } from './assets.js'
 import {
   bench,
   finding,
@@ -312,7 +296,6 @@ import {
   sworn,
   trials,
   trialsFor,
-  unchecked,
   verdict,
 } from './lots.js'
 const esc = (v) =>
@@ -320,19 +303,11 @@ const esc = (v) =>
 const op = (action, label, cls = '') =>
   `<button type="button" class="${cls}" data-p="${action}">${label}</button>`
 // Terms on the table, and what each side holds.
+const op2 = (key, label, main) => op(key, label, main ? 'main' : '')
 const act = (key, text, cls = '', icon = '') =>
   `<button type="button" data-p="${key}" class="${cls}">${icon ? cut(icon) : ''}${text}</button>`
 const rubric = (t) => '<div class="rubric">' + t + '</div>'
-const money = (n) => `<span class="money">${cut('silver')} ${n} <span>silver</span></span>`
-const goodsArt = { bark: 'cinchona_bark', bezoar: 'bezoar_stone', cinnamon: 'cinnamon' }
-const picture = (w, key) =>
-  key === 'pearl'
-    ? cargoCut(0)
-    : w.stones[key]
-      ? pieceCut(w.stones[key])
-      : goodsArt[key]
-        ? `<img loading="eager" alt="" src="${asset(goodsArt[key] + '_icon.webp')}">`
-        : cut(key === 'silver' ? 'silver' : 'case')
+const picture = (w, key) => (w.stones[key] ? pieceCut(w.stones[key]) : tokenCut(key))
 function sides(w, k, n, c, label) {
   const goods = n ? [n + ' × ' + titleOf(k, w)] : []
   if (c > 0) goods.push(c + ' silver')
@@ -349,21 +324,6 @@ function deal(s, p, w, canSpeak) {
  ${!o.signed && o.days ? act('promise', 'Pledge delivery') : ''}${!o.signed && canSpeak ? act('counter', 'Counter', 'textAction') : ''}
  ${act('decline', o.signed ? 'Break pledge' : 'Decline', 'textAction')}</div></section>`
 }
-function shelves(s, a, p, w, armed) {
-  const mine = inventory(s, 'you'),
-    stock = inventory(s, a.key)
-  return `<div class="shelfTitle">${rubric(a.name + '’s purse')} ${money(p.cash)}</div>
- <section class="shelves">${Object.keys(p.need ? { ...mine, ...stock } : stock)
-   .map((t) => {
-     const buy = stock[t] && quote(s, a.key, t, true),
-       sell = mine[t] && quote(s, a.key, t),
-       bond = sell && quote(s, a.key, t, false, true)
-     return `<div class="stockLine"><i>${picture(w, t)}</i><div><strong>${titleOf(t, w)}</strong><small>You × ${mine[t] || 0} &nbsp; ${a.name} × ${stock[t] || 0}${unchecked(w.stones[t], a.key) ? ' &nbsp; Priced as described' : ''}</small></div><div>${p.offer?.signed ? '' : (sell ? act('price-' + t, (bond ? 'As it is · ' : 'Sell · ') + sell.pay) + (bond ? act('bond-' + t, 'Warranted · ' + bond.pay) : '') : errand(s, a.key, t) ? act('send-' + t, armed === 'send-' + t ? 'Confirm' : 'Send to be sold', armed === 'send-' + t ? 'main' : '') : '') + (buy ? act('buy-' + t, 'Buy · ' + -buy.pay) : '')}</div></div>`
-   })
-   .join('')}</section>
- <div class="tomorrow">${act('day', 'Wait until tomorrow', 'textAction', 'right')}<small>Orders and prices may change.</small></div>`
-}
-
 const tabList = [
   ['talk', 'Speak'],
   ['inspect', 'Examine'],
@@ -374,7 +334,7 @@ const tabList = [
 // trials so far come to, what the piece fetches at this counter, and each
 // trial as a row that becomes its finding. `fresh` is the trial just made:
 // its finding, the verdict and the price wait until the piece has shown it.
-function assay(item, a, armed, cases, { tally, scene, trades }) {
+function assay(item, a, armed, cases, { tally, scene, slip }) {
   const mine = item.owner === 'you',
     v = verdict(item),
     fresh = scene?.fresh ? scene.trial : ''
@@ -403,7 +363,7 @@ function assay(item, a, armed, cases, { tally, scene, trades }) {
   const was = tally && scene?.was != null && scene.was !== tally.pay ? `<s>${scene.was}</s>` : ''
   const worth = !tally
     ? ''
-    : `<div class="worth${late}"><span>${tally.deal ? a.name + (tally.deal === 'sell' ? ' offers' : ' asks') : 'Worth about'}</span><strong>${was}${tally.pay}<small>silver</small></strong>${tally.bond ? `<small>or ${tally.bond} warranted sound</small>` : ''}${tally.deal && trades ? op('stock', 'Trade ' + arrow) : ''}</div>`
+    : `<div class="worth${late}"><span>${tally.deal ? a.name + (tally.deal === 'sell' ? ' offers' : ' asks') : 'Worth about'}</span><strong>${was}${tally.pay}<small>silver</small></strong>${tally.bond ? `<small>or ${tally.bond} warranted sound</small>` : ''}${tally.deal && !slip ? (tally.deal === 'buy' ? op('buy-' + item.id, 'Buy') : op('price-' + item.id, tally.bond ? 'Sell as it is' : 'Sell') + (tally.bond ? op('bond-' + item.id, 'Sell warranted') : '')) : ''}</div>${slip}`
   return `<section class="specimen assay"${scene?.wait ? ` style="--wait:${scene.wait}s"` : ''}>
  <div class="stand"><div class="proof${late}" data-tone="${v.tone}">${pieceView(item)}</div><small class="turnHint">Drag to turn · scroll or pinch to look closer</small>${cases}</div>
  <div class="reading"><header>${eyebrow(mine ? 'Your piece' : a.name + '’s piece')}${title}<i>${provenance(item)}</i></header>
@@ -453,6 +413,7 @@ export function exchangeStage({
   record,
   helm,
   scene,
+  asked,
 }) {
   const item = w.stones[focus],
     last = p.history.at(-1),
@@ -491,21 +452,20 @@ export function exchangeStage({
  </div><div class="pen">
  ${offer || (item ? op('inspect', pieceCut(item) + '<span>' + label(item) + ' · ' + (helm ? verdict(item).head.toLowerCase() : state(item)) + '</span>' + arrow, 'relic') : '')}
  ${compose()}</div></div>`
-  const stock =
-    mode !== 'stock'
-      ? ''
-      : `<div class="supplyGrid"><div><h3>Goods</h3>${shelves(s, a, p, w, blade)}</div>
- <div>${offer || (horizon[a.port] ?? horizon[3]) + (p.need ? eyebrow('Wanted by day ' + p.deadline) + '<h3>' + titleOf(p.need) + '</h3><p>Ask for different terms or pledge delivery in conversation.</p>' + op('talk', 'Make an offer ' + arrow, 'main') : '<p>Rare goods are not ' + a.name + '’s trade. This one piece is for sale.</p>')}</div></div>`
+  const rows = mode === 'stock' && shopRows(s, a, { act: op2, asked, bargains: source === 'market' })
+  const stock = !rows
+    ? ''
+    : `<div class="supplyGrid freight bills shopRows"><div>${rows.offer}${rows.sale}</div><div>${rows.buys}<div class="tomorrow">${act('day', 'Wait a day', 'textAction', 'right')}<small>What ${a.name} wants and pays may change.</small></div></div></div>`
   const body =
     mode === 'talk'
       ? talk
       : mode === 'inspect'
-        ? specimen(item, a, blade, cases, helm && { tally: reckon(s, a.key, focus), scene, trades })
+        ? specimen(item, a, blade, cases, helm && { tally: reckon(s, a.key, focus), scene, slip: offer })
         : mode === 'stock'
           ? stock
-          : `<div class="contactBook"><div>${horizon[a.port] ?? horizon[3]}<h3>Port map</h3>${op('journal', 'Everyone in the port ' + arrow)}</div><div>${record()}</div></div>`
+          : `<div class="contactBook"><div>${portScene(a.port)}<h3>Port map</h3>${op('journal', 'Everyone in the port ' + arrow)}</div><div>${record()}</div></div>`
   return `<section class="panel counter stage" role="dialog" aria-label="Private trade with ${esc(a.name)}" data-leaf="${mode}" aria-busy="${busy}">
- <header class="stageHead">${op('leave', cut('back') + ' Leave')}${eyebrow(ports[s.port].name + ' · ' + a.place + ' · Day ' + w.day)}${cash(s.coins)}${nightKey()}
+ <header class="stageHead">${op('leave', cut('back') + ' Leave')}${eyebrow(ports[s.port].name + ' · ' + a.place + ' · Day ' + w.day)}${purse(s.coins)}${nightKey()}
  <button title="Settings" aria-label="Settings" data-p="settings">${sign('settings')}</button></header>
  <div class="speaker">${eyebrow(a.craft)}<h2>${a.name}</h2></div>
  <div class="scroll" tabindex="0">${body}</div>
@@ -514,8 +474,8 @@ export function exchangeStage({
    .filter(([key]) => key !== 'stock' || trades)
    .map(
      ([key, label], i) =>
-       `<button data-p="${key}" aria-pressed="${key === mode}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${label}</button>`,
+       `<button data-p="${key === 'stock' && source === 'host' ? 'normal' : key}" aria-pressed="${key === mode}" aria-keyshortcuts="${i + 1}"><kbd>${i + 1}</kbd> ${label}</button>`,
    )
    .join('')}
- ${other ? op('normal', other + arrow, 'otherWork') : ''}${mode !== 'book' ? op('journal', cut('book') + ' Port map', 'houseLink') : ''}</nav></section>`
+ ${other && !(source === 'host' && trades) ? op('normal', other + arrow, 'otherWork') : ''}${mode !== 'book' ? op('journal', cut('book') + ' Port map', 'houseLink') : ''}</nav></section>`
 }

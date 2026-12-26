@@ -7,7 +7,8 @@ import { allPorts } from '../src/coasts.js'
 import { entries } from '../src/gazetteer.js'
 import { exchange } from '../src/exchange.js'
 import { company } from '../src/company.js'
-import { merchantPage, cargoPage } from '../src/merchantBook.js'
+import { merchantPage } from '../src/merchantBook.js'
+import { holdPage, openHold, stowed } from '../src/holdPage.js'
 import { dealsPage } from '../src/dealsBook.js'
 import { homePage } from '../src/homes.js'
 import { manual } from '../src/ledger.js'
@@ -99,7 +100,13 @@ export function script() {
       add(port, 'merchant in Windrose', state, page(merchantPage(g.s)))
       if (state.startsWith('after buying')) {
         add(port, 'deals', state, page(dealsPage(g.s)))
-        add(port, 'cargo', state, words(cargoPage(g.s)))
+        for (const tab of ['cargo', 'rare'])
+          add(
+            port,
+            'cargo',
+            state + ', ' + tab,
+            words(holdPage(g.s, { ...openHold(g.s), tab, pick: stowed(g.s)[0]?.id })),
+          )
       }
     }
     const g = start(port)

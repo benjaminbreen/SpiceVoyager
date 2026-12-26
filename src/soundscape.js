@@ -1,6 +1,7 @@
 import { bank, camp, falls, height, inland, ports, site, smooth, trail } from './coasts.js'
 import { surfaceAt, underfoot } from './parkour.js'
-import { bearing, dist, squall, whale } from './world.js'
+import { bearing, clamp, dist, whale } from './world.js'
+import { weather } from './squalls.js'
 
 function footing(s, scene, u, v) {
   const i = scene.port,
@@ -65,13 +66,17 @@ export function soundScene(game, menu = false, panel = '', t = game.s.time) {
     w = !menu && !s.room ? whale(s) : null,
     distance = w ? dist(s, w) : Infinity,
     spout = t % 4 < 1.4 && distance < 38
+  const air = weather(s)
   const scene = {
     sea,
     port,
     menu,
     paused: !!panel,
     settings: panel === 'settings',
-    storm: menu ? 0 : squall(s),
+    // Heavy weather of either kind, then the rain and the wind by themselves.
+    storm: menu ? 0 : Math.max(air.rain, air.gale),
+    wet: menu ? 0 : air.wet,
+    blow: menu ? 0 : clamp(Math.max(air.rain, 0.95 * (air.force - 1)), -0.6, 1.2),
     wading: outside ? game.wading || 0 : 0,
     inside: !!s.room,
     speed: Math.abs(game.speed),

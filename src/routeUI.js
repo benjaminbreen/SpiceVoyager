@@ -1,6 +1,7 @@
 import { inline } from './world.js'
 import { barReport, seaDecision } from './freightBook.js'
 import { defaultBuyer } from './commerce.js'
+import { byWhom } from './merchantBook.js'
 import { entries, localKeys } from './gazetteer.js'
 import { carriageNote } from './consignments.js'
 import { lane } from './seaLanes.js'
@@ -10,9 +11,11 @@ import { button, fold, note, row as line } from './parts.js'
 import { merchantOf, person } from './cast.js'
 import { face } from './portraits.js'
 import { cargoCut, cut } from './prints.js'
+import { portScene } from './portScenes.js'
 import { gauges } from './ledger.js'
 import { captainsAt } from './company.js'
 import { wildIslands, islandSchedule } from './islands.js'
+import { warning } from './seaLuck.js'
 import {
   goodsForSale,
   requestFor,
@@ -25,6 +28,16 @@ import {
 } from './trade.js'
 const signed = (n) => (n >= 0 ? '+' + n : String(n))
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
+// Goods that other merchants send in the room that is left.
+const spareNote = (q) =>
+  q.carriage
+    ? note(
+        'Other merchants pay ' +
+          q.carriage +
+          ' silver on arrival to fill your ' +
+          (q.spare > 1 ? q.spare + ' spare spaces.' : 'spare space.'),
+      )
+    : ''
 const pin = ([x, y]) => [(x - 31) * 10, (31 - y) * 10].map((n) => +n.toFixed(1))
 export function oceanChart(i, to, f = 0, islandId = null) {
   const origin = entries[i]
@@ -196,6 +209,9 @@ export function seaChart(
  <path id="sailed" d="${path}" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 * (1 - f)}"/>
  <g id="pinShip" visibility="${!isl && i === to ? 'hidden' : 'visible'}" transform="translate(${berth})"><g style="--k:${(quiet ? (wide / 850) * 2.6 : 1).toFixed(2)}"><path d="M-15 -1Q0 3 16 -4Q12 7 5 8H-7Q-13 6 -15 -1Z"/><path d="M-9 -4Q-2 -20 11 -29Q15 -14 10 -5Q1 -2 -9 -4Z"/></g></g></svg>${places}${islands}</div></div>`
 }
+// A port at the head of its sheet: its name, a line about it, and its picture.
+export const portHead = (i, line) =>
+  `<h3>${entries[i].name}</h3><p class="caption">${line}</p>${portScene(i)}`
 // The page both charts share: the map, what is there, and one thing to press.
 export const chartPage = (map, about, foot) =>
   `<div class="laneBook voyage">${map}<section class="landfall"><div class="landfallBody">${about}</div><footer>${foot}</footer></section></div>`
@@ -239,7 +255,14 @@ function prospect(s, i, to, v) {
     ? 'buys at the landing'
     : (order.aboard ? 'wants your ' : 'wants ') + inline(order.item)
   const fetches = v.count
-    ? 'Your ' + v.count + (v.count > 1 ? ' lots' : ' lot') + ' should fetch about ' + v.gross + ' silver.'
+    ? 'Your ' +
+      v.count +
+      (v.count > 1 ? ' lots' : ' lot') +
+      ' should fetch about ' +
+      v.gross +
+      ' silver, by prices ' +
+      byWhom(s, to) +
+      '.'
     : (lots ? 'Nothing you carry sells there.' : 'Your hold is empty.') +
       (order && !order.aboard ? ' You can buy it in ' + order.source + '.' : '')
   return line(who.name + ' ' + wants, fetches, '', face(who))
@@ -297,15 +320,22 @@ function islandPage(g, helm) {
     `<h3>${isl.name}</h3><p class="caption">${isl.sub}</p>` +
     `<p>${isl.note}</p>` +
     note('<b>Rumoured finds:</b> ' + isl.rumour) +
-    (cleared ? note('You have already opened the vault here, though you can revisit the shore and grotto.') : '') +
+    (cleared
+      ? note('You have already opened the vault here, though you can revisit the shore and grotto.')
+      : '') +
     row('Distance', q.miles + ' nautical miles · ' + q.days + ' days') +
     row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
     row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed')
+  const approach = !!h.trade.approach
   const foot =
-    (q.ok
-      ? button('sail-island-' + isl.id, 'Sail to ' + isl.name + cut('right'), true)
-      : note('Refill your stores before sailing to this wild island.') +
-        button('victual', 'Fill stores & repairs · 12 silver', true, s.coins < 12)) +
+    (approach
+      ? note('Clear the sandbar approach before charting a wild expedition.')
+      : q.ok
+        ? button('sail-island-' + isl.id, 'Sail to ' + isl.name + cut('right'), true)
+        : s.port >= 0
+          ? note('Refill your stores before sailing to this wild island.') +
+            button('victual', 'Fill stores & repairs · 12 silver', true, s.coins < 12)
+          : note('Return to a port to refill stores and repair before sailing to this wild island.')) +
     button('destination-' + defaultBuyer(s, i), 'View ports')
   return [
     'Uncharted island · ' + isl.name,
@@ -338,7 +368,7 @@ function voyagePage(g) {
   const manner = [false, true]
     .map((alone) => {
       const { days } = schedule(s, to, alone)
-      return `<button type="button" data-a="mode-${+alone}" aria-pressed="${alone === fast}"><strong>${days}<small>days</small></strong><span><b>${alone ? 'Alone' : 'With other ships'}</b><small>${alone ? 'Faster. One danger on the way.' : 'Slower. No trouble on the way.'}</small></span></button>`
+      return `<button type="button" data-a="mode-${+alone}" aria-pressed="${alone === fast}"><strong>${days}<small>days</small></strong><span><b>${alone ? 'Alone' : 'With other ships'}</b><small>${alone ? 'Faster, and more dangerous.' : 'Slower and safer.'}</small></span></button>`
     })
     .join('')
   const costs =
@@ -359,10 +389,12 @@ function voyagePage(g) {
     )
   const ashore = s.port >= 0
   const about =
-    `<h3>${there.name}</h3><p class="caption">${there.sub}</p>` +
+    portHead(to, there.sub) +
     prospect(s, i, to, v) +
     rivalPresence(s, to) +
     `<div class="manner" role="group" aria-label="How to sail">${manner}</div>` +
+    peril(s, i, to) +
+    spareNote(q) +
     (q.cut != null ? note(barReport(s, q)) : '') +
     fold('Stores and costs', costs) +
     fold(
@@ -391,6 +423,10 @@ function voyagePage(g) {
     chartPage(seaChart(i, to, { season: q.season }), about, foot),
   ]
 }
+function peril(s, from, to) {
+  const w = warning(s, { from, to })
+  return w ? note(w) : ''
+}
 // `helm` asks for Helm's page. Windrose keeps the one under it.
 export function routePage(g, k, helm = false) {
   if (helm && k === 'passages') return voyagePage(g)
@@ -415,7 +451,7 @@ export function routePage(g, k, helm = false) {
       choice = q.phase === 'decision',
       from = q.from
     const actions = choice
-      ? seaDecision(q)
+      ? seaDecision(q, s)
       : '<h3 id="watchDay">Under way</h3><p class="caption" id="logline"></p>' +
         button('skipsea', 'Skip ahead')
     return [
@@ -465,15 +501,17 @@ export function routePage(g, k, helm = false) {
       (q.calls ? ', with ' + q.calls + ' stop' + (q.calls > 1 ? 's' : '') + ' for water' : '') +
       '. ' +
       (fast
-        ? 'You sail alone, four days sooner. One thing will go wrong on the way and you choose how to meet it.'
-        : 'You sail in company with other ships. Slower, and nothing troubles you on the way.') +
+        ? 'You sail alone, four days sooner. Something will go wrong on the way, and nobody is near to help.'
+        : 'You sail in company with other ships. It is slower and safer.') +
       '</p>' +
+      peril(s, i, to) +
       (q.wages
         ? row(
             s.coins < q.wages ? 'Crew’s pay, which you cannot cover' : 'Crew’s pay, on leaving',
             q.wages + ' silver',
           )
         : '') +
+      spareNote(q) +
       carriageNote(s, to) +
       row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
       row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed') +

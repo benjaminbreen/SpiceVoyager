@@ -378,6 +378,9 @@ export function dress(rig, id, seed, sculpt) {
     signature = sig
     rig.headdress.visible = !kit.head || kit.head === 'hair'
     rig.carryLamp = kit.item === 'lamp'
+    // A traveler dressed from a record takes off the outer layer for a bought one.
+    for (const o of rig.outer ?? []) o.visible = !['wrap', 'pilot', 'broker'].includes(kit.coat)
+    for (const o of rig.shoes ?? []) o.visible = !['runner', 'soft'].includes(kit.feet)
     for (const key of keys) if (!layers.has(key)) layer(key)
     for (const [key, parts] of layers) for (const part of parts) part.visible = keys.includes(key)
   }

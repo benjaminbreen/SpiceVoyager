@@ -1,12 +1,18 @@
 // The page for a house or workshop in any port: who lives there, what they
-// say, what they are looking for, and one lot a day from those who make or
-// deal in one of the port's goods. In Helm the resident says who they are and
+// say, what they sell and buy, and one lot a day from those who make or
+// deal in one of the port's goods. The resident says who they are and
 // what they have to do with a merchant. The remark about their work is kept
 // with the thing it is about, in a fold and on the shelf.
 import { makerLot } from './makers.js'
 import { household } from './neighbours.js'
-import { exchange, inventory, trades } from './exchange.js'
-import { actors, titleOf, dealer, wantsOf, purposeOf, goalFor, stoneIds } from './factors.js'
+import { exchange, trades } from './exchange.js'
+import { shopRows } from './shopRows.js'
+import { bid } from './trade.js'
+import { priceTag } from './silver.js'
+import { heardAgo } from './market.js'
+import { defaultBuyer } from './commerce.js'
+import { entries } from './gazetteer.js'
+import { actors, titleOf, dealer, wantsOf, purposeOf, goalFor } from './factors.js'
 import { button, note, group, row, fold } from './parts.js'
 import { roadWatched } from './road.js'
 import { berth, roles, aboard, localPerson } from './company.js'
@@ -18,7 +24,6 @@ const single = ['pearl', 'bezoar']
 const one = (key) => (single.includes(key) ? 'a ' : '') + inline(titleOf(key))
 const plural = (key) => inline(titleOf(key)) + (single.includes(key) ? 's' : '')
 const piecesOf = (s, id) => Object.values(exchange(s).stones).filter((q) => q.owner === id)
-const carries = (s, key) => !!s.bag[key] || piecesOf(s, 'you').some((q) => q.kind === key)
 // The dealer in this port someone with nothing to sell sends a merchant to.
 function neighbourlyWord(s, a) {
   const { people } = exchange(s)
@@ -43,8 +48,7 @@ export function greeting(s, a) {
     if (p.need) says.push('Do you have ' + (single.includes(p.need) ? '' : 'any ') + one(p.need) + '?')
   }
   if (held.length) says.push('I have ' + one(held[0].kind) + ' to sell.')
-  if (lot)
-    says.push(lot.bought ? 'I have sold today’s lot.' : 'I can sell you a lot of ' + inline(lot.name) + '.')
+  if (lot) says.push(lot.bought ? 'I have sold today’s lot.' : 'I have ' + inline(lot.name) + ' to sell.')
   if (job)
     says.push(
       aboard(s, a.key)
@@ -80,29 +84,9 @@ export function referral(s, a) {
       )
     : ''
 }
-// One row for what this person and a merchant can do for each other.
-function dealings(s, a) {
-  const p = exchange(s).people[a.key],
-    job = berth(a)
-  if (trades(s, a.key)) {
-    const has = p.need && carries(s, p.need)
-    const stock = Object.entries(inventory(s, a.key))
-      .filter(([k]) => k !== p.need)
-      .map(([k, n]) =>
-        stoneIds.includes(k)
-          ? (single.includes(s.bourse.stones[k].kind) ? 'a ' : '') + inline(titleOf(k, s.bourse))
-          : n > 1
-            ? plural(k)
-            : one(k),
-      )
-    return row(
-      'Rare goods',
-      (p.need ? 'Wants ' + one(p.need) + ' by day ' + p.deadline + '. ' : '') +
-        (has ? 'You carry ' + (single.includes(p.need) ? 'one' : 'some') + '. ' : '') +
-        (stock.length ? 'Sells ' + list(stock) + '.' : ''),
-      button('parley', p.offer?.signed ? 'Settle' : 'Trade', !!has || !!p.offer?.signed),
-    )
-  }
+// What someone who sells nothing and buys nothing can still do for a merchant.
+function service(s, a) {
+  const job = berth(a)
   if (job && !aboard(s, a.key))
     return row(
       'Would sign on as ' + roles[job][0].toLowerCase(),
@@ -112,7 +96,58 @@ function dealings(s, a) {
   return referral(s, a)
 }
 
-export function homePage(s, k, helm = false) {
+// The day's lot, with what it would fetch where the ship is bound.
+const lotRow =
+  (s, b, a) =>
+  ({ price, opened, quiet }) => {
+    const to = defaultBuyer(s, s.port)
+    return (
+      row(
+        b.name,
+        b.bought ? 'Sold for today. Come back another day.' : 'One lot today. ' + b.price + ' at the market.',
+        b.bought
+          ? ''
+          : b.canBuy
+            ? price('buy', 'lot', priceTag('Buy', b.cost))
+            : quiet(priceTag('Costs', b.cost)),
+        b.key,
+      ) +
+      (b.canBuy && !b.bought
+        ? opened(
+            'buy',
+            'lot',
+            entries[to].name + ' pays about ' + bid(s, b.key, to) + ', ' + heardAgo(s, to) + '.',
+            button('maker-buy', 'Buy for ' + b.cost, true),
+          )
+        : '') +
+      (a.country && roadWatched(s)
+        ? note('Robbers have been seen on the road back to the gate. What you buy here you carry past them.')
+        : '')
+    )
+  }
+// `asked` is the row lying open, and `said` is what the last deal came to.
+export function shopPage(s, { asked = '', said = '' } = {}) {
+  const a = household(s),
+    b = makerLot(s),
+    act = (op, label, main) => button(op === 'talk' ? 'parley' : 'home-' + op, label, main)
+  const rows = shopRows(s, a, { act, asked, first: b && lotRow(s, b, a) })
+  const body = rows.offer + rows.sale + rows.buys + (trades(s, a.key) ? '' : service(s, a)) + remark(a)
+  return [
+    a.name,
+    a.craft + ' · ' + a.place,
+    '<div class="freight bills shopRows">' +
+      (said ? '<p class="dealt" role="status">' + said + '</p>' : '<p>“' + greeting(s, a) + '”</p>') +
+      body +
+      '</div><div class="flex shopFoot">' +
+      (body.includes('"parley"') ? '' : button('parley', 'Talk')) +
+      (dealer(a) ? button('home-wait', 'Wait a day') : '') +
+      button('map', 'Port map') +
+      '</div>',
+  ]
+}
+
+export function homePage(s, k, helm = false, state) {
+  if (helm && k !== 'folio') return shopPage(s, state)
   const a = household(s),
     b = makerLot(s),
     shelf = k === 'folio'
@@ -123,7 +158,7 @@ export function homePage(s, k, helm = false) {
       a.detail +
       '</p>' +
       (helm ? '<p>' + a.name + ': “' + a.line + '”</p>' : '')
-    : '<p>“' + (helm ? greeting(s, a) : a.line) + '”</p>'
+    : '<p>“' + a.line + '”</p>'
   const lot =
     !b || shelf
       ? ''
@@ -145,8 +180,7 @@ export function homePage(s, k, helm = false) {
                 )
               : ''),
         )
-  const p = exchange(s).people[a.key],
-    offer = helm ? dealings(s, a) : ''
+  const p = exchange(s).people[a.key]
   const wants =
     shelf || !p || !dealer(a)
       ? ''
@@ -155,13 +189,12 @@ export function homePage(s, k, helm = false) {
         )
   return [
     shelf ? a.object : a.name,
-    a.craft + ' · ' + a.place + (helm && !shelf ? '' : ' · you have ' + s.coins + ' silver'),
+    a.craft + ' · ' + a.place + ' · you have ' + s.coins + ' silver',
     '<div class="freight bills">' +
       intro +
       lot +
-      (helm && !shelf ? offer + remark(a) : wants) +
+      wants +
       '</div><div class="flex">' +
-      (helm && !shelf && !offer.includes('"parley"') ? button('parley', 'Talk') : '') +
       button('map', 'Port map') +
       button('close', 'Step back') +
       '</div>',

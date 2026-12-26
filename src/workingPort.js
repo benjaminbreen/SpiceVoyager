@@ -454,11 +454,16 @@ export function workingPort(view, scene, s, t, storm, wide, light, hidden = fals
     old?.removeFromParent()
     view.deckParcel = null
     if (good) {
-      const bag = group(view.ship, 0.68, 0.646, -0.61)
+      const bag = group(view.ship)
       parcel(bag, good, 0, 0, 0, 1.13)
       bake(bag)
       view.deckParcel = { root: bag, id: good.id }
     }
+  }
+  if (view.deckParcel) {
+    // Beside the hatch, on whichever hull she has now.
+    const { hull } = view.ship.userData
+    view.deckParcel.root.position.set(...hull.on(-hull.hatch[2] - 0.45, hull.hatch[0] + 0.3))
   }
   if (hidden || s.country || !p || s.room || (hypot(s.x - p.x, s.z - p.z) > 188 && wide < 0.15)) {
     if (work) work.root.visible = false

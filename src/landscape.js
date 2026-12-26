@@ -26,7 +26,7 @@ import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock, 
 import { rng, dist } from './world.js'
 import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts.js'
 import { vegetation, flora, location } from './field.js'
-import { breeze, walker } from './ground.js'
+import { breeze, bluster, walker } from './ground.js'
 
 const { sin, cos, abs, hypot, max, min } = Math
 function soil(i) {
@@ -383,15 +383,16 @@ function woodland(scene, focus) {
   foliage.onBeforeCompile = (shader) => {
     shader.uniforms.focus = focus
     shader.uniforms.windTime = breeze
+    shader.uniforms.bluster = bluster
     shader.uniforms.leaf = { value: swatch('grass') }
     shader.vertexShader =
-      'uniform float windTime;varying vec3 stem;\n' +
+      'uniform float windTime,bluster;varying vec3 stem;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       stem=(instanceMatrix*vec4(position,1.)).xyz;
-      transformed.x+=.043*sin(stem.x*2.+stem.y*3.+windTime*1.77)*smoothstep(1.,4.,position.y);
+      transformed.x+=.043*bluster*sin(stem.x*2.+stem.y*3.+windTime*1.77)*smoothstep(1.,4.,position.y);
     `,
       )
     shader.fragmentShader =
@@ -464,9 +465,10 @@ function brush(scene, i) {
   })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.wind = breeze
+    shader.uniforms.bluster = bluster
     shader.uniforms.walker = walker
     shader.vertexShader =
-      'uniform float wind;uniform vec2 walker;\n' +
+      'uniform float wind,bluster;uniform vec2 walker;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -477,7 +479,7 @@ function brush(scene, i) {
       float d=length(root-(cameraPosition.xz+k*segment));
       float clear=smoothstep(.37,1.34,d);
       transformed.y*=.21+.79*clear;
-      transformed.x+=position.y*(.044*sin(wind*2.5+root.x+root.y*3.)+.25*(1.-clear));
+      transformed.x+=position.y*(.044*bluster*sin(wind*2.5+root.x+root.y*3.)+.25*(1.-clear));
     `,
       )
   }

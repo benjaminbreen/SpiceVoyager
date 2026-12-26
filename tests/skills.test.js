@@ -34,7 +34,7 @@ test('Each traveler starts with eleven points and two skills, and is best at som
     assert.equal(Object.keys(k.skills).filter((x) => k.has({ id }, x)).length, 2)
     return n.join()
   })
-  assert.equal(new Set(best).size, 3)
+  assert.equal(new Set(best).size, people.length)
   // What the title says of each of them stays true.
   assert.equal(k.jumps({ id: 0 }), 2)
   assert.equal(k.gustTime({ id: 1 }, 1.45), 2 * 1.45)

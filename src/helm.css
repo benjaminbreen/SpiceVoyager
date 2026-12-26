@@ -184,7 +184,7 @@ body[data-hud='helm']:has(#start:not([hidden]) .hxTitle) #vignette {
   display: none;
 }
 body[data-hud='helm'] .hxTitle {
-  --face-size: clamp(56px, 5.6vw, 84px);
+  --face-size: clamp(48px, 4.5vw, 66px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -235,8 +235,9 @@ body[data-hud='helm'] .hxTitle {
     justify-items: start;
   }
   & .hxCast {
-    display: flex;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 8px 10px;
     margin-left: -4px;
   }
   & .hxCast button {
@@ -265,7 +266,7 @@ body[data-hud='helm'] .hxTitle {
     display: inline;
     font: 700 clamp(23px, 2.3vw, 33px) / 1.1 var(--title);
   }
-  & .hxWho small {
+  & .hxWho > small {
     margin-left: 0.7em;
     font: 500 15px/1.3 var(--ui);
     color: var(--fade);
@@ -282,6 +283,13 @@ body[data-hud='helm'] .hxTitle {
     gap: 0.5em;
     font: 600 15px/1.3 var(--ui);
     color: var(--warn);
+  }
+  & .toolMoves {
+    gap: 4px;
+    margin-top: 8px;
+    & small {
+      display: none;
+    }
   }
   & .hxGift svg {
     flex: none;
@@ -352,7 +360,7 @@ body[data-hud='helm'][data-tone='light'] .hxTitle .hxGo button.main {
       );
   }
   body[data-hud='helm'] .hxTitle {
-    --face-size: clamp(58px, 9.4vw, 84px);
+    --face-size: clamp(46px, 8vw, 72px);
     width: 100%;
     padding: max(22px, env(safe-area-inset-top)) max(5vw, 20px) max(26px, env(safe-area-inset-bottom));
     justify-content: space-between;
@@ -377,9 +385,22 @@ body[data-hud='helm'][data-tone='light'] .hxTitle .hxGo button.main {
     }
   }
 }
+@media (max-height: 700px) and (min-aspect-ratio: 11/10) {
+  body[data-hud='helm'] .hxTitle {
+    & h1 {
+      font-size: 68px;
+    }
+    & .hxPlay {
+      gap: 10px;
+    }
+    & :is(.abilities, .toolLine) {
+      margin-top: 8px;
+    }
+  }
+}
 @media (max-height: 480px) and (orientation: landscape) {
   body[data-hud='helm'] .hxTitle {
-    --face-size: 48px;
+    --face-size: 40px;
     width: 56vw;
     gap: 10px;
     padding-block: 12px;
@@ -395,6 +416,9 @@ body[data-hud='helm'][data-tone='light'] .hxTitle .hxGo button.main {
     & .hxWho p {
       margin-top: 0.3em;
       font-size: 15px;
+    }
+    & .hxWho :is(.abilities, .toolLine) {
+      display: none;
     }
     & .hxGo button {
       min-height: 46px;
@@ -443,8 +467,7 @@ body[data-hud] #overlay {
   }
   /* Every other action has an outline a finger can hit. */
   & .panel :is(.row, .grid, .flex, .cargoLine, .billRoute, details) button:not(.main),
-  & .bills > button:not(.main),
-  & .stockLine button:not(.main) {
+  & .bills > button:not(.main) {
     min-height: 44px;
     padding: 0.5em 0.95em;
     border: 1.5px solid var(--line, color-mix(in srgb, var(--deep) 42%, transparent));
@@ -510,20 +533,12 @@ body[data-hud]
       min-height: 44px;
       font-size: max(13px, 0.86em);
     }
-    & .pageCrown :is(.round, .tideKey) {
-      width: 44px;
-      height: 44px;
-    }
     & .stageHead button {
       min-width: 44px;
     }
   }
   body[data-hud] #hud #papersCall {
     min-height: 44px;
-  }
-  body[data-hud] #overlay .panel .pageLinks button {
-    min-width: 44px;
-    font-size: 13px;
   }
   body[data-hud] #overlay [data-a='co:list'],
   body[data-hud] #overlay .tideKey {
@@ -560,15 +575,12 @@ body[data-hud] #overlay .tag:has(+ :is(h2, h3)) {
 }
 body[data-hud]
   #overlay
-  :is(
-    [data-a^='dye-'],
-    [data-a^='outfit-'],
-    [data-a='spin'],
-    [data-a^='track-'],
-    [data-a='left'],
-    [data-a='right'],
-    [data-a='flag']
-  ):not(.main, .chosen, .selected, .on) {
+  :is([data-a^='dye-'], [data-a^='outfit-'], [data-a^='track-'], [data-a='flag']):not(
+    .main,
+    .chosen,
+    .selected,
+    .on
+  ) {
   border: 1.5px solid var(--line, color-mix(in srgb, var(--deep) 34%, transparent));
   border-radius: 3px;
 }
@@ -580,43 +592,6 @@ body[data-hud]
 }
 
 /* A page about one person. */
-body[data-hud] #overlay .hxCrest {
-  --face-size: 76px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 4px 16px;
-  & h2 {
-    margin: 0;
-    font: var(--head-wt, 700) clamp(26px, 2.5vw, 34px) / 1.05 var(--title);
-  }
-  & p {
-    margin: 4px 0 0;
-    font: 500 15px/1.3 var(--ui);
-    color: var(--fade);
-  }
-  & strong {
-    font: var(--head-wt, 720) 26px/1 var(--title);
-    font-variant-numeric: tabular-nums lining-nums;
-    text-align: right;
-  }
-  & strong small {
-    display: block;
-    margin-top: 3px;
-    font: 500 14px/1 var(--ui);
-    color: var(--fade);
-  }
-  & > button {
-    min-height: 46px;
-    padding: 0 1.2em;
-    border: 1.5px solid var(--line, color-mix(in srgb, var(--deep) 42%, transparent));
-    border-radius: 3px;
-    font: 680 16px/1 var(--ui);
-  }
-  & > button:hover {
-    border-color: var(--wax);
-  }
-}
 /* Older parts of the cast name a trade in small letters. */
 body[data-hud] #overlay .speaker .legend {
   display: inline-block;
@@ -624,81 +599,7 @@ body[data-hud] #overlay .speaker .legend {
 body[data-hud] #overlay :is(.hxCrest p, .speaker .legend)::first-letter {
   text-transform: uppercase;
 }
-/* With no scene beside the page, the portrait is the picture. */
-@media (min-width: 761px) {
-  body[data-hud] #overlay[data-panel='market'] .panel:not(.scenePage) .leafBody {
-    padding-right: 58px;
-  }
-  body[data-hud] #overlay .panel:not(.scenePage) .hxCrest {
-    --face-size: clamp(130px, 15vw, 210px);
-    grid-template-columns: auto;
-    justify-items: start;
-    gap: 14px;
-    & h2 {
-      font-size: clamp(40px, 5vw, 72px);
-    }
-    & strong {
-      text-align: left;
-    }
-    & .where {
-      display: inline;
-    }
-  }
-}
-/* A narrow page leaves the port out: the scene behind already shows it. */
-@container (max-width: 420px) {
-  body[data-hud] #overlay .hxCrest {
-    --face-size: 56px;
-    column-gap: 11px;
-    & .where {
-      display: none;
-    }
-    & strong {
-      font-size: 22px;
-    }
-    & > button {
-      padding: 0 0.85em;
-    }
-  }
-}
 body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) {
-  & .panel.scenePage {
-    padding-top: max(20px, env(safe-area-inset-top));
-    padding-right: max(3.2vw, env(safe-area-inset-right), 20px);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  & .pageCrown {
-    position: absolute;
-    top: max(12px, env(safe-area-inset-top));
-    right: max(1.4vw, env(safe-area-inset-right), 10px);
-    left: auto;
-    z-index: 3;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  & .pageCrown .tideKey {
-    display: none;
-  }
-  & .frontTitle {
-    container-type: inline-size;
-    margin: 0 60px 12px 0;
-    padding: 0;
-  }
-  & .leafBody {
-    padding: 4px 14px 20px 2px;
-    mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
-  }
-}
-body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) {
-  & .freight {
-    border: 0;
-    margin: 0;
-    padding: 0;
-  }
-  & .bills > .tag:first-child {
-    margin-top: 0.2em;
-  }
   & .bills .billRoute {
     margin-top: 1.1em;
     padding: 0 0 8px;
@@ -706,28 +607,6 @@ body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) {
   }
   & .bills .billRoute .tag {
     margin: 0;
-  }
-  & .bills .cargoLine {
-    gap: 14px;
-    padding: 9px 0;
-  }
-  & .bills .cargoLine b {
-    font: 680 17px/1.2 var(--ui);
-  }
-  & .bills .cargoLine small {
-    font: 450 15px/1.35 var(--ui);
-    color: var(--fade);
-    opacity: 1;
-    margin-top: 2px;
-  }
-  & .bills .cargoLine button {
-    flex: none;
-    min-width: 132px;
-    font-variant-numeric: tabular-nums;
-  }
-  & .bills .cargoCut {
-    width: 40px;
-    height: 40px;
   }
   & .bills details {
     border-bottom: 1px solid var(--rule);
@@ -737,6 +616,44 @@ body[data-hud] #overlay:is([data-panel='market'], [data-panel='host']) {
   }
 }
 
+/* What someone sells and buys, at a house and on the Trade page. */
+@keyframes hxOpen {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+body[data-hud] #overlay .shopRows {
+  border: 0;
+  & > p:first-child {
+    margin: 0 0 18px;
+    text-wrap: pretty;
+  }
+  & .dealt {
+    padding-left: 14px;
+    border-left: 3px solid var(--good, var(--kelp));
+    font: 600 17px/1.4 var(--ui);
+    color: var(--deep);
+    animation: hxOpen 0.3s ease;
+  }
+  & .tag {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 20px 0 0;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--line, var(--rule));
+  }
+  & .tag > span:not(.purse) {
+    font: 500 14px/1.2 var(--ui);
+    letter-spacing: 0;
+    color: var(--fade);
+  }
+  & details {
+    margin-top: 6px;
+  }
+}
 /* Conversation: the speaker fills the picture, the words sit under them. */
 body[data-hud] #overlay[data-panel='parley'] {
   & .stage[data-leaf='talk'] {
@@ -755,9 +672,6 @@ body[data-hud] #overlay[data-panel='parley'] {
   }
   & .stage .stageHead .legend {
     font: 500 14px/1.2 var(--ui);
-  }
-  & .stageHead .coinMark {
-    font: 680 16px/1 var(--ui);
   }
   & .speaker h2 {
     font: var(--head-wt, 700) 28px/1 var(--title);
@@ -803,12 +717,6 @@ body[data-hud] #overlay[data-panel='parley'] {
   & .lineIn button.main {
     min-height: 44px;
     font-size: 16px;
-  }
-  & .stockLine strong {
-    font: 680 17px/1.2 var(--ui);
-  }
-  & .stockLine small {
-    font: 450 14px/1.4 var(--ui);
   }
 }
 /* Examine: the piece on the left. Beside it, what the trials come to, what the
@@ -1131,39 +1039,6 @@ body[data-hud] #overlay[data-panel='parley'] .specimen.assay {
 }
 @media (max-height: 535px) and (orientation: landscape) {
   body[data-hud] {
-    & #overlay .panel:not(.scenePage) .hxCrest {
-      --face-size: 84px;
-      gap: 7px;
-    }
-    & #overlay .panel:not(.scenePage) .hxCrest h2 {
-      font-size: 28px;
-    }
-    & #overlay .hxCrest {
-      --face-size: 46px;
-    }
-    & #overlay .hxCrest h2 {
-      font-size: 21px;
-    }
-    & #overlay .hxCrest p {
-      margin: 1px 0 0;
-      font-size: 14px;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .panel.scenePage {
-      padding-top: 10px;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .pageCrown {
-      top: 6px;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .frontTitle {
-      margin: 0 54px 6px 0;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine {
-      padding: 6px 0;
-      gap: 11px;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine button {
-      min-width: 116px;
-    }
     & #overlay[data-panel='parley'] .stage[data-leaf='talk'] .speaker h2 {
       font-size: 38px;
     }
@@ -1266,19 +1141,6 @@ body[data-hud] #overlay[data-panel='parley'] .specimen.assay {
 }
 @media (max-width: 760px) and (orientation: portrait) {
   body[data-hud] {
-    & #overlay:is([data-panel='market'], [data-panel='host']) .bills .cargoLine button {
-      min-width: 118px;
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']):has(.scenePage) .panel.scenePage {
-      padding-top: 4dvh;
-      & .frontTitle {
-        margin: 0 52px 10px 0;
-        padding: 0;
-      }
-    }
-    & #overlay:is([data-panel='market'], [data-panel='host']) .pageCrown {
-      top: 3.4dvh;
-    }
     /* The name sits just above the words, clear of the face. */
     & #overlay[data-panel='parley'] .stage[data-leaf='talk'] {
       & .speaker {
@@ -3231,7 +3093,7 @@ body[data-hud] #overlay .seaMap {
   }
   & #pinShip g {
     scale: var(--k);
-    animation: hxBob 2.6s ease-in-out infinite;
+    animation: hxPinBob 2.6s ease-in-out infinite;
   }
   & #pinShip path {
     fill: var(--deep);
@@ -3250,7 +3112,7 @@ body[data-hud] #overlay .seaMap {
     stroke-dashoffset: -9;
   }
 }
-@keyframes hxBob {
+@keyframes hxPinBob {
   50% {
     transform: translateY(-2px) rotate(3deg);
   }
@@ -3309,6 +3171,7 @@ body[data-hud] #overlay .berth {
   &:is(button):hover b,
   &:is(button):focus-visible b {
     background: #fff;
+    color: #16222c;
   }
   &[aria-pressed='true'] {
     z-index: 2;
@@ -3380,7 +3243,7 @@ body[data-hud] #overlay .seaMap.quiet {
 }
 /* The map fills the page. What is at the chosen port stands on the right, and
    the way to leave stays at its foot whatever else is unfolded. */
-body[data-hud] #overlay:is([data-panel='passages'], [data-panel='atlas']) {
+body[data-hud] #overlay:is([data-panel='passages'], [data-panel='atlas'], [data-panel='map']) {
   & .panel.fullPage {
     display: block;
     position: relative;
@@ -3472,8 +3335,6 @@ body[data-hud] #overlay .landfall {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--ws);
-  box-shadow: -18px 0 50px #02101255;
   & .landfallBody {
     flex: 1;
     min-height: 0;
@@ -3651,7 +3512,7 @@ body[data-hud] #overlay .landfall {
 
 /* The chart on a phone: names only for the two ports in question. */
 @media (max-width: 760px) and (orientation: portrait), (max-height: 535px) {
-  body[data-hud] #overlay[data-panel='passages'] {
+  body[data-hud] #overlay:is([data-panel='passages'], [data-panel='atlas'], [data-panel='map']) {
     & .berth:not([data-here], [aria-pressed='true']) b {
       display: none;
     }
@@ -3684,7 +3545,7 @@ body[data-hud] #overlay .landfall {
   }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  body[data-hud] #overlay[data-panel='passages'] {
+  body[data-hud] #overlay:is([data-panel='passages'], [data-panel='atlas'], [data-panel='map']) {
     & .panel.fullPage .voyage {
       grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     }
@@ -3704,7 +3565,7 @@ body[data-hud] #overlay .landfall {
   }
 }
 @media (max-height: 535px) and (orientation: landscape) {
-  body[data-hud] #overlay[data-panel='passages'] {
+  body[data-hud] #overlay:is([data-panel='passages'], [data-panel='atlas'], [data-panel='map']) {
     & .panel.fullPage .voyage {
       grid-template-columns: minmax(0, 1fr) minmax(320px, 40vw);
     }
@@ -3713,6 +3574,9 @@ body[data-hud] #overlay .landfall {
     }
     & .landfall h3 {
       margin-right: 104px;
+    }
+    & .panel.fullPage .frontTitle .legend {
+      display: none;
     }
     /* One row of buttons, so what is there stays in view. */
     & .landfall footer {
@@ -3729,7 +3593,11 @@ body[data-hud] #overlay .landfall {
         padding-inline: 10px;
       }
       & > button.main {
-        flex: 2;
+        flex: none;
+        font-size: 16px;
+      }
+      & > button.main .cut {
+        display: none;
       }
     }
   }

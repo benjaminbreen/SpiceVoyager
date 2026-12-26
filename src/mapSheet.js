@@ -1,6 +1,7 @@
 // Keep just the current neighbourhood in memory. The extra margin lets us
 // walk or turn without rebuilding the sheet at every change of camera.
-export function mapSheet(paint) {
+// `fine` is how many dots each pace gets on the full chart, so that edges stay sharp.
+export function mapSheet(paint, fine = 1) {
   let saved
   return (ctx, key, s, radius, full) => {
     if (
@@ -20,11 +21,14 @@ export function mapSheet(paint) {
         width = height = pad * 2
       }
       const sheet = document.createElement('canvas')
-      sheet.width = width
-      sheet.height = height
-      paint(sheet.getContext('2d'), key, x, z, width, height)
+      const dots = radius ? 1 : fine
+      sheet.width = width * dots
+      sheet.height = height * dots
+      const c = sheet.getContext('2d')
+      c.scale(dots, dots)
+      paint(c, key, x, z, width, height, dots)
       saved = { key, sheet, x, z, width, height, cx: x + width / 2, cz: z + height / 2, full: !radius }
     }
-    ctx.drawImage(saved.sheet, saved.x, saved.z)
+    ctx.drawImage(saved.sheet, saved.x, saved.z, saved.width, saved.height)
   }
 }

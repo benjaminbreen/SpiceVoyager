@@ -1,11 +1,16 @@
+import { looking, specials } from './specials.js'
+import { movesOf } from './tools.js'
+import { nextBlow } from './combat.js'
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+const fallen = ['floored', 'tripped', 'aloft']
 export function battleHUD(g, view, set, touch, pad) {
   const c = g.fight
   const mouse = !!g.previewAim || !!g.windup
   const evade = touch ? 'Dodge' : pad ? 'B' : 'Space',
     guard = touch ? 'Guard' : mouse ? 'RMB' : pad ? 'Y' : 'R',
     strike = touch ? 'Hit' : pad ? 'X' : 'F'
-  const target = c.target
+  const target = c.target,
+    move = specials[movesOf(g.s)[0]].name
   const threat = c.foes.find((e) => e.hp && (e.mode === 'wind' || (e.mode === 'strike' && !e.connected)))
   const buttons = pad ? ['X', 'B', 'Y', 'LB', 'RB'] : ['F', 'Space', 'R', 'Q', 'E']
   if (mouse) {
@@ -45,10 +50,10 @@ export function battleHUD(g, view, set, touch, pad) {
       : 'Down'
     : c.elapsed < 4 && !c.round
       ? touch
-        ? 'Hold Guard or tap Dodge'
+        ? 'Tap Hit to strike · hold it: ' + move
         : mouse
-          ? 'Click to strike · hold to charge'
-          : strike + ' to strike · hold ' + guard + ' to guard'
+          ? 'Click to strike · hold: ' + move
+          : strike + ' to strike · hold ' + strike + ': ' + move
       : c.between
         ? 'More of them · +1 health'
         : c.counter
@@ -72,7 +77,7 @@ export function battleHUD(g, view, set, touch, pad) {
     const locked = e === target && c.lock
     el.className = 'rival' + (locked ? ' locked' : '') + (wind ? (e.heavy ? ' hot' : ' warn') : '')
     const x = clamp(p.x, 64, innerWidth - 64)
-    let y = clamp(p.y, 58, innerHeight - 83)
+    let y = clamp(p.y, 58, innerHeight - (touch ? 178 : 83))
     if (x < 198 && y < 121) y = 121
     if (previous && Math.abs(previous.x - x) < 119 && Math.abs(previous.y - y) < 44)
       y += previous.y > y && y > 110 ? -47 : 47
@@ -84,9 +89,15 @@ export function battleHUD(g, view, set, touch, pad) {
       ? e.heavy
         ? evade + ' · Dodge'
         : guard + ' · Guard'
-      : e.mode === 'stagger'
-        ? 'Open'
-        : e.spec.name
+      : looking(g) || e.read > c.clock
+        ? 'Next: ' + (nextBlow(e) ? 'dodge' : 'guard')
+        : fallen.includes(e.mode)
+          ? 'Down'
+          : e.mode === 'blind'
+            ? 'Blinded'
+            : e.mode === 'stagger'
+              ? 'Open'
+              : e.spec.name
     const text = touch && wind ? (e.heavy ? 'Dodge!' : 'Guard!') : label
     set(
       id,

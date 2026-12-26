@@ -3,6 +3,7 @@ import { overseas } from './gazetteer.js'
 // Stable addresses connect people to the occupants of playable rooms.
 // Their immediate needs, correspondents and stock belong to the save.
 import { label, trials } from './lots.js'
+import { cargoOf, goodInfo } from './goods.js'
 export const actors = {}
 function register(key, name, place, [craft, goods, eye]) {
   actors[key] = { key, name, place, craft, goods, eye, port: Number(key.split('-')[0]) }
@@ -43,15 +44,10 @@ export const goalFor = (k) =>
   k.endsWith('-m') ? 'stall-' + actors[k].port : k === '1-b' ? 'garden' : 'door-' + k
 export const commodities = {
   pearl: 'Gulf pearl',
-  cinnamon: 'Cinnamon',
   bark: 'Jesuit’s bark',
   bezoar: 'Bezoar',
-  ambergris: 'Ambergris',
-  camphor: 'Bornean camphor',
   musk: 'Musk pod',
-  dragonsblood: 'Dragon’s blood',
-  saffron: 'Saffron cake',
-  benzoin: 'Almond benzoin',
+  ...Object.fromEntries(Object.entries(cargoOf).map(([key, k]) => [key, goodInfo(k).name])),
 }
 // Single pieces of fine goods. Seven are in play at the start, one of them
 // the traveler’s. The rest are places for what the traveler finds and for

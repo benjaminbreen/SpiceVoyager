@@ -14,7 +14,13 @@ export function freightTerms(s, id) {
     to = defaultBuyer(s, s.port)
   if (!p) return []
   const list = []
-  if (id === '8-1' && !t.night && !t.letter && !fullHold(s)) {
+  if (
+    id === '8-1' &&
+    !t.night &&
+    !t.letter &&
+    !fullHold(s) &&
+    !s.company?.crew?.some((p) => p.key === '8-5')
+  ) {
     list.push({
       action: 'passage',
       lot: 0,

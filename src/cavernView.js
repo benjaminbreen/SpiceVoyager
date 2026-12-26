@@ -5,20 +5,44 @@ import { group, cyl, oval, box } from './mesh.js'
 import { PaintedMaterial } from './finish.js'
 import { caveRooms, caveClearance, caveWaterDepth, wildHeight, wildSpots } from './caverns.js'
 import { fightArt } from './fightArt.js'
-import { boat, floatHull } from './vessels.js'
+import { floatHull, playerShip } from './vessels.js'
+import { hullOf } from './hulls.js'
+import { dyes } from './passage.js'
 import { clamp, rng } from './world.js'
+import { impact, sway } from './impact.js'
+import { cloth, bake, cream } from './mesh.js'
 
 const { sin, cos, PI } = Math
 
 function makeSparkles(scene, origin) {
   const count = 48
+  const ambientCount = 68
   const geos = []
   const mats = []
   const items = []
-  const mat = new T.MeshBasicMaterial({ color: 0xffe066, side: T.DoubleSide, transparent: true, opacity: 0.95 })
-  mats.push(mat)
-  const geo = new T.PlaneGeometry(0.16, 0.16)
-  geos.push(geo)
+  const spores = []
+  const mat = new T.MeshBasicMaterial({
+    color: 0xffe066,
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.95,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  })
+  const sporeMat = new T.MeshBasicMaterial({
+    color: 0x9cfff8,
+    side: T.DoubleSide,
+    transparent: true,
+    opacity: 0.88,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  })
+  mats.push(mat, sporeMat)
+  const geo = new T.PlaneGeometry(0.18, 0.18)
+  const sporeGeo = new T.PlaneGeometry(0.21, 0.21)
+  geos.push(geo, sporeGeo)
   const r = rng(7331)
   for (let i = 0; i < count; i++) {
     const m = new T.Mesh(geo, mat)
@@ -30,8 +54,37 @@ function makeSparkles(scene, origin) {
     scene.add(m)
     items.push({ m, ang, rad, h, spd, phase: r() * 6.28 })
   }
+  for (let i = 0; i < ambientCount; i++) {
+    const room = caveRooms[i % caveRooms.length]
+    const ang = r() * PI * 2
+    const rad = r() * (room.r * 0.85)
+    const bx = room.x + cos(ang) * rad
+    const bz = room.z + sin(ang) * rad
+    const m = new T.Mesh(sporeGeo, sporeMat)
+    scene.add(m)
+    spores.push({
+      m,
+      bx,
+      bz,
+      h: 2.2 + r() * 3.4,
+      spd: 0.18 + r() * 0.24,
+      drift: 0.35 + r() * 0.55,
+      phase: r() * 6.28,
+    })
+  }
   return {
     update(t, open) {
+      for (const s of spores) {
+        const lift = ((t * s.spd + s.phase) % 1) * s.h
+        s.m.position.set(
+          s.bx + sin(t * 0.65 + s.phase) * s.drift,
+          0.45 + lift,
+          s.bz + cos(t * 0.55 + s.phase * 1.3) * s.drift,
+        )
+        const pulse = 0.55 + 0.45 * sin(t * 2.4 + s.phase)
+        s.m.scale.setScalar(pulse)
+        s.m.rotation.set(t * 0.8 + s.phase, t * 1.1, 0)
+      }
       for (const p of items) {
         p.m.visible = open
         if (!open) continue
@@ -49,6 +102,51 @@ function makeSparkles(scene, origin) {
       geos.forEach((g) => g.dispose())
       mats.forEach((m) => m.dispose())
     },
+  }
+}
+
+function makeIslandBirds(scene) {
+  const birds = Array.from({ length: 6 }, (_, i) => {
+    const g = group(scene)
+    for (const s of [-1, 1])
+      cloth(
+        g,
+        cream,
+        [
+          [0, 0, 0.18],
+          [0, 0, -0.18],
+          [s * 0.66, 0.25, 0],
+          [s * 1.18, 0.07, -0.2],
+        ],
+        [[0, 1, 2, 0, 2, 3]],
+      )
+    bake(g)
+    const pos = g.children[0].geometry.attributes.position
+    g.userData.flap = (t) => {
+      const amp = 0.42 * sin(t * 5.8 + i * 4.3) * Math.max(0, sin(t * 1.35 + i * 1.7))
+      for (let k = 0; k < pos.count; k++) {
+        const l = Math.abs(pos.getX(k))
+        pos.setY(k, (l > 0.9 ? 0.07 : l > 0.35 ? 0.25 : 0) + amp * l)
+      }
+      pos.needsUpdate = true
+    }
+    return {
+      g,
+      rad: 10 + (i % 3) * 5.5,
+      spd: 0.24 + i * 0.028,
+      y: 6.2 + (i % 4) * 1.45,
+      ph: i * 1.05,
+      dir: i % 2 ? 1 : -1,
+    }
+  })
+  return (t) => {
+    for (const b of birds) {
+      const a = b.ph + t * b.spd * b.dir
+      b.g.position.set(sin(a) * b.rad, b.y + 0.95 * sin(a * 1.7), cos(a) * b.rad - 6)
+      b.g.rotation.y = (b.dir > 0 ? PI / 2 : -PI / 2) + a
+      b.g.rotation.z = b.dir * 0.22 * (0.6 + 0.4 * sin(a))
+      b.g.userData.flap(t)
+    }
   }
 }
 
@@ -72,7 +170,7 @@ function makeCrystalCluster(parent, x, y, z, color, scale = 1, seed = 1) {
     crystal.rotation.set((r() - 0.5) * 0.55, r() * PI, (r() - 0.5) * 0.55)
     g.add(crystal)
   }
-  return g
+  return { g, mat, phase: r() * PI * 2 }
 }
 
 function makeMushroomPatch(parent, x, y, z, seed = 1) {
@@ -86,7 +184,12 @@ function makeMushroomPatch(parent, x, y, z, seed = 1) {
     cyl(g, '#c9a67c', ox, h * 0.5, oz, 0.04, 0.055, h, 7)
     const m = new T.Mesh(
       new T.SphereGeometry(cap, 10, 7, 0, PI * 2, 0, PI * 0.58),
-      new T.MeshStandardMaterial({ color: '#d95b2b', emissive: '#6e2108', emissiveIntensity: 0.45, roughness: 0.5 }),
+      new T.MeshStandardMaterial({
+        color: '#d95b2b',
+        emissive: '#6e2108',
+        emissiveIntensity: 0.45,
+        roughness: 0.5,
+      }),
     )
     m.position.set(ox, h, oz)
     g.add(m)
@@ -151,31 +254,10 @@ function makeVaultChest(parent, x, y, z) {
   box(lid, '#6e3220', 0, 0.22, 0.56, 1.94, 0.44, 1.14)
   box(lid, '#d8a948', -0.82, 0.22, 0.56, 0.16, 0.48, 1.2)
   box(lid, '#d8a948', 0.82, 0.22, 0.56, 0.16, 0.48, 1.2)
-  // Levitating brass astrolabe emblem above open chest
-  const relic = group(root, 0, 2.35, 0)
-  const ringMat = new T.MeshStandardMaterial({
-    color: '#f5d27a',
-    emissive: '#d69e2e',
-    emissiveIntensity: 0.65,
-    metalness: 0.85,
-    roughness: 0.2,
-  })
-  relic.add(new T.Mesh(new T.TorusGeometry(0.46, 0.055, 10, 24), ringMat))
-  const core = new T.Mesh(
-    new T.OctahedronGeometry(0.26, 0),
-    new T.MeshStandardMaterial({ color: '#45f5ec', emissive: '#1fd6cf', emissiveIntensity: 0.9, roughness: 0.1 }),
-  )
-  relic.add(core)
-  relic.visible = false
   return {
     root,
     update(t, open) {
       lid.rotation.x = open ? -1.18 : 0
-      relic.visible = open
-      if (open) {
-        relic.position.y = 2.3 + 0.16 * sin(t * 2.4)
-        relic.rotation.y = t * 1.15
-      }
     },
   }
 }
@@ -239,14 +321,12 @@ function buildCaveScene(w) {
   floorGeo.computeVertexNormals()
   scene.add(new T.Mesh(floorGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })))
 
-  // Cavern vaulted ceiling over rooms
+  // Unified vaulted subterranean ceiling canopy spanning all chambers without bisecting sightlines
   const ceilMat = new T.MeshStandardMaterial({ color: '#0c1f29', roughness: 0.96, side: T.BackSide })
-  for (const r of caveRooms) {
-    const dome = new T.Mesh(new T.SphereGeometry(r.r + 3.2, 20, 12, 0, PI * 2, 0, PI * 0.55), ceilMat)
-    dome.position.set(r.x, -0.5, r.z)
-    dome.scale.set(1, 0.72, 1)
-    scene.add(dome)
-  }
+  const dome = new T.Mesh(new T.SphereGeometry(1, 28, 16, 0, PI * 2, 0, PI * 0.56), ceilMat)
+  dome.position.set(-4, 0.2, -19)
+  dome.scale.set(29, 10.5, 39)
+  scene.add(dome)
 
   // Luminous bioluminescent turquoise water plane with glowing shoreline edge
   const waterUni = { uTime: { value: 0 } }
@@ -307,18 +387,26 @@ function buildCaveScene(w) {
   scene.add(splash)
   const vaultShaft = new T.Mesh(
     new T.CylinderGeometry(1.7, 3.2, 9, 18, 1, true),
-    new T.MeshBasicMaterial({ color: '#7ee6f8', transparent: true, opacity: 0.08, side: T.DoubleSide, depthWrite: false }),
+    new T.MeshBasicMaterial({
+      color: '#7ee6f8',
+      transparent: true,
+      opacity: 0.08,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
   )
   vaultShaft.position.set(0, 4.4, -37)
   scene.add(vaultShaft)
 
   // Glowing crystals & amber mushrooms around the grotto
-  makeCrystalCluster(scene, -5.8, 0, -40.2, '#5ef8f4', 1.35, 11)
-  makeCrystalCluster(scene, 6.4, 0, -37.2, '#6c8aff', 1.55, 19)
-  makeCrystalCluster(scene, -4.2, 0, -43.5, '#59e8ff', 1.05, 53)
-  makeCrystalCluster(scene, -5.8, 0, -15.5, '#4ee3e8', 1.15, 23)
-  makeCrystalCluster(scene, 6.4, 0, -19.2, '#7d8eff', 1.25, 29)
-  makeCrystalCluster(scene, -19.5, 0, -18.5, '#46e8d4', 1.2, 37)
+  const crystals = [
+    makeCrystalCluster(scene, -5.8, 0, -40.2, '#5ef8f4', 1.35, 11),
+    makeCrystalCluster(scene, 6.4, 0, -37.2, '#6c8aff', 1.55, 19),
+    makeCrystalCluster(scene, -4.2, 0, -43.5, '#59e8ff', 1.05, 53),
+    makeCrystalCluster(scene, -5.8, 0, -15.5, '#4ee3e8', 1.15, 23),
+    makeCrystalCluster(scene, 6.4, 0, -19.2, '#7d8eff', 1.25, 29),
+    makeCrystalCluster(scene, -19.5, 0, -18.5, '#46e8d4', 1.2, 37),
+  ]
   makeMushroomPatch(scene, -6.4, 0.05, -35.8, 41)
   makeMushroomPatch(scene, 4.4, 0.05, -43.5, 43)
   makeMushroomPatch(scene, -4.8, 0.05, -2.5, 47)
@@ -326,7 +414,13 @@ function buildCaveScene(w) {
   // Cave exit sunbeam shaft at south mouth (0, 8)
   const exitBeam = new T.Mesh(
     new T.CylinderGeometry(1.4, 2.8, 8, 16, 1, true),
-    new T.MeshBasicMaterial({ color: '#c4f2ff', transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false }),
+    new T.MeshBasicMaterial({
+      color: '#c4f2ff',
+      transparent: true,
+      opacity: 0.16,
+      side: T.DoubleSide,
+      depthWrite: false,
+    }),
   )
   exitBeam.position.set(0, 3.8, 8.0)
   scene.add(exitBeam)
@@ -359,17 +453,18 @@ function buildCaveScene(w) {
     rivals,
     update(game, t) {
       waterUni.uTime.value = t
+      vaultLight.intensity = 42 + 6 * sin(t * 2.1)
+      waterGlow.intensity = 34 + 5 * sin(t * 1.7 + 1.1)
+      for (const c of crystals) c.mat.emissiveIntensity = 0.92 + 0.42 * sin(t * 1.55 + c.phase)
       vault.update(t, !!game.s.wild?.vaultOpen)
       sparkles.update(t, !!game.s.wild?.vaultOpen)
       alcoveCrate.visible = !game.s.wild?.caveLooted?.includes('alcove')
       guards.visible = !game.s.wild?.caveFought && !game.fight
       rivals(game, t)
     },
-    dispose() {
+    dispose(keep) {
       sparkles.dispose()
-      floorGeo.dispose()
-      waterMat.dispose()
-      fallMat.dispose()
+      disposeScene(scene, keep)
     },
   }
 }
@@ -501,10 +596,7 @@ function buildIslandScene(w, s) {
   oval(cliff, '#78655a', 4.2, 2.2, -1.2, 3.6, 3.8, 3.2)
   oval(cliff, '#66564d', 0, 4.8, -1.5, 5.4, 2.4, 3.6)
   // Dark mysterious glowing blue cavern interior portal + flanking braziers
-  const portal = new T.Mesh(
-    new T.CircleGeometry(2.35, 18),
-    new T.MeshBasicMaterial({ color: '#0d4759' }),
-  )
+  const portal = new T.Mesh(new T.CircleGeometry(2.35, 18), new T.MeshBasicMaterial({ color: '#0d4759' }))
   portal.position.set(0, 1.9, 0.9)
   cliff.add(portal)
   const portalGlow = new T.PointLight('#3cf5ed', 22, 16)
@@ -512,10 +604,7 @@ function buildIslandScene(w, s) {
   cliff.add(portalGlow)
   for (const bx of [-2.8, 2.8]) {
     cyl(cliff, '#594238', bx, 0.7, 2.1, 0.24, 0.32, 1.4, 8)
-    const flame = new T.Mesh(
-      new T.OctahedronGeometry(0.28, 0),
-      new T.MeshBasicMaterial({ color: '#ffcf66' }),
-    )
+    const flame = new T.Mesh(new T.OctahedronGeometry(0.28, 0), new T.MeshBasicMaterial({ color: '#ffcf66' }))
     flame.position.set(bx, 1.65, 2.1)
     cliff.add(flame)
   }
@@ -561,9 +650,13 @@ function buildIslandScene(w, s) {
   }
 
   // Player's anchored ship moored in the lagoon offshore, clear of the landing camera
-  const shipMesh = boat(scene, 0.92, s.id % 3)
-  shipMesh.position.set(11.5, 0.05, 29.5)
+  const shipMesh = playerShip(scene),
+    dye = dyes[s.ship.dye]
+  shipMesh.userData.fit(hullOf(s).type)
+  shipMesh.userData.wear({ band: dye[1], cloth: dye[2], paint: dye[3] })
+  shipMesh.position.set(12.5, 0.05, 32.5)
 
+  const birds = makeIslandBirds(scene)
   const rivals = fightArt(scene)
 
   return {
@@ -572,24 +665,43 @@ function buildIslandScene(w, s) {
     rivals,
     update(game, t) {
       floatHull(shipMesh, t, PI * 0.35, 0, 0)
-      for (const [id, mesh] of Object.entries(caches))
-        mesh.visible = !game.s.wild?.looted?.includes(id)
+      birds(t)
+      for (const [id, mesh] of Object.entries(caches)) mesh.visible = !game.s.wild?.looted?.includes(id)
       corsairs.visible = !game.s.wild?.fought && !game.fight
       rivals(game, t)
     },
-    dispose() {
-      landGeo.dispose()
-      seaMat.dispose()
+    dispose(keep) {
+      disposeScene(scene, keep)
     },
   }
 }
 
+function disposeScene(scene, keep = []) {
+  const skip = new Set(keep.filter(Boolean))
+  for (const node of skip) node.removeFromParent()
+  const geos = new Set(),
+    mats = new Set()
+  scene.traverse((m) => {
+    if (m.geometry) geos.add(m.geometry)
+    const list = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
+    for (const mat of list) if (!mat.userData?.shared) mats.add(mat)
+  })
+  geos.forEach((g) => g.dispose())
+  mats.forEach((m) => m.dispose())
+}
+export function leaveWild(view) {
+  if (!view.wildScene) return
+  const actors = view.people ? Object.values(view.people).map((p) => p.actor) : []
+  view.wildScene.dispose(actors)
+  for (const actor of actors) if (actor && view.scene && actor.parent !== view.scene) view.scene.add(actor)
+  view.wildScene = null
+}
 export function drawWild(view, game, t, dt) {
   const s = game.s,
     w = s.wild
   const wantKey = w.mode + '-' + w.key
   if (view.wildScene?.key !== wantKey) {
-    view.wildScene?.dispose()
+    leaveWild(view)
     view.wildScene = w.mode === 'cave' ? buildCaveScene(w) : buildIslandScene(w, s)
   }
   const ws = view.wildScene,
@@ -609,7 +721,6 @@ export function drawWild(view, game, t, dt) {
     game.swing || 0,
     game.roll || 0,
     false,
-    false,
     { game },
   )
 
@@ -628,8 +739,14 @@ export function drawWild(view, game, t, dt) {
   const pitch = clamp(view.pitch ?? 0.22, -0.05, 0.88)
   const camY = s.y + 1.85 + pitch * arm * 0.78
   cam.position.set(s.x - fx * arm, w.mode === 'cave' ? Math.min(4.8, camY) : camY, s.z - fz * arm)
+  const duel = game.fight
+  if (duel?.shake && impact.level) {
+    cam.position.y += 0.055 * sin(duel.shake * 17) * duel.shake * impact.level
+    cam.position.x += 0.064 * sin(duel.shake * 22) * duel.shake * impact.level
+  }
   cam.lookAt(s.x + fx * 1.4, s.y + 1.35 - pitch * 0.4, s.z + fz * 1.4)
-  cam.fov = (cam.aspect < 1 ? 66 : 56) + (game.dash ? game.dash * 10 : 0)
+  sway(cam, t)
+  cam.fov = (cam.aspect < 1 ? 66 : 56) + (game.dash ? game.dash * 10 : 0) - 6.5 * (duel?.finishZoom || 0)
   cam.updateProjectionMatrix()
   view.paint(ws.scene, cam, game.dialog ? 0.64 : 1)
   view.scene.add(hero.actor)

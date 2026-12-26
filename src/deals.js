@@ -1,5 +1,5 @@
-// One ledger of everything the player has agreed to. See DESIGN.md: a deal is
-// anything agreed with a person, and there is one list of them.
+// One ledger of everything the player has agreed to. A deal is anything agreed
+// with a person, and there is one list of them.
 //
 // The older systems still keep their own state. `ledger` reads each of them
 // into one shape so that one screen can show them all. New kinds of deal are
@@ -17,6 +17,7 @@
 //          must be `where`, or null
 //   go     where it is completed: 'market', 'company', or null for by speaking
 import { entries } from './gazetteer.js'
+import { regionOf } from './coasts.js'
 import { goodsForSale } from './trade.js'
 import { consignments, quoteDeck } from './consignments.js'
 import { cast } from './cast.js'
@@ -34,7 +35,7 @@ function freight(s) {
     .map((l) => ({
       id: 'carry-' + l.from + '-' + l.to,
       kind: 'carry',
-      ...of(l.from + '-m'),
+      ...of(l.to + '-m'),
       what: 'Carry one lot of ' + cargo(l.key) + ' to ' + port(l.to),
       where: l.to,
       pay: l.hire,
@@ -60,7 +61,7 @@ function sealed(s) {
   const lot = s.quay?.lot
   const legs = s.ship.trade.legs
   // The seal holds only for a direct crossing to the named port.
-  if (lot?.to == null || (lot.due !== legs + 1 && !(lot.due === legs && s.port === lot.to))) return []
+  if (lot?.to == null || (lot.due !== legs + 1 && !(lot.due === legs && regionOf(s) === lot.to))) return []
   return [
     {
       id: 'sealed-' + lot.id + '-' + lot.due,
@@ -81,7 +82,7 @@ function letters(s) {
     {
       id: 'letter-' + t.letter.from + '-' + t.letter.to,
       kind: 'carry',
-      ...of('8-1'),
+      ...of(t.letter.to + '-m'),
       what:
         (t.passenger ? 'Take ' + t.passenger + ' and Thomas’s letter to ' : 'Carry a letter to ') +
         port(t.letter.to),
@@ -99,7 +100,7 @@ function introductions(s) {
     {
       id: 'introduce-' + l.from + '-' + l.to,
       kind: 'introduce',
-      ...of(l.from + '-m'),
+      ...of(l.to + '-m'),
       what: 'Take a letter of introduction to ' + cast[l.to + '-m'].name + ' in ' + port(l.to),
       where: l.to,
       pay: null,
@@ -136,7 +137,7 @@ function captains(s) {
       who: c.name,
       role: 'master of the ' + c.ship,
       what,
-      where: j.kind === 'guard' || j.source != null ? j.to : null,
+      where: j.kind === 'guard' || j.kind === 'freight' ? j.to : null,
       pay: j.pay || null,
       due: { days: j.due - today(s) },
       go: 'company',

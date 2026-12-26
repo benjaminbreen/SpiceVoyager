@@ -192,7 +192,6 @@ export function makeLand(scene) {
   const bases = [],
     houseMeshes = [],
     awnings = []
-  let rings = []
   ports.forEach((p, i) => {
     let base = stands(group(scene, p.x, 0, p.z)),
       g = group(base),
@@ -267,21 +266,20 @@ export function makeLand(scene) {
         box(t, dark, Math.sin(a) * 3.03, 3.22, Math.cos(a) * 3.03, 0.29, 1.22, 0.09, a)
       }
     cyl(t, wood, 0, 6, 0, 0.106, 0.151, 2.51)
-    let hook = group(base, t.position.x, 7.46, t.position.z)
+    let hoist = group(base, t.position.x, 7.46, t.position.z)
     // Timber crossbar, bound splice and a suspended wooden tackle block.
-    box(hook, wood, 0, -0.18, 0, 2.75, 0.19, 0.2)
-    rod(hook, wood, [0, -1.14, 0], [1.08, -0.22, 0], 0.08)
-    for (let j = -2; j <= 2; j++) cyl(hook, '#be9161', 0, j * 0.079 - 0.18, 0, 0.185, 0.185, 0.074)
+    box(hoist, wood, 0, -0.18, 0, 2.75, 0.19, 0.2)
+    rod(hoist, wood, [0, -1.14, 0], [1.08, -0.22, 0], 0.08)
+    for (let j = -2; j <= 2; j++) cyl(hoist, '#be9161', 0, j * 0.079 - 0.18, 0, 0.185, 0.185, 0.074)
     for (const end of [-1, 1]) {
-      rod(hook, '#b58140', [end * 1.2, -0.25, 0], [end * 1.2, -0.63, 0], 0.048)
-      oval(hook, dark, end * 1.2, -0.76, 0, 0.16, 0.24, 0.12)
-      oval(hook, brass, end * 1.2, -0.76, 0.12, 0.055)
+      rod(hoist, '#b58140', [end * 1.2, -0.25, 0], [end * 1.2, -0.63, 0], 0.048)
+      oval(hoist, dark, end * 1.2, -0.76, 0, 0.16, 0.24, 0.12)
+      oval(hoist, brass, end * 1.2, -0.76, 0.12, 0.055)
     }
-    bake(hook)
-    rings.push(hook)
+    bake(hoist)
     bake(g)
   })
-  return { bases, rings, houseMeshes, awnings }
+  return { bases, houseMeshes, awnings }
 }
 
 // Split cane shades, exposed rafters, printed hangings and recessed doors.

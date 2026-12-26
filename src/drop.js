@@ -3,13 +3,14 @@
 // the pace that brings the hands in first, and a tucked diver has to open out
 // in time. The outcome depends on height, attitude, and what is below.
 import { waveHeight, sandBank, strandHeight } from './tide.js'
-import { squall, clamp, wrap } from './world.js'
+import { seaState, clamp, wrap } from './world.js'
 import { bed, inBay } from './swimming.js'
 import { ground, surfaceAt, canStep } from './parkour.js'
 import { solidsAt } from './solids.js'
 import { brink } from './footwork.js'
 import { portPlan } from './portPlan.js'
 import { vitality, harm, die } from './survival.js'
+import { harmShare } from './skills.js'
 import { slowSky } from './squalls.js'
 import { burst } from './action.js'
 const { sin, cos, PI, abs, hypot, max, min, exp, ceil, round, floor } = Math
@@ -107,7 +108,7 @@ export function midair(g) {
 
 export function airborne(g, dt, mag) {
   const s = g.s
-  if (!g.jumpCount || g.swimming || g.motion || g.reel) {
+  if (!g.jumpCount || g.swimming || g.motion) {
     g.air = null
     return
   }
@@ -310,18 +311,19 @@ function hurt(g, loss, cause, wet = false) {
     l = vitality(s)
   loss = ceil(loss)
   if (loss <= 0 || l.over || l.safe > s.time) return 0
-  if (loss >= l.health) {
+  const actual = ceil(loss * harmShare(s))
+  if (actual >= l.health) {
     l.health = 0
     if (!wet) sprawl(g)
     g.fallen = { t: 0, cause, wet, side: sin(g.stride) > 0 ? 1 : -1 }
     g.vx = g.vz = g.speed = g.vertical = g.roll = g.landing = g.jumpCount = g.bound = g.sprint = 0
-    g.attack = g.motion = g.reel = g.landed = g.skid = null
+    g.attack = g.motion = g.landed = g.skid = null
     g.emit('thud', 4)
-    return loss
+    return actual
   }
   harm(g, loss, cause)
-  if (loss >= 8) l.limp = min(45, max(l.limp || 0, 0) + 7 + loss * 0.5)
-  return loss
+  if (actual >= 8) l.limp = min(45, max(l.limp || 0, 0) + 7 + actual * 0.5)
+  return actual
 }
 // The world goes on for a moment before the page comes up.
 export function collapse(g, dt) {
@@ -329,7 +331,7 @@ export function collapse(g, dt) {
   g.s.time += dt
   slowSky(g.s, dt)
   f.t += dt
-  if (f.wet) g.s.y += (waveHeight(g.s.x, g.s.z, g.s.time, squall(g.s)) - 1.02 - g.s.y) * min(1, dt * 3)
+  if (f.wet) g.s.y += (waveHeight(g.s.x, g.s.z, g.s.time, seaState(g.s)) - 1.02 - g.s.y) * min(1, dt * 3)
   if (f.t > 1.75) die(g, f.cause)
 }
 // How much of the stride is left while getting up, and on a bad ankle.

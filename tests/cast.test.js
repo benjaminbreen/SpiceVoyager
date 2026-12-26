@@ -21,7 +21,7 @@ test('An officer never shares a name with someone else in the same port', () => 
   for (const o of officers)
     assert.equal(castOf(o.port).filter((p) => p.name === o.name).length, 1, o.name + ' in port ' + o.port)
 })
-// DESIGN.md rule 3. An office is either sourced or openly marked as unchecked.
+// VISION.md rule 3. An office is either sourced or openly marked as unchecked.
 test('Each office carries a source or says it is unchecked', () => {
   for (const o of officers) assert.ok(o.source || o.unchecked === true, o.key)
   // The offices whose title was read in a source, and the rates that were.
@@ -43,7 +43,7 @@ test('Each office carries a source or says it is unchecked', () => {
   assert.match(grounds(officerOf(10)), /Bort/)
   assert.match(grounds(officerOf(9)), /No source was read.*game’s own/)
 })
-// DESIGN.md rule 2. These stand-ins were how odd jobs reached the player.
+// VISION.md rule 2. These stand-ins were how odd jobs reached the player.
 test('No one in the cast is a generic stand-in', () => {
   for (const p of Object.values(cast))
     assert.doesNotMatch(p.craft, /^(quay clerk|keeper|agent|host|sorter)$/i, p.key)

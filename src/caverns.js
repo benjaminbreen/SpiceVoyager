@@ -96,7 +96,16 @@ export function wildSpots(w) {
   }
   const isl = wildIslands[w.id] ?? wildIslands[0]
   return [
-    { id: 'ship', kind: 'exit', x: 0, z: 20.5, label: 'Board ship · return to ' + entries[w.fromPort].name },
+    {
+      id: 'ship',
+      kind: 'exit',
+      x: 0,
+      z: 20.5,
+      label:
+        w.cast != null
+          ? 'Float the ship · sail for ' + entries[w.cast].name
+          : 'Board ship · return to ' + entries[w.fromPort].name,
+    },
     { id: 'cave', kind: 'descend', x: 0, z: -18.5, label: 'Descend into ' + isl.caveName },
     { id: 'east', kind: 'cache', x: 12.5, z: 2, label: 'Salvage shipwreck crate' },
     {
@@ -122,7 +131,8 @@ export function enterIsland(g, islandId, { free = false } = {}) {
   }
   const isl = q.island
   const returnPos = {
-    port: q.from,
+    port: s.port,
+    fromPort: q.from,
     x: s.x,
     y: s.y,
     z: s.z,
@@ -259,19 +269,31 @@ export function exitWild(g) {
     z: back.z,
     yaw: back.yaw,
     heading: back.heading,
-    country: !!back.country,
+    country: back.port >= 0 && !!back.country,
     foreignSea: back.foreignSea ?? null,
   })
-  g.speed = g.vx = g.vz = g.vertical = g.jumpCount = 0
-  g.emit('travel', entries[back.port].name)
-  g.notice('Returned to ' + entries[back.port].name)
+  // A wrecked ship comes in to land where she was bound.
+  if (w.approach) s.ship.trade.approach = w.approach
+  g.speed = g.vx = g.vz = g.vertical = g.jumpCount = g.wading = g.lean = g.load = g.eased = 0
+  g.swimming = false
+  g.over = null
+  const where = back.port >= 0 ? entries[back.port].name : 'the open sea'
+  g.emit('travel', where)
+  g.notice(w.approach ? 'Off ' + entries[w.cast].name : 'Returned to ' + where)
   g.emit('save')
   return true
 }
 
 function awardCargoOrSilver(s, cargoKey, fallbackSilver) {
   if (!fullHold(s) && goodsForSale[cargoKey]) {
-    const lot = { key: cargoKey, from: s.wild?.fromPort ?? s.port, cost: 0, owed: 0, sailed: true }
+    const lot = {
+      key: cargoKey,
+      from: s.wild?.fromPort ?? s.port,
+      cost: 0,
+      baseCost: goodsForSale[cargoKey][1],
+      owed: 0,
+      sailed: true,
+    }
     s.ship.trade.lots.push(lot)
     stamp(s, lot)
     return '1 lot of ' + goodsForSale[cargoKey][0]
@@ -331,6 +353,17 @@ export function triggerWildFight(g) {
           : 'Corsairs defeated · +' + bounty + ' silver',
       )
     },
+    onLose(game) {
+      const sw = game.s.wild
+      if (!sw) return
+      const retreat = isCave ? { x: 0, z: -10 } : { x: 0, z: 3 }
+      if (wildPassable(sw, retreat.x, retreat.z)) {
+        game.s.x = retreat.x
+        game.s.z = retreat.z
+        game.s.y = wildHeight(sw, retreat.x, retreat.z)
+      }
+      sw.guardCool = game.s.time + 3.5
+    },
   })
 }
 
@@ -355,9 +388,10 @@ export function actWild(g, what, id) {
   if (what === 'wild-vault') {
     if (w.vaultOpen) return false
     w.vaultOpen = true
-    once(s, 'vault-' + w.id, 25, 'Vault opened')
+    once(s, 'vault-' + w.key, 25, 'Vault opened')
     w.vaultOpenedAt = s.time
-    const r = rng((s.seed ^ (w.id * 9173 + 41)) >>> 0)
+    const seedId = (w.mode === 'island' ? 100 : 0) + w.id
+    const r = rng((s.seed ^ (seedId * 9173 + 41)) >>> 0)
     const silver = 65 + Math.floor(r() * 35)
     s.coins += silver
     const kind = w.rareKinds[Math.floor(r() * w.rareKinds.length)] ?? 'bezoar'
@@ -412,12 +446,12 @@ export function wildTick(g, dt, input) {
   if (!w) return
   s.time += dt
   for (const k of ['cool', 'swing', 'roll', 'dash', 'hit']) g[k] = max(0, (g[k] || 0) - dt)
-  const { x = 0, z = 0, run = false, slow = false } = input ?? {}
+  const { x = 0, z = 0, run = false, sprint = false, slow = false } = input ?? {}
   const mag = min(1, hypot(x, z))
-  const top = g.roll > 0 ? 9.5 : slow ? 2.6 : run ? 7.6 : 5.4
-  if (mag > 0.05) {
-    const moveYaw = s.yaw + Math.atan2(x, z)
-    s.heading += wrap(moveYaw - s.heading) * min(1, dt * 14)
+  const top = g.roll > 0 ? 9.5 : slow ? 2.6 : run || sprint ? 7.6 : 5.4
+  if (mag > 0.05 || g.roll > 0) {
+    const moveYaw = mag > 0.05 ? s.yaw + Math.atan2(x, z) : s.heading
+    if (mag > 0.05) s.heading += wrap(moveYaw - s.heading) * min(1, dt * 14)
     const step = top * (g.roll > 0 ? 1 : mag) * dt
     const nx = s.x + sin(moveYaw) * step
     const nz = s.z - cos(moveYaw) * step
@@ -449,7 +483,7 @@ export function wildTick(g, dt, input) {
   // Auto-trigger Zelda combat when walking directly into active cave guardians or island corsairs
   const guardPos = w.mode === 'cave' ? { x: 0, z: -17 } : { x: 0, z: -4 }
   const fought = w.mode === 'cave' ? w.caveFought : w.fought
-  if (!fought && !slow && hypot(s.x - guardPos.x, s.z - guardPos.z) < 4.2) {
+  if (!fought && !slow && !(w.guardCool > s.time) && hypot(s.x - guardPos.x, s.z - guardPos.z) < 4.2) {
     triggerWildFight(g)
   }
 }

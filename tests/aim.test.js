@@ -64,7 +64,7 @@ function duel(i = 0) {
 function walk(g, n) {
   while (n--) g.tick(1 / 60, { x: 0, z: 0 })
 }
-test('Two high hits open a raised shield. A single charged swing can break through', () => {
+test('Two high hits open a raised shield', () => {
   const g = duel(1),
     e = g.fight.target
   g.press('f', { zone: 'high', dir: -1 })
@@ -74,10 +74,6 @@ test('Two high hits open a raised shield. A single charged swing can break throu
   walk(g, 24)
   assert.equal(e.hp, 5)
   assert.equal(e.mode, 'stagger')
-  const h = duel(1)
-  h.press('f', { zone: 'mid', dir: 1, charged: true })
-  walk(h, 25)
-  assert.equal(h.fight.target.hp, 5)
 })
 test('A low sweep briefly staggers. Assisted F does not inherit the cursor preview', () => {
   const g = duel()

@@ -55,12 +55,6 @@ button.settingChoice.chosen {
   border-color: var(--gold);
   box-shadow: inset 0 0 0 1px var(--gold);
 }
-.preferences .tag {
-  margin-bottom: 0.54em;
-}
-.preferences {
-  margin-top: 1.4em;
-}
 @media (max-width: 510px) {
   .chooseLayout .settingChoice {
     padding: 0.54em;
@@ -266,14 +260,10 @@ body[data-layout='windrose'] {
     display: inline-flex;
     align-items: center;
     gap: 0.54em;
+    --coin: 0.045em;
     white-space: nowrap;
     font: 600 0.79em/1 var(--ui);
     font-variant-numeric: tabular-nums;
-  }
-  & .coinMark svg {
-    width: 1.91em;
-    height: 1.6em;
-    color: var(--copper);
   }
   & #loading {
     background: var(--ws);
@@ -534,7 +524,6 @@ body[data-layout='windrose'] {
   }
   & #hud #hint span,
   & #hud #msg,
-  & #hud #ringMark span,
   & #hud .strip,
   & #hud .bridge,
   & #botany {
@@ -1034,36 +1023,13 @@ body[data-layout='windrose'][data-tone='dark'] #start {
 }
 body[data-layout='windrose'] #overlay {
   & .windPage {
-    --columns: minmax(235px, 33fr) minmax(0, 55fr);
     display: grid;
-    grid-template-columns: var(--columns);
-    grid-template-rows: auto minmax(0, 1fr);
-    column-gap: 6vw;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
     position: relative;
     isolation: isolate;
-    background: var(--dust), linear-gradient(105deg, var(--wash), var(--ws) 59%);
-    padding: var(--top) max(6.3vw, var(--edge)) var(--bottom);
+    background: var(--ws);
     overflow: hidden;
     scrollbar-width: thin;
-  }
-  & .windPage::before {
-    content: '';
-    position: absolute;
-    width: 76vmax;
-    aspect-ratio: 1;
-    left: -47vmax;
-    top: 50%;
-    translate: 0 -50%;
-    z-index: -1;
-    border: 1px solid var(--rule);
-    border-radius: 50%;
-    opacity: 0.38;
-    box-shadow:
-      0 0 0 0.48em var(--wash),
-      0 0 0 calc(0.48em + 1px) var(--rule),
-      0 0 0 4em var(--wash),
-      0 0 0 calc(4em + 1px) var(--rule);
-    background: repeating-conic-gradient(from 15deg, var(--rule) 0 0.07deg, transparent 0.07deg 12deg);
   }
   &[data-motion='enter'] .windPage {
     animation: showScreen 0.36s var(--twist);
@@ -1074,75 +1040,11 @@ body[data-layout='windrose'] #overlay {
   &:not([data-motion='still']) .leafBody {
     animation: evenTide 0.46s 0.11s var(--twist) backwards;
   }
-  & .pageCrown {
-    grid-column: 1/-1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 0.92em;
-    border-bottom: 1px solid var(--rule);
-    margin-bottom: 2dvh;
-  }
-  & .pageCrown > .round,
-  & .pageCrown > .tideKey {
-    width: 3.05em;
-    height: 3.05em;
-    padding: 0;
-  }
-  & .pageCrown button.round svg {
-    width: 1.8em;
-    height: 1.8em;
-  }
-  & .pageCrown > .round {
-    margin-left: auto;
-  }
-  & .pageCrown > .pageLinks {
-    display: flex;
-    align-items: center;
-    gap: 1.55em;
-    margin: 0 auto;
-  }
-  & .pageLinks button {
-    font-size: 0.89em;
-    position: relative;
-  }
-  & .pageLinks button.selected {
-    color: var(--wax);
-  }
-  & .pageLinks button.selected:after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1.45em;
-    height: 3px;
-    background: currentColor;
-  }
-  & .pageCrown:has(.pageLinks) .round {
-    margin-left: 0;
-  }
-  & .frontTitle {
-    display: block;
-    align-self: center;
-  }
-  & .frontTitle .legend {
-    font-size: 0.72em;
-  }
-  & .frontTitle h2 {
-    font-size: clamp(2.5em, 5.3vw, 6em);
-    letter-spacing: -0.065em;
-    line-height: 1.02;
-    margin: 0.19em 0 0;
-    text-wrap: balance;
-  }
   & .horizonCut {
     width: 100%;
     height: auto;
     display: block;
     color: var(--deep);
-  }
-  & .frontTitle .horizonCut {
-    margin-top: clamp(1.5em, 5vh, 4em);
   }
   & .leafBody {
     align-self: center;
@@ -1162,18 +1064,18 @@ body[data-layout='windrose'] #overlay {
     padding: 0.74em 0;
     gap: 0.8em;
   }
-  & .panel h3 {
+  & .panel:where(:not(.charPage)) h3 {
     font-size: 1.68em;
   }
-  & .panel p {
+  & .panel:where(:not(.charPage)) p {
     line-height: 1.45;
     margin: 0.73em 0;
   }
-  & .panel p:not(.caption) {
+  & .panel:where(:not(.charPage)) p:not(.caption) {
     font-size: 1.12em;
   }
   & .panel :is(.row, .grid, .flex) button:not(.main),
-  & .leafBody > button:not(.main, .trek) {
+  & .leafBody > button:not(.main) {
     border: 1px solid var(--rule);
     font-size: 0.83em;
     padding: 0.87em 1.02em;
@@ -1188,7 +1090,6 @@ body[data-layout='windrose'] #overlay {
   & .tag {
     margin: 0.8em 0;
   }
-  & .panel button.trek,
   & .panel .callOn {
     display: block;
     text-align: left;
@@ -1210,16 +1111,7 @@ body[data-layout='windrose'] #overlay {
     font: italic 500 1.03em var(--cursive);
     color: var(--fade);
   }
-  & .panel button.trek b {
-    font: 550 1.6em/1.24 var(--type);
-  }
-  & .panel button.trek span {
-    color: var(--fade);
-    font-size: 0.98em;
-    line-height: 1.28;
-    margin-top: 0.4em;
-  }
-  & .panel button:is(.trek, .callOn):hover {
+  & .panel button.callOn:hover {
     color: var(--wax);
   }
   & .panel .paperTrail,
@@ -1302,10 +1194,6 @@ body[data-layout='windrose'] #overlay {
     color: #172d2b;
     background: #f3efd9;
   }
-  & .toneOptions button[aria-pressed='true'] {
-    outline: 1px solid var(--wax);
-    outline-offset: 3px;
-  }
   & .toneOptions button[aria-pressed='false'] svg.cut {
     visibility: hidden;
   }
@@ -1331,35 +1219,6 @@ body[data-layout='windrose'] #overlay {
   }
   & .classicOptions .grid button:before {
     background-color: var(--swatch);
-  }
-  & .preferences {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2em;
-  }
-  & .preferences .row {
-    min-height: 3.82em;
-    padding: 0.52em 0.1em;
-  }
-  & .preferences section {
-    min-width: 0;
-  }
-  & .preferences .soundMix {
-    display: block;
-    border: 0;
-    padding: 0;
-  }
-  & .preferences .soundMix + .row {
-    font-size: 0.83em;
-  }
-  & .preferences .soundMix + .row select {
-    max-width: 58%;
-  }
-  & .preferences + .flex button:last-child {
-    margin-left: auto;
-    background: var(--deep);
-    color: var(--ws);
-    min-width: 8em;
   }
   & [data-a='load-0'],
   & [data-a='load-1'],
@@ -1412,11 +1271,6 @@ body[data-layout='windrose'] #overlay {
   & .panel .bookspread .row {
     font-size: 0.94em;
   }
-  &[data-panel='passages'] .fullPage,
-  &[data-panel='crossing'] .fullPage {
-    --columns: 22fr 61fr;
-    column-gap: 4.5vw;
-  }
   & .panel .passmap {
     outline-color: var(--rule);
     box-shadow: none;
@@ -1425,39 +1279,7 @@ body[data-layout='windrose'] #overlay {
     color: var(--deep);
     background: var(--wash);
   }
-  & .panel.minorPage,
-  & .panel.scenePage {
-    --columns: 1fr;
-    grid-template-rows: auto auto minmax(0, 1fr);
-    width: min(50vw, 740px);
-    margin-left: auto;
-    padding-inline: 4.2vw 5vw;
-    box-shadow: -30px 0 105px #102b2d29;
-  }
-  & :is(.minorPage, .scenePage) .frontTitle {
-    margin-block: 0.85em 1em;
-  }
-  & :is(.minorPage, .scenePage) .frontTitle h2 {
-    font-size: clamp(1.93em, 3.1vw, 3.45em);
-    margin-top: 0.13em;
-  }
-  & :is(.minorPage, .scenePage) .frontTitle svg {
-    display: none;
-  }
-  & :is(.minorPage, .scenePage) .leafBody {
-    align-self: start;
-  }
-  & .panel.scenePage {
-    background: linear-gradient(90deg, transparent, var(--ws) 14%);
-    padding-left: 8vw;
-    width: 52vw;
-    box-shadow: none;
-  }
-  & .scenePage:before {
-    display: none;
-  }
   & .panel.watchPage {
-    --columns: 1fr;
     width: min(445px, 42vw);
     height: auto;
     max-height: 95%;
@@ -1551,7 +1373,7 @@ body[data-layout='windrose'] #overlay[data-panel='parley'] {
   & .stageHead .legend {
     color: var(--deep);
   }
-  & .stageHead .coinMark {
+  & .stageHead .purse {
     margin-left: auto;
   }
   & .stageHead .woodIcon {
@@ -1803,25 +1625,24 @@ body[data-layout='windrose'] #overlay[data-panel='parley'] {
     align-items: center;
     flex: 1;
   }
-  & .side > i,
-  & .stockLine > i {
+  & .side > i {
     width: 2.5em;
     flex: none;
   }
-  & :is(.side, .stockLine) i :is(svg, img) {
+  & .side i :is(svg, img) {
     width: 100%;
     height: auto;
     display: block;
     object-fit: contain;
   }
-  & :is(.side, .stockLine) i :is(.cargoCut, .jewel) {
+  & .side i :is(.cargoCut, .jewel) {
     color: #50352b;
   }
   & .side .rubric {
     font-size: 0.55em;
     color: var(--fade);
   }
-  & :is(.side, .stockLine) strong {
+  & .side strong {
     display: block;
     font: 560 1.05em/1.17 var(--type);
     margin-top: 0.18em;
@@ -1989,40 +1810,11 @@ body[data-layout='windrose'] #overlay[data-panel='parley'] {
   & .contactBook {
     grid-template-columns: 3fr 4fr;
   }
-  & :is(.supplyGrid, .contactBook) .horizonCut {
+  & .contactBook .horizonCut {
     width: 75%;
     max-height: 28vh;
     margin-bottom: 1.6em;
   }
-  & .shelfTitle {
-    display: flex;
-    align-items: center;
-    gap: 1em;
-    justify-content: space-between;
-    margin: 1.15em 0 0.68em;
-  }
-  & .stockLine {
-    display: flex;
-    align-items: center;
-    gap: 0.81em;
-    border-top: 1px solid var(--rule);
-    padding: 0.84em 0;
-  }
-  & .stockLine div:last-child {
-    margin-left: auto;
-    display: flex;
-    gap: 0.4em;
-  }
-  & .stockLine button {
-    padding: 0.76em 1em;
-    border: 1px solid var(--rule);
-    font-size: 0.82em;
-  }
-  & .stockLine button[data-p^='price'] {
-    background: var(--deep);
-    color: var(--ws);
-  }
-  & .stockLine small,
   & .tomorrow small {
     font: 500 0.76em var(--ui);
     color: var(--fade);
@@ -2077,22 +1869,6 @@ body[data-layout='windrose'] {
       0 0 5px var(--ws),
       0 0 10px var(--ws);
   }
-  & #overlay[data-panel='settings'] .leafBody {
-    padding-block: 0.5em;
-    mask-image: none;
-  }
-  & #overlay[data-panel='settings'] .preferences {
-    margin-top: 0.53em;
-  }
-  & #overlay[data-panel='settings'] .preferences .row {
-    min-height: 3.34em;
-  }
-  & #overlay[data-panel='settings'] .pageCrown {
-    padding-bottom: 0.42em;
-  }
-  & #overlay[data-panel='settings'] .leafBody > .tag:first-child {
-    margin-top: 0.18em;
-  }
 }
 
 /* Small displays keep actions at the edges and allow the reading surface to scroll. */
@@ -2105,22 +1881,6 @@ body[data-layout='windrose'] {
       padding-inline: 4vw;
       column-gap: 3.5vw;
       --columns: 30fr 62fr;
-    }
-    & #overlay .frontTitle h2 {
-      font-size: clamp(2em, 4.5vw, 4em);
-    }
-    & #overlay .preferences {
-      gap: 1.12em;
-    }
-    & #overlay .preferences .row {
-      min-height: 3em;
-    }
-    & #overlay .pageCrown {
-      margin-bottom: 0.72em;
-      padding-bottom: 0.64em;
-    }
-    & #overlay .pageLinks button.selected:after {
-      bottom: -1em;
     }
     & #overlay .binnacle {
       --d: min(75dvh, 87vw, 650px);
@@ -2225,59 +1985,8 @@ body[data-layout='windrose'] {
 }
 @media (max-width: 920px) {
   body[data-layout='windrose'] {
-    & #overlay .fullPage {
-      --columns: 1fr;
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-    & #overlay .fullPage .frontTitle {
-      display: flex;
-      flex-direction: column-reverse;
-      gap: 0.38em;
-      position: relative;
-      min-height: 4.55em;
-      justify-content: center;
-    }
-    & #overlay .fullPage .frontTitle h2 {
-      font-size: 2.34em;
-      margin: 0;
-      max-width: 78%;
-    }
-    & #overlay .fullPage .frontTitle .legend {
-      font-size: 0.65em;
-      max-width: 74%;
-    }
-    & #overlay .fullPage .frontTitle svg {
-      position: absolute;
-      right: 0;
-      bottom: 0;
-      max-height: 4.2em;
-      width: 21%;
-      margin: 0;
-    }
-    & #overlay .fullPage .pageCrown {
-      margin: 0 0 0.5em;
-      padding-bottom: 0.27em;
-    }
     & #overlay .leafBody {
       padding-right: 0.35em;
-    }
-    & #overlay .pageCrown .pageLinks {
-      gap: 0.51em;
-    }
-    & #overlay .pageLinks button.selected:after {
-      bottom: -0.7em;
-    }
-    & #overlay .pageLinks button {
-      font-size: 0.78em;
-    }
-    & #overlay .panel.minorPage {
-      width: 70vw;
-    }
-    & #overlay .panel.scenePage {
-      width: 56vw;
-    }
-    & #overlay .scenePage .frontTitle {
-      margin: 0;
     }
     & #overlay[data-panel='parley'] .stage .tabs {
       gap: 1.05em;
@@ -2537,25 +2246,6 @@ body[data-layout='windrose'] {
       font-size: calc(16px * var(--scale));
       padding-inline: 5vw;
     }
-    & #overlay .pageCrown .pageLinks {
-      gap: 0.1em;
-    }
-    & #overlay .pageLinks button {
-      font-size: 0 !important;
-      width: 10vw;
-      height: 42px;
-    }
-    & #overlay .pageLinks button svg {
-      width: 24px;
-      height: 24px;
-    }
-    & #overlay .fullPage .frontTitle h2 {
-      font-size: 1.89em;
-      max-width: 76%;
-    }
-    & #overlay .leafBody .preferences {
-      grid-template-columns: minmax(0, 1fr);
-    }
     & #overlay .panel .settingChoice {
       padding: 0.7em 0.2em;
       justify-content: center;
@@ -2588,27 +2278,6 @@ body[data-layout='windrose'] {
     & #overlay .chandler .row,
     & #overlay .panel .row:not(label) {
       flex-wrap: wrap;
-    }
-    & #overlay .panel.minorPage {
-      width: 100%;
-      height: 90dvh;
-      margin-top: 10dvh;
-    }
-    & #overlay .panel.scenePage {
-      width: 100%;
-      height: 62dvh;
-      margin-top: 38dvh;
-      background: linear-gradient(transparent, var(--ws) 12%);
-      padding-top: 4dvh;
-    }
-    & #overlay .panel.scenePage .frontTitle h2 {
-      font-size: 1.58em;
-    }
-    & #overlay .scenePage .pageCrown {
-      position: absolute;
-      top: var(--top);
-      left: 5vw;
-      right: 5vw;
     }
     & #overlay .panel.watchPage {
       width: 88vw;
@@ -2756,13 +2425,6 @@ body[data-layout='windrose'] {
       & .notes {
         order: 1;
       }
-      & .stockLine {
-        flex-wrap: wrap;
-      }
-      & .stockLine button {
-        padding: 0.65em 0.76em;
-      }
-      & .supplyGrid .horizonCut,
       & .contactBook .horizonCut {
         display: none;
       }
@@ -2913,45 +2575,6 @@ body[data-layout='windrose'] {
     & #overlay .point kbd {
       display: none;
     }
-    & #overlay .panel.windPage:not(.scenePage, .watchPage) {
-      --columns: 24fr 64fr;
-      grid-template-rows: auto minmax(0, 1fr);
-    }
-    & #overlay .windPage .frontTitle h2 {
-      font-size: 1.9em;
-      max-width: 100%;
-    }
-    & #overlay .panel.fullPage .frontTitle {
-      display: block;
-    }
-    & #overlay .panel.fullPage .frontTitle svg {
-      position: static;
-      max-height: 100%;
-      width: 100%;
-      margin-top: 0.62em;
-    }
-    & #overlay .windPage .pageCrown {
-      padding: 0;
-      border: none;
-      margin: 0;
-    }
-    & #overlay .pageLinks button.selected:after {
-      bottom: 0;
-    }
-    & #overlay .panel.minorPage {
-      width: 100%;
-    }
-    & #overlay .panel.scenePage {
-      padding-block: 1em;
-      width: 55vw;
-    }
-    & #overlay .panel.scenePage .frontTitle {
-      display: flex;
-      flex-direction: column;
-    }
-    & #overlay .scenePage .frontTitle h2 {
-      font-size: 1.62em;
-    }
     & #overlay .panel.watchPage .passmap {
       display: none;
     }
@@ -2967,9 +2590,6 @@ body[data-layout='windrose'] {
     }
     & #overlay .panel .settingChoice strong {
       font-size: 1.22em;
-    }
-    & #overlay .panel .preferences {
-      grid-template-columns: 1fr;
     }
     & #overlay .leafBody .lot {
       gap: 0.66em;
@@ -3094,9 +2714,6 @@ body[data-layout='windrose'] {
       & .contactBook,
       & .supplyGrid {
         padding: 0.55em 0;
-      }
-      & .stockLine {
-        flex-wrap: wrap;
       }
     }
   }

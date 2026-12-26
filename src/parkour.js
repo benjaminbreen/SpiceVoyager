@@ -1,4 +1,4 @@
-import { climbTime, earn, leapReach } from './skills.js'
+import { climbTime, earn, leapReach, once } from './skills.js'
 import { postAt, relief } from './habitat.js'
 import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
@@ -128,7 +128,17 @@ function pastEaves(s, x, z) {
   for (const r of nearby(s.port, x, z, s.country)) {
     const [u, v] = local(r, x, z)
     if (abs(u) > r.w + 1.2 || abs(v) > r.d + 1.2) continue
-    if (s.y >= tile(r, clamp(u, -r.w, r.w), clamp(v, -r.d, r.d)).y - 0.68) return true
+    const e = tile(r, clamp(u, -r.w, r.w), clamp(v, -r.d, r.d))
+    if (s.y < e.y - 0.68) continue
+    const dx = x - e.x,
+      dz = z - e.z,
+      l = hypot(dx, dz) || 1
+    if (s.port < 3) {
+      if ([0.25, 0.55].some((d) => walkable(s.port, x + (dx / l) * d, z + (dz / l) * d, s.y))) return true
+      continue
+    }
+    const plan = portPlan(s.port, s.country)
+    if ([0.35, 0.75, 1.15].some((d) => plan.free(x + (dx / l) * d, z + (dz / l) * d))) return true
   }
   return false
 }
@@ -137,7 +147,7 @@ export function canStep(s, x, z) {
   const r = s.y > 3.05 && surfaceAt(s.port, x, z, s.country)
   if (r && s.y >= r.y - 0.68) return true
   if (s.port >= 3) return portPlan(s.port, s.country).free(x, z) || (!r && pastEaves(s, x, z))
-  if (!walkable(s.port, x, z, s.y) || steep(s, x, z)) return false
+  if ((!walkable(s.port, x, z, s.y) && !(!r && pastEaves(s, x, z))) || steep(s, x, z)) return false
   const b = stoneAt(s.port, x, z)
   return !b || s.y > b.y + 0.37 * b.w - 0.17
 }
@@ -248,7 +258,7 @@ function begin(g, action) {
 }
 export function startMove(g) {
   const s = g.s
-  if (s.port < 0 || s.room || g.street?.held || g.jumpCount || g.reel) return false
+  if (s.port < 0 || s.room || g.street?.held || g.jumpCount) return false
   const fast = g.sprint > 0.42 || g.dash > 0 || g.speed > 7.4 || g.roofAim > s.time
   const next = link(s, false, fast)
   if (next) {
@@ -316,7 +326,7 @@ export function controlMove(g, k) {
   }
 }
 export function catchLedge(g) {
-  if (g.releaseWall > 0 || g.kickoff || g.swimming || g.reel || g.local?.held) return false
+  if (g.releaseWall > 0 || g.kickoff || g.swimming || g.local?.held) return false
   const wall = approach(g.s, true)
   if (!wall) return false
   begin(g, { kind: 'climb', catching: true, ...wall })
@@ -398,9 +408,16 @@ export function advance(g, dt, input) {
     if (t === 1) {
       if (leap) {
         g.roofChain = (g.chainUntil > s.time ? g.roofChain : 0) + 1
-        g.chainUntil = s.time + 3.6
-        g.dash = 0.49 + min(0.65, g.roofChain * 0.13)
-        if (g.roofChain > 1) g.notice('Roof run ×' + g.roofChain + ' · quick stride')
+        g.chainUntil = s.time + 4.6
+        g.dash = 0.55 + min(0.75, g.roofChain * 0.15)
+        if (g.roofChain >= 2) g.emit('crest', min(8, g.roofChain))
+        if (g.roofChain === 3 && once(s, 'roof-stash-' + s.port, 10, 'Rooftop courier')) {
+          s.coins += 14
+          g.emit('silver')
+          g.notice('Roof run ×3 · tucked pouch found · +14 silver')
+        } else if (g.roofChain > 1) {
+          g.notice('Roof run ×' + g.roofChain + ' · quick stride')
+        }
       }
       finish(g, m.r)
       if (g.rollBuffer > 0 && g.cool <= 0) g.landRoll()

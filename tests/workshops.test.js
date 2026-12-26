@@ -5,7 +5,10 @@ import { newRun } from '../src/world.js'
 import { districts, neighbour, housesOf } from '../src/neighbours.js'
 import { portPlan } from '../src/portPlan.js'
 import { streetRoute } from '../src/portWalk.js'
-import { exchange, brief, mentioned, localLead } from '../src/exchange.js'
+import { exchange, brief, mentioned, inventory, localLead, quote } from '../src/exchange.js'
+import { cargoOf } from '../src/goods.js'
+import { priceTag } from '../src/silver.js'
+import { shopDeal } from '../src/shopRows.js'
 import { walkTo } from './tradePilot.js'
 import { makerLot, buyFromMaker } from '../src/makers.js'
 import { homePage, greeting } from '../src/homes.js'
@@ -109,8 +112,11 @@ for (const { port, name, people } of districts) {
       assert.ok(buyFromMaker(s))
       assert.ok(!buyFromMaker(s))
       assert.equal(s.coins, coins - cost)
-      const { road, ...lot } = s.ship.trade.lots[0]
+      const { road, id, baseCost, resin, ...lot } = s.ship.trade.lots[0]
       assert.deepEqual(lot, { key, cost, owed: 0, from: port })
+      assert.ok(id > 0)
+      assert.equal(baseCost, price)
+      if (key === 22) assert.ok(resin)
       // A lot bought in the country has to be walked back to the gate.
       assert.equal(road != null, !!a.country)
       const r = new Game(JSON.parse(JSON.stringify(s))).s
@@ -226,4 +232,61 @@ test('A stranger at home says who they are and what they offer, and keeps the sh
       read++
     }
   assert.ok(read > 50, 'only ' + read)
+})
+// The rows on a house page, with the buttons it shows.
+const counter = (s, state) => homePage(s, 'host', true, state)[2]
+const atHuda = (coins = 300) => {
+  const s = Object.assign(start(5).s, { coins, room: { id: 3 } })
+  const p = exchange(s).people['5-3']
+  p.cash = 900
+  return { s, p }
+}
+test('A house page sells and buys rare goods on the page itself', () => {
+  const { s, p } = atHuda()
+  s.bag = { [p.need]: 1 }
+  const [good] = Object.keys(p.stock).filter((k) => k !== p.need)
+  const page = counter(s)
+  assert.ok(page.includes('home-open-buy-' + good) && page.includes('home-open-sell-' + p.need))
+  assert.doesNotMatch(page, /home-take/, 'nothing is sold before its row is opened')
+  // Each price shown is the price paid.
+  const cost = -quote(s, '5-3', good, true).pay
+  assert.ok(page.includes(priceTag('Buy', cost)))
+  assert.ok(counter(s, { asked: 'buy-' + good }).includes('home-take-buy-' + good))
+  const { coins } = s,
+    purse = p.cash
+  assert.match(shopDeal(s, '5-3', 'take-buy-' + good), new RegExp('for ' + cost + ' silver'))
+  assert.deepEqual([s.coins, p.cash, inventory(s, 'you')[good]], [coins - cost, purse + cost, 1])
+  assert.equal(s.ship.trade.lots.at(-1).key, cargoOf[good], 'a lot goes to the hold')
+  // Nobody in the port buys it back, and the page says why.
+  assert.match(counter(s), /You bought yours in this port/)
+  assert.ok(!counter(s).includes('home-open-sell-' + good))
+  assert.ok(shopDeal(s, '5-3', 'take-sell-' + p.need))
+  assert.equal(s.bag[p.need], undefined)
+})
+test('A counter offers no button for a price the player or the shop cannot pay', () => {
+  const { s, p } = atHuda(1)
+  s.bag = { [p.need]: 1 }
+  p.cash = 0
+  const page = counter(s)
+  assert.doesNotMatch(page, new RegExp('home-open-buy|home-open-sell-' + p.need + '|maker-buy'))
+  assert.match(page, /You are \d+ short/)
+  assert.match(page, /Huda has too little silver for it today/)
+  const before = JSON.stringify([s.coins, s.bag, p.stock])
+  for (const op of ['take-buy-ambergris', 'take-sell-' + p.need]) assert.equal(shopDeal(s, '5-3', op), '')
+  assert.equal(JSON.stringify([s.coins, s.bag, p.stock]), before)
+})
+test('A promise is settled before anything else is traded, and talk in progress survives a sale', () => {
+  const { s, p } = atHuda()
+  s.bag = { [p.need]: 2 }
+  const terms = { take: p.need, takeCount: 1, give: 'none', giveCount: 0, pay: 40, days: 5, due: 6 }
+  p.offer = { ...terms, signed: false }
+  assert.ok(shopDeal(s, '5-3', 'take-sell-' + p.need))
+  assert.equal(p.offer?.pay, 40)
+  p.offer.signed = true
+  assert.equal(shopDeal(s, '5-3', 'take-buy-ambergris'), '')
+  // The maker's own lot is no part of the promise.
+  assert.doesNotMatch(counter(s), /home-open-(?!buy-lot)/)
+  assert.match(counter(s), /Your promise to Huda.*Settle/)
+  s.bag = {}
+  assert.doesNotMatch(counter(s), /Settle/)
 })

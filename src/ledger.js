@@ -39,7 +39,7 @@ export function instruments(s, g) {
     ' · ' +
     (air.state === 'fair'
       ? Math.round(Math.abs(g.speed)) + ' kn'
-      : (air.state === 'squall' || air.state === 'rain') && h.mode === 1
+      : ['squall', 'rain', 'drizzle'].includes(air.state) && h.mode === 1
         ? 'Collecting rain'
         : air.title) +
     '</div>' +
@@ -49,7 +49,7 @@ export function instruments(s, g) {
 const guide =
   '<p class="caption">Steer with A and D, hold W to sail. On touch, push the stick up and steer. Q or Look lines you up. Press Space or Gust as the crest marker reaches green for a faster recharge. Trim cycles full sail, reefed and pressing on. Hold Space or Gust to ease the sheet when a gust lays her over.</p>'
 const trade =
-  '<p class="caption">Press for speed at the cost of water and storm damage. Squalls are rain clouds that cross the sea: run before the gust at their leading edge, reef in the rain to fill the jars and protect the hull, and expect light airs behind them. With crew aboard, keys 1 and 2 give them an order. Empty jars, no food or a broken hull mean death.</p>'
+  '<p class="caption">Press for speed at the cost of water and storm damage. Squalls are rain clouds that cross the sea: run before the gust at their leading edge, reef in the rain to fill the jars and protect the hull, and expect light airs behind them. A gale lasts longer: reef for it or keep the wind astern. Drizzle fills the jars slowly under a reefed sail. Mist hides rocks, land and squalls until they are close. Dark ruffled patches on the water are puffs of wind that recharge the gust. With crew aboard, keys 1 and 2 give them an order. Empty jars, no food or a broken hull mean death.</p>'
 // How to play, and what is from the record and what is invented.
 export function manual(k) {
   if (k === 'sources')
@@ -62,6 +62,10 @@ export function manual(k) {
           `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699), writing of thunder squalls on the coast of Jamaica, has the wind come “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,
         ) +
         fold(
+          'Mist, drizzle and gales',
+          `<p class="caption">Each coast has its own odds of mist, drizzle, high wind, dust haze, light airs and gales, and they change with the monsoon. Where Dampier’s <i>Discourse of Trade-Winds</i> (1699) describes a coast, they follow him: strong south-westers in the Red Sea from May, hot land winds that raise the sand at Fort St. George in June, July and August until ships in the road have “their Decks covered with this Sand”, and the same winds on the Malabar coast from December to February. The violent, rainy northers about Madagascar are in his account from a Captain Rogers. He wrote of fog lying “like Smoak over the Land” at night in the West Indies, and the mist here gathers by night and burns off in the forenoon in the same way. The other coasts follow their modern climate. How long each spell lasts is invented for play.</p>`,
+        ) +
+        fold(
           'Orders to the crew',
           `<p class="caption">Each order to the crew is a duty recorded for that post. The A’in-i Akbari (c. 1595) lists twelve classes in a ship’s company, among them the mu‘allim who knew the soundings and guided the ship, the lookout who gave notice from the masthead of land, a ship or a rising storm, the clerk who kept the accounts and served out the water, the storekeeper, the gunners, and seamen who set and furled the sails and stopped leaks. John Smith’s <i>A Sea Grammar</i> (1627) gives the English counterparts: a carpenter “ever ready for calking, breaming, stopping leakes”, a steward who delivers the victuals “according to the Captaines directions”, a master gunner in charge of shot, powder and match, and “he that doth cun the ship”. How long an order lasts and what it is worth are invented for play.</p>`,
         ) +
@@ -70,12 +74,16 @@ export function manual(k) {
           `<p class="caption">A gust on the beam can capsize the ship. Smith’s chapter on handling a ship has the order for it: “when we say, let fly the sheats, then they let go amaine, which commonly is in some gust”. He defines the danger too: to overset a ship is “by bearing too much saile you bring her Keele upwards”. To “beare up” is to bring her before the wind. The game gives the same three answers: let the sheet fly, bear away, or shorten sail before the cloud arrives. How quickly she goes over and how long a swimmer lasts are invented for play. The rainbow stands where the geometry puts it, 42 degrees from the point opposite the sun, in sunlit rain.</p>`,
         ) +
         fold(
+          'On a passage',
+          `<p class="caption">The pale light in a squall is from William Dampier’s <i>New Voyage Round the World</i> (1697), chapter 15. He saw a “Corpus Sant” at the masthead in a storm of July 1687, and says that seamen take it aloft as a sign the worst is over, and on the deck as a bad one. A leak is stopped as Henry Mainwaring’s <i>Seaman’s Dictionary</i> (printed 1644) has it done from inside, by driving in tallow and coals. The fishing line is dressed as John Fryer saw it on his way to India in 1673, with a white rag and feathers to pass for a flying fish. He names bonito and albacore, and the dorado is added here. The other captains are the ones you meet in port. How often they cross your road, and that they sell from the hold in open sea, is invented for play.</p><p class="caption">Dampier (chapter 4) tells of a lump of ambergris that swam past a ship at the Cape Verde Islands. Fryer writes that water-snakes on the Indian coast warn a ship she is near land. Mainwaring gives the lead for deep water as 14 pounds. George Shelvocke’s crew caught rain in sheets and blankets. The diary of Fort St George records the storm of March 1679 at Madras. The reefs of the Maldives and Laccadives took many ships. H. C. P. Bell’s <i>The Máldive Islands</i> (1883) lists the <i>Corbin</i> in 1602 and the English ship <i>Persia</i>, whose crew got ashore in their boat, bought a vessel from the islanders and sailed on to Ceylon. Not checked against any source: a ship found with nobody aboard, a pilgrim ship out of water, rain that is salt from the awning at first, and the way a storm sea is met here. How often any of this happens is invented for play.</p>`,
+        ) +
+        fold(
           'Closing a sale by touch',
           `<p class="caption">Closing a sale by touch, with the two hands hidden under the seller’s sash, is a custom Jean-Baptiste Tavernier describes for all kinds of goods in his <i>Travels in India</i>, book 2, chapter 15. The gestures to read before the handshake, and how much they add to a price, are invented for play.</p>`,
-        ) +
-        button('close', 'Return'),
+        ),
     ]
-  const keys = (list) => list.map(([a, b]) => `<div class="row caption"><kbd>${a}</kbd>${b}</div>`).join('')
+  const keys = (list) =>
+    `<dl class="keys">${list.map(([a, b]) => `<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}</dl>`
   const body =
     '<p>You are a merchant with one small ship. In port, press E at a merchant’s stall to buy, sell and take freight. Then go to the pier and sail for the next port. The compass opens the chart, your cargo and what you have agreed to.</p>' +
     keys([
@@ -93,7 +101,7 @@ export function manual(k) {
       'At sea',
       guide +
         trade +
-        '<p class="caption">Near a coast, R casts the lead. If the ship sinks, face land with Q and swim. Face another ship and press E to hail her or C to fire.</p>',
+        '<p class="caption">On a passage you may be called up to take a star, stop a leak, haul in a fish or fill the water cask. Now and then there is something rarer, for better or worse. In a storm or among breakers, steer with A and D. Most of it can be left to the crew. Near a coast, R casts the lead. If the ship sinks, face land with Q and swim. Face another ship and press E to hail her or C to fire.</p>',
     ) +
     fold(
       'Climbing, swimming and small boats',
@@ -108,15 +116,14 @@ export function manual(k) {
     ) +
     fold(
       'If robbers or the watch stop you',
-      '<p class="caption">Robbers: F strikes. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p><p class="caption">The watch are the port’s guards. They come for a cargo landed unseen, a stolen boat, or a blow struck in the street. Get out of their sight, or walk up to the guard and press E to pay the fine.</p>',
+      '<p class="caption">Robbers: F strikes. Hold F for the special move on your Character page. From level 3, hold it longer for the second. Each uses up part of your guard. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p><p class="caption">The watch are the port’s guards. They come for a cargo landed unseen, a stolen boat, or a blow struck in the street. Get out of their sight, or walk up to the guard and press E to pay the fine.</p>',
     ) +
     fold(
       'Controller',
-      '<p class="caption">A jump, B roll, X staff, Y line, RB interact, LB aim, LT creep. Hold the left stick button to run. View opens the chart and Menu pauses. Use the directional pad in menus.</p>',
+      '<p class="caption">A jump, B roll, X strike, hold X for a special move, Y guard, RB interact, LB aim, LT creep. Hold the left stick button to run. View opens the chart and Menu pauses. Use the directional pad in menus.</p>',
     ) +
-    '<div class="flex">' +
+    '<div class="flex shopFoot">' +
     button('sources', 'History and invention') +
-    button('close', 'Ready', true) +
     '</div>'
   return ['How to play', 'Controls', body]
 }

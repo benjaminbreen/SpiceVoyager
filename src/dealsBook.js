@@ -33,12 +33,6 @@ export function dealsPage(s) {
       : note(
           'Nothing agreed yet. A merchant may ask you to carry freight or fix a price. A captain in port may give an order.',
         )) +
-    '</div><div class="flex">' +
-    button('close', 'Close') +
     '</div>'
-  return [
-    'Your deals',
-    (list.length ? list.length + ' open' : 'None open') + ' · you have ' + s.coins + ' silver',
-    body,
-  ]
+  return ['Your deals', list.length ? list.length + ' open' : 'None open', body]
 }

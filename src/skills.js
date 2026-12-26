@@ -55,22 +55,55 @@ export const skills = {
   climb: ['Sure grip', 'You climb a third faster.'],
   second: ['Second jump', 'Jump again while you are in the air.'],
   swim: ['Strong swimmer', 'You can swim half as far again.'],
-  topman: ['Topman’s leap', 'Leap farther between roofs and reach rings four paces farther.'],
+  topman: ['Topman’s leap', 'Leap farther between roofs.'],
 
   tough: ['Hard to down', 'You start a fight with two more health.'],
   guard: ['Firm guard', 'A guarded blow tires you half as much.'],
-  blow: ['Heavy blow', 'A charged strike does one more damage.'],
+  blow: ['Heavy blow', 'Your special moves do one more damage.'],
   wind: ['Second wind', 'Once in each fight, the blow that would beat you leaves you standing.'],
 }
 export const branchOf = (key) => Object.keys(branches).find((b) => branches[b].skills.includes(key))
 
-// Kit Ward, Dewi and Inês da Costa. The two skills each begins with are counted
-// in the ability as shown, so every traveler starts with eleven points.
+// In the order of `people` in world.js. The two skills each begins with are
+// counted in the ability as shown, so every traveler starts with eleven points.
+// The last six also have a gift of their own, which nobody else can learn. What
+// it does is said in `perk`, and is either below or in gifts.js.
 const starts = [
   { base: { sailing: 2, trading: 1, knowledge: 1, agility: 2, fighting: 3 }, got: ['climb', 'second'] },
   { base: { sailing: 2, trading: 2, knowledge: 2, agility: 2, fighting: 1 }, got: ['hands', 'gust'] },
   { base: { sailing: 1, trading: 3, knowledge: 3, agility: 1, fighting: 1 }, got: ['measure', 'drugs'] },
+  {
+    base: { sailing: 1, trading: 2, knowledge: 3, agility: 2, fighting: 1 },
+    got: ['hands', 'lead'],
+    gift: 'malay',
+  },
+  {
+    base: { sailing: 2, trading: 2, knowledge: 2, agility: 1, fighting: 2 },
+    got: ['measure', 'patience'],
+    gift: 'court',
+  },
+  {
+    base: { sailing: 1, trading: 2, knowledge: 2, agility: 2, fighting: 2 },
+    got: ['drugs', 'iron'],
+    gift: 'physic',
+  },
+  {
+    base: { sailing: 1, trading: 3, knowledge: 2, agility: 1, fighting: 2 },
+    got: ['drugs', 'word'],
+    gift: 'letter',
+  },
+  {
+    base: { sailing: 2, trading: 3, knowledge: 2, agility: 1, fighting: 1 },
+    got: ['measure', 'patience'],
+    gift: 'freight',
+  },
+  {
+    base: { sailing: 3, trading: 1, knowledge: 2, agility: 1, fighting: 2 },
+    got: ['climb', 'swim'],
+    gift: 'stars',
+  },
 ]
+export const gifted = (s, gift) => starts[s.id]?.gift === gift
 export const MOST = 7
 export const TOP = 10
 // Experience needed to leave each level.
@@ -97,6 +130,9 @@ export function level(s) {
   while (l < TOP && xp >= total(l + 1)) l++
   return l
 }
+// The second move with what they carry comes at the third level.
+export const LEARNED = 3
+export const mastered = (s) => level(s) >= LEARNED
 export function progress(s) {
   const l = level(s),
     into = (s.craft?.xp ?? 0) - total(l)
@@ -141,9 +177,13 @@ export function learn(s, key) {
 export const gustRest = (s) => (1 - 0.04 * above(s, 'sailing')) * (has(s, 'hands') ? 0.8 : 1)
 export const gustTime = (s, plain) => (has(s, 'gust') ? 2.9 : plain)
 export const hullWear = (s) => (has(s, 'lead') ? 0.5 : 1)
-export const daysSaved = (s) => (has(s, 'monsoon') ? 2 : 0)
-export const salesSkill = (s, drug) =>
-  (1 + 0.02 * above(s, 'trading') + (has(s, 'measure') ? 0.04 : 0)) * (drug && has(s, 'drugs') ? 1.08 : 1)
+export const daysSaved = (s) => (has(s, 'monsoon') ? 2 : 0) + (gifted(s, 'stars') ? 1 : 0)
+// Aceh, Melaka and Batavia, where Malay was the language of the market.
+const malay = [9, 10, 11]
+export const salesSkill = (s, drug, port) =>
+  (1 + 0.02 * above(s, 'trading') + (has(s, 'measure') ? 0.04 : 0)) *
+  (drug && has(s, 'drugs') ? 1.08 : 1) *
+  (gifted(s, 'malay') && malay.includes(port) ? 1.15 : 1)
 export const dutyShare = (s) => (has(s, 'customs') ? 2 / 3 : 1)
 export const pieceSkill = (s, tested) =>
   1 + 0.03 * above(s, 'knowledge') + (tested && has(s, 'word') ? 0.1 : 0)
@@ -153,7 +193,6 @@ export const climbTime = (s) => (has(s, 'climb') ? 2 / 3 : 1)
 export const jumps = (s) => (has(s, 'second') ? 2 : 1)
 export const swimEffort = (s) => (has(s, 'swim') ? 2 / 3 : 1)
 export const leapReach = (s) => (has(s, 'topman') ? 1.6 : 0)
-export const ringReach = (s) => (has(s, 'topman') ? 4 : 0)
 export const fightHealth = (s) => (has(s, 'tough') ? 10 : 8)
 export const guardCost = (s) => (has(s, 'guard') ? 0.18 : 0.36)
 export const recovery = (s) => max(0.6, 1 - 0.05 * above(s, 'fighting'))

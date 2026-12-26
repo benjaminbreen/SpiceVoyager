@@ -5,6 +5,7 @@
 // crews of that port deal with you by the same standing when you meet them
 // at sea. A merchant who knows you will write to a correspondent elsewhere.
 import { standing, credit } from './shipping.js'
+import { gifted } from './skills.js'
 const { max, min, round } = Math
 
 export const ranks = [
@@ -23,7 +24,13 @@ export const ranks = [
   { at: 6, name: 'One of their own', gain: 'The shipwright mends your hull when you land.' },
 ]
 export const nameIn = (s, i) => standing(s, i)
-export const rankIn = (s, i) => ranks.findLastIndex((r) => nameIn(s, i) >= r.at)
+// An envoy's letter is good in any port he has not wronged.
+const envoy = 3
+export const rankIn = (s, i) =>
+  max(
+    ranks.findLastIndex((r) => nameIn(s, i) >= r.at),
+    gifted(s, 'letter') && nameIn(s, i) >= 0 ? envoy : 0,
+  )
 // A port deals with you by the standing you arrived with, so a price holds for the call.
 export function trusted(s, i, level) {
   const r = s.port === i && visit(s)

@@ -1,7 +1,6 @@
 // The bargain on screen: a price, how the talk is going, and three answers.
 import { inline } from './world.js'
 import { moves, offered, tells, showing, limit, treat } from './haggle.js'
-import { goodsForSale } from './trade.js'
 import { button } from './parts.js'
 const signed = (n) => (n < 0 ? '−' : '+') + Math.abs(n)
 
@@ -13,15 +12,15 @@ const signs = {
   leaf: 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19L15 9',
 }
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
-const list = (keys) => {
-  const names = [...new Set(keys)].map((k) => goodsForSale[k][0])
+const list = (all) => {
+  const names = [...new Set(all)]
   return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + inline(names.at(-1)) : names[0]
 }
 // What the last gesture was asking for.
 const meant = (h) =>
   ({
     keen: 'Leaning in meant hold your price.',
-    doubt: 'Chin in hand meant show the goods.',
+    doubt: 'Chin in hand meant show ' + (h.deal?.buy ? 'your silver.' : 'the goods.'),
     restless: 'Folded arms meant offer ' + treat(h.port) + '.',
   })[h.rounds[h.n - 1].kind]
 const gesture = (h) => {
@@ -42,9 +41,11 @@ function line(h) {
   if (h.phase === 'tell') return (h.learning && gesture(h)) || 'Your answer.'
   if (h.phase === 'answer')
     return h.last.right
-      ? ['That was the word to say.', `${who} gives way.`, `${who} laughs and comes up again.`][
-          Math.min(2, h.won - 1)
-        ]
+      ? [
+          'That was the word to say.',
+          `${who} gives way.`,
+          `${who} laughs and comes ${h.deal?.buy ? 'down' : 'up'} again.`,
+        ][Math.min(2, h.won - 1)]
       : h.pressing
         ? `${who} draws the hand back. Half of the gain is gone.`
         : h.last.move === 'silence'
@@ -52,11 +53,17 @@ function line(h) {
           : `${who} did not want that. ${meant(h)}`
   if (h.phase === 'close') return `${who} holds out a hand. Take it, or press for more.`
   if (h.phase === 'clasp') return 'Hands under the sash. Nobody else hears the price.'
-  if (h.phase === 'count') return `${who} counts it out.`
+  if (h.phase === 'count') return h.deal?.buy ? `You count it out to ${who}.` : `${who} counts it out.`
   const over = h.sold?.over ?? 0
   const made = h.sold?.voyage
   return (
-    (over > 0 ? `${over} silver above the asking price.` : 'Sold at the asking price.') +
+    (h.deal?.buy
+      ? over > 0
+        ? `Yours for ${over} silver less.`
+        : 'Bought at the asking price.'
+      : over > 0
+        ? `${over} silver above the asking price.`
+        : 'Sold at the asking price.') +
     (Number.isFinite(made) ? ` The voyage has made ${signed(made)}.` : '')
   )
 }
@@ -69,9 +76,10 @@ const cues = {
   treat: 'when they fold their arms',
 }
 function strip(s, h) {
-  const text = moves(h.port),
+  const buying = !!h.deal?.buy,
+    text = moves(h.port, buying),
     price = offered(s, h),
-    gain = h.sold ? h.sold.over : price - h.asked
+    gain = h.sold ? h.sold.over : Math.abs(price - h.asked)
   const talk = ['greet', 'tell', 'answer', 'close'].includes(h.phase),
     off = h.phase === 'tell' ? '' : 'disabled'
   const knots = h.rounds
@@ -88,22 +96,22 @@ function strip(s, h) {
     )
     .join('')
   return `<div class="haggle" data-phase="${h.phase}">
-    <div class="haggleTop"><div class="haggleWho"><b>${h.who}</b><small>${list(h.keys)}</small></div>
+    <div class="haggleTop"><div class="haggleWho"><b>${h.who}</b><small>${(buying ? 'Selling you ' : '') + (buying ? inline(list(h.names)) : list(h.names))}</small></div>
       <p class="haggleSay" aria-live="polite"><span>${line(h)}</span><em>${unseen(h)}</em></p>
       <div class="haggleCord" role="img" aria-label="${h.won} won, ${h.misses} missed">${knots}</div>
-      <div class="hagglePrice"><b>${price}</b><small>silver</small>${gain > 0 ? `<em>+${gain}</em>` : ''}</div></div>
+      <div class="hagglePrice"><b>${price}</b><small>silver</small>${gain > 0 ? `<em>${buying ? '−' : '+'}${gain}</em>` : ''}</div></div>
     <u id="hagglePatience"></u>
     ${
       talk
         ? h.phase === 'close'
-          ? `<div class="haggleMoves closing"><button class="main" data-a="deal-shake">Shake on ${price}<kbd>E</kbd></button><button class="move press" data-a="deal-press">${icon('M12 20V5M6 11l6-6 6 6')}<span>Press for more<small>Read them right for a tenth more. Wrong, and half of your +${gain} goes.</small></span><kbd>1</kbd></button>${button('close', 'Keep the goods')}</div>`
-          : `<div class="haggleMoves">${answers}${button('deal-shake', 'Shake on ' + price, h.won > 0)}${button('close', 'Keep the goods')}</div>`
+          ? `<div class="haggleMoves closing"><button class="main" data-a="deal-shake">Shake on ${price}<kbd>E</kbd></button><button class="move press" data-a="deal-press">${icon('M12 20V5M6 11l6-6 6 6')}<span>Press for more<small>Read them right for a tenth ${buying ? 'off' : 'more'}. Wrong, and half of your ${gain} goes.</small></span><kbd>1</kbd></button>${button(h.deal ? 'deal-back' : 'close', buying ? 'Leave it' : 'Keep the goods')}</div>`
+          : `<div class="haggleMoves">${answers}${button('deal-shake', 'Shake on ' + price, h.won > 0)}${button(h.deal ? 'deal-back' : 'close', buying ? 'Leave it' : 'Keep the goods')}</div>`
         : h.phase === 'done'
-          ? `<div class="haggleMoves over">${button('close', 'Step back', true)}${s.ship.trade.lots.length ? button('market', 'See the accounts') : ''}</div>`
+          ? `<div class="haggleMoves over">${h.deal ? button('deal-back', 'Back to ' + h.who, true) : button('close', 'Step back', true) + (s.ship.trade.lots.length ? button('market', 'See the accounts') : '')}</div>`
           : ''
     }</div>`
 }
-export const hagglePage = (s, h) => [h.who, list(h.keys), strip(s, h)]
+export const hagglePage = (s, h) => [h.who, list(h.names), strip(s, h)]
 
 // Redraw inside the page, so a press or the focus is never lost to a new gesture.
 export function drawHaggle(s, h, wordsOnly) {

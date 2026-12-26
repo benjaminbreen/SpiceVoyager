@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { rng, squall } from './world.js'
+import { rng, seaState } from './world.js'
 import { waveHeight } from './tide.js'
 import { handheld } from './mesh.js'
 import { softPuffs } from './dustArt.js'
@@ -82,7 +82,7 @@ export function footSpray(scene) {
         if (s.time - e.t < 0.3) heave(e, light)
       }
     if (s.port < 0) froth.clear()
-    froth.draw(s, cam, (p, x, z) => waveHeight(x, z, s.time, squall(s)))
+    froth.draw(s, cam, (p, x, z) => waveHeight(x, z, s.time, seaState(s)))
     let n = 0
     for (const e of game.splashes) {
       const life = s.time - e.t

@@ -1,6 +1,6 @@
 /* The traveler's page and the level beside the name. Both interfaces share it
    and it takes its colours and type from whichever is in use. */
-body[data-hud] #overlay:is([data-panel='kit'], [data-panel='ship']) {
+body[data-hud] #overlay:is([data-panel='kit'], [data-panel='ship'], [data-panel='bag']) {
   --mid: calc(50vw - min(300px, 23.2vw));
   --half: 15vh;
   --gold: var(--wax);
@@ -60,8 +60,8 @@ body[data-hud] .charPage button.slot {
   text-align: left;
   color: var(--deep);
   background: color-mix(in srgb, var(--ws) 84%, transparent);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
   transition:
     transform 0.25s var(--pop),
     border-color 0.2s;
@@ -105,15 +105,19 @@ body[data-hud] .charPage button.slot {
     }
   }
   &[data-slot='head'] {
+    --half: 8vh;
     top: 17vh;
   }
   &[data-slot='coat'] {
-    top: 38vh;
+    --half: 13vh;
+    top: 36vh;
   }
   &[data-slot='item'] {
+    --half: 11vh;
     top: 54vh;
   }
   &[data-slot='feet'] {
+    --half: 9.5vh;
     top: 79vh;
   }
   &:is(:hover, :focus-visible) {
@@ -154,48 +158,12 @@ body[data-hud] .charPage .dollTurn button {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
-  padding: max(20px, env(safe-area-inset-top)) max(34px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom)) 22px;
-  background: linear-gradient(90deg, transparent, var(--ws) 34px);
-  & > header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: start;
-    gap: 6px;
-  }
-  & h2 {
-    font: var(--title-wt, 700) clamp(30px, 3vw, 44px) / 1 var(--title);
-    letter-spacing: var(--title-track, 0);
-    color: var(--head-ink, var(--deep));
-  }
-  & header p {
-    margin-top: 6px;
-    font: 500 15px/1.3 var(--ui);
-    color: var(--fade);
-  }
-}
-body[data-hud] .charPage header button {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: var(--deep);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  & svg {
-    width: 24px;
-    height: 24px;
-  }
-  &:is(:hover, :focus-visible) {
-    border-color: var(--line);
-  }
+  padding: max(24px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 0 var(--gutter);
 }
 .charPage .charTabs {
   display: flex;
   gap: 26px;
-  margin-top: 12px;
+  margin-top: 14px;
   border-bottom: 1px solid var(--rule);
 }
 body[data-hud] .charPage .charTabs button {
@@ -241,6 +209,7 @@ body[data-hud] .charPage .charTabs button {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
 /* ── The stars ── */
@@ -535,7 +504,7 @@ body[data-hud] .charPage button.skyLevel {
   gap: 18px 22px;
   padding: 16px 4px 24px 0;
   & h3 {
-    margin-bottom: 6px;
+    padding-bottom: 9px;
     font: var(--head-wt, 700) 20px/1.1 var(--title);
     color: var(--head-ink, var(--deep));
   }
@@ -600,62 +569,72 @@ body[data-hud] .charPage .garment {
 }
 
 /* ── Carried ── */
-.charPage .satchel {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 12px;
-  padding: 18px 0;
-}
 .charPage .thing {
   display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 2px;
-  padding: 12px 8px;
-  text-align: center;
-  background: color-mix(in srgb, var(--wash, var(--deep)) 45%, var(--ws));
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 86px;
+  padding: 8px 10px 8px 4px;
+  text-align: left;
+  color: var(--deep);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
   & .thingArt {
     display: grid;
     place-items: center;
-    height: 74px;
+    height: 60px;
     & :is(svg, img) {
-      width: 78px;
-      height: 74px;
+      width: 70px;
+      height: 60px;
       object-fit: contain;
+    }
+    & .woodIcon {
+      width: 40px;
+      height: 40px;
     }
   }
   & b {
-    font: 600 15px/1.2 var(--ui);
+    display: block;
+    font: 640 18px/1.25 var(--ui);
   }
   & small {
-    font: 500 13px/1.2 var(--ui);
+    display: block;
+    margin-top: 2px;
+    font: 500 15px/1.3 var(--ui);
     color: var(--fade);
   }
   & .shot {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background: radial-gradient(circle at 34% 28%, #a9adb0, #3d4346 46%, #17191b);
     box-shadow:
-      26px 12px 0 -7px #33393c,
-      -23px 14px 0 -9px #2c3134;
+      21px 10px 0 -5px #4a5255,
+      -19px 11px 0 -7px #41494c;
+  }
+  & .go {
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    border: solid var(--fade);
+    border-width: 2px 2px 0 0;
+    rotate: 45deg;
+    transition: translate 0.2s var(--pop);
   }
 }
-body[data-hud] .charPage .toCargo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 16px;
-  font: 600 16px/1 var(--ui);
-  color: var(--deep);
-  background: none;
-  border: 1px solid var(--line);
-  & svg {
-    width: 26px;
-    height: 26px;
+body[data-hud] .charPage button.thing {
+  font-family: var(--ui);
+  border-radius: 0;
+  transition: background 0.2s;
+  &:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--wax) 11%, transparent);
+    & .go {
+      translate: 4px 0;
+      border-color: var(--wax);
+    }
   }
 }
 
@@ -749,14 +728,15 @@ body[data-hud='astrolabe'] #hud .asDialHead {
 }
 
 /* ── Choosing a traveler ── */
-.abilities {
+.abilities,
+.toolBars {
   display: grid;
   grid-template-columns: auto auto;
   justify-content: start;
   gap: 5px 16px;
   margin-top: 12px;
   font: 500 14px/1.2 var(--ui);
-  & > div {
+  & > :is(div, span) {
     display: grid;
     grid-template-columns: 6em auto;
     align-items: center;
@@ -773,6 +753,74 @@ body[data-hud='astrolabe'] #hud .asDialHead {
         background: var(--wax);
       }
     }
+  }
+}
+
+/* What the traveler carries in one hand. */
+.toolLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 11px;
+  margin-top: 12px;
+  text-align: left;
+  & .toolMark {
+    width: 34px;
+    height: 34px;
+    color: var(--wax);
+  }
+  & b {
+    display: block;
+    font: 650 15px/1.25 var(--ui);
+  }
+  & small {
+    display: block;
+    margin: 1px 0 0;
+    max-width: 25em;
+    font: 500 14px/1.32 var(--ui);
+    color: inherit;
+    opacity: 0.84;
+    text-wrap: pretty;
+  }
+  & .toolBars {
+    gap: 4px 14px;
+    margin-top: 7px;
+    & > span {
+      grid-template-columns: 3.5em auto;
+    }
+    & .bar i {
+      width: 8px;
+    }
+  }
+}
+.toolMoves {
+  grid-column: 2;
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font: 500 14px/1.3 var(--ui);
+  & b {
+    display: inline;
+    font-size: 14px;
+  }
+  & em {
+    margin-left: 4px;
+    font-style: normal;
+    opacity: 0.72;
+  }
+  & .shut b {
+    font-weight: 500;
+  }
+}
+/* On a small screen the bars are left to the Character page. */
+@media (max-width: 1120px), (max-height: 700px) {
+  #start :is(.toolBars, .toolMoves small) {
+    display: none;
+  }
+  #start .toolMoves {
+    gap: 3px;
+    margin-top: 5px;
   }
 }
 
@@ -858,39 +906,42 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   .charPage .charSheet {
     position: static;
     grid-template-rows: auto minmax(0, 1fr);
-    padding-block: 6px;
-    & > header {
-      position: absolute;
-      z-index: 1;
-      top: 6px;
-      right: max(20px, env(safe-area-inset-right));
-      display: flex;
-    }
-    & > header > div {
+    padding-top: 6px;
+  }
+  body[data-hud] #overlay .charPage .charSheet > header {
+    position: absolute;
+    z-index: 1;
+    top: 10px;
+    right: max(var(--gutter), env(safe-area-inset-right));
+    display: flex;
+    & > div {
+      display: block;
       position: fixed;
-      top: 12px;
+      top: 14px;
       left: max(18px, env(safe-area-inset-left));
       text-shadow: 0 1px 6px #000;
     }
     & h2 {
-      font-size: 24px;
-      color: #f6e6bf !important;
+      color: #f6e6bf;
     }
-    & header p {
-      margin-top: 2px;
+    & > div > p {
+      margin-top: 3px;
       font-size: 14px;
       color: #f4e8d2;
     }
   }
   .charPage .charTabs {
     margin-top: 0;
-    padding-right: 96px;
+    padding-right: 180px;
   }
   .charPage .closet {
     grid-template-columns: 1fr;
   }
   body[data-hud] .charPage button.slot[data-slot='head'] {
     top: 24vh;
+  }
+  #overlay[data-panel='kit'] .dollTurn {
+    display: none;
   }
   .charPage .heavens {
     grid-template: minmax(0, 1fr) / minmax(0, 1.85fr) minmax(0, 1fr);
@@ -918,6 +969,9 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   }
 }
 @media (max-height: 560px), (max-width: 720px) {
+  body[data-hud] #overlay .charSheet > header .tideKey {
+    display: none;
+  }
   body[data-hud] .charPage button.slot {
     grid-template-columns: 38px;
     padding: 4px;
@@ -974,7 +1028,7 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   }
 }
 @media (max-width: 720px) {
-  body[data-hud] #overlay:is([data-panel='kit'], [data-panel='ship']) {
+  body[data-hud] #overlay:is([data-panel='kit'], [data-panel='ship'], [data-panel='bag']) {
     --mid: 50vw;
     --half: 8.4vh;
   }
@@ -984,22 +1038,22 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   .charPage .charSheet {
     position: static;
     grid-template-rows: auto minmax(0, 1fr);
-    padding: 12px 16px max(8px, env(safe-area-inset-bottom));
-    background: linear-gradient(transparent, var(--ws) 22px);
-    /* The name stands over the picture, which leaves the sheet to the stars. */
-    & > header {
-      position: absolute;
-      inset: 0 0 auto;
-      padding: max(12px, env(safe-area-inset-top)) 12px 26px 16px;
-      background: linear-gradient(color-mix(in srgb, var(--ws) 92%, transparent) 62%, transparent);
-    }
+    padding-top: 6px;
+  }
+  /* The name stands above the picture, which leaves the sheet to the stars. */
+  body[data-hud] #overlay .charSheet > header {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    padding: max(14px, env(safe-area-inset-top)) 18px 12px;
+    background: var(--ws);
+    border-bottom: 1px solid var(--rule);
     & h2 {
       font-size: 26px;
     }
-    & header p {
-      margin-top: 2px;
+    & p {
+      margin-top: 4px;
       font-size: 14px;
-      color: var(--deep);
     }
   }
   .charPage .charTabs {
@@ -1013,16 +1067,16 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   }
   body[data-hud] .charPage button.slot {
     &[data-slot='head'] {
-      top: 10vh;
+      top: 14vh;
     }
     &[data-slot='coat'] {
-      top: 15vh;
+      top: 19vh;
     }
     &[data-slot='item'] {
-      top: 21vh;
+      top: 25vh;
     }
     &[data-slot='feet'] {
-      top: 26vh;
+      top: 30vh;
     }
   }
   .charPage .skyCard {
@@ -1053,5 +1107,30 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
   }
   .youGains span {
     animation: none !important;
+  }
+}
+.charPage .thing.inHand {
+  display: block;
+  padding-block: 12px;
+  & .toolLine {
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 0 18px;
+    margin: 0;
+  }
+  & .toolMark {
+    width: 46px;
+    height: 46px;
+    justify-self: center;
+  }
+  & .toolMoves b {
+    display: inline;
+    font-size: 16px;
+  }
+  & .toolMoves small {
+    max-width: 34em;
+    font-size: 14px;
+  }
+  & small {
+    opacity: 1;
   }
 }

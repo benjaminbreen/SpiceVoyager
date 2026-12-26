@@ -5,7 +5,7 @@
 import { handheld } from './mesh.js'
 import * as T from 'three'
 import { PaintedMaterial } from './finish.js'
-import { squalls, lightning } from './squalls.js'
+import { squalls, lightning, weather } from './squalls.js'
 import { billowNoise, CLOUD_BASE } from './sky.js'
 import { rng } from './world.js'
 
@@ -208,7 +208,7 @@ export function squallArt(billow) {
     if (root.parent !== scene) scene.add(root)
     scene.userData.squalls = root
     // The lookout is above the cloud base. Clear the air so the town shows.
-    const clear = 1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)
+    const clear = (1 - T.MathUtils.smoothstep(wide, 0.06, 0.42)) * (off ? 1 : 1 - 0.8 * weather(s).mist)
     const list = off || clear <= 0 ? [] : squalls(s).filter((c) => c.d < RAIN_SIGHT)
     const bolt = off ? null : lightning(s)
     if (sun) sunDir.value.copy(sun)

@@ -3,9 +3,9 @@ import { leaveFight } from '../src/combat.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
-import { site, ports, inland, landHeight, bank, trail, camp, cave, heights } from '../src/coasts.js'
-import { vegetation, rings, location, lookout, trunk } from '../src/field.js'
-import { newRun, walkable, dist, bearing, clearOfBuildings, doors, homes } from '../src/world.js'
+import { site, ports, inland, bank, trail, camp, cave, heights } from '../src/coasts.js'
+import { vegetation, location, lookout, trunk } from '../src/field.js'
+import { newRun, walkable, dist, clearOfBuildings, doors, homes } from '../src/world.js'
 for (const [i, port] of ports.entries()) {
   const open = (uv) => new Game({ ...newRun(0, 42), port: i, goal: 'hike' + i, ...location(i, uv) })
   test(port.name + ' keeps roofs and cargo clear of neighbouring buildings', () => {
@@ -39,10 +39,6 @@ for (const [i, port] of ports.entries()) {
       assert.ok(doors[i].every((p) => dist(p, q) > q.space + 1.3))
       assert.ok(trunk(i, q.x, q.z))
     }
-    for (const p of rings[i]) {
-      const q = location(i, p)
-      assert.ok(walkable(i, q.x, q.z, q.y))
-    }
   })
   test(port.name + ' remote landing and embarkation', () => {
     const g = open([19, 0]),
@@ -66,20 +62,5 @@ for (const [i, port] of ports.entries()) {
       assert.equal(s.port, -1)
       assert.equal(dist(s, p), 0)
     }
-  })
-  test(port.name + ' rope swing lands on the terrain even before a tower unlock', () => {
-    const [x, z] = rings[i][0]
-    const g = open([x - 12, z]),
-      s = g.s,
-      q = location(i, [x, z])
-    s.yaw = bearing(s, q)
-    g.press('r')
-    assert.ok(g.reel)
-    for (let j = 0; j < 60; j++) {
-      g.tick(1 / 60, { x: 0, z: 0 })
-      assert.ok(s.y >= landHeight(i, s.x, s.z) - 0.1)
-    }
-    assert.equal(dist(s, q), 0)
-    assert.equal(s.y, q.y)
   })
 }

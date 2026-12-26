@@ -1,11 +1,13 @@
 // Astrolabe: horological brass & enamel instruments, editorial folio typography,
 // reactive 7-mood 3D portrait medallion, curved vitals arcs, and circular sea dials.
+import { toolLine, toolOf } from './tools.js'
 import { people, bearing, wrap, clamp } from './world.js'
 import { allPorts as ports } from './coasts.js'
 import { dayOf } from './factors.js'
 import { face, moodFace } from './portraits.js'
-import { nightKey } from './windrose.js'
+import { nightKey } from './parts.js'
 import { cut } from './prints.js'
+import { heap, heaped } from './silver.js'
 import { occupied } from './hold.js'
 import { capacity, swell, trims } from './passage.js'
 import { reading } from './squalls.js'
@@ -34,7 +36,6 @@ const iconSvg = {
   settings:
     '<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15.5" cy="12" r="2" fill="currentColor"/><circle cx="10.5" cy="17" r="2" fill="currentColor"/>',
   pause: '<path d="M9 5.5v13M15 5.5v13"/>',
-  coin: '<circle cx="10" cy="10" r="7.4"/><circle cx="10" cy="10" r="4.6" stroke-dasharray="2 2"/><path d="M10 6.8v6.4M7.8 10h4.4"/>',
   water: '<path d="M12 4.5C9 9 6.5 11.8 6.5 14.6a5.5 5.5 0 0 0 11 0C17.5 11.8 15 9 12 4.5Z"/>',
   food: '<path d="M12 4.5v15M12 9c-2.6-1-4.5-2.6-4.5-4.5 2.5.4 4.1 1.8 4.5 4.5Zm0 4.5c2.6-1 4.5-2.6 4.5-4.5-2.5.4-4.1 1.8-4.5 4.5Zm0 0c-2.6-1-4.5-2.6-4.5-4.5"/>',
   hull: '<path d="M4.5 13.5 7 18h10l2.5-4.5H4.5ZM12 5v8.5M12 5.5l5.5 6.5H12"/>',
@@ -136,7 +137,7 @@ export function astrolabeTitle(id, save, btn) {
   const cast = people
     .map(
       (p, i) =>
-        `<button type="button" class="asHeroBtn" data-a="hero-${i}" aria-pressed="${i === id}" aria-label="Play as ${p.name}">${face({ hero: i })}<span>${p.name.split(' ')[0]}</span></button>`,
+        `<button type="button" class="asHeroBtn" data-a="hero-${i}" aria-pressed="${i === id}" aria-label="Play as ${p.name}" title="${p.name}">${face({ hero: i })}</button>`,
     )
     .join('')
   const go = (action, label, main) =>
@@ -151,13 +152,13 @@ export function astrolabeTitle(id, save, btn) {
       <h2>${h.name}</h2>
       <p>${h.story}</p>
       <div class="asPerk"><i>◆</i><span>${h.perk}</span></div>
-      ${abilities(id)}
     </div>
+    <div class="asKit">${toolLine(id)}${abilities(id)}</div>
     <nav class="asActions" aria-label="Voyages">${
       save
         ? go('continue', 'Continue', true) +
           go('atlas', 'New voyage') +
-          `<small>${people[save.id].name} · ${ports[save.port]?.name ?? 'At sea'}</small>`
+          `<small>${people[save.id].name} · ${save.wild?.name ?? ports[save.port]?.name ?? 'At sea'}</small>`
         : go('atlas', 'Set sail', true)
     }</nav>
   </section>
@@ -313,7 +314,7 @@ export function drawAstrolabeCompass(canvas, s, goal, localMap = false) {
     inner = R - 23,
     tone = document.body.dataset.tone === 'light' ? 'light' : 'dark',
     tint = enamel[tone],
-    turn = swing(s.yaw)
+    turn = swing(s.yaw + (!s.wild && regionOf(s) === 1 ? PI : 0))
   if (localMap && !s.wild) {
     sheet ??= Object.assign(document.createElement('canvas'), { width: 300, height: 300 })
     if (updateLocalMap(sheet, s, goal, true)) shown.map = true
@@ -496,7 +497,7 @@ export function mountAstrolabe(hud) {
         <div class="asTitleRow">
           <span class="asWhere"></span>
           <span class="asSubMeta"></span>
-          <span class="asPurse"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">${iconSvg.coin}</svg><b>0</b><em class="asCoinDelta" hidden></em></span>
+          <span class="asPurse">${heap(0)}<b>0</b><em class="asCoinDelta" hidden></em></span>
         </div>
         <button type="button" class="asObj" data-a="map"><i>◆</i><span class="asObjText"></span></button>
         <div class="asSeals" hidden></div>
@@ -552,7 +553,7 @@ export function mountAstrolabe(hud) {
   const knotsEl = root.querySelector('.asKnots')
   const airEl = root.querySelector('.asAir')
   const keysEl = root.querySelector('.asKeys')
-  const mapBtn = root.querySelector('[data-a="map"]'),
+  const mapBtn = root.querySelector('.asOrbit [data-a="map"]'),
     strip = hud.querySelector('.bearingRail')
   const bagPip = root.querySelector('[data-a="bag"] .asPip')
 
@@ -670,7 +671,7 @@ export function mountAstrolabe(hud) {
     const roofHit = !sea && !s.wild && !s.room && s.port >= 0 ? surfaceAt(s.port, s.x, s.z, s.country) : null
     const onRoof = !!roofHit && s.y >= roofHit.y - 0.35
     const air = sea ? reading(s) : null
-    const roughSea = sea && (air.state === 'squall' || air.state === 'front')
+    const roughSea = sea && ['squall', 'front', 'gale'].includes(air.state)
     const lowStore = sea && (h.water < 25 || h.food < 25 || h.hull < 25)
     const strained =
       now < grimaceUntil ||
@@ -739,8 +740,18 @@ export function mountAstrolabe(hud) {
       subMeta = 'Day ' + dayOf(s)
       goalLabel = desc || 'Open sea · chart your course'
       mapAction = 'passages'
+    } else if (s.skiff) {
+      where = 'Skiff · ' + (ports[regionOf(s)]?.name ?? 'At Sea')
+      subMeta = 'Day ' + dayOf(s)
+      goalLabel = desc || 'Row to shore or return to your ship'
+      mapAction = 'map'
+    } else if (game.swimming) {
+      where = ports[s.port]?.name ?? ports[regionOf(s)]?.name ?? 'At Sea'
+      subMeta = 'Swimming'
+      goalLabel = desc || 'Swim for shore'
+      mapAction = 'map'
     } else {
-      where = ports[s.port]?.name ?? 'Port'
+      where = ports[s.port]?.name ?? ports[regionOf(s)]?.name ?? 'Port'
       subMeta = 'Day ' + dayOf(s)
       goalLabel = desc || 'Explore the harbour'
       mapAction = 'map'
@@ -754,7 +765,11 @@ export function mountAstrolabe(hud) {
       shownCoins = Math.abs(s.coins - shownCoins) < 0.6 ? s.coins : shownCoins + step
     }
     const purse = String(Math.round(shownCoins))
-    if (purseVal.textContent !== purse) purseVal.textContent = purse
+    if (purseVal.textContent !== purse) {
+      if (heaped(purse) !== heaped(purseVal.textContent))
+        purseVal.previousElementSibling.outerHTML = heap(Number(purse))
+      purseVal.textContent = purse
+    }
     if (objEl.textContent !== goalLabel) objEl.textContent = goalLabel
     // Out of doors the bearing strip names the place and how far it is.
     objBtn.hidden = !fight && !s.wild && !s.room
@@ -762,7 +777,7 @@ export function mountAstrolabe(hud) {
     mapBtn.dataset.a = strip.dataset.a = mapAction
 
     // Dynamic status seals (only rendered when meaningful!)
-    const specimenCount = Object.values(s.bourse?.stones ?? {}).filter((p) => p?.owner === 'player').length
+    const specimenCount = Object.values(s.bourse?.stones ?? {}).filter((p) => p?.owner === 'you').length
     const cargoCount = occupied(s)
     bagPip.hidden = !(specimenCount || cargoCount)
 
@@ -773,7 +788,8 @@ export function mountAstrolabe(hud) {
       else if (fight.combo >= 2) seals.push(['gold', 'Chain ×' + fight.combo])
     } else {
       if (s.alarm) seals.push(['warn', 'Watch alert'])
-      if (onRoof) seals.push(['teal', 'Rooftops'])
+      if (game.chainUntil > s.time && game.roofChain >= 2) seals.push(['gold', 'Roof run ×' + game.roofChain])
+      else if (onRoof) seals.push(['teal', 'Rooftops'])
       else if (game.creep) seals.push(['teal', 'Unseen'])
       if (life.health < 85) seals.push(['warn', 'Vitality ' + Math.round(life.health) + '%'])
       if (game.swimming && life.breath < 98) seals.push(['teal', 'Breath ' + Math.round(life.breath) + '%'])
@@ -840,11 +856,15 @@ export function mountAstrolabe(hud) {
         ? '<kbd>E</kbd><span>Speak</span><kbd>R</kbd><span>Leave</span><kbd>M</kbd><span>Map</span>'
         : s.wild
           ? s.wild.mode === 'cave'
-            ? '<kbd>Space</kbd><span>Dash</span><kbd>F</kbd><span>Staff</span><kbd>B</kbd><span>Satchel</span><kbd>R</kbd><span>Surface</span>'
-            : '<kbd>Space</kbd><span>Jump</span><kbd>F</kbd><span>Staff</span><kbd>B</kbd><span>Hold</span><kbd>M</kbd><span>Chart</span>'
-          : sea
-            ? '<kbd>W A D</kbd><span>Sail</span><kbd>Space</kbd><span>Gust</span><kbd>F</kbd><span>Trim</span><kbd>M</kbd><span>Chart</span>'
-            : '<kbd>Space</kbd><span>Jump</span><kbd>F</kbd><span>Staff</span><kbd>C</kbd><span>Sneak</span><kbd>M</kbd><span>Map</span>'
+            ? `<kbd>Space</kbd><span>Jump</span><kbd>Shift</kbd><span>Roll</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>R</kbd><span>Surface</span>`
+            : `<kbd>Space</kbd><span>Jump</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>B</kbd><span>Hold</span><kbd>M</kbd><span>Chart</span>`
+          : s.skiff
+            ? '<kbd>W A D</kbd><span>Row</span><kbd>E</kbd><span>Land</span><kbd>M</kbd><span>Map</span>'
+            : game.swimming
+              ? '<kbd>W A S D</kbd><span>Swim</span><kbd>Space</kbd><span>Kick</span><kbd>Q</kbd><span>Shore</span>'
+              : sea
+                ? '<kbd>W A D</kbd><span>Sail</span><kbd>Space</kbd><span>Gust</span><kbd>F</kbd><span>Trim</span><kbd>Z</kbd><span>Glass</span><kbd>M</kbd><span>Chart</span>'
+                : `<kbd>Space</kbd><span>Jump</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>C</kbd><span>Sneak</span><kbd>M</kbd><span>Map</span>`
     if (keyHtml !== lastKeys) {
       lastKeys = keyHtml
       keysEl.innerHTML = keyHtml

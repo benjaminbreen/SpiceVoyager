@@ -114,6 +114,11 @@ body[data-layout='windrose'] .orderStrip {
 body[data-hud='helm'] .orderStrip {
   bottom: calc(var(--bottom) + 5.1em);
 }
+body[data-hud='astrolabe'] .orderStrip {
+  right: 18px;
+  bottom: 176px;
+  z-index: 20;
+}
 body[data-layout='windrose'] .orderStrip button {
   border: 0;
   border-radius: 0;
@@ -296,7 +301,7 @@ body[data-layout='windrose'] .orderStrip [data-s='rest'] i {
 }
 body[data-layout='windrose'] .heelMeter {
   bottom: calc(var(--bottom) + 9.4em);
-  border: var(--edge, 1px solid var(--rule));
+  border: 1px solid var(--rule);
   border-radius: 2px;
   background: var(--ws);
   color: var(--deep);

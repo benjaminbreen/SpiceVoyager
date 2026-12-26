@@ -1,4 +1,5 @@
-import { gustRest, gustTime, jumps, once, pace as skillPace, ringReach } from './skills.js'
+import { toolOf } from './tools.js'
+import { gustRest, gustTime, jumps, once, pace as skillPace } from './skills.js'
 import { slowSky } from './squalls.js'
 import { shoreDay } from './daylight.js'
 import { landmark } from './goodname.js'
@@ -14,12 +15,14 @@ import {
   fireGun,
   nearestShip,
   tenderPapers,
+  hookReach,
 } from './shipping.js'
 import { vitality, breath, swimWreck, plunge } from './survival.js'
 import { airborne, tuck, fall, enter, collapse, recovery, floored, waterAt } from './drop.js'
 import { skidding, balance, pickup, ROLL } from './footwork.js'
 import { stepLength } from './gait.js'
-import { wayUp, hitsLighter, quayObstacle, workBoat } from './quay.js'
+import { berth, hullOf } from './hulls.js'
+import { wayUp, hitsLighter, passing, quayObstacle, workBoat } from './quay.js'
 import { tenderAction, tenderPress, takeTender, driveTender } from './smallboats.js'
 import { neighbour } from './neighbours.js'
 import { foreign, localId } from './gazetteer.js'
@@ -43,7 +46,8 @@ import {
 } from './swimming.js'
 import { fightPress, fightTick } from './combat.js'
 import { roadTick, passGate, challengeBandits, campReady } from './road.js'
-import { actionStep, beginSwing, burst } from './action.js'
+import { actionStep, beginSwing, burst, mayStrike } from './action.js'
+import { begin, held } from './specials.js'
 import { capacity, crewSteer, manifest, swell, sailing, changeTrim, reachPort } from './passage.js'
 import {
   visitRoof,
@@ -58,15 +62,29 @@ import {
   ground,
   surfaceAt,
 } from './parkour.js'
-import { bank, pushToSea, landHeight, regionOf, site, cave, camp } from './coasts.js'
+import { bank, pushToSea, regionOf, site, cave, camp } from './coasts.js'
 import { portCaveInfo } from './islands.js'
 import { wildAction, actWild, wildPress, wildTick, enterPortCave } from './caverns.js'
-import { grapple, landing } from './field.js'
+import { landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
-import { nearestDoor, surfing } from './world.js'
+import { nearestDoor, surfing, seaState } from './world.js'
+import { dolphinTick } from './dolphins.js'
 import { orderOn, giveOrder } from './orders.js'
-import { currents, ports, pt, clamp, dist, walkable, floor, target, bearing, towards, wrap } from './world.js'
+import {
+  currents,
+  ports,
+  priest,
+  pt,
+  clamp,
+  dist,
+  walkable,
+  floor,
+  target,
+  bearing,
+  towards,
+  wrap,
+} from './world.js'
 export class Game {
   constructor(save, emit = () => {}) {
     this.s = save
@@ -93,12 +111,19 @@ export class Game {
     }
     save.kit ??= { coat: 'home', feet: 'boots', item: 'none', head: 'hair' }
     save.kit.head ??= 'hair'
+    // The climbing line is gone. Whoever bought one has its price back.
+    if (save.owned?.includes('coil')) {
+      save.owned = save.owned.filter((k) => k !== 'coil')
+      save.coins += 14
+    }
+    if (save.kit.item === 'coil') save.kit.item = 'none'
     this.hit = this.landing = this.hitLock = this.kickoff = this.rollBuffer = 0
     this.motion = null
     this.vx = this.vz = this.grace = this.jumpBuffer = this.dash = this.rollAim = 0
     // The larger houses can cover an old save point. Keep progress and move to the nearest clear spot.
     if (
       !save.life.wreck &&
+      !save.wild &&
       save.port >= 0 &&
       save.port < 3 &&
       !save.room &&
@@ -132,13 +157,13 @@ export class Game {
     this.swing = 0
     this.roll = 0
     this.boost = 0
+    this.gustKick = 0
     this.cool = 0
-    this.reel = null
     this.feet = 0
-    if (localId(save) < 3) restoreWater(this)
+    if (!save.wild && localId(save) < 3) restoreWater(this)
     else {
       resetWater(this)
-      portPlan(localId(save))
+      if (!save.wild) portPlan(localId(save))
     }
     if (save.life.wreck) {
       this.swimming = true
@@ -157,27 +182,9 @@ export class Game {
   notice(text) {
     this.emit('notice', text)
   }
-  get range() {
-    return 13.5 + ringReach(this.s) + (this.s.kit.item === 'coil' ? 4 : 0)
-  }
-  get wildRing() {
-    return localId(this.s) < 3 && !this.swimming && !this.reel && grapple(this.s)
-  }
-  get canHook() {
-    if (this.swimming || localId(this.s) >= 3) return false
-    if (this.wildRing) return true
-    let s = this.s
-    return (
-      !s.room &&
-      s.port >= 0 &&
-      dist(s, ports[s.port].tower) < this.range &&
-      dist(s, ports[s.port].tower) > 3.12 &&
-      !this.reel
-    )
-  }
   get action() {
     if (this.s.life.over || this.s.life.wreck) return null
-    if (this.fight || this.motion) return null
+    if (this.fight || this.motion || this.over) return null
     if (this.s.wild) return wildAction(this)
     const watch = guardPrompt(this.s)
     if (watch) return watch
@@ -189,7 +196,8 @@ export class Game {
       const bar = lighterOffer(s)
       if (bar && (bar.need || s.ship.trade.approach.grounded))
         return ['Sound the bar · ' + bar.depth + ' ft / need ' + bar.d + ' ft', 'sandbar']
-      if (register(s).salvage.some((o) => dist(s, o) < 5.6)) return ['Survivors and cargo', 'flotsam']
+      if (register(s).salvage.some((o) => dist(s, o) < hookReach(s)))
+        return ['Survivors and cargo', 'flotsam']
       const landing = s.skiff
         ? tenderAction(s)
         : s.foreignSea >= 3
@@ -212,7 +220,7 @@ export class Game {
       return load
     let s = this.s,
       i = s.port
-    if (!this.jumpCount && !this.reel && !this.local?.held) {
+    if (!this.jumpCount && !this.local?.held) {
       const boat = tenderAction(s)
       if (boat || s.skiff) return boat
     }
@@ -231,7 +239,11 @@ export class Game {
       if (q?.kind === 'walker')
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
-        if (s.country && s.z > 32) return ['Enter ' + portCaveInfo(i).name, 'port-cave']
+        if (s.country) {
+          const mouth = portPlan(i, true).roads[0][9]
+          if (mouth && Math.hypot(s.x - mouth[0], s.z - mouth[1]) < 6.5)
+            return ['Enter ' + portCaveInfo(i).name, 'port-cave']
+        }
         if (s.country && campReady(s, i)) return ['Challenge the backcountry raiders', 'bandit-camp']
         if (call) return call
         if (wayUp(s)) return ['Climb to the roofs', 'ladder']
@@ -240,12 +252,11 @@ export class Game {
       }
       if (q.n === 4) return [boardFor(s, i === 8 ? 'Take the surf boat' : 'Board your boat'), 'launch']
       if (q.n === 3) return ['See ' + officerOf(i).name + ', the ' + officerOf(i).craft, 'portVisit']
-      if (q.n === 0) return [q.label + ' · trade', 'market']
+      if (q.n === 0) return s.alarm?.port === s.port ? null : [q.label + ' · trade', 'market']
       return ['Speak with ' + p.contacts[q.n][0], 'factor', q.n]
     }
     if (this.swimming) return nearBoat(s) < 1.75 ? ['Climb aboard', 'sail'] : null
     if (s.room) return roomAction(s)
-    if (this.reel) return null
     if (this.street?.held) return this.street.prompt(this)
     const door = nearestDoor(s)
     if (door && dist(s, door) < 1.64) return ['Enter ' + door.title, 'door', door.id]
@@ -272,7 +283,8 @@ export class Game {
     let p = ports[i]
     if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
     if (dist(s, p.dock) < 7.7) return [boardFor(s, 'Set sail'), 'sail']
-    if (dist(s, p.market) < 3.8) return ['Visit the market', 'market']
+    if (i === 1 && dist(s, priest) < 3.6) return ['Speak with Bento', 'talk']
+    if (dist(s, p.market) < 3.8 && s.alarm?.port !== s.port) return ['Visit the market', 'market']
     const other = call || this.street?.prompt(this) || load
     if (!other && wayUp(s)) return ['Climb to the roofs', 'ladder']
     const view = !other && nearSight(s)
@@ -366,7 +378,20 @@ export class Game {
         }
         return this.emit('factor')
       } else return this.emit(what)
-      this.speed = this.vx = this.vz = this.boost = this.cool = this.heel = this.rudder = this.helm = 0
+      this.speed =
+        this.vx =
+        this.vz =
+        this.boost =
+        this.cool =
+        this.heel =
+        this.rudder =
+        this.helm =
+        this.lean =
+        this.load =
+        this.eased =
+          0
+      this.over = null
+      this.easeHeld = false
       this.emit('travel', p.name)
       return this.emit('save')
     }
@@ -403,7 +428,7 @@ export class Game {
           })
         } else
           Object.assign(s, p.dock, {
-            x: p.dock.x + (boarding ? 3.86 : 0),
+            x: p.dock.x + (boarding ? berth(s) : 0),
             y: 0,
             port: -1,
             heading: p.sign > 0 ? Math.PI : 0,
@@ -438,6 +463,9 @@ export class Game {
       case 'market':
         this.emit('market')
         break
+      case 'talk':
+        this.emit('talk')
+        break
     }
     if (what === 'land' || what === 'sail') {
       this.vx = this.vz = this.grace = this.jumpBuffer = this.rollAim = this.dash = this.speed = 0
@@ -446,8 +474,29 @@ export class Game {
       this.boost = 0
       this.cool = 0
       this.jumpCount = 0
+      this.lean = this.load = this.eased = 0
+      this.over = null
+      this.easeHeld = false
     }
     this.emit('save')
+  }
+  // The strike button goes down and comes up again. A tap strikes, and a hold
+  // does one of the moves in specials.js. Where neither fits, it is a plain press.
+  pressStrike(aim = null) {
+    const c = this.fight
+    if (c ? c.finished || c.between || c.result : !mayStrike(this) || floored(this))
+      return this.press('f', aim)
+    this.idle = 0
+    this.sitting = null
+    this.windup = { time: 0, down: 0, aim }
+  }
+  letStrike(aim) {
+    const w = this.windup,
+      key = held(this)
+    this.windup = null
+    if (!w) return
+    if (key) return begin(this, key) ? null : key
+    if (!w.loading || w.down < 0.25) this.press('f', aim === undefined ? w.aim : aim)
   }
   press(key, aim) {
     if (this.s.life.over) return
@@ -466,7 +515,7 @@ export class Game {
     if (this.s.wild) return wildPress(this, key, aim, beginSwing)
     if (this.s.alarm && key === 'r' && this.s.port >= 0 && !this.s.room) {
       if (!(this.parryReady > this.s.time)) {
-        this.parry = this.s.time + 0.37
+        this.parry = this.s.time + 0.37 + (toolOf(this.s).hilt ?? 0)
         this.parryReady = this.s.time + 0.85
       }
       return
@@ -478,7 +527,6 @@ export class Game {
     if (sea && key === 'c') return fireGun(this)
     if (sea && key === 'e' && ['hailShip', 'flotsam'].includes(this.action?.[1])) return this.act()
     if (s.skiff) return tenderPress(this, key)
-    if (this.reel) return
     if (this.swimming) {
       if (key === ' ' || key === 'shift') kickOff(this)
       if (key === 'e' && this.action) return this.act()
@@ -495,6 +543,7 @@ export class Game {
       if (key === ' ' && (this.load > 0.3 || this.lean > 0.1 || this.over)) return
       if ((key === ' ' || key === 'shift') && this.cool <= 0) {
         this.boost = gustTime(s, 1.45)
+        this.gustKick = Math.max(this.gustKick || 0, 0.72)
         this.emit('gust')
         const surf = surfing(s)
         this.cool =
@@ -504,23 +553,35 @@ export class Game {
           (orderOn(this, 'cook') || orderOn(this, 'purser') ? 1.35 : 1)
         if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.78) {
           const h = s.ship
-          h.chain = Math.min(5, h.chain + 1)
+          h.chain = Math.min(8, h.chain + 1)
           h.lastRide = s.time
           if (h.chain === 3) once(s, 'crest-' + h.trade.legs, 5, 'Rode three crests')
+          if (h.chain === 5) once(s, 'crest5-' + h.trade.legs, 10, 'Rode five crests')
           this.boost += 0.42 + 0.12 * h.chain
+          this.gustKick = Math.min(1.4, 0.75 + 0.1 * h.chain)
           this.cool *= 0.62
           this.emit('crest', h.chain)
-          this.notice('Caught the crest ×' + h.chain + ' · faster recharge')
+          this.notice(
+            h.chain >= 5
+              ? 'Mastered the swell ×' + h.chain + ' · flying'
+              : 'Caught the crest ×' + h.chain + ' · faster recharge',
+          )
         } else s.ship.chain = 0
         if (surf) {
           this.boost += 0.8
+          this.gustKick = Math.max(this.gustKick || 0, 1.05)
           this.notice('Running with the squall · extra gust')
         }
       }
       return
     }
+    if (floored(this) && !this.swimming) return
     if (s.port >= 3 && (key === 'f' || key === 'r')) {
-      if (key === 'f' && this.swing <= 0) {
+      if (key === 'f' && this.swing > 0 && this.swing < 0.19 && this.attack) {
+        this.attack.queued = true
+        this.attack.queuedAim = aim
+      }
+      if (key === 'f' && this.swing <= 0 && !this.roll) {
         if (aim?.prop) s.heading = aim.yaw
         beginSwing(this, aim)
       }
@@ -530,7 +591,6 @@ export class Game {
       }
       return
     }
-    if (floored(this) && !this.swimming) return
     if (key === ' ' && startMove(this)) return
     if (key === ' ' && this.grace > 0) this.jumpCount = 0
     if (key === ' ' && this.jumpCount >= jumps(s) && this.vertical < 0) {
@@ -571,34 +631,6 @@ export class Game {
       this.cool = s.kit.feet === 'soft' ? 0.47 : 0.78
       this.emit('roll')
     }
-    if (key === 'r') {
-      const to = this.wildRing
-      if (to) {
-        let lift = 4
-        for (let j = 1; j < 32; j++) {
-          const f = j / 32,
-            x = s.x + (to.x - s.x) * f,
-            z = s.z + (to.z - s.z) * f
-          lift = Math.max(
-            lift,
-            (landHeight(s.port, x, z) - s.y - (to.y - s.y) * f + 0.26) / Math.sin(Math.PI * f),
-          )
-        }
-        this.reel = { from: pt(s.x, s.z), y: s.y, to, lift, t: 0 }
-        this.speed = this.vertical = this.roll = 0
-        this.emit('hook')
-        return
-      }
-      if (!this.canHook) {
-        this.notice('No hoist within ' + Math.floor(this.range) + ' paces to throw the line to')
-        return
-      }
-      this.speed = 0
-      this.reel = { from: pt(s.x, s.z), y: s.y, to: ports[s.port].tower, t: 0 }
-      this.vertical = 0
-      this.roll = 0
-      this.emit('hook')
-    }
     if (key === 'f' && this.swing > 0 && this.swing < 0.19 && this.attack) {
       this.attack.queued = true
       this.attack.queuedAim = aim
@@ -633,14 +665,17 @@ export class Game {
     const s = this.s
     if (s.life.over || s.life.wreck) return
     breath(this, dt)
-    watchTick(this, dt)
-    roadTick(this)
+    if (!s.wild) {
+      watchTick(this, dt)
+      roadTick(this)
+    }
     restTick(this, dt, input)
     // The day goes on ashore, and quickly while you sit and watch it.
     if (s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
     moodTick(this)
-    if (s.life.over || s.room || this.fight || s.ship.trade.crossing) return
+    if (s.life.over || s.room || s.wild || this.fight || s.ship.trade.crossing) return
     if (!s.country) trafficTick(this, dt)
+    dolphinTick(this, dt, seaState(s))
     if (!s.life.wreck && !s.life.over) cargoTick(this, dt)
   }
   stepGame(dt, input) {
@@ -648,16 +683,16 @@ export class Game {
     if (this.s.skiff) return driveTender(this, dt, input)
     if (
       (this.swimming || this.wading) &&
-      (this.s.port < 0 || this.s.room || this.fight || this.reel || this.motion)
+      (this.s.port < 0 || this.s.room || this.s.wild || this.fight || this.motion)
     )
       resetWater(this)
     if (this.fight) return fightTick(this, dt, input)
     if (this.s.wild) {
-      wildTick(this, dt, input)
+      wildTick(this, dt, this.attack?.special ? { ...input, x: 0, z: 0 } : input)
       actionStep(this, dt)
       return
     }
-    if (this.s.room || this.s.port < 0 || this.motion || this.reel) {
+    if (this.s.room || this.s.port < 0 || this.motion) {
       if (this.attack) {
         this.attack = null
         this.swing = 0
@@ -669,7 +704,7 @@ export class Game {
     if (this.s.life.over || this.s.life.wreck) return
     actionStep(this, dt)
     if (localId(this.s) >= 3) return
-    if (!this.reel && !this.motion) {
+    if (!this.motion) {
       if (this.s.room || (!this.swimming && this.s.port >= 0 && dist(this.s, ports[this.s.port]) < 29))
         this.street?.step(this, dt)
       else if (this.local?.held) this.local = null
@@ -707,43 +742,24 @@ export class Game {
       this.vx = this.vz = 0
       return advance(this, dt, input)
     }
+    this.gustKick = Math.max(0, (this.gustKick || 0) - dt * 1.45)
     for (let key of ['cool', 'swing', 'roll', 'boost', 'fear']) this[key] = Math.max(0, this[key] - dt)
     let { x, z, slow } = input,
       mag = Math.min(1, Math.hypot(x, z))
-    if (this.reel) {
-      this.vx = this.vz = this.jumpBuffer = this.grace = 0
-      let r = this.reel
-      r.t += dt / 0.94
-      {
-        let f = clamp((r.t - 0.1) / 0.9, 0, 1),
-          u = f * f * (3 - 2 * f)
-        s.x = r.from.x + (r.to.x - r.from.x) * u
-        s.z = r.from.z + (r.to.z - r.from.z) * u
-        s.y = r.y + ((r.to.y ?? 4.8) - r.y) * u + Math.sin(Math.PI * u) * (r.lift ?? 3.7)
-        s.heading = bearing(r.from, r.to)
-      }
-      if (r.t >= 1) {
-        if (r.to.yaw != null) s.yaw = s.heading = r.to.yaw
-        this.reel = null
-        this.jumpCount = 0
-        this.emit('land')
-        this.emit('save')
-      }
-      return
-    }
     if (s.port < 0) {
       const beforeX = s.x,
         beforeZ = s.z
       if (!sailing(this, dt, x, z, !!input?.ease)) return
       const port = regionOf(s)
-      if (hitsLighter(port, s.x, s.z, beforeX, beforeZ)) {
+      const room = passing(hullOf(s).beam)
+      if (hitsLighter(port, s.x, s.z, beforeX, beforeZ, room)) {
         // A glancing contact slides the larger vessel along the gunwale.
         // A square hit deflects seaward so a cross-pier course stays navigable.
         const boat = workBoat(port)
         const direction = port === 1 || port === 2 ? 1 : -1
         const step = Math.hypot(s.x - beforeX, s.z - beforeZ)
         const z = Math.max(0, direction * (beforeZ - boat.z) - 1.53)
-        const along = Math.min(1, z / 1.86)
+        const along = Math.min(1, z / room)
         s.x = beforeX - Math.sign(beforeX - boat.x) * step * along
         s.z = beforeZ + direction * step * Math.sqrt(1 - along * along)
       }
@@ -768,6 +784,7 @@ export class Game {
         if (dist(p, s) < 2.7 && !s.gusts.includes(i)) {
           s.gusts.push(i)
           this.boost = gustTime(s, 1.7)
+          this.gustKick = Math.max(this.gustKick || 0, 0.95)
           this.emit('gust')
           this.cool = 0
           this.emit('chime')
@@ -783,6 +800,7 @@ export class Game {
       if (slipping) a = s.heading
       else if (s.holding || this.local?.carried)
         s.heading += wrap(s.yaw - s.heading) * (1 - Math.exp(-dt * 22))
+      else if (this.attack?.special) a = s.heading
       else if (mag && !this.roll && this.attack && !this.attack.aim?.prop && this.attack.phase < 0.18)
         s.heading += wrap(a - s.heading) * (1 - Math.exp(-dt * 45))
       else if (mag && !this.roll && (!this.swing || this.swing < 0.094))
@@ -796,9 +814,11 @@ export class Game {
       this.creep = !!slow
       const fast = !slow && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
+      const flow =
+        this.chainUntil > s.time && this.roofChain >= 2 ? 1 + Math.min(0.18, 0.05 * (this.roofChain - 1)) : 1
       const pace = slow
         ? 2.35
-        : (6.3 + 3.82 * this.sprint) * skillPace(s) * (s.kit.feet === 'runner' ? 1.18 : 1)
+        : (6.3 + 3.82 * this.sprint) * skillPace(s) * flow * (s.kit.feet === 'runner' ? 1.18 : 1)
       this.speed = this.roll
         ? s.kit.head === 'scarf'
           ? 12.6
@@ -807,7 +827,9 @@ export class Game {
           (limping ? Math.min(pace, 3.1) : pace) *
           legs *
           (1 - 0.5 * this.hit) *
-          (this.swing > 0.24 ? 0.4 : 1)
+          (this.swing > 0.24 ? 0.4 : 1) *
+          (this.windup?.time > 0.14 ? 0.45 : 1)
+      if (this.attack?.special) this.speed = this.lunge || 0
       if (s.holding) {
         this.speed *= s.holding === 'keg' ? 0.72 : 0.92
         if (this.roll) dropCargo(this)
@@ -823,7 +845,7 @@ export class Game {
       const ox = s.x,
         oz = s.z
       // Catch the first input quickly. Keep a little of the takeoff velocity in the air.
-      const direct = this.roll || this.kickoff
+      const direct = this.roll || this.kickoff || this.attack?.special
       const desired = this.speed * (direct ? 1 : 1 + 0.38 * this.dash)
       const pull = this.swimming
         ? 1 - Math.exp(-dt * (mag || this.kick ? 9 : 4.7))
@@ -942,6 +964,28 @@ export class Game {
           if (buffered) this.landRoll()
           this.vertical = 0
           s.y = y
+          if (
+            this.jumpCount &&
+            y > 0.5 &&
+            y <= 3.05 &&
+            !this.swimming &&
+            !this.wading &&
+            !canStep(s, s.x, s.z)
+          ) {
+            const ok = (tx, tz) =>
+              s.port >= 3 ? portPlan(s.port, s.country).free(tx, tz) : walkable(s.port, tx, tz, s.y)
+            eject: for (let r = 0.2; r <= 2.0; r += 0.2)
+              for (let j = 0; j < 16; j++) {
+                const tx = s.x + Math.cos((j * Math.PI) / 8) * r,
+                  tz = s.z + Math.sin((j * Math.PI) / 8) * r
+                if (ok(tx, tz)) {
+                  s.x = tx
+                  s.z = tz
+                  s.y = ground(s)
+                  break eject
+                }
+              }
+          }
           if (this.jumpCount && y > 4.7) {
             const roof = surfaceAt(s.port, s.x, s.z, s.country)
             if (roof && roof.y === y) visitRoof(this, roof.r)

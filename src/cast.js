@@ -1,5 +1,5 @@
 // One cast for the whole game. Every person the player deals with is here,
-// with a role that existed in their port. See DESIGN.md, rules 2 and 3.
+// with a role that existed in their port. See VISION.md, rules 2 and 3.
 //
 // The named residents and dealers come from factors.js. This file adds the
 // officer each port's ruler set over its harbour, and one way to look anyone

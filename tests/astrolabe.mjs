@@ -109,26 +109,25 @@ try {
       }),
       [],
     )
-    // The ship page: each label keeps its line on the ship, and no label covers another.
-    await p.evaluate(() => preview.click('ship'))
-    await p.waitForTimeout(500)
+    // The ship page: every mark is on the picture, and no two are on top of each other.
+    await p.evaluate(() => {
+      preview.click('ship')
+      for (let i = 0; i < 60; i++) draw((window.clock += 33))
+    })
     await shot('ship')
     assert.deepEqual(
       await p.evaluate(() => {
-        const wrong = [...document.querySelectorAll('.pins circle')].filter((c) => {
-          const x = +c.getAttribute('cx'),
-            y = +c.getAttribute('cy')
-          return !(x > 0 && x < innerWidth && y > 0 && y < innerHeight)
-        })
-        const all = [...document.querySelectorAll('.shipPage .slot')].map((el) => el.getBoundingClientRect())
-        const over = all.some((a, i) =>
-          all.some(
-            (b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
-          ),
-        )
-        return [wrong.length, over]
+        const marks = [...document.querySelectorAll('.shipPage button.spot')]
+          .filter((el) => el.checkVisibility())
+          .map((el) => el.getBoundingClientRect())
+          .map((q) => [q.x + q.width / 2, q.y + q.height / 2])
+        const lost = marks.filter(([x, y]) => !(x > 0 && x < innerWidth && y > 0 && y < innerHeight)),
+          close = marks.some((a, i) =>
+            marks.some((b, j) => j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 12),
+          )
+        return [marks.length > 0, lost.length, close]
       }),
-      [0, false],
+      [true, 0, false],
     )
     await click('close')
     if (kind === 'desktop') {

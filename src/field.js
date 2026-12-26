@@ -14,7 +14,7 @@ import {
   falls,
 } from './coasts.js'
 import { onSight } from './sights.js'
-import { clearOfBuildings, rng, dist, bearing } from './world.js'
+import { clearOfBuildings, rng, dist } from './world.js'
 
 export const flora = {
   coconut: [
@@ -99,7 +99,6 @@ export function vegetation(i) {
     if (i === 1 && u > 45 && u < 74 && Math.abs(v + 5) < 5 + space) return
     if (i === 2 && u > 46 && u < 69 && Math.abs(v - 9) < 5) return
     if (i === 1 && falls.some(([x, z]) => Math.hypot(u - x, v - z) < 11)) return
-    if (rings[i].some(([x, z]) => Math.hypot(x - u, z - v) < space + 1.6)) return
     if (Math.hypot(u - lookout[i][0], v - lookout[i][1]) < 6) return
     const slope =
       Math.abs(height(i, u + 0.7, v) - height(i, u - 0.7, v)) +
@@ -258,26 +257,6 @@ export function vegetation(i) {
 export function outpost(i) {
   return { ...location(i, outerEnd[i]), label: outerNames[i], goal: 'outer' + i, hint: 'E' }
 }
-export const rings = [
-  [
-    [73, 10],
-    [93, 23],
-    [124, 14],
-    [154, 14],
-  ],
-  [
-    [81, -10],
-    [95, 7],
-    [143, 22],
-    [155, 9],
-  ],
-  [
-    [70, -5],
-    [84, -10],
-    [96, -6],
-    [148, 16],
-  ],
-]
 const thickets = []
 export function trunk(i, x, z) {
   if (!thickets[i]) {
@@ -290,20 +269,6 @@ export function trunk(i, x, z) {
   }
   const h = thickets[i].get(Math.floor(x) * 1024 + Math.floor(z))
   return !!h && Math.hypot(h.q.x - x, h.q.z - z) < h.r
-}
-export function grapple(s) {
-  if (s.port < 0 || s.room || dist(s, ports[s.port]) < 42) return
-  let best,
-    d = s.kit?.item === 'coil' ? 24 : 20
-  for (const coords of rings[s.port]) {
-    const p = location(s.port, coords),
-      r = dist(p, s)
-    if (r < 3 || r > d || p.y < s.y - 2) continue
-    if (Math.cos(bearing(s, p) - s.yaw) < 0.35) continue
-    best = p
-    d = r
-  }
-  return best
 }
 export function landing(s, i) {
   if (dist(s, ports[i]) < 34) return
@@ -359,7 +324,6 @@ export function scatter(i) {
       const turn = R() * 5
       if (
         !(u > 187 && abs(v - 6) < (i === 1 ? 21 : 17)) &&
-        !rings[i].some(([x, z]) => hypot(u - x, v - z) < w + 1.1) &&
         abs(v - trail(i, u)) > w + 1.26 &&
         !planted[i].some((q) => dist(q, p) < w + 0.3)
       )

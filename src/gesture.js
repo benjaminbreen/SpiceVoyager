@@ -2,9 +2,11 @@ import { sweep } from './action.js'
 import * as T from 'three'
 import { clamp } from './world.js'
 import { ground } from './parkour.js'
+import { mover } from './specialBody.js'
 const { sin, cos, PI, abs, min, max } = Math
 const V = T.Vector3,
-  down = new V(0, -1, 0)
+  down = new V(0, -1, 0),
+  along = new V(0, 1, 0)
 const blend = (x, y, k) => x + (y - x) * k
 const sat = (t) => clamp(t, 0, 1)
 // Solve the wrist in torso space, projecting a pole vector into the elbow plane.
@@ -95,10 +97,9 @@ function delivery(time, length, emotion, seed) {
   }
 }
 export function performer(rig) {
-  const { hips, spine, arms, legs, head, pole, brows, articulate, pupils } = rig
+  const { hips, spine, arms, legs, head, pole, held: tool, brows, articulate, pupils } = rig
   let lookX = 0,
     lookY = 0,
-    windUp = 0,
     sneak = 0,
     stagger = 0,
     land = 0,
@@ -112,6 +113,7 @@ export function performer(rig) {
   const wrists = { 1: springs(6), '-1': springs(6) },
     nod = springs(7)
   const joining = { x: 0, v: 0 }
+  const special = tool ? mover(rig) : null
   let part = 0,
     mood = { concern: 0, joy: 0, pride: 0 },
     said = null,
@@ -199,7 +201,12 @@ export function performer(rig) {
     // Keep the hook outside the head and knees as the arm pumps.
     if (game && !sea && !move && !roll && pole.visible) {
       const side = arms[1]
-      const axis = new V(0.14, 0.62 + (0.17 - 0.62) * game.sprint, -0.83).normalize()
+      // A long shaft trails behind. A short thing points ahead, clear of the legs.
+      const axis = (
+        tool.tilt
+          ? new V(0.34, 0.42 + 0.2 * game.sprint, 0.78)
+          : new V(0.14, 0.62 + (0.17 - 0.62) * game.sprint, -0.83)
+      ).normalize()
       for (const joint of [hips, spine, side.upper, side.lower, side.hand])
         axis.applyQuaternion(joint.quaternion.clone().invert())
       const carry = clamp(run * 1.45 + (game.bound ? 1 : 0), 0, 1)
@@ -210,24 +217,15 @@ export function performer(rig) {
     const aim = pointer ? (stroke ? stroke.aim : game.windup?.aim || game.previewAim) : null
     lookX = damp(lookX, aim?.dir || 0, 19)
     lookY = damp(lookY, aim?.zone === 'high' ? 1 : aim?.zone === 'low' ? -1 : 0, 20)
-    const preparing = pointer && !stroke && game.windup
-    windUp = damp(windUp, preparing ? sat(game.windup.time / 0.44) : 0, 18)
     const cut =
-      stroke && game.swing > 0 && !sea && !move
-        ? sweep(stroke.n, stroke.phase, stroke.aim)
-        : preparing
-          ? sweep(1, 0.16, aim)
-          : null
-    if (preparing) cut.weight = windUp * 0.98
-    else if (cut && stroke.aim && stroke.phase < 0.24) cut.weight = max(cut.weight, windUp)
+      stroke && !stroke.special && game.swing > 0 && !sea && !move
+        ? sweep(stroke.n, stroke.phase, stroke.aim, stroke.tool ?? tool)
+        : null
     head.rotation.x -= lookY * 0.17
     head.rotation.y -= lookX * 0.18
     for (const eye of pupils) eye.position.x -= lookX * 0.004
     spine.rotation.y += 0.125 * lookX
     spine.rotation.x -= lookY * 0.09
-    hips.position.y -= 0.097 * windUp
-    hips.position.z -= 0.109 * windUp
-    spine.rotation.z += windUp * 0.14 * (aim?.dir || 1)
     if (cut) {
       const w = cut.weight
       const twist = Math.atan2(cut.dx, cut.dz)
@@ -422,8 +420,10 @@ export function performer(rig) {
           const localAxis = new V(cut.dx, cut.dy, cut.dz).applyQuaternion(intoBody)
           for (const joint of [upper, lower, hand])
             localAxis.applyQuaternion(joint.quaternion.clone().invert())
-          pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), localAxis), w)
-          pole.translateY(0.23 * w)
+          // The edge leads, whichever way the cut goes.
+          const edge = new T.Quaternion().setFromAxisAngle(along, tool.tilt ? (-PI / 2) * cut.side : 0)
+          pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(along, localAxis).multiply(edge), w)
+          pole.translateY((stroke.tool ?? tool).choke * w)
         } else {
           upper.rotation.x = blend(upper.rotation.x, 0.56 - 0.64 * cut.dx, w)
           upper.rotation.z -= w * 0.68
@@ -453,11 +453,9 @@ export function performer(rig) {
       const weight = cut?.weight || 0
       const low = aim?.zone === 'low' ? weight : 0
       const high = aim?.zone === 'high' ? weight : 0
-      const charged = stroke?.aim?.charged ? weight : 0
       const offBalance = duel.stumble || 0
       hips.position.y -= 0.117 * low + 0.24 * offBalance
-      hips.position.z += charged * 0.07
-      spine.rotation.x += 0.24 * low - high * 0.18 * (1 - (stroke?.phase || 0) * 2) + charged * 0.115
+      spine.rotation.x += 0.24 * low - high * 0.18 * (1 - (stroke?.phase || 0) * 2)
       spine.rotation.z += offBalance * 0.32
       head.rotation.z -= offBalance * 0.27
       const arc = duel.dodge ? 1 - duel.dodge / 0.355 : 0
@@ -488,7 +486,7 @@ export function performer(rig) {
           (s === 1 ? 0.34 : 0.02) * stance + 0.37 * stepAside + 0.23 * brace + 0.28 * loading + 0.75 * drop
         shin.rotation.x += 0.28 * stance + 0.67 * stepAside + 0.44 * brace + 0.44 * loading + 0.93 * drop
         foot.rotation.x -= 0.16 * stance + 0.16 * brace
-        const crouch = low * 0.22 + windUp * 0.16 + 0.52 * offBalance
+        const crouch = low * 0.22 + 0.52 * offBalance
         thigh.rotation.x -= crouch
         shin.rotation.x += 1.85 * crouch
         foot.rotation.x -= 0.85 * crouch
@@ -522,7 +520,9 @@ export function performer(rig) {
         dir.applyQuaternion(body.clone().invert())
         for (const j of [arms[1].upper, arms[1].lower, arms[1].hand])
           dir.applyQuaternion(j.quaternion.clone().invert())
-        pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), dir), stance)
+        // A blade is turned to show its side, so it can be seen from behind.
+        const flat = new T.Quaternion().setFromAxisAngle(along, tool.tilt ? 1 : 0)
+        pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(along, dir).multiply(flat), stance)
       }
       if (stepAside) {
         for (const { upper, lower, s } of arms) {
@@ -532,5 +532,6 @@ export function performer(rig) {
         }
       }
     }
+    if (special && game && !sea && !move) special(game, t, dt)
   }
 }

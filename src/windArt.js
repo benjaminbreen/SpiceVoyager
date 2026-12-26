@@ -1,5 +1,5 @@
-// Engraved compass cards and port vignettes. The compass uses the same clockwise
-// angles as the traveler and the pilot chart. These are illustrations, not fonts.
+// Engraved compass cards. They use the same clockwise angles as the traveler and
+// the pilot chart. These are illustrations, not fonts.
 const copies = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('')
 const art = (name, box, html) =>
   `<svg class="${name}" viewBox="${box}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${html}</svg>`
@@ -36,75 +36,6 @@ export const eclipse = art(
   '-20 -20 40 40',
   `${turn(12, (i) => `<path stroke-width="1.7" d="M0 -12v-${i % 2 ? 3 : 6}"/>`)}${circle(9, 'stroke-width="1.8"')}<path d="M0-9a9 9 0 0 0 0 18Z" fill="currentColor"/>`,
 )
-export const coins = art(
-  'purseCut',
-  '0 0 34 28',
-  `<path d="M2 16v6c2 6 23 5 25 0v-6M2 19c2 6 23 5 25 0" stroke-width="1.6"/><ellipse cx="14.5" cy="16" rx="12.5" ry="4.5" stroke-width="1.6"/><g transform="translate(22 11)" stroke-width="1.6">${circle(10, 'fill="var(--ws)"')}${circle(7)}<path d="M0-4l3 4-3 4-3-4Z" fill="currentColor"/></g>`,
-)
-const ink = 'currentColor'
-const print = (d, color = ink, stroke = 'none') => `<path d="${d}" fill="${color}" stroke="${stroke}"/>`
-const house = (x, y, h, w, tower = false) => `<g transform="translate(${x} ${y})">
-${print(`M0 0V-${h}l${w / 2}-${w * 0.34} ${w / 2} ${w * 0.34}V0Z`)}
-${tower ? `<path d="M${w * 0.5}-${h}v-${w * 0.93}m-3 4h6" stroke-width="1.75"/>` : ''}
-<g stroke="var(--ws)" stroke-width="1">
-${copies(Math.max(1, Math.floor(h / 15)), (j) => `<path d="M1 -${h - 1 - j * 15}h${w - 2}m-${w * 0.21} 8v-4m-${w * 0.23} 4v-4m-${w * 0.23} 4v-4"/>`)}
-${copies(Math.floor(h / 2.8), (j) => `<path d="M1 -${h - 2 - j * 2.8}l${w * 0.22}-2"/>`)}
-</g></g>`
-const palm = (x, y, sz) => `<g transform="translate(${x} ${y}) scale(${sz})">
-${print('M0 0Q7-39-5-79Q10-39 5 0Z')}
-<g transform="translate(-5,-78)">${[-108, -77, -43, -12, 19, 52, 87, 127, 150]
-  .map(
-    (a, j) => `<g transform="rotate(${a}) scale(${j % 2 ? 0.8 : 1})">
-${print('M0 0Q7-19 31-22Q24-16 20-15L22-19 16-13 17-17 12-9 12-14 7-6 7-10Z')}</g>`,
-  )
-  .join('')}</g></g>`
-const boat = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">
-${print('M-54-19Q-5-5 54-21L34-3H-32ZM-3-91Q-7-26-48-29ZM-1-84L27-33-4-22ZM23-60L48-29 24-26Z')}
-<path d="M-7-11V-95m30 79v-51M-52-27 0-95M12-42 37-69M-52-22Q0-10 51-24M-47-18-7-83M47-21 22-60" stroke-width="1.7"/>
-<g stroke="var(--ws)"><path d="M-34-13Q0-4 41-15M-29-8l11-1m1 3 31-2"/><path d="M-1-76L23-34l-23 8ZM26-51l18 21-18 2Z"/>
-${copies(8, (i) => `<path d="M${2 + i * 2.55} ${-31 - i * 0.45}l-${i * 0.75 + 2} -${33 - i * 4.65}"/>`)}</g>
-${print('M-6-95C-20-103-25-89-40-94L-29-90-33-87C-19-84-17-95-6-92Z', 'var(--wax)')}</g>`
-function portArt(i) {
-  const city =
-    i === 1
-      ? house(94, 161, 56, 18, true) +
-        house(142, 161, 56, 18, true) +
-        house(111, 161, 42, 32, true) +
-        '<path d="M116 115Q127 89 139 115Z" fill="currentColor"/>' +
-        house(187, 161, 32, 46) +
-        house(181, 161, 48, 14, true)
-      : i === 2
-        ? house(95, 161, 35, 59) +
-          house(82, 161, 51, 16) +
-          house(140, 161, 51, 16) +
-          print('M162 137Q145 99 182 92Q218 101 204 137Z') +
-          house(153, 161, 26, 55)
-        : house(95, 161, 22, 42) +
-          house(74, 161, 31, 25) +
-          palm(142, 161, 0.91) +
-          palm(164, 164, 0.7) +
-          house(143, 162, 12, 51)
-  return art(
-    'horizonCut',
-    '0 0 600 218',
-    `
- <g transform="translate(356 101)" stroke="var(--wax)">
- ${copies(68, (k) => `<path d="M0-65v-${k % 2 ? 11 : 24}" transform="rotate(${k * 4 - 134})"/>`)}
- ${circle(56, 'fill="var(--wax)"')}
- <g stroke="var(--ws)" stroke-width="2.3">${copies(18, (k) => `<path d="M-57 ${k * 3 + 2}h114"/>`)}</g>
- </g>
- <path d="M66 140Q135 94 262 131T447 122Q502 83 564 149L555 166H31Z" fill="currentColor" opacity=".12" stroke="none"/>
- <g stroke-width="1.1">${copies(23, (k) => `<path d="M${45 + Math.cos(k) * 27} ${155 + k * 0.64} l${464 + Math.sin(k * 8) * 42} 0"/>`)}</g>
- ${i === 3 ? '' : city}
- ${copies(10, (k) => house(38 + k * 23, 164, 10 + ((k * 11) % 17), 21))}
- ${palm(74, 164, 0.73)}${palm(42, 162, 1.07)}${palm(223, 160, 0.67)}
- ${boat(427, 162, 0.6)}${boat(309, 181, 1.17)}${boat(533, 170, 0.43)}
- <path stroke-width="2" d="M184 56q8-4 12 3 2-7 12-9m-42 17q4-3 10 0 3-6 8-6m297 25q6-5 12 0 3-6 11-8m-40-9q10-1 12 4 3-6 10-8"/>
- ${copies(11, (k) => `<path stroke-width="${k % 3 ? 1.1 : 2}" d="M${9 + k * 18 + Math.cos(k * 3) * 8} ${171 + k * 3.8}${copies(23 - k * 2, (j) => `q6 ${(j + k) % 2 ? -2.5 : -4} 12 0t12 0`)}"/>`)}
- `,
-  )
-}
-export const horizon = [0, 1, 2, 3].map(portArt)
 export const arrow = art(
   'nib',
   '0 0 42 16',

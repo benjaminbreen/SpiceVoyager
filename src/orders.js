@@ -4,7 +4,7 @@
 // the A'in-i Akbari (c. 1595), book 2, a'in 26. Nothing here does more than a
 // working crew could: an order moves hands from one job to another for a
 // spell, and the cost is whatever they stopped doing.
-import { sighting, quarter, weather, SPEED } from './squalls.js'
+import { sighting, quarter, weather, clearView, SPEED } from './squalls.js'
 
 export const duties = {
   pilot: {
@@ -148,6 +148,19 @@ export function giveOrder(g, key) {
   return true
 }
 
+// Two changes of weather are worth a word before they arrive.
+function tellSpell(g, o, air) {
+  const news =
+    air.next === 'gale' && air.left < 30 ? 'gale' : air.next === 'mist' && air.left < 14 ? 'mist' : null
+  if (!news) {
+    o.told = null
+    return
+  }
+  if (o.told === news) return
+  o.told = news
+  if (news === 'gale') say(g, 'pilot', 'A gale is coming on · reef, or make for harbour')
+  else say(g, 'topman', 'Mist closing in · rocks and squalls will show late')
+}
 // The crew's own calls. Run once a step while under sail.
 export function orders(g, dt) {
   const s = g.s,
@@ -164,12 +177,14 @@ export function orders(g, dt) {
       )
     }
   }
+  const air = weather(s)
+  tellSpell(g, o, air)
   // The lookout reports a cloud once, when it is worth a decision.
   const near = sighting(s, g.speed)
-  // A hand kept aloft sees it sooner than the watch on deck.
-  const reach = holder(s, 'topman') ? 320 : 220
+  // A hand kept aloft sees it sooner than the watch on deck. Mist blinds both.
+  const reach = (holder(s, 'topman') ? 320 : 220) * clearView(air)
   if (!near || near.cell.id === o.seen || near.range > reach || near.cell.e < 0.45) return
-  if (weather(s).rain > 0.1 || s.time - o.last < 4) return
+  if (air.rain > 0.1 || s.time - o.last < 4) return
   if (!near.closing && !near.crossing) return
   o.seen = near.cell.id
   o.last = s.time

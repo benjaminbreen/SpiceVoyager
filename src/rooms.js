@@ -1,6 +1,7 @@
 import { household } from './neighbours.js'
 import { foreign } from './gazetteer.js'
-import { closeup, talking, talkView } from './studio.js'
+import { acrossTable, closeup, talking, talkView } from './studio.js'
+import { buyerActs } from './haggle.js'
 import { syncCargo, contact } from './cargo.js'
 import * as T from 'three'
 import {
@@ -860,7 +861,7 @@ function interior(s) {
   return {
     scene,
     host,
-    draw(t, r, dialog) {
+    draw(t, r, dialog, haggle) {
       counter.visible = !dialog
       near.intensity = dialog ? 5 : 2
       beams.forEach((b, i) => (b.material.opacity = 0.049 + sin(t * 1.22 + i * 0.64) * 0.024))
@@ -868,9 +869,10 @@ function interior(s) {
       dust.position.y = sin(t * 0.54) * 0.24
       lamps.forEach((l, i) => (l.intensity = 9 + sin(t * 7 + i) + 0.45 * sin(t * 18 + i)))
       host.actor.rotation.y = Math.atan2(r.x + 2.64, r.z + 2.65)
-      host.animate(t, 0, 0, false, 0, 0, false, false, {
+      host.animate(t, 0, 0, false, 0, 0, false, {
         dialog,
         greet: !dialog && Math.hypot(r.x + 2.64, r.z + 2.65) < 3.1,
+        act: haggle ? buyerActs(haggle) : null,
       })
       shade.position.set(r.x, 0.078, r.z)
     },
@@ -905,10 +907,10 @@ export function drawInside(view, game, t, dt) {
   view.phase += game.speed * dt * 2.17
   if (d) room.draw(t, d, a, cam, game)
   else {
-    room.draw(t, r, game.dialog)
+    room.draw(t, r, game.dialog, game.haggle)
     a.actor.position.set(r.x, 0.041, r.z)
     a.actor.rotation.set(0, Math.PI - r.heading, 0, 'YXZ')
-    a.animate(t, view.phase, game.speed / 5, false, 0, 0, false, true, game.street)
+    a.animate(t, view.phase, game.speed / 5, false, 0, 0, true, game.street)
     const k = cam.aspect < 1 ? 7.9 : 7.23
     const focus = new V(r.x * (cam.aspect < 1 ? 0.92 : 0.52), 1.05, r.z * 0.59 - 0.48)
     cam.position.copy(focus).add(new V(-Math.sin(r.yaw) * k, 3.61, Math.cos(r.yaw) * k))
@@ -917,7 +919,8 @@ export function drawInside(view, game, t, dt) {
     cam.fov = cam.aspect < 1 ? 57 : 49
     if (game.dialog) {
       a.actor.visible = false
-      if (talking()) talkView(cam, room.host)
+      if (game.haggle) acrossTable(cam, room.host, game.haggle)
+      else if (talking()) talkView(cam, room.host)
       else closeup(cam, room.host)
     }
   }

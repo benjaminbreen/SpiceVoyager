@@ -1,3 +1,4 @@
+import { toolOf } from './tools.js'
 import {
   survivor,
   bindMaster,
@@ -17,6 +18,7 @@ import { consignments } from './consignments.js'
 import { actors } from './factors.js'
 import { portPlan } from './portPlan.js'
 import { rng, bearing, dist, clamp, wrap, fleetBerths } from './world.js'
+import { hullGap, hullOf, nearestOn, shape } from './hulls.js'
 import { vitality, wreck } from './survival.js'
 import { orderOn } from './orders.js'
 
@@ -144,7 +146,9 @@ function lane(i, p, k, near, far) {
         end = { x: p.x + near + (far - near) * extent, z }
       let clear = true
       for (let j = 0; clear && j <= 18; j++) {
-        const x = from.x + ((end.x - from.x) * j) / 18
+        // A long ship turns beyond each end.
+        const x =
+          from.x + ((end.x - from.x) * j) / 18 + (j % 18 ? 0 : (j ? 8 : -8) * Math.sign(end.x - from.x))
         for (const dz of [-4, 0, 4]) {
           if (depth(i, x, z + dz) > -6 || reefs[i].some((q) => hypot(q.x - x, q.z - z - dz) < q.r + 6.2)) {
             clear = false
@@ -248,12 +252,12 @@ export function seaTraffic(s) {
         const ux = sin(q.heading),
           uz = -cos(q.heading)
         const v = clamp((x - q.x) * ux + (z - q.z) * uz, 0, 20)
-        return hypot(x - q.x - ux * v, z - q.z - uz * v) < 7
+        return hypot(x - q.x - ux * v, z - q.z - uz * v) < 11
       })
     )
       continue
     if (depth(i, x, z) > -4.5) continue
-    if (reefs[i].some((q) => dist(q, { x, z }) < q.r + 6)) continue
+    if (reefs[i].some((q) => dist(q, { x, z }) < q.r + 9)) continue
     if (
       w.ships.some(
         (b) =>
@@ -473,7 +477,8 @@ function shoot(g, from, to, key, owner) {
   })
   if (key !== 'darts' && key !== 'hook') {
     const smoke = (register(s).smoke ??= [])
-    smoke.push({ x: from.x + 2.45 * dx, z: from.z + 2.45 * dz, at: s.time })
+    const off = 0.8 + (from === s ? (s.skiff ? 1.2 : hullOf(s).beam) : shape(from.shape).beam)
+    smoke.push({ x: from.x + off * dx, z: from.z + off * dz, at: s.time })
   }
   register(s).shot.push({
     x: from.x,
@@ -553,10 +558,12 @@ export function castRescueLine(g) {
   g.castAt = b.line = s.time
   g.emit('throw')
 }
+// How near the ship has to come to people and goods in the water.
+export const hookReach = (s) => 5.6 * (toolOf(s).hook ?? 1)
 export function recoverCrew(g, choice, landed) {
   const s = g.s,
     w = register(s)
-  const k = landed ? w.salvage.indexOf(landed) : w.salvage.findIndex((o) => dist(o, s) < 5.6)
+  const k = landed ? w.salvage.indexOf(landed) : w.salvage.findIndex((o) => dist(o, s) < hookReach(s))
   if (
     k < 0 ||
     (s.port >= 0 &&
@@ -592,16 +599,8 @@ export function recoverCrew(g, choice, landed) {
   return true
 }
 // Approximate the waterline with a capsule shared by shot, collisions and falling loads.
-function closestHullPoint(b, o) {
-  const width = b.shape === 'junk' ? 1.8 : b.shape === 'galley' ? 1.06 : b.shape === 'barge' ? 1.6 : 1.45
-  const length = b.shape === 'galley' ? 6.1 : b.shape === 'junk' ? 5.7 : b.shape === 'barge' ? 4.38 : 4.94
-  const u = sin(b.heading),
-    v = -cos(b.heading)
-  const along = clamp((o.x - b.x) * u + (o.z - b.z) * v, width - length, length - width)
-  return { x: b.x + u * along, z: b.z + v * along, width }
-}
 export function hullContact(b, o, r) {
-  const q = closestHullPoint(b, o)
+  const q = nearestOn(b.shape, b, o)
   return dist(o, q) < q.width + r
 }
 export function trafficTick(g, dt) {
@@ -660,10 +659,10 @@ export function trafficTick(g, dt) {
       advanceLane(b, dt, close || b.snared > s.time)
       // A friendly helmsman yields to passing traffic. Commit to one side
       // until clear so the helm cannot oscillate when the player crosses.
-      if (sea && abs(g.speed) > 2 && !hostile && !g.boost && d < 13) b.avoid ??= b.z < s.z ? -1 : 1
-      else if (!sea || d > 15 || hostile || g.boost) delete b.avoid
-      const target = b.avoid ? b.avoid * 4.6 : 0
-      const shift = (b.offset ?? 0) + clamp(target - (b.offset ?? 0), -dt * 5, dt * 5)
+      if (sea && abs(g.speed) > 2 && !hostile && !g.boost && d < 22) b.avoid ??= b.z < s.z ? -1 : 1
+      else if (!sea || d > 25 || hostile || g.boost) delete b.avoid
+      const target = b.avoid ? b.avoid * 7 : 0
+      const shift = (b.offset ?? 0) + clamp(target - (b.offset ?? 0), -dt * 6, dt * 6)
       if (
         shift &&
         depth(w.i, b.x, b.z + shift) < -4 &&
@@ -677,15 +676,19 @@ export function trafficTick(g, dt) {
         b.dz = (b.z - beforeZ) / dt
       }
     }
-    if (sea && d < 9) {
-      const contact = closestHullPoint(b, s)
-      const dx = s.x - contact.x,
-        dz = s.z - contact.z
-      const gap = hypot(dx, dz) || 0.01
-      const limit = (s.skiff ? 1.03 : 1.69) + contact.width
+    if (sea && d < 24) {
+      const { p, q } = s.skiff
+        ? { p: nearestOn(b.shape, b, s), q: { x: s.x, z: s.z, width: 1.03 } }
+        : hullGap(b.shape, b, hullOf(s).type, s)
+      const gap = hypot(q.x - p.x, q.z - p.z)
+      // Hulls that already cross are parted along the line between their middles.
+      const from = gap > 0.05 ? p : b,
+        to = gap > 0.05 ? q : s,
+        apart = dist(from, to)
+      const limit = q.width + p.width
       if (gap < limit) {
-        const nx = dx / gap,
-          nz = dz / gap
+        const nx = apart > 1e-4 ? (to.x - from.x) / apart : cos(b.heading),
+          nz = apart > 1e-4 ? (to.z - from.z) / apart : sin(b.heading)
         const impact = -g.speed * (sin(s.heading) * nx - cos(s.heading) * nz)
         s.x += nx * (limit - gap)
         s.z += nz * (limit - gap)
@@ -724,7 +727,7 @@ export function trafficTick(g, dt) {
     const f = o.age / o.flight
     o.y = 1.44 + f * (1 - f) * 4.2 - f * 0.88
     const hit = ships.find(
-      (b) => b.hp && b.id !== o.owner && dist(o, b) < 6 && o.y < 2.52 && hullContact(b, o, 0.27),
+      (b) => b.hp && b.id !== o.owner && dist(o, b) < 13 && o.y < 2.52 && hullContact(b, o, 0.27),
     )
     if (hit) {
       damageShip(g, hit, arm.damage, o.owner === 'you')
@@ -732,7 +735,12 @@ export function trafficTick(g, dt) {
         hit.reload += 3
         hit.snared = s.time + 3
       }
-    } else if (o.owner !== 'you' && s.port < 0 && dist(o, s) < 1.85 && o.y < 2.52) {
+    } else if (
+      o.owner !== 'you' &&
+      s.port < 0 &&
+      dist(o, s) < (s.skiff ? 1.85 : hullOf(s).beam + 0.3) &&
+      o.y < 2.52
+    ) {
       if (o.key === 'chain' || o.key === 'hook') w.snared = 3
       damagePlayer(g, Math.round(arm.damage * 0.55), 'Lost the ship under fire')
     } else if (o.y > 0) continue

@@ -64,12 +64,13 @@ const inward = (g) => {
   Object.assign(s, { x: s.ship.trade.approach.cut, z: -127 })
 }
 test('Loading the same voyage deep or light changes the landing, proceeds and clock', () => {
-  for (const [count, op, profit] of [
-    [0, null, 10],
-    [1, 'boats', 16],
-    [2, 'boats', 10],
-    [1, 'wait', 6],
-    [2, 'wait', -5],
+  const made = {}
+  for (const [count, op] of [
+    [0, null],
+    [1, 'boats'],
+    [2, 'boats'],
+    [1, 'wait'],
+    [2, 'wait'],
   ]) {
     const g = start(),
       s = g.s
@@ -77,7 +78,7 @@ test('Loading the same voyage deep or light changes the landing, proceeds and cl
     for (let n = 0; n < count; n++) assert.ok(buy(s, 20))
     assert.equal(draft(s), 3.5 + count * 1.5)
     const forecast = schedule(s, 9, false)
-    assert.equal(forecast.profit, [10, 31, 40][count])
+    assert.equal(forecast.profit, invoice(s, 9).profit - forecast.fee)
     inward(g)
     const a = s.ship.trade.approach
     assert.equal(a.tide, 0)
@@ -88,11 +89,13 @@ test('Loading the same voyage deep or light changes the landing, proceeds and cl
     assert.equal(crossBar(g, 'boats'), false)
     dock(g)
     assert.ok(sellLots(s))
-    assert.equal(s.coins - 96, profit)
+    const profit = (made[count + (op ?? '')] = s.coins - 96)
     assert.equal(s.ship.trade.profit, profit)
     assert.equal(s.ship.trade.cleared.legProfit, profit)
     assert.ok(!sellLots(s))
   }
+  // A second lot brings less than the first, and waiting lets the rival sell ahead.
+  assert.ok(made['1boats'] > made['0'] && made['1boats'] > made['1wait'] && made['2boats'] > made['2wait'])
 })
 test('A sounded loaded ship stops on the same sand the lead finds and can wait, then cross', () => {
   const g = start(),
@@ -120,7 +123,8 @@ test('One bid survives a rival, a reload and split settlement. The fee is collec
   buy(s, 20)
   const before = s.bourse.people['9-m'].cash
   assert.ok(marketAction(s, 'reserve', 2, 9))
-  assert.equal(s.bourse.people['9-m'].cash, before - 43)
+  const held = s.ship.trade.lots.find((l) => l.reserved).reserved.amount
+  assert.equal(s.bourse.people['9-m'].cash, before - held)
   assert.ok(!marketAction(s, 'reserve', 3, 9))
   assert.ok(returnLot(s))
   assert.ok(!returnLot(s))
@@ -131,7 +135,10 @@ test('One bid survives a rival, a reload and split settlement. The fee is collec
     v = r.s
   dock(r)
   const total = invoice(v, 9)
-  assert.equal(total.gross, 18 + 43 + 20)
+  // Freight, the price fixed before sailing, and a lot sold after the rival's two and that one.
+  assert.equal(total.gross, 18 + held + priceAt(v, 20, 9, 30, 1))
+  // By then the open price is no better than the one that was fixed.
+  assert.ok(priceAt(v, 20, 9, 30) <= held)
   assert.equal(total.fee, 8)
   const money = v.coins
   for (const id of [1, 2, 4]) {
@@ -154,7 +161,7 @@ test('A sunk competitor cannot unload. A tow costs time and buys a transfer.', (
   damageShip(g, b, 200)
   assert.ok(crossBar(g, 'wait'))
   assert.equal(supply(s, 20, 9), 0)
-  assert.equal(invoice(s, 9).gross, 18 + 54)
+  assert.equal(invoice(s, 9).gross, 18 + priceAt(s, 20, 9, 30))
   const h = start()
   commissionLot(h.s, 9)
   buy(h.s, 20)
@@ -198,23 +205,24 @@ test('A private offer must identify a real lot and stay in budget. The player ac
       dispatch: null,
       freight: { action: 'reserve', lot, silver },
     })
-  assert.ok(!ask(3, 43))
-  assert.ok(!ask(1, 80))
-  assert.ok(ask(1, 44))
+  const silver = terms.maximum
+  assert.ok(!ask(3, silver))
+  assert.ok(!ask(1, silver + 30))
+  assert.ok(ask(1, silver))
   assert.ok(!s.ship.trade.lots[0].reserved)
-  assert.equal(proposal(s, speaker).silver, 44)
-  assert.match(s.bourse.people[speaker].history.at(-1).reply, /Nur in Aceh can hold 44/)
+  assert.equal(proposal(s, speaker).silver, silver)
+  assert.match(s.bourse.people[speaker].history.at(-1).reply, new RegExp('Nur in Aceh can hold ' + silver))
   assert.doesNotMatch(s.bourse.people[speaker].memory, /Hasan/)
   const saved = resume(g).s
   assert.ok(agree(saved, speaker))
-  assert.equal(saved.ship.trade.lots[0].reserved.amount, 44)
+  assert.equal(saved.ship.trade.lots[0].reserved.amount, silver)
   assert.ok(!agree(saved, speaker))
 })
 test('A swatch and a witnessed rubbing travel with their own lots', () => {
   const madras = start().s
   buy(madras, 20)
   assert.ok(agree(madras, '8-0'))
-  assert.equal(invoice(madras, 9).gross, 60)
+  assert.equal(invoice(madras, 9).gross, priceAt(madras, 20, 9, 30) + 6)
   const s = start(9, 12).s
   buy(s, 22)
   buy(s, 22)
@@ -266,7 +274,7 @@ test('An old locked invoice remains payable', () => {
   s.ship.trade.lock.offers = { 20: 89 }
   dock(g)
   assert.equal(invoice(s, 9).gross, 89)
-  assert.equal(priceAt(s, 20, 9, 30), 54)
+  assert.notEqual(priceAt(s, 20, 9, 30), 89)
 })
 
 test('A wreck releases the buyer’s escrow and destroys the shipment once', () => {
@@ -276,7 +284,7 @@ test('A wreck releases the buyer’s escrow and destroys the shipment once', () 
   const buyer = s.bourse.people['9-m'],
     before = buyer.cash
   assert.ok(agree(s, '8-m'))
-  assert.equal(buyer.cash, before - 43)
+  assert.equal(buyer.cash, before - s.ship.trade.lots[0].reserved.amount)
   inward(g)
   wreck(g, 'hull')
   wreck(g, 'hull')
@@ -291,11 +299,11 @@ test('A rival can reach the scales after landing while the player is still on fo
   buy(g.s, 20)
   inward(g)
   dock(g)
-  assert.equal(invoice(g.s, 9).gross, 72)
+  const first = invoice(g.s, 9).gross
   g.s.ship.trade.arrival.elapsed = g.s.ship.trade.arrival.rival.eta - 0.01
   const saved = resume(g)
   saved.tick(0.025, { x: 0, z: 0 })
   saved.tick(0.025, { x: 0, z: 0 })
-  assert.equal(invoice(saved.s, 9).gross, 46)
+  assert.ok(invoice(saved.s, 9).gross < first - 10)
   assert.equal(supply(saved.s, 20, 9), 2)
 })

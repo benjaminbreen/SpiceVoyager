@@ -82,3 +82,21 @@ test('deals added by new content are listed as they are', () => {
   ]
   assert.equal(ledger(s)[0].id, 'x')
 })
+
+test('standard captain freight orders set destination port, and recipient NPCs match destination', () => {
+  const s = campaign(8)
+  loadFreight(s, 9)
+  s.company.jobs.push({ id: 'f1', kind: 'freight', by: 0, from: 8, to: 9, key: 19, pay: 30, due: day(s) + 8 })
+  const list = ledger(s)
+  const carry = list.find((d) => d.kind === 'carry')
+  const order = list.find((d) => d.kind === 'order')
+  assert.equal(carry.where, 9)
+  assert.equal(carry.who, 'Nur')
+  assert.equal(order.where, 9)
+  // Sealed cargo remains visible while sailing in the destination roadstead
+  const legs = s.ship.trade.legs
+  s.quay = { lot: { id: 8, paid: 30, to: 9, due: legs, extra: 14 } }
+  s.port = -1
+  s.foreignSea = 9
+  assert.ok(ledger(s).some((d) => d.kind === 'sealed'))
+})

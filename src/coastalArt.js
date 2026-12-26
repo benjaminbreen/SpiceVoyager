@@ -1,7 +1,8 @@
 import { stands } from './solids.js'
 import { industry } from './quays.js'
 import { group, box, rod, oval, bake, cyl, ring, wood, cream, surface } from './mesh.js'
-import { boat, floatHull } from './vessels.js'
+import { floatHull } from './vessels.js'
+import { buildShip } from './shipModel.js'
 import { dist, rng } from './world.js'
 import { regionOf, landHeight } from './coasts.js'
 import { reefs, outposts, traffic } from './trade.js'
@@ -133,7 +134,7 @@ function makeStop(scene, q) {
   return hub
 }
 export function coastArt(scene) {
-  const boats = [boat(scene, 0.66, 1), boat(scene, 0.85, 2)]
+  const boats = ['#853721', '#234660'].map((paint) => buildShip(scene, 'fisher', { paint, band: paint }))
   const stones = reefs.map((list, i) =>
     list.map((q, k) => {
       const g = group(scene, q.x, 0, q.z)

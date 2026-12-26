@@ -5,8 +5,9 @@ export const capacityOf = (t) =>
   (t.stowage || 0) -
   (t.deck === 'jars' ? 1 : 0) -
   Number(t.furniture === 'cabinet')
+// A lump of ambergris lies in the cabin and takes no space below.
 export const occupied = (s) =>
-  s.ship.trade.lots.length + Number(!!s.quay?.lot) + Number(!!s.ship.trade.passenger)
+  s.ship.trade.lots.filter((l) => !l.small).length + Number(!!s.quay?.lot) + Number(!!s.ship.trade.passenger)
 export const fullHold = (s) => occupied(s) >= capacityOf(s.ship.trade)
 export function draft(s, off = 0) {
   const t = s.ship.trade

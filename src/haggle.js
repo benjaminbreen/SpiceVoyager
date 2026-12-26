@@ -6,10 +6,12 @@
 import { earn, has } from './skills.js'
 import { allPorts as ports } from './coasts.js'
 import { portPlan } from './portPlan.js'
-import { actors } from './factors.js'
+import { actors, titleOf } from './factors.js'
 import { rng } from './world.js'
 import { station, invoice, requestFor, goodsForSale } from './trade.js'
 import { settle } from './commerce.js'
+import { boughtHere, dealOn, exchange, quote } from './exchange.js'
+import { cargoOf } from './goods.js'
 import { visit, regard, rankIn } from './goodname.js'
 const { min, max, round, floor } = Math
 
@@ -32,9 +34,9 @@ export const tells = {
   },
 }
 export const treat = (i) => (i === 5 || i === 6 ? 'coffee' : 'betel')
-export const moves = (i) => ({
+export const moves = (i, buying = false) => ({
   hold: 'Hold your price',
-  show: 'Show the goods',
+  show: buying ? 'Show your silver' : 'Show the goods',
   treat: 'Offer ' + treat(i),
 })
 // Cloth is felt between the fingers. Everything else goes on the hand balance.
@@ -60,10 +62,50 @@ export function canHaggle(s) {
 export const mayHaggle = (s) => canHaggle(s) && !visit(s).dealt
 export function openHaggle(s) {
   if (!mayHaggle(s)) return null
-  const r = visit(s),
-    rank = rankIn(s, s.port),
-    tip = regard(s).tip
+  const tip = regard(s).tip
   const known = tip?.to === s.port && lots(s).some((l) => l.key === tip.key) ? (tip.who ?? 'the quay') : null
+  return begin(s, {
+    who: actors[s.port + '-m'].name,
+    woven: woven(lots(s)[0].key),
+    keys: lots(s).map((l) => l.key),
+    names: lots(s).map((l) => goodsForSale[l.key][0]),
+    rate: known ? 0.06 : 0,
+    known,
+    asked: bill(s).cash,
+  })
+}
+// A dealer in a house bargains over one costly thing a day, bought or sold.
+const costly = 40,
+  furthest = 0.3
+const priceOf = (s, { id, key, buy, bond }) => quote(s, id, key, buy, bond)
+export function mayBargain(s, id, key, buy = false, bond = false) {
+  const p = s.bourse?.people[id],
+    q = p && !p.offer?.signed && p.haggled !== s.bourse.day && priceOf(s, { id, key, buy, bond })
+  // A piece bought in this port, and not tried since, goes back for no more than it cost.
+  return !!q && q.pay < 0 === buy && Math.abs(q.pay) >= costly && (buy || !boughtHere(s, key))
+}
+export function openHouse(s, id, key, buy, bond) {
+  exchange(s)
+  if (!mayBargain(s, id, key, buy, bond)) return null
+  return begin(s, {
+    who: actors[id].name,
+    deal: { id, key, buy, bond },
+    woven: false,
+    keys: [cargoOf[key] ?? 0],
+    names: [titleOf(key, s.bourse)],
+    rate: 0,
+    known: null,
+    asked: Math.abs(priceOf(s, { id, key, buy, bond }).pay),
+  })
+}
+// What the talk has moved the price to. A buyer cannot pay more than they have.
+function moved(s, h) {
+  const { id, buy } = h.deal
+  const by = h.rate > 0 ? max(1, 2 * h.kept, round(h.asked * min(furthest, h.rate))) : 0
+  return buy ? max(1, h.asked - by) : min(s.bourse.people[id].cash, h.asked + by)
+}
+function begin(s, about) {
+  const rank = rankIn(s, s.port)
   const roll = rng(s.seed * 31 + s.port * 877 + s.ship.trade.legs * 4513 + (s.bargains || 0) * 97)
   const kinds = Object.keys(tells),
     rounds = []
@@ -79,10 +121,8 @@ export function openHaggle(s) {
     rounds.push({ kind, feint, line: floor(roll() * 3) })
   }
   return {
+    ...about,
     port: s.port,
-    who: actors[s.port + '-m'].name,
-    woven: woven(lots(s)[0].key),
-    keys: lots(s).map((l) => l.key),
     rounds: rounds.slice(0, count),
     spare: rounds.slice(count),
     kept: 0,
@@ -90,18 +130,16 @@ export function openHaggle(s) {
     won: 0,
     misses: 0,
     patience: (rank === 0 ? 1 : 2) + Number(has(s, 'patience')),
-    rate: known ? 0.06 : 0,
-    known,
     rank,
     learning: (s.bargains || 0) < 2,
     phase: 'greet',
     t: 0,
     clock: 0,
-    asked: bill(s).cash,
-    gate: r.key,
+    gate: visit(s).key,
   }
 }
-export const offered = (s, h) => (h.sold ? h.sold.cash : priced(s, bill(s), h.rate, h.kept).cash)
+export const offered = (s, h) =>
+  h.sold ? h.sold.cash : h.deal ? moved(s, h) : priced(s, bill(s), h.rate, h.kept).cash
 const lengths = { greet: 2.9, answer: 1.35, clasp: 1.7, count: 1.9 }
 // A learner sees the gesture until they answer.
 export const tellTime = (h) =>
@@ -120,7 +158,8 @@ export function showing(h) {
 }
 export function reply(s, h, move) {
   if (h.phase !== 'tell') return null
-  visit(s).dealt = true
+  if (h.deal) s.bourse.people[h.deal.id].haggled = s.bourse.day
+  else visit(s).dealt = true
   const right = tells[h.rounds[h.n].kind].answer === move
   h.last = { move, right }
   ;(h.marks ??= []).push(right)
@@ -162,10 +201,20 @@ export function handFreight(s) {
 }
 export function shake(s, h) {
   if (!['tell', 'greet', 'answer', 'close'].includes(h.phase) || h.sold) return false
-  if (visit(s).key !== h.gate || !canHaggle(s)) return false
-  const v = priced(s, bill(s), h.rate, h.kept)
-  if (!settle(s, v, requestFor(s, s.port))) return false
-  h.sold = { cash: v.cash, over: v.bargain, count: v.count, voyage: s.ship.trade.cleared?.legProfit }
+  if (visit(s).key !== h.gate) return false
+  if (h.deal) {
+    const { id, buy } = h.deal,
+      cash = moved(s, h),
+      q = priceOf(s, h.deal)
+    if (!q || !dealOn(s, id, { ...q, pay: buy ? -cash : cash })) return false
+    s.bourse.people[id].haggled = s.bourse.day
+    h.sold = { cash, over: Math.abs(cash - h.asked), count: 1 }
+  } else {
+    if (!canHaggle(s)) return false
+    const v = priced(s, bill(s), h.rate, h.kept)
+    if (!settle(s, v, requestFor(s, s.port))) return false
+    h.sold = { cash: v.cash, over: v.bargain, count: v.count, voyage: s.ship.trade.cleared?.legProfit }
+  }
   s.bargains = (s.bargains || 0) + 1
   if (h.won) earn(s, 4 * h.won, 'Good bargain')
   if (h.known) regard(s).tip = null

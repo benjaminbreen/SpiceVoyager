@@ -1,7 +1,8 @@
 import { feet, surfStrength, barZ } from './landfall.js'
 import { LightMaterial } from './finish.js'
 import { reefs } from './trade.js'
-import { sandBank, tideShader, swellField } from './tide.js'
+import { currents } from './world.js'
+import { greatSea, sandBank, tideShader, swellField } from './tide.js'
 export { waveHeight } from './tide.js'
 import { KeelTrack } from './wake.js'
 import { seaPictures, grid, surf } from './surf.js'
@@ -60,9 +61,14 @@ export function ocean(scene) {
   const dusk = { value: 0 },
     darkness = { value: 0 },
     grade = { value: 0 },
+    // How far the swell is raised, which cloud and rain no longer decide alone.
     storm = { value: 0 },
+    cover = { value: 0 },
+    gloom = { value: 0 },
+    mist = { value: new T.Vector2() },
+    heaps = { value: 0 },
     time = { value: 0 }
-  const above = heavens({ time, sunDir, dusk, darkness, grade, storm, mandovi })
+  const above = heavens({ time, sunDir, dusk, darkness, grade, storm: cover, gloom, mist, heaps, mandovi })
   const sky = above.mesh
   scene.add(sky)
   // The central grid follows the eye. Its edges spread out towards the horizon.
@@ -98,9 +104,18 @@ export function ocean(scene) {
     shores: { value: shores },
     boxSea: { value: new T.Vector4(seaBounds[0] - 0.5, seaBounds[2] - 0.5, mask.w, mask.h) },
     storm,
+    cloudy: cover,
+    mist,
+    falling: { value: 0 },
+    // The way the wind blows, and how much of a gale it is.
+    blowing: { value: new T.Vector3(0, 1, 0) },
+    // Cat's paws: where a puff of wind ruffles the water. x, z, strength.
+    paws: { value: Array.from({ length: 3 }, () => new T.Vector3()) },
     grade,
     time,
 
+    greatSea: { value: new T.Vector4(0, 0, 0, 1) },
+    greatHigh: { value: 0 },
     tenders: { value: Array.from({ length: 5 }, () => new T.Vector4(0, 0, 0, 0)) },
     sizeHull: { value: new T.Vector2(1, 1) },
     sediment: { value: 0 },
@@ -135,7 +150,7 @@ export function ocean(scene) {
     wp.xz+=anchor*(1.-smoothstep(22.,106.,radius));
     vec2 uvSea=(wp.xz-boxSea.xy)/boxSea.zw;
     float d=offshore(uvSea);
-    vec3 field=waveField(wp.xz,time,radius)*amplitude(wp.z,d,storm);
+    vec3 field=waveField(wp.xz,time,radius)*amplitude(wp.z,d,storm)+greatField(wp.xz).xyz;
     wp.y=field.y;
     vec2 slope=field.xz;
     if(d<10.){
@@ -210,7 +225,8 @@ export function ocean(scene) {
     sky.position.copy(camera.position)
     sky.scale.setScalar(camera.far > 600 ? 2.85 : 1)
     sea.position.set(camera.position.x, 0, camera.position.z)
-    sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 65))
+    // Wide enough that its far edge is lost in the haze, however high the eye.
+    sea.scale.setScalar(1 + Math.min(3, Math.max(0, camera.position.y - 7) / 26))
     pictures.ready(renderer)
     return above.refresh(renderer, camera, settings.quality)
   }
@@ -255,6 +271,8 @@ export function ocean(scene) {
       return
     mirrored = scene
     mirror.copy(camera, false)
+    // What the player holds up to the eye is not in the water.
+    mirror.layers.disable(1)
     mirror.position.y *= -1
     const d = camera.getWorldDirection(new T.Vector3())
     d.y *= -1
@@ -291,10 +309,20 @@ export function ocean(scene) {
     }
   }
 
-  const update = (t, camera, settings, intensity, orange = 0, night = 0, east = 0.6) => {
+  // `air` is the weather from squalls.js.
+  const update = (t, camera, settings, air, orange = 0, night = 0, east = 0.6) => {
     dusk.value = orange
     darkness.value = night
-    storm.value = intensity
+    storm.value = air.sea
+    uniforms.greatSea.value.set(greatSea.at.x, greatSea.at.z, greatSea.way.x, greatSea.way.z)
+    uniforms.greatHigh.value = greatSea.high
+    cover.value = air.cloud
+    gloom.value = air.gloom ?? 0
+    mist.value.set(air.mist, air.dust)
+    heaps.value = 0.075 * air.cloud * (1 - air.rain) + 0.05 * T.MathUtils.clamp(air.wind - 1, -0.7, 0.6)
+    uniforms.falling.value = air.wet
+    const w = air.angle ?? 0
+    uniforms.blowing.value.set(Math.sin(w), -Math.cos(w), air.gale)
     grade.value = settings.style === 'Moon indigo' ? 1 : settings.style === 'Painted silk' ? 2 : 0
     const moon = grade.value === 1 ? 1 : darkness.value
     if (mandovi.value) sunDir.value.set(-14, 29 - 23 * orange + 3 * moon, 31).normalize()
@@ -371,6 +399,20 @@ export function ocean(scene) {
     uniforms.boxSea.value.set(-384.5, -350.5, n, n)
   }
   update.tenders = uniforms.tenders.value
+  // The puffs that will fill a sail, nearest first. Each shows as a cat's paw.
+  update.puffs = (s) => {
+    const open = s.port < 0 && !(s.foreignSea >= 3)
+    const near = open
+      ? currents
+          .filter((q, i) => !s.gusts.includes(i))
+          .map((q) => [q, Math.hypot(s.x - q.x, s.z - q.z)])
+          .sort((a, b) => a[1] - b[1])
+      : []
+    uniforms.paws.value.forEach((v, i) => {
+      if (near[i]) v.set(near[i][0].x, near[i][0].z, 1 - T.MathUtils.smoothstep(near[i][1], 60, 95))
+      else v.z = 0
+    })
+  }
   // Dark, ruffled water under and ahead of each squall in sight.
   update.squalls = (s, off, wide = 0) => {
     seaCells(s, uniforms.squallCells.value, uniforms.squallDirs.value, off)

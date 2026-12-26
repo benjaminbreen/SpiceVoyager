@@ -1,0 +1,323 @@
+/* Silver, prices, and the list of what is on offer. Both interfaces use these. */
+.heap {
+  flex: none;
+  width: calc(var(--w) * var(--coin, 0.8px));
+  height: calc(var(--h) * var(--coin, 0.8px));
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.heap.none {
+  opacity: 0.35;
+}
+.heap .rim {
+  fill: #6f7b7c;
+}
+.heap .face {
+  fill: #dfe2da;
+  stroke: #1d2a2d;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+.heap .mark {
+  fill: none;
+  stroke: #6b787a;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.purse {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 9px;
+  white-space: nowrap;
+}
+body[data-hud] #overlay .purse b {
+  font: var(--head-wt, 700) 30px/0.9 var(--title);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--deep);
+}
+body[data-hud] #overlay .purse.theirs {
+  --coin: 0.5px;
+  gap: 6px;
+  & b {
+    font-size: 19px;
+    color: var(--fade);
+  }
+}
+/* A deal is done. The changed digits roll to the new figure, a light crosses the
+   coins, and the sum shows for a moment under the count. */
+.purse {
+  position: relative;
+  --by: 1;
+  &[data-flow='out'] {
+    --by: -1;
+  }
+  &[data-flow] > b {
+    display: inline-flex;
+    /* Digits fade as they leave the line. The figure at rest is clear of the fade. */
+    padding: 0.24em 0;
+    margin: -0.24em 0;
+    mask: linear-gradient(transparent, #000 0.24em, #000 calc(100% - 0.24em), transparent);
+  }
+  & i {
+    font-style: normal;
+  }
+  & .roll {
+    position: relative;
+    animation: silverRoll 0.62s cubic-bezier(0.22, 0.8, 0.24, 1) calc(0.12s + var(--i) * 0.07s) backwards;
+    &::before {
+      content: attr(data-was);
+      position: absolute;
+      right: 0;
+      top: calc(var(--by) * -135%);
+    }
+  }
+  & > em {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 9px);
+    font: 640 15px/1 var(--ui);
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--good, var(--kelp));
+    pointer-events: none;
+    opacity: 0;
+    animation: silverSum 1.5s cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+  &[data-flow='out'] > em {
+    color: var(--fade);
+  }
+}
+.heap.glint .face {
+  animation: silverGlint 0.5s ease-in-out calc(0.2s + var(--x) * 0.009s);
+}
+@keyframes silverRoll {
+  from {
+    transform: translateY(calc(var(--by) * 135%));
+  }
+}
+@keyframes silverSum {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(var(--by) * 7px));
+  }
+  18%,
+  58% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--by) * -5px));
+  }
+}
+@keyframes silverGlint {
+  45% {
+    fill: #fffdf0;
+    stroke: #8b9694;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .purse .roll,
+  .heap.glint .face {
+    animation: none;
+  }
+  .purse > em {
+    animation-timing-function: linear;
+    --by: 0;
+  }
+}
+
+/* A price list: the name, a line of dots, the price. */
+body[data-hud] #overlay .bills .cargoLine {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 14px;
+  padding: 9px 0;
+  border: 0;
+  &:not(:has(> svg, > img, > .face)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  & > :is(.cargoCut, .piece, .face) {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+  }
+  & > div > b {
+    display: block;
+    font: 680 18px/1.25 var(--ui);
+  }
+  & > div > small {
+    display: block;
+    margin-top: 2px;
+    font: 450 15px/1.35 var(--ui);
+    color: var(--fade);
+    opacity: 1;
+    text-wrap: pretty;
+  }
+  & em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--warn, var(--wax));
+  }
+  & > button,
+  & > .figure {
+    flex: none;
+    margin: 0;
+  }
+  /* The dots run from the name to the figure, so the two share a line. */
+  &:has(> :not(.main) > .sum) {
+    align-items: start;
+    & > :is(.cargoCut, .piece, .face) {
+      margin-top: 2px;
+    }
+    & > div > b {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      &::after {
+        content: '';
+        flex: 1;
+        border-bottom: 2px dotted color-mix(in srgb, currentColor 34%, transparent);
+      }
+    }
+  }
+  & > .figure,
+  & > button:not(.main):has(> .sum) {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 7px;
+    min-width: 84px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 560 15px/1.25 var(--ui);
+    color: var(--fade);
+    opacity: 1;
+  }
+  & > button:not(.main):has(> .sum) {
+    /* The finger gets more than the figures. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 110px;
+    }
+    /* Where a press only opens the row, the whole row is the button. */
+    &[aria-expanded]::after {
+      width: auto;
+      left: 0;
+    }
+  }
+  & > * > .sum {
+    min-width: 1.6em;
+    text-align: right;
+    font: var(--head-wt, 700) 23px/1 var(--title);
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  & > button > .sum {
+    color: var(--price, var(--wax));
+  }
+  & > button.main > .sum {
+    font-size: 21px;
+    color: inherit;
+  }
+  &:has(> button[aria-expanded]) {
+    margin-inline: -10px;
+    padding-inline: 10px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  &:has(> button[aria-expanded]:hover),
+  &:has(> button[aria-expanded='true']) {
+    background: var(--wash);
+  }
+  &:has(> button:focus-visible) {
+    outline: 2px solid var(--wax);
+    outline-offset: -1px;
+    & > button {
+      outline: 0;
+      box-shadow: none;
+    }
+  }
+  /* The row lying open, and its terms under it. */
+  &:has(+ .askRow) {
+    border-radius: 4px 4px 0 0;
+  }
+}
+body[data-hud] #overlay .bills .askRow {
+  scroll-margin-block: 90px 30px;
+  margin: 0 -10px 6px;
+  padding: 2px 10px 14px 68px;
+  border-radius: 0 0 4px 4px;
+  background: var(--wash);
+  animation: hxOpen 0.18s ease;
+  & p {
+    margin: 0 0 10px;
+    font: 500 15px/1.4 var(--ui);
+    color: var(--deep);
+  }
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  & button {
+    min-height: 44px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1.5px solid var(--line, var(--rule));
+    border-radius: 3px;
+    font: 640 15px/1.2 var(--ui);
+  }
+  & button:hover {
+    border-color: var(--wax);
+  }
+}
+/* What else can be done here, kept quieter than the prices. */
+body[data-hud] #overlay .panel .flex.shopFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 12px;
+  & button:not(.main) {
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 620 15px/1.2 var(--ui);
+    color: var(--deep);
+    text-decoration: underline 1px;
+    text-underline-offset: 5px;
+    text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+  }
+  & button:not(.main):hover {
+    text-decoration-color: currentColor;
+  }
+}
+@media (max-width: 760px) {
+  body[data-hud] #overlay .purse b {
+    font-size: 26px;
+  }
+  body[data-hud] #overlay .purse {
+    --coin: 0.66px;
+  }
+  body[data-hud] #overlay .bills .cargoLine {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 11px;
+    & > :is(.cargoCut, .piece, .face) {
+      width: 36px;
+      height: 36px;
+    }
+    & > .figure,
+    & > button:not(.main):has(> .sum) {
+      min-width: 74px;
+    }
+  }
+  body[data-hud] #overlay .bills .askRow {
+    padding-left: 57px;
+  }
+}

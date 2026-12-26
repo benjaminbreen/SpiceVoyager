@@ -35,5 +35,5 @@ export function daylight(hour) {
     z: -0.5,
   }
 }
-// One evening, one night and one dawn stand for the days between two ports.
-export const passageHour = (game) => (14 + Math.min(1, game.watch ?? 0) * 17) % 24
+// One evening, one night and one morning stand for the days between two ports.
+export const passageHour = (game) => (14 + Math.min(1, game.watch ?? 0) * 20) % 24

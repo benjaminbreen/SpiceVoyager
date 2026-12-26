@@ -21,8 +21,8 @@ import {
   surface,
 } from './mesh.js'
 import { ports, site, camp, cave, height, landHeight } from './coasts.js'
-import { location, shells, lookout, rings } from './field.js'
-import { dist, rng, wrap, squall } from './world.js'
+import { location, shells, lookout } from './field.js'
+import { dist, rng, wrap, seaState } from './world.js'
 import { waveHeight } from './ocean.js'
 import { contact } from './cargo.js'
 const { sin, cos, abs, PI, max, min, hypot } = Math
@@ -157,7 +157,8 @@ function fish(scene) {
   })
   let origin
   return (s, t) => {
-    school.visible = s.port === -1
+    // Nothing flies across while there is something to do on a passage.
+    school.visible = s.port === -1 && !s.busy
     if (!school.visible) {
       origin = null
       return
@@ -177,7 +178,7 @@ function fish(scene) {
         q.visible = false
         return
       }
-      q.position.set(X, waveHeight(X, Z, t, squall(s)) + 4 * f * (1 - f) * (1.6 + 0.61 * sin(j * 3)), Z)
+      q.position.set(X, waveHeight(X, Z, t, seaState(s)) + 4 * f * (1 - f) * (1.6 + 0.61 * sin(j * 3)), Z)
       q.rotation.set(
         (f - 0.5) * 1.81,
         Math.PI - h + (clock % 2 ? -1 : 1) * 1.03,
@@ -255,7 +256,7 @@ function campfire(scene, i) {
     smoke.attributes.position.needsUpdate = true
     man.actor.rotation.y =
       Math.atan2(s.x - centre.x - (i === 2 ? 1.83 : 0), s.z - centre.z - (i === 2 ? 0 : 1.83)) - g.rotation.y
-    man.animate(t, 0, 0, false, 0, 0, false, false, { greet: dist(s, centre) < 4 })
+    man.animate(t, 0, 0, false, 0, 0, false, { greet: dist(s, centre) < 4 })
   }
 }
 
@@ -325,7 +326,7 @@ export function ranges(scene) {
   const herd = ports.flatMap((_, i) => herds(scene, i)),
     fires = ports.map((_, i) => campfire(scene, i)),
     objects = ports.map((_, i) => finds(scene, i))
-  const villages = ports.flatMap((_, i) => [outskirts(scene, i), hookPosts(scene, i)])
+  const villages = ports.flatMap((_, i) => [outskirts(scene, i)])
   const light = new T.PointLight(0xff6829, 0, 7, 1.61)
   scene.add(light)
   const flying = fish(scene),
@@ -418,38 +419,6 @@ function outskirts(scene, i) {
   bake(g)
   return (s) => (g.visible = dist(s, center) < 77)
 }
-function hookPosts(scene, i) {
-  const g = group(scene)
-  for (let uv of rings[i]) {
-    const q = location(i, uv),
-      post = group(g, q.x, q.y, q.z)
-    post.rotation.y = i === 0 ? -PI / 2 : i === 1 ? PI / 2 : 0
-    for (let a of [-1, 1]) {
-      cyl(post, wood, 1.04 * a, -0.67, 0, 0.079, 0.123, 8.42)
-      for (let j = 0; j < 6; j++)
-        cyl(post, j % 2 ? '#cf441d' : cream, 1.04 * a, 2.82 + j * 0.126, 0, 0.119, 0.126, 0.124)
-      cloth(
-        post,
-        '#e14412',
-        [
-          [a * 0.77, 3.32, 0],
-          [a * 0.35, 3.32, 0],
-          [a * 0.69, 2.61, 0.14],
-        ],
-        [[0, 1, 2]],
-      )
-    }
-    box(post, wood, 0, 3.34, 0, 2.78, 0.148, 0.17)
-    for (const x of [-0.22, 0.22]) {
-      rod(post, '#ac7642', [x, 3.34, 0], [x, 2.57, 0], 0.05)
-      oval(post, wood, x, 2.56, 0, 0.12, 0.23, 0.12)
-    }
-    box(post, dark, 0, 2.52, 0, 0.71, 0.12, 0.12)
-  }
-  bake(g)
-  return (s) => (g.visible = dist(s, site(i, 109, 0)) < 111)
-}
-
 function lagoon(scene) {
   const flock = group(scene),
     pink = '#ffb5a8',

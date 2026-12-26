@@ -89,22 +89,21 @@ test('A run into the Mannar boulder recoils once, then a vault clears it', () =>
   assert.ok(g.s.z < b.z - b.w)
   assert.equal(g.motion, null)
 })
-test('Money, wear, a host’s gift and trade carry through a save', () => {
+test('Money, wear and trade carry through a save, and an old climbing line is paid back', () => {
   const g = new Game(newRun(1, 11)),
     s = g.s
-  const reach = g.range
   s.coins = 94
   assert.ok(equip(s, 'broker'))
   assert.ok(equip(s, 'home'))
   assert.ok(equip(s, 'broker'))
   assert.equal(s.coins, 32)
-  assert.ok(!unlocked(s, 'coil'))
-  assert.ok(equip(s, 'coil'))
-  assert.equal(s.coins, 18)
-  assert.equal(g.range, reach + 4)
-  const loaded = new Game(structuredClone(s))
-  assert.equal(loaded.s.coins, 18)
-  assert.ok(unlocked(loaded.s, 'coil'))
+  s.owned.push('coil')
+  s.kit.item = 'coil'
+  const loaded = new Game(structuredClone(s)).s
+  assert.equal(loaded.coins, 46)
+  assert.equal(loaded.kit.item, 'none')
+  assert.ok(unlocked(loaded, 'broker'))
+  assert.equal(new Game(structuredClone(loaded)).s.coins, 46)
 })
 
 test('A late roll press chains a roof leap into a faster stride', () => {

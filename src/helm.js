@@ -4,14 +4,16 @@
 import { windAngle, wrap } from './world.js'
 import { reading } from './squalls.js'
 import { swell, capacity } from './passage.js'
-import { coins, horizon } from './windArt.js'
+import { portScene } from './portScenes.js'
+import { heap, purse } from './silver.js'
 import { regionOf, allPorts as ports } from './coasts.js'
 import { people } from './world.js'
+import { toolLine } from './tools.js'
 import { face } from './portraits.js'
 import { abilities } from './character.js'
 import { cut } from './prints.js'
 import { button } from './parts.js'
-import { nightKey } from './windrose.js'
+import { nightKey } from './parts.js'
 
 export const helmActive = () => document.body.dataset.hud === 'helm'
 const lively = () => document.body.dataset.fx !== 'calm' && !still.matches
@@ -54,7 +56,7 @@ export function helmTitle(id, save, btn) {
   const cast = people
     .map(
       (p, i) =>
-        `<button type="button" data-a="hero-${i}" aria-pressed="${i === id}" aria-label="Play as ${p.name}">${face({ hero: i })}</button>`,
+        `<button type="button" data-a="hero-${i}" aria-pressed="${i === id}" aria-label="Play as ${p.name}" title="${p.name}">${face({ hero: i })}</button>`,
     )
     .join('')
   const go = (action, label, main) =>
@@ -63,12 +65,12 @@ export function helmTitle(id, save, btn) {
  <nav class="hxTop">${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav>
  <header><h1>Monsoon</h1><p>Indian Ocean Trade</p></header>
  <section class="hxPlay"><div class="hxCast" role="group" aria-label="Choose who to play">${cast}</div>
- <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p>${abilities(id)}</div>
+ <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p>${toolLine(id)}${abilities(id)}</div>
  <nav class="hxGo" aria-label="Voyages">${
    save
      ? go('continue', 'Continue', true) +
        go('atlas', 'New voyage') +
-       `<small>${people[save.id].name} · ${ports[save.port]?.name ?? 'at sea'}</small>`
+       `<small>${people[save.id].name} · ${save.wild?.name ?? ports[save.port]?.name ?? 'at sea'}</small>`
      : go('atlas', 'Set sail', true)
  }</nav></section></div>`
 }
@@ -76,7 +78,7 @@ export function helmTitle(id, save, btn) {
 // The heading of a page about one person: their face, what you have to spend,
 // and the way into conversation.
 export const crest = (person, name, line, silver, link) =>
-  `<div class="hxCrest">${face(person)}<div><h2>${name}</h2><p>${line.replace(/ · .*/, '<span class="where">$&</span>')}</p></div><strong>${silver}<small>silver</small></strong>${link && button('parley', link.includes('Settle') ? 'Settle' : 'Talk')}</div>`
+  `<div class="hxCrest">${face(person)}<div><h2>${name}</h2><p>${line.replace(/ · .*/, '<span class="where">$&</span>')}</p></div>${purse(silver)}${link && button('parley', link.includes('Settle') ? 'Settle' : 'Talk')}</div>`
 
 const glyphs = {
   water:
@@ -308,7 +310,7 @@ export function landCard(area, s, root) {
   legend.textContent = sub ? sub + ' · ' + day : day
   title.textContent = name
   rules.className = 'rules'
-  rules.innerHTML = '<i></i>' + (horizon[s.port < 0 ? 3 : regionOf(s)] ?? horizon[3]) + '<i></i>'
+  rules.innerHTML = '<i></i>' + portScene(s.port < 0 ? -1 : regionOf(s)) + '<i></i>'
   el.append(legend, title, rules)
   root.append(el)
   return el
@@ -360,7 +362,7 @@ export function mountHelm(hud) {
     vaneCell = q('.hxSquall'),
     cloud = q('.hxCloud')
   const rail = () => hud.querySelector('.windHUD')
-  const purse = () => hud.querySelector('.landName .coinMark')
+  const wallet = () => hud.querySelector('.landName .coinMark')
   const seen = (el) =>
     !!el && (el.checkVisibility?.({ visibilityProperty: true }) ?? el.offsetParent !== null)
   const centre = (el) => {
@@ -523,18 +525,18 @@ export function mountHelm(hud) {
     chip((jump > 0 ? '+' : '−') + Math.abs(jump), jump > 0 ? 'up' : 'loss', from, [from[0], from[1] + 26])
   }
   const writeSilver = (n) => {
-    const el = purse()
+    const el = wallet()
     if (el?.lastChild?.nodeType === 3) el.lastChild.nodeValue = ' ' + n + ' silver'
   }
   function earn(n) {
-    const mark = purse()
+    const mark = wallet()
     if (!seen(mark)) return
     if (!lively()) return replay(mark, 'bump')
     aloft += n
     writeSilver(silver - aloft)
     const el = document.createElement('div')
     el.className = 'hxChip' + (n >= 40 ? ' big' : '')
-    el.innerHTML = coins
+    el.innerHTML = heap(n)
     el.append('+' + n)
     splats.append(el)
     const o = root.getBoundingClientRect(),
@@ -560,7 +562,7 @@ export function mountHelm(hud) {
     ).onfinish = () => {
       el.remove()
       aloft = Math.max(0, aloft - n)
-      const m = purse()
+      const m = wallet()
       if (!m || silver == null) return
       rolling = performance.now() + 700
       roll(m, silver - aloft - n, silver - aloft, writeSilver)
@@ -568,7 +570,7 @@ export function mountHelm(hud) {
     }
   }
   function spend(n) {
-    const mark = purse()
+    const mark = wallet()
     if (!seen(mark) || !lively()) return
     replay(mark, 'dip')
     const [x, y] = centre(mark)
@@ -655,7 +657,7 @@ export function mountHelm(hud) {
     const air = reading(s)
     if (air.title !== head) vaneHead.textContent = head = air.title
     if (air.sub !== note) vaneNote.textContent = note = air.sub
-    vane.classList.toggle('squall', air.state === 'squall' || air.state === 'front')
+    vane.classList.toggle('squall', ['squall', 'front', 'gale'].includes(air.state))
     vane.classList.toggle('ride', air.state === 'ride')
     vane.classList.toggle('lee', air.state === 'lee')
     const near = air.near

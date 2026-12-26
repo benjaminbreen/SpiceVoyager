@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { group, oval, rod, ring, box, bake, path } from './mesh.js'
+import { group, oval, rod, ring, bake, path } from './mesh.js'
 import { appearance } from './appearance.js'
 import { passer } from './citizen.js'
 import { actors } from './factors.js'
@@ -211,34 +211,13 @@ function friend(ship, p) {
 }
 export function aboardView(ship) {
   const hands = []
-  const fittings = group(ship)
-  for (const side of [-1, 1]) {
-    const z = side > 0 ? -1.73 : -0.88
-    rod(fittings, '#532719', [side * 0.83, 0.63, z], [side * 0.83, 1.27, z], 0.065)
-    rod(fittings, '#a8653e', [side * 0.83, 1.26, z - 0.15], [side * 0.83, 1.26, z + 0.15], 0.06)
-    ring(fittings, '#d79643', side * 0.83, 1.12, z, 0.07, 0.014).rotation.x = PI * 0.5
-  }
-  bake(fittings)
-  const locker = group(ship)
-  box(locker, '#4b3222', 0.672, 0.89, -2.05, 0.49, 0.46, 0.98)
-  for (const z of [-2.46, -1.64]) box(locker, '#b8844b', 0.672, 0.89, z, 0.505, 0.49, 0.067)
-  for (let j = 0; j < 4; j++) oval(locker, '#469588', 0.672, 1.16, -2.38 + j * 0.21, 0.069, 0.11, 0.069)
-  bake(locker)
-  const gun = group(ship)
-  rod(gun, '#633024', [0.86, 0.67, 1.02], [0.86, 1.05, 1.02], 0.06)
-  rod(gun, '#433738', [0.86, 1.08, 1.02], [1.52, 1.14, 1.02], 0.084, 0.062)
-  rod(gun, '#b48a57', [1.43, 1.13, 1.02], [1.52, 1.14, 1.02], 0.09, 0.09)
-  bake(gun)
   return (game, s, cam, hero, t, dt) => {
     const deck = game.onDeck
     ship.userData.sail.visible = !deck
-    ship.scale.x =
-      s.ship.trade?.hullType === 'trader' ? 1.13 : s.ship.trade?.hullType === 'coaster' ? 0.94 : 1
+    const { hull } = ship.userData,
+      [near, far, aisle] = hull.walk,
+      middle = (near + far) / 2
     const crew = s.company?.crew ?? []
-    const kit = s.ship.trade?.furniture
-    fittings.visible = !!s.company
-    gun.visible = kit === 'gun'
-    locker.visible = kit === 'cabinet'
     for (let j = 0; j < 2; j++) {
       const p = deck?.guest
         ? j === 0
@@ -251,21 +230,16 @@ export function aboardView(ship) {
       }
       const a = hands[j]
       if (!a) continue
-      const side = j === 0 ? 1 : -1
-      const far = s.port >= 0 && Math.hypot(s.x - ship.position.x, s.z - ship.position.z) > 24
+      const away = s.port >= 0 && Math.hypot(s.x - ship.position.x, s.z - ship.position.z) > 24
       a.root.visible =
-        !!deck || s.port < 0 || (!far && (p.role === 'monkey' || p.role === 'parrot' || p.port !== s.port))
+        !!deck || s.port < 0 || (!away && (p.role === 'monkey' || p.role === 'parrot' || p.port !== s.port))
       if (!a.root.visible) continue
       const pet = p.role === 'monkey' || p.role === 'parrot'
-      if (pet) a.root.position.set(0.83 * side, 1.31, side > 0 ? -1.73 : -0.88)
-      else
-        a.root.position.set(
-          deck?.guest ? 0.77 : 0.57 * side,
-          0.67,
-          deck?.guest ? 0.025 : side > 0 ? -1.92 : -0.76,
-        )
-      a.root.rotation.y = pet ? 1.82 * side : 2.41 * side
-      if (deck) a.root.rotation.y = deck.guest ? 1.25 : side > 0 ? 0.98 : 1.52
+      const [x, z] = hull.crew[j]
+      // A pet has the rail to itself, and a guest stands clear of the cargo.
+      if (pet) a.root.position.set(-hull.half(z, hull.railY(z)) + 0.04, hull.railY(z) + 0.06, z)
+      else a.root.position.set(...(deck?.guest ? hull.on(aisle, middle, 0.02) : hull.on(x, z, 0.02)))
+      a.root.rotation.y = pet ? 1.7 : deck?.guest ? 1.25 : j ? 1.9 : 1.1
       a.root.scale.setScalar(pet ? 1 : 0.93)
       a.move(
         t + j * 2.34,
@@ -280,9 +254,9 @@ export function aboardView(ship) {
     const step = deck.step || 0
     const last = deck.z
     deck.z = Math.max(
-      -2.07,
+      near,
       Math.min(
-        0.56,
+        far,
         last + Math.sign(step) * Math.min(dt * 2.25, deck.goal != null ? Math.abs(deck.goal - last) : 10),
       ),
     )
@@ -290,17 +264,23 @@ export function aboardView(ship) {
     if (step) deck.face = step > 0 ? 0 : PI
     hero.actor.visible = !close
     if (!close) {
-      hero.actor.position.set(-0.14, 0.656, deck.z).applyQuaternion(ship.quaternion).add(ship.position)
+      hero.actor.position
+        .set(...hull.on(aisle, deck.z, 0.03))
+        .applyQuaternion(ship.quaternion)
+        .add(ship.position)
       hero.actor.quaternion.copy(ship.quaternion)
       hero.actor.rotateY(deck.face)
       hero.animate(t, deck.stride, Math.abs(last - deck.z) > 0.0001 ? 0.54 : 0)
     }
-    const aim = new Vector3(
-      close ? 0.8 : 0,
-      pet ? 1.66 : 1.55,
-      pet ? -1.73 : close ? 0 : -0.76 + deck.z * 0.24,
-    )
-    const range = pet ? 1.85 : close ? 4.0 : 6.25
+    const floor = hull.deckAt(middle)
+    const aim = pet
+      ? hands[0].root.position.clone().add(new Vector3(0, 0.35, 0))
+      : new Vector3(
+          close ? aisle : aisle * 0.3,
+          floor + 0.92,
+          close ? middle : middle + (deck.z - middle) * 0.35,
+        )
+    const range = pet ? 1.85 : close ? 4.0 : 4.6 + hull.beam * 1.15
     const eye = aim.clone().add(new Vector3(range, range * 0.32, range * (close ? 0.35 : 0.51)))
     eye.applyQuaternion(ship.quaternion).add(ship.position)
     aim.applyQuaternion(ship.quaternion).add(ship.position)
@@ -310,7 +290,8 @@ export function aboardView(ship) {
     cam.setViewOffset(
       innerWidth,
       innerHeight,
-      portrait ? 0 : innerWidth * 0.19,
+      // Upright, the whole deck does not fit, so the picture leans toward you at the helm.
+      portrait ? (pet || close ? 0 : innerWidth * 0.2) : innerWidth * 0.19,
       portrait ? innerHeight * 0.19 : 0,
       innerWidth,
       innerHeight,

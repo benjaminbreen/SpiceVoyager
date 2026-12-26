@@ -1,4 +1,5 @@
 import { entries, homeOf } from './gazetteer.js'
+import { hullOf } from './hulls.js'
 import { goodsForSale } from './trade.js'
 import { outfits, currentFit } from './hold.js'
 import { actors } from './factors.js'
@@ -33,7 +34,8 @@ import {
 } from './company.js'
 import { orderNote } from './orders.js'
 import { face } from './portraits.js'
-import { people, inline } from './world.js'
+import { sheetHead } from './parts.js'
+import { people, inline, shortName } from './world.js'
 
 const port = (i) => entries[i]?.name
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')
@@ -412,7 +414,7 @@ function muster(s, ui) {
     land = s.port >= 0 && !s.skiff && !s.country,
     deck = ui.tab === 'deck',
     guest = deck ? ui.guest : null
-  const you = { hero: s.id, kit: s.kit, name: people[s.id].name.split(' ')[0] }
+  const you = { hero: s.id, kit: s.kit, name: shortName(people[s.id]) }
   const berths = [0, 1].map((i) =>
     f.crew[i]
       ? disc(f.crew[i], 'focus:' + f.crew[i].key, guest?.key === f.crew[i].key)
@@ -570,7 +572,7 @@ export function book(game, faces = false) {
     }
     body = '<div class="letters">' + left + '<div class="paper">' + right + '</div></div>'
   }
-  return `<section role="dialog" aria-label="Ship’s company" class="panel companyBook ${crew ? 'withDeck' : ''}"><header><strong>${s.port < 0 ? 'At sea' : port(s.port)} <i>·</i> Day ${day(s)}</strong><span>${s.coins} silver</span><button data-a="close" aria-label="Close">×</button></header>
+  return `<section role="dialog" aria-label="Ship’s company" class="panel companyBook ${crew ? 'withDeck' : ''}">${sheetHead(crew ? 'Your crew' : 'Captains', `${s.port < 0 ? 'At sea' : port(s.port)} · Day ${day(s)}`, s.coins)}
  <nav>${[
    ['offers', 'Offers'],
    ['signed', 'Signed ' + f.jobs.length],
@@ -612,7 +614,7 @@ export function bookAction(g, action, walkers) {
   else if (op === 'meet') ok = focus(localPerson(s, id))
   else if (op === 'walk') ok = focus(ui.walkers?.find((p) => p.key === id))
   else if (op === 'bow' || op === 'aft') {
-    g.onDeck.goal = op === 'bow' ? 0.56 : -2
+    g.onDeck.goal = hullOf(s).walk[op === 'bow' ? 1 : 0]
     return true
   } else {
     changed = true
@@ -653,7 +655,7 @@ export function bookAction(g, action, walkers) {
         ? 'Both berths are taken. Visit a crewmate in port to part ways.'
         : 'Terms have changed. Check your cargo and position.'
   if (['crew', 'deck'].includes(ui.tab) && !s.country) {
-    g.onDeck ??= { z: -1.52, face: 0, stride: 0 }
+    g.onDeck ??= { z: hullOf(s).walk[0], face: 0, stride: 0 }
     g.onDeck.guest = ui.guest
   } else g.onDeck = null
   return changed ? 'save' : true

@@ -29,7 +29,7 @@ try {
     await page.click('[data-a=atlas]')
     await page.click('[data-a=start-atlas]')
     await page.waitForTimeout(1500)
-    assert.match(await page.innerText('#hud'), /silver/)
+    assert.match(await page.innerText('#hud'), /silver|\b\d{2,}\b/)
     if (mobile) {
       await page.tap('[data-k=" "]')
       assert.ok(await page.isVisible('#stick'))

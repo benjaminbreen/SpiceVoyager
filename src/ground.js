@@ -155,8 +155,15 @@ export function ground(base, p, i) {
   m.castShadow = false
 }
 
+// The clock that leaves, grass and awnings move by, and how far they swing. It
+// runs faster in a wind. Adding it up keeps it from jumping when the wind changes.
 export const breeze = { value: 0 },
+  bluster = { value: 1 },
   walker = { value: new T.Vector2() }
+export function blow(dt, { force = 1 }) {
+  breeze.value += dt * (0.55 + 0.45 * Math.min(2.2, force))
+  bluster.value += (0.35 + 0.65 * Math.min(2.6, force) - bluster.value) * Math.min(1, dt * 1.4)
+}
 // Use the road paint as a planting mask. Clusters are crossed and pitched to
 // keep a full silhouette when the camera orbits or looks down from the tower.
 function grow(root, c, p, i, scale, r) {
@@ -173,15 +180,16 @@ function grow(root, c, p, i, scale, r) {
   })
   m.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze
+    shader.uniforms.bluster = bluster
     shader.uniforms.walker = walker
     shader.vertexShader =
-      'uniform float breeze;uniform vec2 walker;\n' +
+      'uniform float breeze,bluster;uniform vec2 walker;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec2 place=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz;
-      float wind=sin(breeze*2.36+place.x*1.6+place.y*.42)+.52*sin(breeze*3.7+place.y*2.5);
+      float wind=bluster*(sin(breeze*2.36+place.x*1.6+place.y*.42)+.52*sin(breeze*3.7+place.y*2.5));
       float bend=1.-smoothstep(0.,.92,length(place-walker));
       transformed.x+=uv.y*uv.y*(wind*.082+bend*.21);
       transformed.y-=uv.y*(bend*.63+wind*.022);`,

@@ -445,7 +445,7 @@ function counterView(view, cam, game, dt) {
   view.staging = (view.staging || 0) + dt
   // Helm keeps the page beside the scene until the window is phone-narrow.
   const q = stage(game.s.port),
-    beside = document.body.dataset.hud === 'helm' && innerWidth > 760,
+    beside = Boolean(document.body.dataset.hud) && innerWidth > 760,
     tall = cam.aspect < 0.9 && !beside,
     k = ease(view.staging, 0, 0.7)
   const range = (tall ? 4.6 : game.s.port === 2 ? 3.1 : 3.9) * (beside ? Math.max(1, 1.25 / cam.aspect) : 1)

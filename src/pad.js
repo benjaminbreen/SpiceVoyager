@@ -11,15 +11,18 @@ export class Pad {
     this.tilt = 0
     this.guard = this.slow = this.sprint = this.ease = false
   }
-  sample(mode, press, click, device) {
+  // `press` is told when the button can be held, and `release` when that one comes up.
+  sample(mode, press, click, device, release) {
     const p = device ?? Array.from(navigator.getGamepads?.() || []).find((p) => p?.mapping === 'standard')
     this.clear()
     if (!p) {
+      if (this.down[2]) release?.()
       this.down = []
       return
     }
     let down = p.buttons.map((b) => b.pressed),
       edge = (i) => down[i] && !this.down[i]
+    if (this.down[2] && !down[2]) release?.()
     const axis = (n) => (Math.abs(n) < 0.18 ? 0 : (Math.sign(n) * (Math.abs(n) - 0.18)) / 0.82)
     if (mode === 'play') {
       this.x = axis(p.axes[0])
@@ -32,7 +35,7 @@ export class Pad {
       this.ease = !!down[0]
       for (let [i, key] of [' ', 'shift', 'f', 'r', 'q', 'e', null, 'e', 'm', 'escape'].entries()) {
         if (key && edge(i)) {
-          press(key)
+          press(key, true)
           break
         }
       }

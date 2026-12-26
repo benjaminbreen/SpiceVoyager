@@ -38,12 +38,13 @@ export function houseDeal(s, action) {
   if (action === 'sell') {
     if (!carried(s)) return false
     const { cash, duty } = ownSale(s, i)
-    vouch(s, 'trade')
+    const soldAbroad = q.lot.id !== i
+    if (soldAbroad) vouch(s, 'trade')
     if (duty > 0) vouch(s, 'duty')
     // A sealed cargo brought straight to the person it was sealed for.
     if (q.lot.to === i && q.lot.due === s.ship.trade.legs) vouch(s, 'freight')
     s.coins += cash
-    earn(s, 6 + Math.max(0, Math.min(24, (cash - q.lot.paid) / 4)), 'Sale')
+    if (soldAbroad) earn(s, 6 + Math.max(0, Math.min(24, (cash - q.lot.paid) / 4)), 'Sale')
     if (s.ship.trade.profit != null) s.ship.trade.profit += cash - q.lot.paid
     delete q.lot
     return 'Sold · +' + cash + ' silver' + (duty ? ' after ' + duty + ' duty' : '')

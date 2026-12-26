@@ -1,4 +1,162 @@
 import { rng } from './world.js'
+// Cloths that travelers brought with them. These carry their own dyes.
+const bolts = {
+  // Red cotton painted on the Coromandel coast for the Siamese market: a net of
+  // small lozenges, each with a flame-edged flower.
+  siamese(g) {
+    g.fillStyle = '#8e2a22'
+    g.fillRect(0, 0, 512, 512)
+    const step = 128
+    for (let i = -1; i <= 8; i++)
+      for (let j = -1; j <= 8; j++) {
+        if ((i + j) % 2) continue
+        g.save()
+        g.translate((i * step) / 2, (j * step) / 2)
+        g.strokeStyle = '#f0cf8d'
+        g.lineWidth = 3.4
+        g.beginPath()
+        for (const [x, y] of [
+          [0, -60],
+          [56, 0],
+          [0, 60],
+          [-56, 0],
+          [0, -60],
+        ])
+          g.lineTo(x, y)
+        g.stroke()
+        for (let k = 0; k < 4; k++) {
+          g.rotate(Math.PI / 2)
+          g.fillStyle = '#f3dba6'
+          g.beginPath()
+          g.moveTo(0, -46)
+          g.bezierCurveTo(9, -33, 15, -24, 0, -9)
+          g.bezierCurveTo(-15, -24, -9, -33, 0, -46)
+          g.fill()
+          g.fillStyle = '#28433f'
+          g.beginPath()
+          g.moveTo(0, -36)
+          g.bezierCurveTo(5, -28, 7, -22, 0, -14)
+          g.bezierCurveTo(-7, -22, -5, -28, 0, -36)
+          g.fill()
+          g.fillStyle = '#d98f3f'
+          g.beginPath()
+          g.arc(15, -15, 4, 0, 7)
+          g.fill()
+        }
+        g.fillStyle = '#f3dba6'
+        g.beginPath()
+        g.arc(0, 0, 8, 0, 7)
+        g.fill()
+        g.fillStyle = '#8e2a22'
+        g.beginPath()
+        g.arc(0, 0, 3.6, 0, 7)
+        g.fill()
+        g.restore()
+      }
+  },
+  // Silk and cotton stripe, with a small flower sprig up every broad stripe.
+  sprig(g) {
+    for (let x = 0; x < 512; x += 128) {
+      for (const [at, w, col] of [
+        [0, 72, '#d99a3c'],
+        [72, 5, '#5f1f26'],
+        [77, 6, '#f6e3b4'],
+        [83, 28, '#8b2b2f'],
+        [111, 6, '#f6e3b4'],
+        [117, 5, '#5f1f26'],
+        [122, 6, '#d99a3c'],
+      ]) {
+        g.fillStyle = col
+        g.fillRect(x + at, 0, w, 512)
+      }
+      for (let j = 0; j < 8; j++) {
+        const y = j * 64 + (x / 128) * 32,
+          lean = j % 2 ? 1 : -1
+        g.strokeStyle = '#3d5a45'
+        g.lineWidth = 3
+        g.beginPath()
+        g.moveTo(x + 36, y + 24)
+        g.quadraticCurveTo(x + 36 + 9 * lean, y + 6, x + 36, y - 10)
+        g.stroke()
+        g.fillStyle = '#3d5a45'
+        for (const s of [-1, 1]) {
+          g.beginPath()
+          g.ellipse(x + 36 + 10 * s, y + 9, 8, 3.6, 0.6 * s, 0, 7)
+          g.fill()
+        }
+        for (let k = 0; k < 5; k++) {
+          const a = (k * 2 * Math.PI) / 5
+          g.fillStyle = '#a5322d'
+          g.beginPath()
+          g.arc(x + 36 + 7 * Math.sin(a), y - 14 - 7 * Math.cos(a), 5.4, 0, 7)
+          g.fill()
+        }
+        g.fillStyle = '#fbe8bc'
+        g.beginPath()
+        g.arc(x + 36, y - 14, 4, 0, 7)
+        g.fill()
+        g.fillStyle = '#f0c65f'
+        g.beginPath()
+        g.arc(x + 97, y + 30, 4, 0, 7)
+        g.fill()
+      }
+    }
+  },
+  // Gujarati check: the yarns are dyed first, so the colours cross.
+  check(g) {
+    g.fillStyle = '#f1e6cc'
+    g.fillRect(0, 0, 512, 512)
+    for (const turn of [0, 1]) {
+      g.save()
+      if (turn) {
+        g.translate(512, 0)
+        g.rotate(Math.PI / 2)
+      }
+      for (let x = 0; x < 512; x += 128)
+        for (const [at, w, col] of [
+          [0, 58, 'rgba(28,44,92,.62)'],
+          [66, 6, 'rgba(28,44,92,.7)'],
+          [88, 16, 'rgba(168,40,38,.72)'],
+          [112, 6, 'rgba(28,44,92,.7)'],
+        ]) {
+          g.fillStyle = col
+          g.fillRect(x + at, 0, w, 512)
+        }
+      g.restore()
+    }
+  },
+  // A sash woven across with bars and little flowers.
+  sashwork(g) {
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, 512, 512)
+    for (let y = 0; y < 512; y += 128) {
+      for (const [at, h, col] of [
+        [0, 8, '#c98f3a'],
+        [12, 4, '#5a2430'],
+        [96, 4, '#5a2430'],
+        [104, 8, '#c98f3a'],
+      ]) {
+        g.fillStyle = col
+        g.fillRect(0, y + at, 512, h)
+      }
+      for (let x = 0; x < 512; x += 64) {
+        g.fillStyle = '#c98f3a'
+        g.beginPath()
+        g.moveTo(x + 32, y + 26)
+        g.lineTo(x + 50, y + 56)
+        g.lineTo(x + 32, y + 86)
+        g.lineTo(x + 14, y + 56)
+        g.fill()
+        g.fillStyle = '#5a2430'
+        g.beginPath()
+        g.arc(x + 32, y + 56, 8, 0, 7)
+        g.fill()
+      }
+    }
+  },
+}
+export const bolt = (name) => name in bolts
+
 // White ground lets the dyer tint a bolt without repainting the border.
 // The same repeats appear at a trader's counter and on finished clothing.
 export function weave(name) {
@@ -44,7 +202,8 @@ export function weave(name) {
     }
     return c
   }
-  if (name === 'pinstripe') {
+  if (bolts[name]) bolts[name](g)
+  else if (name === 'pinstripe') {
     for (let i = 0; i < 512; i += 32) {
       stripe(i, 3, mid)
       stripe(i + 6, 1, ink)

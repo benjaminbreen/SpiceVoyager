@@ -1,5 +1,6 @@
 import { inline } from './world.js'
-import { button, fold } from './parts.js'
+import { button, fold, group, note, row } from './parts.js'
+import { priceTag } from './silver.js'
 import { dist } from './world.js'
 import { effort } from './survival.js'
 import { regionOf } from './coasts.js'
@@ -17,6 +18,7 @@ import {
   shipBid,
   tenderPapers,
   seaTraffic,
+  hookReach,
 } from './shipping.js'
 
 const notice = (t) => '<p class="caption">' + t + '</p>'
@@ -47,7 +49,7 @@ export function dangerPage(s, k) {
         '</div>',
     ]
   if (k === 'flotsam') {
-    const prize = w.salvage.find((o) => dist(o, s) < 5.6)
+    const prize = w.salvage.find((o) => dist(o, s) < hookReach(s))
     if (!prize) return ['Wreckage', 'Drifting', button('close', 'Return')]
     return [
       'Off the wreck',
@@ -70,54 +72,81 @@ export function dangerPage(s, k) {
       cost = consignments[b.cargo].cost + Math.ceil(price * 0.47)
     const state = attitude(s, b)
     const bid = shipBid(s, b)
-    const buy = (a, text, n) =>
-      s.coins >= n ? button(a, text + ' · ' + n) : notice(text + ' · short by ' + money(n - s.coins))
+    const buy = (a, name, line, n) =>
+      row(
+        name,
+        line,
+        s.coins >= n
+          ? button(a, priceTag('Buy', n))
+          : '<small class="figure">' + priceTag('Costs', n) + '</small>',
+      )
+    const hold =
+      b.id === 'kite'
+        ? s.ship.trade.approach?.rival?.key === 19
+          ? 'Painted chintz'
+          : 'Indigo-blue cloth'
+        : consignments[b.cargo].name
+    const master = !b.withdrawn && b.master != null && s.company ? s.company.captains[b.master] : null
+    const sells =
+      b.withdrawn || state === 'Hostile' || b.id === 'kite' || !b.hold
+        ? ''
+        : buy(
+            'sea-stores',
+            'Stores and shot',
+            'Water +26, food +22, shot +3, hull +' + (b.skill === 'carpenter' ? 22 : 8) + '.',
+            price,
+          ) +
+          (!s.skiff && !s.quay?.lot
+            ? buy('sea-freight', hold, 'One lot of the ' + b.hold + ' aboard.', cost)
+            : '')
+    const deals = b.withdrawn
+      ? note('She has yielded. No trade until the next landfall.')
+      : state === 'Hostile'
+        ? buy('sea-peace', 'Safe conduct', 'They let you pass.', 22)
+        : b.id === 'kite'
+          ? note('Aminah is carrying two bales of cloth to sell at Aceh.') +
+            (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
+              ? row('Share 12 water', 'She sends a boat to meet you at the bar.', button('sea-share', 'Give'))
+              : '')
+          : group('She sells', sells) +
+            (sells ? '' : note('Her hold is empty.')) +
+            (bid
+              ? group(
+                  'She buys',
+                  row(
+                    consignments[s.quay.lot.id].name,
+                    'From your deck.',
+                    button('sea-sell', priceTag('Sell', bid)),
+                  ),
+                )
+              : '') +
+            (!b.helped && s.ship.water >= 26
+              ? group('Help her', row('12 water', 'Your standing rises by 2.', button('sea-aid', 'Give')))
+              : '')
     return [
       b.name,
-      entries[b.home].name + ' → ' + entries[b.to].name + ' · ' + money(s.coins),
-      (!b.withdrawn && b.master != null && s.company
-        ? button('co:hail:' + b.master, 'Speak with ' + s.company.captains[b.master].name, true)
-        : '') +
-        '<h3>' +
+      entries[b.home].name + ' → ' + entries[b.to].name,
+      '<div class="bills"><p>' +
         flag(b.home) +
-        '</h3><p>' +
+        '. ' +
         state +
-        ' · ' +
-        b.kind +
-        ' · ' +
-        b.crew +
-        ' aboard</p>' +
-        notice('Hull ' + Math.ceil(b.hp) + ' / ' + b.max + ' · ' + arms[b.arm].name + ' · ' + b.skill) +
-        '<div class="tag">In the hold</div><p>' +
-        (b.id === 'kite'
-          ? s.ship.trade.approach?.rival?.key === 19
-            ? 'Painted chintz'
-            : 'Indigo-blue cloth'
-          : consignments[b.cargo].name) +
-        ' × ' +
-        b.hold +
-        '</p>' +
-        (b.withdrawn
-          ? notice('She has yielded. No trade until the next landfall.')
-          : state === 'Hostile'
-            ? buy('sea-peace', 'Buy safe conduct', 22)
-            : b.id === 'kite'
-              ? notice('Aminah is carrying two bales of cloth to sell at Aceh.') +
-                (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
-                  ? button('sea-share', 'Share 12 water for a boat at the bar', true)
-                  : '')
-              : (b.hold
-                  ? '<div class="flex">' +
-                    buy('sea-stores', 'Replenish stores & shot', price) +
-                    (!s.skiff && !s.quay?.lot ? buy('sea-freight', 'Buy one lot', cost) : '') +
-                    '</div>' +
-                    notice('Water +26 · food +22 · shot +3 · hull +' + (b.skill === 'carpenter' ? 22 : 8))
-                  : notice('Hold empty')) +
-                (bid
-                  ? button('sea-sell', 'Sell ' + consignments[s.quay.lot.id].name + ' · ' + money(bid))
-                  : '') +
-                (!b.helped && s.ship.water >= 26 ? button('sea-aid', 'Give 12 water · +2 standing') : '')) +
-        button('close', 'Cast off'),
+        '.</p>' +
+        notice(
+          [
+            b.kind,
+            b.crew + ' aboard',
+            hold + ' × ' + b.hold,
+            'hull ' + Math.ceil(b.hp) + ' of ' + b.max,
+            arms[b.arm].name.toLowerCase(),
+          ].join(' · '),
+        ) +
+        deals +
+        '</div>' +
+        (master
+          ? '<div class="flex shopFoot">' +
+            button('co:hail:' + b.master, 'Speak with ' + master.name) +
+            '</div>'
+          : ''),
     ]
   }
   let body = ''
@@ -147,7 +176,11 @@ export function dangerPage(s, k) {
     'Hailing or fighting a ship',
     '<p class="caption">Sail within 16 paces of a ship and press E to hail her. To fire, turn the camera on her and press C. A hostile ship may fire first. If someone is waving from a spar in the water, sail close to take them aboard.</p>',
   )
-  return ['Ships in sight', entries[i].name + ' · your health ' + l.health + ' · ' + l.ammo + ' shot', body]
+  return [
+    'Ships in sight',
+    entries[i].name + ' · your health ' + Math.round(l.health) + ' · ' + l.ammo + ' shot',
+    body,
+  ]
 }
 const bar = (name, n, other = '', capacity = 100) =>
   '<span>' +

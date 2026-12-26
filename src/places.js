@@ -1,5 +1,4 @@
 import { stands } from './solids.js'
-import { windLines } from './windLines.js'
 import { group, surface, box, cyl, rod, oval, ring, brass, wood, gold, bake } from './mesh.js'
 import { TAU } from './world.js'
 function college(g) {
@@ -52,8 +51,4 @@ export function places(scene) {
     for (let side of [-1, 1]) box(h, wood, side * 0.5, 0.28, 0, 0.13, 0.81, 1.01)
   }
   bake(g)
-  const gusts = windLines(scene)
-  return (s, t) => {
-    gusts(s, s.time)
-  }
 }

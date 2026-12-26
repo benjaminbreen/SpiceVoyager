@@ -3,8 +3,6 @@
 body[data-hud] .shipPage {
   --good: #2f7d5b;
   --bad: #b0472f;
-  --wood: #9a6238;
-  --cloth: #e6c98f;
 }
 body[data-hud][data-tone='dark'] .shipPage {
   --good: #7fd0a4;
@@ -14,80 +12,68 @@ body[data-hud][data-tone='dark'] .shipPage {
   display: block;
   width: 57px;
   height: 44px;
-  overflow: visible;
+  color: #33211a;
   stroke-width: 1.3;
   stroke-linejoin: round;
   stroke-linecap: round;
-  & .body {
-    fill: color-mix(in srgb, var(--wood) 72%, var(--ws));
-  }
-  & .sail {
-    fill: var(--cloth);
-  }
-  & .pale {
-    fill: var(--ws);
-  }
-  & .water {
-    stroke: var(--wax);
+  & .sea {
+    fill: color-mix(in srgb, #3c8d8a 55%, transparent);
+    stroke: #3c8d8a;
   }
 }
 
-/* ── The parts, each with a line to where it is ── */
-.shipPage .pins {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  fill: none;
-  stroke: #f3dfae;
-  stroke-width: 1;
-  & g {
-    opacity: 0.55;
-    transition: opacity 0.25s;
+/* ── The parts, marked on the ship ── */
+body[data-hud] .charPage.shipPage button.spot {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 15px;
+    background: #f6e6bf;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 2px #3a2413,
+      0 2px 8px #0008;
+    transition: transform 0.25s var(--pop);
   }
-  & g.on {
+  & b {
+    position: absolute;
+    top: 50%;
+    left: 38px;
+    translate: 0 -50%;
+    padding: 6px 10px;
+    font: 600 15px/1 var(--ui);
+    color: #f6e6bf;
+    background: #2a1a10e6;
+    border-radius: 5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  &:is(:hover, .on) {
+    z-index: 2;
+  }
+  &:is(:hover, :focus-visible, .on)::before {
+    transform: scale(1.4);
+  }
+  &:is(:hover, :focus-visible, .on) b {
     opacity: 1;
-    stroke-width: 1.8;
-  }
-  & circle {
-    fill: #f3dfae;
-    stroke: #3a2413;
   }
 }
-body[data-hud] .charPage.shipPage button.slot {
-  right: auto;
-  width: 27%;
-  max-width: 208px;
-  grid-template-columns: 50px minmax(0, 1fr);
-  &::after {
-    display: none;
-  }
-  & .fitArt {
-    width: 50px;
-    height: 39px;
-  }
-  &.on {
-    border-color: var(--wax);
-    box-shadow: inset 0 0 0 1px var(--wax);
-  }
-  &:is([data-slot='deck'], [data-slot='rig'], [data-slot='stern']) {
-    top: max(26px, env(safe-area-inset-top));
-  }
-  &:is([data-slot='paint'], [data-slot='furniture'], [data-slot='hullType']) {
-    top: auto;
-    bottom: max(82px, env(safe-area-inset-bottom));
-  }
-  &:is([data-slot='deck'], [data-slot='paint']) {
-    left: 6%;
-  }
-  &:is([data-slot='rig'], [data-slot='furniture']) {
-    left: 36.5%;
-  }
-  &:is([data-slot='stern'], [data-slot='hullType']) {
-    left: 67%;
-  }
+body[data-hud] .charPage:is(.shipPage, .holdPage) {
+  grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+}
+.shipPage .dollTurn {
+  left: 50%;
 }
 
 /* ── How she stands ── */
@@ -96,150 +82,79 @@ body[data-hud] .charPage.shipPage button.slot {
 }
 .shipPage .shipShape {
   display: grid;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 14px;
+  margin-top: 18px;
 }
 .shipPage .stores {
   display: grid;
-  grid-template-columns: repeat(3, 62px) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
 }
 .shipPage .store {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  & svg {
-    width: 56px;
-    height: 56px;
-    stroke: var(--rule);
-    stroke-width: 4;
-  }
-  & .left {
-    stroke: var(--wax);
-    transition: stroke-dasharray 0.7s var(--pop);
-  }
-  & b {
-    position: absolute;
-    top: 28px;
-    translate: 0 -50%;
-    font: 700 17px/1 var(--ui);
-  }
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 7px;
   & small {
-    font: 500 14px/1 var(--ui);
+    font: 500 15px/1 var(--ui);
     color: var(--fade);
   }
-  &.low :is(b, small) {
+  & b {
+    font: 700 18px/1 var(--ui);
+  }
+  & i {
+    flex: 0 0 100%;
+    height: 6px;
+    background: linear-gradient(var(--wax), var(--wax)) 0 / calc(var(--at) * 100%) 100% no-repeat var(--rule);
+    border-radius: 3px;
+    transition: background-size 0.7s var(--pop);
+  }
+  &.low b {
     color: var(--bad);
   }
-  &.low .left {
-    stroke: var(--bad);
+  &.low i {
+    background-image: linear-gradient(var(--bad), var(--bad));
   }
 }
 .shipPage .reach {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
   & p {
     font: 500 15px/1.3 var(--ui);
   }
 }
 body[data-hud] .shipPage .reach button {
+  flex: none;
   min-height: 44px;
   padding: 0 18px;
   font: 700 15px/1 var(--ui);
 }
 .shipPage .shipStats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px 26px;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
   margin: 0;
-  padding: 10px 0 0;
+  padding: 14px 0 2px;
   border-top: 1px solid var(--rule);
-}
-.shipPage .figure {
   & dt {
     font: 500 14px/1.2 var(--ui);
     color: var(--fade);
   }
   & dd {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 8px;
-    min-height: 22px;
-    margin: 0;
-  }
-  & b {
-    font: 600 14px/1 var(--ui);
-    white-space: nowrap;
-  }
-  & em {
-    font: 700 14px/1 var(--ui);
+    margin: 4px 0 0;
+    font: 600 16px/1.1 var(--ui);
     white-space: nowrap;
   }
 }
-.shipPage :is(em, i).good {
+.shipPage .good {
   color: var(--good);
 }
-.shipPage :is(em, i).bad {
+.shipPage .bad {
   color: var(--bad);
-}
-.shipPage .gaugeBar {
-  position: relative;
-  height: 6px;
-  background: var(--rule);
-  border-radius: 3px;
-  overflow: hidden;
-  & :is(i, u) {
-    position: absolute;
-    inset: 0;
-    transform-origin: left;
-  }
-  & i {
-    background: var(--deep);
-    transform: scaleX(var(--at));
-    animation: shipBar 0.5s var(--pop);
-  }
-  & u {
-    left: calc(var(--at) * 100%);
-    width: calc((var(--to) - var(--at)) * 100%);
-    right: auto;
-  }
-  &.good u {
-    background: var(--good);
-  }
-  &.bad u {
-    background: var(--bad);
-  }
-}
-@keyframes shipBar {
-  from {
-    transform: scaleX(var(--was));
-  }
-}
-.shipPage .spaces {
-  display: flex;
-  gap: 4px;
-  & i {
-    width: 15px;
-    height: 13px;
-    border: 1.5px solid var(--deep);
-    border-radius: 2px;
-  }
-  & .full {
-    background: var(--deep);
-  }
-  & .more {
-    border-color: var(--good);
-    border-style: dashed;
-  }
-  & .less {
-    border-color: var(--bad);
-    opacity: 0.75;
-    background: repeating-linear-gradient(45deg, var(--bad) 0 1.5px, transparent 1.5px 4px);
-  }
 }
 
 /* ── What can be fitted ── */
@@ -263,9 +178,8 @@ body[data-hud] #overlay .charPage.shipPage .garment > button:first-child {
   body[data-hud] #overlay .shipPage .garment > button:first-child {
     min-height: 98px;
     & .fitArt {
-      width: 96px;
-      height: 74px;
-      stroke-width: 1;
+      width: 110px;
+      height: 82px;
     }
   }
 }
@@ -360,56 +274,17 @@ body[data-hud] .shipPage .logLinks button {
 
 /* ── Phones ── */
 @media (max-height: 560px), (max-width: 720px) {
-  /* The parts stand in a column each side, bow on the left. */
-  body[data-hud] .charPage.shipPage button.slot {
-    width: 58px;
-    height: 50px;
-    grid-template-columns: 44px;
-    justify-content: center;
-    --step: 7.5dvh;
-    --first: 11dvh;
-    & .fitArt {
-      width: 44px;
-      height: 34px;
-    }
-    &:is([data-slot='rig'], [data-slot='deck'], [data-slot='paint']) {
-      left: 12px;
-    }
-    &:is([data-slot='stern'], [data-slot='furniture'], [data-slot='hullType']) {
-      left: auto;
-      right: 12px;
-    }
-    &:is([data-slot='rig'], [data-slot='stern']) {
-      top: var(--first);
-    }
-    &:is([data-slot='deck'], [data-slot='furniture']) {
-      top: calc(var(--first) + var(--step));
-      bottom: auto;
-    }
-    &:is([data-slot='paint'], [data-slot='hullType']) {
-      top: calc(var(--first) + 2 * var(--step));
-      bottom: auto;
-    }
-  }
   .charPage.shipPage .charSheet {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
   .shipPage .shipShape {
     gap: 8px;
-    margin-top: 6px;
-  }
-  .shipPage .stores {
-    grid-template-columns: repeat(3, 46px) minmax(0, 1fr);
-    gap: 9px;
+    margin-top: 8px;
   }
   .shipPage .store {
-    & svg {
-      width: 44px;
-      height: 44px;
-    }
+    gap: 5px;
     & b {
-      top: 22px;
-      font-size: 15px;
+      font-size: 16px;
     }
   }
   .shipPage .reach p {
@@ -422,8 +297,14 @@ body[data-hud] .shipPage .logLinks button {
     white-space: nowrap;
   }
   .shipPage .shipStats {
-    gap: 2px 18px;
-    padding-top: 6px;
+    gap: 8px;
+    padding-top: 8px;
+    & dt {
+      font-size: 13px;
+    }
+    & dd {
+      font-size: 14px;
+    }
   }
   .shipPage .charTabs {
     gap: 20px;
@@ -441,32 +322,33 @@ body[data-hud] .shipPage .logLinks button {
     }
   }
 }
+/* On a small picture only the chosen part is marked. */
+@media (max-height: 560px), (max-width: 720px) {
+  body[data-hud] .charPage.shipPage button.spot:not(.on) {
+    display: none;
+  }
+  body[data-hud] .charPage.shipPage button.spot {
+    pointer-events: none;
+  }
+}
+@media (max-width: 720px) {
+  body[data-hud] .charPage:is(.shipPage, .holdPage) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-height: 560px) and (min-width: 721px) {
-  body[data-hud] .charPage.shipPage button.slot {
-    --first: 66px;
-    --step: 60px;
-    &:is([data-slot='stern'], [data-slot='furniture'], [data-slot='hullType']) {
-      right: 30px;
-    }
+  body[data-hud] .charPage:is(.shipPage, .holdPage) {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   }
   .shipPage .stores {
-    padding-right: 92px;
-  }
-  .shipPage .shipStats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0 14px;
-    padding-top: 4px;
-  }
-  .shipPage .figure dd {
-    gap: 5px;
-    min-height: 18px;
+    padding-right: 180px;
   }
   .shipPage .charTabs {
     padding-right: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shipPage :is(.garment, .gaugeBar i) {
+  .shipPage .garment {
     animation: none !important;
   }
 }

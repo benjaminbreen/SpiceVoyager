@@ -166,7 +166,9 @@ export class Ambience {
     const { sea, storm, inside, menu, paused, shore, falls, wild } = scene
     const breeze = 0.86 + Math.sin(t * 0.72) * 0.11 + Math.sin(t * 1.71) * 0.07
     const level = paused ? 0.46 : menu ? 0.74 : 1
-    const weather = storm * (inside ? 0.34 : 1)
+    const weather = storm * (inside ? 0.34 : 1),
+      wet = (scene.wet ?? storm) * (inside ? 0.34 : 1),
+      blow = (scene.blow ?? storm) * (inside ? 0.34 : 1)
     const spray = motion * (1 - 0.48 * weather) + falls
 
     if (!this.surf && this.samples.surf) this.surf = this.layer(this.samples.surf, 1)
@@ -174,11 +176,11 @@ export class Ambience {
     const surf = inside ? 0.045 : menu ? 0.2 : coast
     this.surf?.(level * surf, inside ? 1200 : 13000)
     const wind = inside ? 0.028 : sea ? 0.17 : wild ? 0.14 : 0.084
-    const windLevel = wind + (sea ? 0.16 : 0.23) * weather + 0.13 * spray
-    this.wind(level * breeze * windLevel, 180 + 186 * weather)
+    const windLevel = wind + (sea ? 0.16 : 0.1 + 0.13 * weather) * blow + 0.13 * spray
+    this.wind(level * breeze * windLevel, 180 + 186 * Math.max(0, blow))
     const swim = 0.08 + 0.095 * Math.min(1, scene.speed / 5)
     this.water(level * (0.11 * spray + 0.072 * weather + swim * (scene.wading || 0) * 0.76), 1070)
-    this.drops(level * (weather * 0.22 + falls * 0.11), inside ? 1420 : 6500)
+    this.drops(level * (wet * 0.22 + falls * 0.11), inside ? 1420 : 6500)
   }
 
   tick(scene) {
@@ -225,7 +227,7 @@ export class Ambience {
       this.creak(t, between(0.76, 1.1))
       this.nextCreak = t + between(3.6, 9.4)
     }
-    if (!inside && !sea && storm < 0.23 && t >= this.nextBird) {
+    if (!inside && !sea && (scene.wet ?? storm) < 0.23 && t >= this.nextBird) {
       this.bird(t, scene.port)
       this.nextBird = t + between(wild ? 6 : 11, wild ? 16 : 26)
     }

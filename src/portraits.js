@@ -83,7 +83,7 @@ function sitter(scene, p, key) {
     frames: p.moods ? 7 : 3,
     pose(i) {
       npc.actor.rotation.y = p.moods ? -0.22 : turn
-      npc.animate(0.4, 0, 0, false, 0, 0, false, true)
+      npc.animate(0.4, 0, 0, false, 0, 0, true)
       brows.forEach((b, j) => {
         b.position.y = level[j]
         b.rotation.z = browZ[j]
@@ -182,16 +182,19 @@ async function take(renderer, key, p) {
     alpha = renderer.getClearAlpha()
   renderer.setClearColor(0, 0)
   const frames = who.frames ?? 3
-  for (let i = 0; i < frames; i++) {
-    who.pose(i)
-    const px = new Uint8Array(size * size * 4)
-    renderer.setRenderTarget(target)
-    renderer.render(scene, cam)
-    shots.push(renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size, px).then(() => px))
+  try {
+    for (let i = 0; i < frames; i++) {
+      who.pose(i)
+      const px = new Uint8Array(size * size * 4)
+      renderer.setRenderTarget(target)
+      renderer.render(scene, cam)
+      shots.push(renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size, px).then(() => px))
+    }
+  } finally {
+    renderer.setRenderTarget(before)
+    renderer.setClearColor(ground, alpha)
+    who.done()
   }
-  renderer.setRenderTarget(before)
-  renderer.setClearColor(ground, alpha)
-  who.done()
   const strip = document.createElement('canvas')
   strip.width = size * frames
   strip.height = size

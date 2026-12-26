@@ -1,0 +1,400 @@
+/* The Cargo page. It stands on the traveler's page: the open hold is on the
+   left and the list of what is in it on the right. */
+body[data-hud] .holdPage {
+  --good: #2f7d5b;
+  --bad: #b0472f;
+}
+body[data-hud][data-tone='dark'] .holdPage {
+  --good: #7fd0a4;
+  --bad: #f0957c;
+}
+.holdPage .doll.found {
+  cursor: pointer;
+}
+
+body[data-hud] #overlay .holdPage small {
+  font-size: 14px;
+}
+
+/* ── A name over each lot ── */
+body[data-hud] .holdPage button.bay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  &::before {
+    content: '';
+    grid-area: 1 / 1;
+    width: 9px;
+    height: 9px;
+    background: #f6e6bd;
+    border: 1.5px solid #2b1812;
+    border-radius: 50%;
+    transition: scale 0.2s var(--pop);
+  }
+  & span {
+    grid-area: 1 / 1;
+    padding: 7px 12px;
+    font: 600 14px/1.1 var(--ui);
+    color: var(--deep);
+    white-space: nowrap;
+    background: var(--ws);
+    border-radius: 4px;
+    opacity: 0;
+    scale: 0.8;
+    transition:
+      opacity 0.15s,
+      scale 0.2s var(--pop);
+  }
+  &:is(.on, .over, :hover, :focus-visible) {
+    z-index: 2;
+    &::before {
+      scale: 0;
+    }
+    & span {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+
+/* ── The list ── */
+.holdPage .charBody {
+  padding-top: 14px;
+}
+.holdPage .told {
+  margin-bottom: 12px;
+  font: 600 15px/1.35 var(--ui);
+  color: var(--good);
+}
+.holdPage .advice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  & p {
+    font: 500 16px/1.35 var(--ui);
+  }
+  & span {
+    flex: none;
+    font: 600 15px/1 var(--ui);
+    color: var(--wax);
+  }
+}
+body[data-hud] .holdPage :is(.advice, .bare) button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  font: 600 15px/1 var(--ui);
+  white-space: nowrap;
+  border-radius: 6px;
+}
+.holdPage .bare {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 10px 0;
+  & p {
+    max-width: 34em;
+    font: 500 16px/1.4 var(--ui);
+  }
+}
+.holdPage .load {
+  border-top: 1px solid var(--rule);
+  transition: background 0.2s;
+  &:is(.over, .on) {
+    background: color-mix(in srgb, var(--wax) 9%, transparent);
+  }
+}
+body[data-hud] .holdPage .load > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 66px;
+  padding: 8px 12px 8px 8px;
+  text-align: left;
+  color: var(--deep);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  outline-offset: -2px;
+  & :is(svg, .mark) {
+    width: 58px;
+    height: 50px;
+  }
+  & b {
+    display: block;
+    font: 600 18px/1.2 var(--ui);
+  }
+  & small {
+    display: block;
+    margin-top: 3px;
+    font: 500 14px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  & em {
+    font: 700 21px/1 var(--ui);
+    font-style: normal;
+    text-align: right;
+  }
+}
+.holdPage .opened {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 16px 80px;
+  & p {
+    font: 500 15px/1.4 var(--ui);
+  }
+  & .wet {
+    color: var(--bad);
+  }
+  & .resin {
+    padding: 0;
+    border: 0;
+  }
+}
+.holdPage .fetch {
+  display: grid;
+}
+body[data-hud] .holdPage .fetch button {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(20px, 1fr) 2.4em 2.8em;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  font: 600 15px/1.15 var(--ui);
+  text-align: left;
+  color: var(--deep);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  & small {
+    display: block;
+    font: 500 14px/1.2 var(--ui);
+    color: var(--fade);
+  }
+  & i {
+    height: 6px;
+    background: linear-gradient(var(--wax), var(--wax)) 0 / calc(var(--share) * 100%) 100% no-repeat
+      var(--rule);
+    border-radius: 3px;
+  }
+  & b {
+    font-size: 18px;
+    text-align: right;
+  }
+  & em {
+    font-style: normal;
+    text-align: right;
+  }
+  & .good {
+    color: var(--good);
+  }
+  & .bad {
+    color: var(--bad);
+  }
+  &:is(:hover, :focus-visible) {
+    border-color: var(--line);
+  }
+  &.on {
+    border-color: var(--wax);
+    & small {
+      color: var(--wax);
+    }
+  }
+}
+.holdPage .also {
+  padding: 14px 8px;
+  font: 500 15px/1.35 var(--ui);
+  color: var(--fade);
+  border-top: 1px solid var(--rule);
+}
+body[data-hud] .holdPage .toDeals {
+  min-height: 44px;
+  padding: 0 18px;
+  font: 600 15px/1 var(--ui);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* ── A rare piece under the lamp ── */
+.holdPage[data-tab='rare'] .doll {
+  cursor: default;
+  touch-action: auto;
+}
+.holdPage .glass {
+  position: absolute;
+  inset: 0 -60px 0 0;
+  padding-right: 60px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  background: radial-gradient(closest-side at 50% 48%, #1a0f0de8 30%, #1a0f0db8 62%, #1a0f0d66);
+  & .proof {
+    display: grid;
+    place-items: center;
+    width: min(74%, 68vh);
+    aspect-ratio: 1;
+  }
+  & .proof :is(svg, img) {
+    width: 70%;
+  }
+  & small {
+    font: 500 14px/1 var(--ui);
+    color: #f4e8d2;
+  }
+}
+.holdPage .shelfRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 16px;
+}
+body[data-hud] .holdPage .shelfRow button {
+  width: 68px;
+  height: 62px;
+  padding: 5px;
+  background: color-mix(in srgb, var(--deep) 7%, transparent);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  & :is(svg, img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  &.on {
+    border-color: var(--wax);
+  }
+}
+.holdPage .pieceText {
+  display: grid;
+  gap: 12px;
+  & h3 {
+    font: var(--title-wt, 700) 26px/1.1 var(--title);
+    color: var(--head-ink, var(--deep));
+  }
+  & > p {
+    font: 500 15px/1.4 var(--ui);
+  }
+  & .book {
+    color: var(--fade);
+  }
+}
+.holdPage .judged {
+  padding-left: 14px;
+  border-left: 3px solid var(--wax);
+  & b {
+    font: 600 18px/1.25 var(--ui);
+  }
+  & p {
+    margin-top: 3px;
+    font: 500 15px/1.4 var(--ui);
+  }
+  &[data-tone='sound'] {
+    border-color: var(--good);
+  }
+  &[data-tone='less'] {
+    border-color: var(--bad);
+  }
+}
+.holdPage .worth b {
+  font-size: 20px;
+}
+.holdPage .tests {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  & .done {
+    padding: 11px 0;
+    border-top: 1px solid var(--rule);
+  }
+  & b {
+    font: 600 15px/1.3 var(--ui);
+  }
+  & p {
+    margin-top: 2px;
+    font: 500 15px/1.35 var(--ui);
+  }
+}
+body[data-hud] .holdPage .tests button {
+  width: 100%;
+  min-height: 56px;
+  display: block;
+  margin: 0 0 8px;
+  padding: 9px 14px;
+  text-align: left;
+  color: var(--deep);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  & small {
+    display: block;
+    margin-top: 3px;
+    font: 500 14px/1.3 var(--ui);
+    color: var(--fade);
+  }
+  &:is(:hover, :focus-visible) {
+    border-color: var(--wax);
+  }
+}
+/* The answer waits until the piece has shown it. */
+.holdPage .late {
+  animation: heldBack 0.4s ease-out var(--wait, 0s) both;
+}
+@keyframes heldBack {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* ── Phones ── */
+@media (max-height: 560px), (max-width: 720px) {
+  .holdPage .charBody {
+    padding-top: 10px;
+  }
+  .holdPage .opened {
+    padding-left: 12px;
+  }
+  .holdPage .advice {
+    padding-bottom: 10px;
+    & p {
+      font-size: 15px;
+    }
+  }
+  body[data-hud] .holdPage .load > button {
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    gap: 10px;
+    & :is(svg, .mark) {
+      width: 46px;
+      height: 40px;
+    }
+    & b {
+      font-size: 17px;
+    }
+  }
+  .holdPage .glass {
+    padding-top: 74px;
+  }
+  .holdPage .glass .proof {
+    width: min(66%, 25dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holdPage .late {
+    animation: none;
+  }
+}

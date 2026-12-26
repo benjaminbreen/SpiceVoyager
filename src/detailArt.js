@@ -1,3 +1,4 @@
+import { breeze } from './ground.js'
 import * as T from 'three'
 import { habitat, species } from './habitat.js'
 import { botanicalAtlas } from './botanicalAtlas.js'
@@ -535,7 +536,7 @@ export function detailArt(root, i) {
         root.add(m)
         cx = undefined
       }
-      wind.value = t * (1 + storm * 0.18)
+      wind.value = breeze.value
       walker.value.set(s.x, s.y + 1.19, s.z)
       const x = Math.round(s.x / 8) * 8,
         z = Math.round(s.z / 8) * 8,

@@ -5,7 +5,7 @@ import { portPlan } from './portPlan.js'
 import { walkPosition } from './country.js'
 import { credit, standing } from './shipping.js'
 import { harm } from './survival.js'
-import { intersects, burst } from './action.js'
+import { cutting, intersects, burst } from './action.js'
 import { goodsForSale } from './trade.js'
 
 const { sin, cos, max, min, abs, PI } = Math
@@ -106,7 +106,11 @@ function caught(g) {
     g.notice('Caught · fine of ' + w.fee + ' silver paid')
   } else {
     const lot = t.lots.filter((l) => !l.hire).sort((a, b) => b.cost - a.cost)[0]
-    if (lot) t.lots.splice(t.lots.indexOf(lot), 1)
+    if (lot) {
+      if (lot.reserved?.funded && s.bourse?.people?.[lot.reserved.funded])
+        s.bourse.people[lot.reserved.funded].cash += lot.reserved.amount
+      t.lots.splice(t.lots.indexOf(lot), 1)
+    }
     g.notice(
       lot
         ? 'Caught · the ' + inline(goodsForSale[lot.key][0]) + ' is seized'
@@ -141,7 +145,7 @@ export function guardPrompt(s) {
 }
 function strike(g, id, p) {
   const a = g.attack
-  if (!a || a.phase < 0.21 || a.phase > 0.74 || a.hit.has(id)) return false
+  if (!cutting(a) || a.hit.has(id)) return false
   const chest = { x: p.x, y: p.y + 0.89, z: p.z }
   if (!intersects(g.s, a, chest, 0.36, 0.74)) return false
   a.hit.add(id)
@@ -172,7 +176,7 @@ export function watchTick(g, dt) {
     s.alarm = null
     if (!s.life.wreck) g.notice('You lost the watch · the port remembers')
   }
-  if (s.port < 0 || s.room || g.fight || s.life.wreck || s.life.over) return
+  if (s.port < 0 || s.room || s.wild || g.fight || s.life.wreck || s.life.over) return
   if (g.attack) {
     if (s.port >= 3) {
       const plan = portPlan(s.port, s.country)

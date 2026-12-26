@@ -17,11 +17,13 @@ export function workBoat(i) {
   }
   return berths[i]
 }
-export function hitsLighter(i, x, z, prevX, prevZ) {
+// Room a hull needs to pass the lighter: a launch, or a ship of the given half-width.
+export const passing = (beam = 1.36) => beam + 0.5
+export function hitsLighter(i, x, z, prevX, prevZ, room = passing()) {
   const b = workBoat(i)
   const gap = (u, v) => Math.hypot(u - b.x, Math.max(0, Math.abs(v - b.z) - 1.53))
   const d = gap(x, z)
-  return d < 1.86 && d < gap(prevX, prevZ)
+  return d < room && d < gap(prevX, prevZ)
 }
 
 // Keep the middle lane clear, including for a return from an old save.

@@ -1,7 +1,9 @@
 import { earn, salesSkill } from './skills.js'
 import { vouch, letterGain, spendLetter } from './goodname.js'
 import { entries, homeOf, localKeys, foreign } from './gazetteer.js'
-import { goodInfo, outletsOf } from './goods.js'
+import { goodInfo, tokenOf } from './goods.js'
+import { falseShare } from './lots.js'
+import { glut, hear, lastWord, markup } from './market.js'
 import { fullHold } from './hold.js'
 import { dutyOn } from './customs.js'
 const jobs = [1, 0, 7, 4, 6, 7, 5, 2, 9, 8, 11, 10]
@@ -34,24 +36,14 @@ export function deliver(s, k, i, n = 1, date = s.ship.day) {
   const interval = 14 + ((k * 7 + i * 5) % 17)
   for (let j = 0; j < n; j++) queue.push((queue.at(-1) ?? date) + interval)
 }
-export function priceAt(s, k, to, cost, number = 0) {
+// What a traveler's own way with buyers adds to a sale.
+export const sellSkill = (s, k, to = s.port) =>
+  salesSkill(s, goodInfo(k)?.category === 'drug', to) * (s.kit?.coat === 'broker' ? 1.1 : 1)
+// The price where the player stands is today's. Anywhere else it is the last heard.
+export function priceAt(s, k, to, cost, number = 0, word = lastWord(s, to)) {
   if (homeOf(k) === to) return 0
-  const n = supply(s, k, to) + number
-  if (k === 20 && to === 9) return [54, 42, 28, 20][Math.min(3, n)]
-  const local = outletsOf(k).includes(to)
-  const t = s.ship.trade
-  // An outstanding purchase order draws stock until the requested quantity arrives.
-  const roll =
-    ((s.seed >>> 0) +
-      k * 23 +
-      to * 17 +
-      Math.floor((t.legs - (t.approach?.to === to || t.arrival?.to === to ? 1 : 0) + 1) / 2) * 7) %
-    11
-  const value = k === 19 && to === 9 ? 1.32 + roll * 0.027 : local ? 1.6 + roll * 0.036 : 1.03 + roll * 0.053
-  const depth = local ? 2 : 1
-  const discount = n >= depth ? (n === 1 ? 0.79 : 0.62) : n === 1 ? 0.81 : 1
-  const skill = salesSkill(s, goodInfo(k)?.category === 'drug') * (s.kit?.coat === 'broker' ? 1.1 : 1)
-  return Math.round(cost * value * discount * skill)
+  const n = (word.landed[k] || 0) + number
+  return Math.round(cost * markup(s.seed, k, to, word.day) * glut(n) * sellSkill(s, k, to))
 }
 export function advanceStores(s) {
   // Consume the shipper's allowance once, on boarding. It cannot be sold
@@ -82,7 +74,7 @@ export function inspect(s, id, method) {
   l.resin[method] = true
   return true
 }
-export const reservationPrice = (s, l, to) => Math.round(priceAt(s, l.key, to, l.cost) * 0.8)
+export const reservationPrice = (s, l, to) => Math.round(priceAt(s, l.key, to, l.baseCost ?? l.cost) * 0.8)
 export function reserve(s, l, to, amount = reservationPrice(s, l, to)) {
   const t = s.ship.trade
   if (
@@ -118,9 +110,14 @@ export function quoteRow(s, l, to, n, old) {
     to === 1 && resin?.rub && resin.fragrant
       ? (resin.witness ? 24 : 12) + (s.ship.trade.furniture === 'cabinet' ? 9 : 0)
       : 0
+  // The buyer opens every lot. Elsewhere it is priced by what is known of it.
+  const honest = l.flaw && (l.known || s.port === to) ? falseShare(tokenOf(l.key)) : 1
   return Math.max(
     1,
-    priceAt(s, l.key, to, l.baseCost ?? l.cost, n) + aroma + (l.sample && to === 9 ? 6 : 0) - (l.wet ? 9 : 0),
+    Math.round(priceAt(s, l.key, to, l.baseCost ?? l.cost, n) * honest) +
+      aroma +
+      (l.sample && to === 9 ? 6 : 0) -
+      (l.wet ? 9 : 0),
   )
 }
 export function accounts(s, to, order, only = null) {
@@ -203,7 +200,7 @@ export function settle(s, v, order) {
   const direct = a?.to === i && v.origins.includes(from)
   if (t.settledLeg !== t.legs) {
     t.settledLeg = t.legs
-    t.legProfit = -(a?.expense || 0) + (a?.letterPay || 0)
+    t.legProfit = -(a?.expense || 0) + (a?.letterPay || 0) + (a?.carriage || 0)
     t.legBack = false
     t.legDirect = false
   }
@@ -232,6 +229,7 @@ export function settle(s, v, order) {
       wet: lot.wet,
     })),
   }
+  hear(s, i, s.ship.day)
   s.goal = 'auto'
   return true
 }

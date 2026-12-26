@@ -4,7 +4,8 @@ import { Game } from '../src/game.js'
 import { newRun, bearing, dist } from '../src/world.js'
 import { animal } from '../src/wildlife.js'
 function play(x, z) {
-  const g = new Game(newRun(1, 140))
+  // Kit's boathook sets the ordinary time of a swing.
+  const g = new Game(newRun(0, 140))
   Object.assign(g.s, { x, z, yaw: 0, heading: 0, weighed: true })
   return g
 }

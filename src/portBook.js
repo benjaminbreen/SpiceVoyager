@@ -6,9 +6,10 @@ import { province, neighbour, housesOf } from './neighbours.js'
 import { homePage } from './homes.js'
 export { opening } from './homes.js'
 import { localLead } from './exchange.js'
-import { oceanChart, seaChart, chartPage, wares } from './routeUI.js'
+import { oceanChart, seaChart, chartPage, portHead, wares } from './routeUI.js'
 import { people } from './world.js'
 import { entries, localId, localKeys } from './gazetteer.js'
+import { regionOf } from './coasts.js'
 import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
@@ -29,15 +30,16 @@ const details = [
   'The bridge joins two very different streets. Ships’ stores sit close to the water. The Company’s officers look down over the river from the fortified bank.',
   'Canal boats carry sacks from store to store. Company control of the nutmeg trade rests on the violent conquest of Banda and the forced labour of enslaved people.',
 ]
-export function harbourBook(s, k, helm = false) {
-  const i = localId(s),
+export function harbourBook(s, k, helm = false, state) {
+  const local = localId(s),
+    i = local >= 0 ? local : regionOf(s),
     p = entries[i]
-  if ((k === 'folio' || k === 'host') && s.room) return homePage(s, k, helm)
+  if ((k === 'folio' || k === 'host') && s.room) return homePage(s, k, helm, state)
   if (k === 'portVisit') return officerPage(s, i)
-  // One row of the directory: a place, who is there, and a button that marks the way.
-  const trek = (goal, title, subtitle, a) => {
+  // One stop: its number on the map, the place, who is there. Choosing it marks the way.
+  const trek = (goal, title, subtitle, a, pin) => {
     const known = a && s.notes.includes(a.key)
-    return `<button class="trek" data-a="track-${s.port < 0 ? 'market' : goal}"><b>${title}${known ? ' ✓' : ''}</b><span>${subtitle}</span></button>${known ? '<p class="caption">' + a.object + ' · ' + a.detail + '</p>' : ''}`
+    return `<button class="stop" data-a="track-${s.port < 0 ? 'market' : goal}" aria-pressed="${s.port >= 0 && s.goal === goal}">${pin ? `<i data-kind="${pin.kind}">${pin.n}</i>` : '<i></i>'}<span><b>${title}${known ? ' ✓' : ''}</b><small>${subtitle}</small>${known ? '<small>' + a.object + ' · ' + a.detail + '</small>' : ''}</span></button>`
   }
   const who = (a) => (a.mobile ? a.craft : a.name + ' · ' + a.craft)
   const lead = localLead(s, i)
@@ -45,18 +47,18 @@ export function harbourBook(s, k, helm = false) {
   const wanted =
     i < 3 || s.country
       ? ''
-      : `<p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the market.' : 'Show a sample at the ' + inline(order.shop) + ' for ' + order.bonus + ' extra silver.'}</p>`
+      : `<div class="word"><p>${order.buyer} seeks ${inline(order.item)} from ${order.source}. ${order.signed ? 'Sample approved. Sell at the market.' : 'Show a sample at the ' + inline(order.shop) + ' for ' + order.bonus + ' extra silver.'}</p></div>`
   let title = p.name,
     about = p.note,
     directory
   if (i < 3) {
     const m = merchantOf(i)
     directory =
-      '<h3>By the water</h3>' +
-      trek('market', m.place, m.name + ' · ' + m.craft) +
-      '<h3>Houses</h3>' +
+      '<div class="tag">By the water</div>' +
+      trek('market', m.place, m.name + ' · ' + m.craft, null, { n: 1 }) +
+      '<div class="tag">Houses</div>' +
       housesOf(i)
-        .map((a) => trek('door-' + a.key, a.place, who(a), a))
+        .map((a, j) => trek('door-' + a.key, a.place, who(a), a, { n: j + 2, kind: 'house' }))
         .join('')
   } else {
     const plan = portPlan(i, s.country),
@@ -77,14 +79,17 @@ export function harbourBook(s, k, helm = false) {
           : j < 3
             ? q.contacts[j][0] + ' · ' + q.contacts[j][1]
             : officerOf(i).name + ' · ' + officerOf(i).craft
-      return trek(stop.goal, (j != null ? j + 1 + ' · ' : '') + stop.label, subtitle, a)
+      return trek(stop.goal, stop.label, subtitle, a, j != null && { n: j + 1, kind: stop.kind })
     }
     directory =
-      `<h3>${s.country ? 'Along the road' : 'By the water'}</h3>` +
+      `<div class="tag">${s.country ? 'Along the road' : 'By the water'}</div>` +
       points(plan)
-        .map((stop, j) => (j === 4 && !s.country ? '<h3>Workshops and neighbours</h3>' : '') + row(stop, j))
+        .map(
+          (stop, j) =>
+            (j === 4 && !s.country ? '<div class="tag">Workshops and neighbours</div>' : '') + row(stop, j),
+        )
         .join('') +
-      `<h3>${s.country ? p.name : district.name}</h3><small>${s.country ? 'Return through the arch' : district.pass} · the route includes the crossing</small>` +
+      `<div class="tag">${s.country ? p.name : district.name}</div><p class="caption">${s.country ? 'Return through the arch' : district.pass}. The marked way includes the crossing.</p>` +
       portPlan(i, !s.country)
         .places.filter((stop) => stop.id)
         .map((stop) => row(stop))
@@ -93,12 +98,14 @@ export function harbourBook(s, k, helm = false) {
   return [
     title,
     p.sub + ' · ' + p.rule,
-    `<div class="portGuide"><section><canvas id="map" width="600" height="424"></canvas>
-    <p>${about}</p><p class="caption">Word going round · ${lead.text}</p>${s.port >= 0 ? button('track-' + goalFor(lead.a.key), 'Find ' + lead.a.name) : ''}
-    ${wanted}
-    <p class="caption">${s.port < 0 ? 'Land to visit the port.' : 'Choose a stop on the right to mark the way to it.'}</p></section>
-    <section class="directory"><div class="flex">${button('passages', 'Ocean chart')} ${button('track-outward', 'To the pier')}</div>
-    ${directory}</section></div>`,
+    chartPage(
+      '<div class="seaMap townMap"><canvas id="map"></canvas></div>',
+      `${s.country ? `<h3>${title}</h3><p class="caption">${p.sub} · ${p.rule}</p>` : portHead(i, p.sub + ' · ' + p.rule)}
+    <div class="word"><p>${lead.text}</p>${s.port >= 0 ? '<div class="flex shopFoot">' + button('track-' + goalFor(lead.a.key), 'Find ' + lead.a.name) + '</div>' : ''}</div>
+    ${wanted}${s.port < 0 ? note('Land to visit the port.') : ''}
+    <div class="stops">${directory}</div>${fold('About ' + title, '<p>' + about + '</p>')}`,
+      button('track-outward', 'To the pier') + button('passages', 'Ocean chart'),
+    ),
   ]
 }
 // The landmark is where the port's officer sits. The page says who he is,
@@ -112,7 +119,7 @@ function officerPage(s, i) {
   const fee = trusted(s, i, 3) ? 12 : pilotFee
   return [
     o.name,
-    o.craft + ' · ' + p.name + ' · you have ' + s.coins + ' silver',
+    o.craft + ' · ' + p.name,
     '<div class="freight bills"><p>' +
       o.name +
       ' is the ' +
@@ -139,21 +146,30 @@ function officerPage(s, i) {
       ) +
       fold('About ' + p.landmark, '<p>' + details[i - 3] + '</p><p>' + p.note + '</p>') +
       fold('Where this is from', grounds(o)) +
-      '</div><div class="flex">' +
+      '</div><div class="flex shopFoot">' +
       button('map', 'Port map') +
-      button('close', 'Step back') +
       '</div>',
   ]
 }
 const points = (plan) => [...plan.stops.slice(0, 4), ...plan.places]
-const districtSheet = mapSheet((ctx, plan, west, north, width, depth) => {
+const stopColour = { pass: '#a62e1c', walker: '#275769', house: '#164631' }
+const districtSheet = mapSheet((ctx, plan, west, north, width, depth, dots) => {
   ctx.translate(-west, -north)
+  const ground = (x, z, d, size) => {
+    if (d < -6) return
+    ctx.fillStyle = d < 0 ? '#508077' : d < 3 ? '#f8ddb0' : plan.inTown(x, z) >= 0 ? '#d3bd89' : '#a9a66b'
+    ctx.fillRect(x, z, size, size)
+  }
+  // On the sharp chart the ground is painted finely along the shore, where it changes.
+  const fine = 1 / dots
+  const nearShore = (d) => dots > 1 && (Math.abs(d + 6) < 3 || Math.abs(d) < 3 || Math.abs(d - 3) < 3)
   for (let z = north; z < north + depth; z += 2) {
     for (let x = west; x < west + width; x += 2) {
       const d = plan.distance(x, z)
-      if (d < -6) continue
-      ctx.fillStyle = d < 0 ? '#508077' : d < 3 ? '#f8ddb0' : plan.inTown(x, z) >= 0 ? '#d3bd89' : '#a9a66b'
-      ctx.fillRect(x, z, 2, 2)
+      if (!nearShore(d)) ground(x, z, d, 2)
+      else
+        for (let u = x; u < x + 1.99; u += fine)
+          for (let v = z; v < z + 1.99; v += fine) ground(u, v, plan.distance(u, v), fine)
     }
   }
   ctx.globalCompositeOperation = 'source-atop'
@@ -175,14 +191,19 @@ const districtSheet = mapSheet((ctx, plan, west, north, width, depth) => {
     ? plan.bridges
     : [...plan.bridges, { x: 0, z: -12, w: 5, d: 24 }])
     rect(q, '#f4e6c3')
-})
+}, 3)
+// The large chart fits the town to the canvas, sea at the foot, and returns where
+// each stop is so that the page can put a button there.
 export function portChart(canvas, s, large, localScale) {
   const i = localId(s),
     plan = portPlan(i, s.country),
-    w = canvas.width,
-    h = canvas.height,
+    fine = large ? canvas.width / canvas.clientWidth : 1,
+    w = canvas.width / fine,
+    h = canvas.height / fine,
     c = canvas.getContext('2d')
   const scale = large ? Math.min(w / (plan.width * 2 + 40), h / (plan.depth + 100)) : localScale
+  const quay = h / 2 + (scale * plan.depth) / 2
+  c.setTransform(fine, 0, 0, fine, 0, 0)
   c.clearRect(0, 0, w, h)
   c.save()
   if (!large) {
@@ -192,7 +213,7 @@ export function portChart(canvas, s, large, localScale) {
   }
   c.fillStyle = '#286266'
   c.fillRect(0, 0, w, h)
-  c.translate(w / 2, large ? h - 54 : h / 2)
+  c.translate(w / 2, large ? quay : h / 2)
   if (!large) c.rotate(-s.yaw)
   c.scale(large ? -scale : scale, large ? -scale : scale)
   if (!large) c.translate(-s.x, -s.z)
@@ -225,33 +246,20 @@ export function portChart(canvas, s, large, localScale) {
   }
   const pos = (q) =>
     large
-      ? [w / 2 - scale * q.x, h - 54 - scale * q.z]
+      ? [w / 2 - scale * q.x, quay - scale * q.z]
       : [
           w / 2 + scale * ((q.x - s.x) * Math.cos(s.yaw) + (q.z - s.z) * Math.sin(s.yaw)),
           h / 2 + scale * ((q.z - s.z) * Math.cos(s.yaw) - (q.x - s.x) * Math.sin(s.yaw)),
         ]
-  c.textAlign = 'center'
-  c.font = 'bold 16px Georgia'
-  points(plan).forEach((q, j) => {
-    const [x, y] = pos(q)
-    if (!large && Math.hypot(x - w / 2, y - h / 2) > w * 0.44) return
-    c.beginPath()
-    c.arc(x, y, large ? 12 : 5, 0, Math.PI * 2)
-    c.fillStyle =
-      q.kind === 'pass'
-        ? '#a62e1c'
-        : q.kind === 'walker'
-          ? '#275769'
-          : q.kind === 'house'
-            ? '#164631'
-            : '#702919'
-    c.fill()
-    if (large) {
-      c.fillStyle = '#fff'
-      c.fillText(j + 1, x, y + 5)
-    }
-  })
   if (!large) {
+    for (const q of points(plan)) {
+      const [x, y] = pos(q)
+      if (Math.hypot(x - w / 2, y - h / 2) > w * 0.44) continue
+      c.beginPath()
+      c.arc(x, y, 5, 0, Math.PI * 2)
+      c.fillStyle = stopColour[q.kind] ?? '#702919'
+      c.fill()
+    }
     c.restore()
     return
   }
@@ -270,6 +278,30 @@ export function portChart(canvas, s, large, localScale) {
   c.fill()
   c.stroke()
   c.restore()
+  return apart(
+    points(plan).map((q, j) => {
+      const [x, y] = pos(q)
+      return { x, y, n: j + 1, kind: q.kind, goal: q.goal, label: q.label }
+    }),
+  )
+}
+// Stops that share a corner are moved just far enough apart to read and press.
+export function apart(pins, gap = 27) {
+  for (let k = 0; k < 40; k++)
+    for (const a of pins)
+      for (const b of pins) {
+        if (a.n >= b.n) continue
+        const dx = b.x - a.x,
+          dy = b.y - a.y,
+          d = Math.hypot(dx, dy) || 0.01,
+          push = (gap - d) / 2
+        if (push <= 0) continue
+        a.x -= (dx / d) * push
+        a.y -= (dy / d) * push
+        b.x += (dx / d) * push
+        b.y += (dy / d) * push
+      }
+  return pins
 }
 
 export function beginnings(id, chosen, replace, helm = false) {
@@ -281,7 +313,7 @@ export function beginnings(id, chosen, replace, helm = false) {
       'Indian Ocean',
       chartPage(
         seaChart(chosen, chosen, { act: 'embark-' }),
-        `<h3>${p.name}</h3><p class="caption">${p.rule}</p>` +
+        portHead(chosen, p.rule) +
           row(m.name + ' trades at the landing', m.craft[0].toUpperCase() + m.craft.slice(1), '', face(m)) +
           '<div class="tag">Sold here</div>' +
           wares(chosen) +

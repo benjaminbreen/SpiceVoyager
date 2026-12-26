@@ -112,7 +112,7 @@ export function glove(hand, s, skin, sculpt, street) {
   }
 }
 // Lip edges, mouth cavity, teeth and tongue share a curved seam against the cheeks.
-export function speech(head, skin) {
+export function speech(head, skin, bite = '#ffe3be') {
   const colors = [],
     idx = [],
     N = 20
@@ -120,7 +120,7 @@ export function speech(head, skin) {
     upper = shade.clone().lerp(new T.Color('#712731'), 0.63),
     lower = shade.clone().lerp(new T.Color('#d05b53'), 0.52)
   const dark = new T.Color('#34151e'),
-    teeth = new T.Color('#ffe3be'),
+    teeth = new T.Color(bite),
     tongue = new T.Color('#b14749')
   const rows = [shade, upper, upper, dark, teeth, teeth, dark, dark, tongue, dark, lower, lower, shade]
   for (let j = 0; j < rows.length; j++)

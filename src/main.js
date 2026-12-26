@@ -1,7 +1,21 @@
+import { patient, please, treat } from './gifts.js'
+import { toolOf } from './tools.js'
 import { trade, placeAt } from './townActs.js'
 import { daylight, hourOf } from './daylight.js'
-import { canSight, newSight, tickSight, keepSight } from './starSight.js'
-import { underway, passagePose, tickGale, drawSight, holdButton } from './passageView.js'
+import {
+  DAY,
+  NIGHT,
+  begin,
+  chooseBeat,
+  due,
+  keepBeat,
+  logOf,
+  steered,
+  tickBeat,
+  waiting,
+  wordsFor,
+} from './seaEvents.js'
+import { underway, passagePose, tickGale, drawBeat, connectBeat } from './passageView.js'
 import { book, bookAction, atRail, captainTalk, marketCall } from './companyBook.js'
 import { appearance, passerby } from './appearance.js'
 import { strangers, advanceFleet } from './company.js'
@@ -14,6 +28,7 @@ import { trusted, takeLetter } from './goodname.js'
 import {
   openHaggle,
   haggleTick,
+  openHouse,
   reply,
   shake,
   press as pressDeal,
@@ -25,14 +40,18 @@ import { hagglePage, drawHaggle, drawPatience } from './haggleUI.js'
 import { sightsIn } from './landmarks.js'
 import { recover } from './survival.js'
 import { prospect, midair } from './drop.js'
-import { dealAtSea, recoverCrew, seaTraffic } from './shipping.js'
+import { dealAtSea, recoverCrew, seaTraffic, attitude, arms, homeFlag, houses } from './shipping.js'
+import { consignments } from './consignments.js'
 import { houseDeal } from './house.js'
 import { landUnseen } from './customs.js'
 import { callWatch } from './watch.js'
 import { officerOf, merchantOf } from './cast.js'
-import { buyFromMaker } from './makers.js'
+import { buyFromMaker, makerLot } from './makers.js'
+import { shopDeal, shopSample, shopWait } from './shopRows.js'
+import { purses, rollPurses } from './silver.js'
 import { province, household } from './neighbours.js'
 import { harbourBook, beginnings, pilotFee, opening } from './portBook.js'
+import { keepTime, showScene } from './portScenes.js'
 import { page as windPage, wheel, connectWheel, mountBridge, tones, switcher } from './windrose.js'
 import { helmActive, dressHelm, helmSet, helmOptions, helmTitle, crest, mountHelm } from './helm.js'
 import {
@@ -48,10 +67,12 @@ import { giveOrder } from './orders.js'
 import { mountOrders } from './ordersUI.js'
 import { mountHeel } from './heelUI.js'
 import { lightning, reading } from './squalls.js'
-import { startParley, parleyLink, ledger as privateLedger } from './parley.js'
+import { startParley, parleyLink } from './parley.js'
 import { ledger as openDeals } from './deals.js'
 import { button } from './parts.js'
-import { merchantPage, cargoPage, dutiable } from './merchantBook.js'
+import { merchantPage, dutiable } from './merchantBook.js'
+import { holdPage, connectHold, pinHold, holdAct, openHold } from './holdPage.js'
+import { closeStage } from './pieceStage.js'
 import { dealsPage } from './dealsBook.js'
 import { exchange } from './exchange.js'
 import { landmarks as oldGoaSites } from './velha.js'
@@ -63,6 +84,10 @@ import { portPlan } from './portPlan.js'
 import { streetRoute } from './portWalk.js'
 import { mouseAim } from './mouseAim.js'
 import { battleHUD } from './fightUI.js'
+import { mountHold } from './holdUI.js'
+import { peering, specials } from './specials.js'
+import { movesOf } from './tools.js'
+import { mastered } from './skills.js'
 import { leaveFight } from './combat.js'
 import { enterIsland } from './caverns.js'
 import { wildIslands } from './islands.js'
@@ -88,11 +113,24 @@ import { windAngle } from './world.js'
 import { Pad } from './pad.js'
 import { View } from './view.js'
 import { Game } from './game.js'
-import { newRun, people, pt, dist, clamp, bearing, target, wrap, floor } from './world.js'
+import {
+  newRun,
+  people,
+  pt,
+  dist,
+  clamp,
+  bearing,
+  target,
+  wrap,
+  floor,
+  towards,
+  whale,
+  inline,
+} from './world.js'
 import { Sound } from './audio.js'
 import { soundScene } from './soundscape.js'
 import { tracks as soundtrack } from './score.js'
-import { drawChart, updateLocalMap } from './chart.js'
+import { layPortMap, updateLocalMap, placesIn } from './chart.js'
 
 const pad = new Pad()
 const $ = (id) => document.getElementById(id)
@@ -109,7 +147,6 @@ const shapes = {
   next: 'm9 5 7 7-7 7',
   coin: 'M12 2a10 10 0 1 0 .01 0M12 5a7 7 0 1 0 .01 0M12 8l3 4-3 4-3-4Z',
   staff: 'M3 21 15 9M18 2a4 4 0 1 0 .01 0M6 15l3 3',
-  line: 'M2 20Q16 22 13 13C8-1 1 11 7 13S20 10 19 2M14 5l5-3 2 5',
   book: 'M12 6c-3-3-7-3-10-3v15c4 0 7 0 10 3 3-3 6-3 10-3V3c-4 0-7 0-10 3v15',
   pause: 'M8 4v16m8-16v16',
   help: 'M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
@@ -248,7 +285,7 @@ function voyageSave(v) {
   return v?.version === 2 ? v : null
 }
 function saveGame() {
-  if (!excursion && !menu && !game.reel && !game.motion) {
+  if (!excursion && !menu && !game.motion) {
     save = structuredClone(game.s)
     if (game.fight) Object.assign(save, game.fight.back)
     store('v1', save)
@@ -279,6 +316,8 @@ function startInPort(s, i) {
 }
 function start(useSave, scenario) {
   view.overview = view.reach = 0
+  view.spyglass = false
+  view.glass = 0
   view.zoom = 1
   view.site = null
   view.scan = 0
@@ -310,8 +349,8 @@ function flash(m) {
   msgTimer = setTimeout(() => ($('msg').style.opacity = 0), 3300)
 }
 function locationTitle(chamber) {
-  let p = ports[game.s.port]
-  const coastal = ports[regionOf(game.s)]
+  const p = game.s.wild ?? ports[game.s.port],
+    coastal = ports[regionOf(game.s)]
   clearTimeout(areaTimer)
   if (game.s.room) {
     $('area').innerHTML = resident(game.s)[0] + '<span class="small">' + p.name + '</span>'
@@ -327,12 +366,14 @@ function locationTitle(chamber) {
 }
 let stopTalking = null
 let returnToCounter = null
+// At a house counter: the row lying open, and what the last deal there came to.
+let counterState = {}
 function endTalk() {
   stopTalking?.()
   stopTalking = null
 }
 function speak(source, resume) {
-  if (!['market', 'host', 'factor'].includes(source) || !parleyLink(game.s, source)) return
+  if (!['market', 'host', 'factor', 'talk'].includes(source) || !parleyLink(game.s, source)) return
   endTalk()
   mouse.cancel()
   playing = false
@@ -351,7 +392,7 @@ function speak(source, resume) {
       open('settings')
     },
     play: (k) => sound.fire(k),
-    go: (k) => (k === 'close' ? close() : open(k)),
+    go: (k) => (k === 'close' ? close() : k.startsWith('haggle-') ? click(k) : open(k)),
   })
 }
 // Thunder follows its flash by the time sound takes to cover the distance.
@@ -382,7 +423,9 @@ function felt(k, v) {
     else jolt(0.09 * force, { rumble: 0.1 * force })
   } else if (k === 'land' && game.landing > 0.45)
     jolt(0.55 * game.landing, { hold: game.landing > 0.8 ? 0.03 : 0 })
-  else if (k === 'crest') jolt(0.14 + 0.04 * Math.min(v || 1, 4), { punch: 0.7, rumble: 0.25 })
+  else if (k === 'crest') jolt(0.14 + 0.035 * Math.min(v || 1, 8), { punch: 0.72, rumble: 0.28 })
+  else if (k === 'gust') jolt(0.14, { punch: 0.48, rumble: 0.16 })
+  else if (k === 'ordnance' && v?.distance < 3) jolt(0.46, { punch: 0.68, rumble: 0.62 })
   else if (k === 'frontHit') jolt(0.3, { punch: 0.5, rumble: 0.3 })
   else if (k === 'laidOver') jolt(0.9, { hold: 0.07, rumble: 1 })
   else if (k === 'capsize') jolt(1.2, { hold: 0.12, punch: 1, rumble: 1 })
@@ -404,7 +447,8 @@ function event(k, v) {
     orderStrip.given(v)
     return sound.fire(v === 'topman' ? 'cloth' : v === 'purser' || v === 'cook' ? 'paper' : 'click')
   }
-  if (['crest', 'rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
+  if (k === 'crest') return sound.fire('crest', v)
+  if (['rainOn', 'frontHit', 'laidOver', 'capsize'].includes(k)) return
   if (['overboard', 'flotsam', 'hailShip'].includes(k)) return open(k)
   if (k === 'factor' || (k === 'host' && game.s.port >= 3 && !richUI())) return speak(k)
   if (k === 'sight') {
@@ -440,10 +484,6 @@ function event(k, v) {
     return open(k)
   }
   if (k === 'notice') return flash(v)
-  if (k === 'hook') {
-    cameraTime = 0
-    $('msg').style.opacity = 0
-  }
   if (k === 'tender') {
     $('msg').style.opacity = 0
     touch()
@@ -455,6 +495,7 @@ function event(k, v) {
     return
   }
   if (k === 'travel') {
+    view.spyglass = false
     if (game.s.port >= 3) view.reach = 0
     $('msg').style.opacity = 0
     $('vignette').animate([{ backgroundColor: '#251318' }, { backgroundColor: 'transparent' }], {
@@ -465,9 +506,20 @@ function event(k, v) {
     touch()
     cameraTime = 0
     view.pitch = game.s.port < 0 ? 0.214 : 0.34
-    if (richUI() && game.s.port < 0 && !game.s.course && !game.s.ship.trade.surf) return open('passages')
+    if (
+      richUI() &&
+      game.s.port < 0 &&
+      !game.s.course &&
+      !game.s.ship.trade.surf &&
+      !game.s.ship.trade.approach
+    )
+      return open('passages')
   }
   if (k === 'market') return open(k)
+  if (k === 'talk') {
+    game.dialog = { market: false }
+    return speak('talk')
+  }
   sound.fire(k, k === 'land' ? game.landing : v)
 }
 function close() {
@@ -487,6 +539,7 @@ function close() {
   }
   if (panel === 'fightResult' && game.fight?.finished) return click('road-out')
   game.yard = null
+  leaveHold()
   game.onDeck = null
   game.book = null
   game.dialog = null
@@ -541,11 +594,26 @@ function beginHaggle() {
     saveGame()
   }
   if (!h) return open('market')
-  const mark = places(s.port).hero
-  Object.assign(s, { x: mark.x, z: mark.z, heading: Math.PI - mark.yaw, yaw: s.port < 3 ? 0 : Math.PI })
+  Object.assign(h, { before, freight })
+  startHaggle(h)
+}
+// A dealer in a house, or at the stall, over one costly thing.
+function beginBargain(op) {
+  const [, how, key] = op.split('-'),
+    s = game.s,
+    before = [...s.ship.trade.lots],
+    id = s.room ? household(s).key : s.port + '-m',
+    h = openHouse(s, id, key, how === 'buy', how === 'bond')
+  if (h) startHaggle(Object.assign(h, { before }))
+}
+function startHaggle(h) {
+  const s = game.s
+  if (!s.room) {
+    const mark = places(s.port).hero
+    Object.assign(s, { x: mark.x, z: mark.z, heading: Math.PI - mark.yaw, yaw: s.port < 3 ? 0 : Math.PI })
+  }
   game.speed = game.vx = game.vz = 0
   game.sitting = game.emotion = null
-  Object.assign(h, { before, freight })
   // Reduced motion also means no clock, and the gestures in words.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) h.learning = true
   game.haggle = h
@@ -556,7 +624,7 @@ function endHaggle() {
   const h = game.haggle
   if (!h) return
   game.haggle = null
-  if (h.sold || h.freight) haulAway(h.before)
+  if ((h.sold || h.freight) && !game.s.room) haulAway(h.before)
 }
 function dealt(h, right) {
   sound.fire(right ? 'pluck' : 'miss', h.won + 1)
@@ -568,7 +636,7 @@ function runHaggle(dt) {
   const before = showing(h)
   const change = haggleTick(game.s, h, dt)
   drawPatience(h)
-  if (change === 'stop') return open('market')
+  if (change === 'stop') return open(h.deal && game.s.room ? 'host' : 'market')
   if (change === 'late') return dealt(h, false)
   if (change === 'clasp') saveGame()
   if (change)
@@ -610,15 +678,35 @@ function drawShip({ focus } = {}) {
   root.querySelector('.garment.tried')?.scrollIntoView({ block: 'nearest' })
   if (focus) root.querySelector(`[data-a="${focus}"]`)?.focus({ preventScroll: true })
 }
-function open(k) {
+function drawHold({ focus } = {}) {
+  const root = $('overlay'),
+    top = root.querySelector('.charBody')?.scrollTop ?? 0
+  const same = root.querySelector('.holdPage')?.dataset.tab === game.hold.tab
+  if (same) root.dataset.motion = 'still'
+  root.innerHTML = holdPage(game.s, game.hold)
+  connectHold(root, game.s, game.hold, click)
+  if (same) root.querySelector('.charBody').scrollTop = top
+  root.querySelector('.load.on')?.scrollIntoView({ block: 'nearest' })
+  if (focus) root.querySelector(`.charSheet [data-a="${focus}"]`)?.focus({ preventScroll: true })
+}
+function leaveHold() {
+  if (!game.hold) return
+  game.hold = null
+  closeStage()
+}
+// Pages with something to pay for show the player's silver at the top.
+const till = ['deals', 'portVisit', 'hailShip', 'sandbar']
+function open(k, said = '') {
   // The houses list and the port map are one page.
-  if (k === 'journal') k = 'map'
+  if (k === 'journal' || (k === 'folio' && !game.s.room)) k = 'map'
   if (game.s.life.over) k = 'overboard'
   if (game.s.life.wreck && !game.s.life.over && !['pause', 'settings', 'help'].includes(k))
     return flash('Swim for shore · Q to face land')
   if (!['settings', 'help'].includes(k)) returnToCounter = null
   endTalk()
   if (view.site) view.site = null
+  view.spyglass = false
+  game.windup = null
   if (game.s.ship.trade.crossing && k !== 'crossing') return
   if (game.s.skiff && ['ship', 'passages'].includes(k)) return flash('Return to your ship first')
   if (k === 'crossing') {
@@ -626,7 +714,7 @@ function open(k) {
     const q = game.s.ship.trade.crossing
     // Something on the way is met at night, half way across.
     game.watch = q.fast && q.phase !== 'out' ? 0.5 : 0
-    if (q.phase === 'out') game.seaTime = game.gale = 0
+    if (q.phase === 'out') Object.assign(game, { seaTime: 0, seaRun: 0, gale: 0, rough: 1, way: 1 })
   }
   mouse.cancel()
   if (game.fight) k = game.fight.finished ? 'fightResult' : 'fightPause'
@@ -635,21 +723,24 @@ function open(k) {
     game.onDeck = null
   }
   if (k !== 'ship') game.yard = null
+  if (k !== 'bag') leaveHold()
   if (k !== 'sight') game.view = null
   if (k !== 'haggle') endHaggle()
   if (k !== 'market') game.counter = null
   else if (counterOpen(game.s)) game.counter ??= { clock: 0 }
-  if (k === 'ship' && (game.motion || game.reel || game.s.room))
+  if (k === 'ship' && (game.motion || game.s.room))
     return flash('Finish this activity or step outdoors first')
   if (k === 'ship' && game.s.wild) return flash('Your ship is at anchor. Go back to the shore first')
   if (k === 'folio' || k === 'map') sound.fire('paper')
   playing = false
   keys.clear()
   stillPanel = null
-  const previousPanel = panel
+  const previousPanel = panel,
+    speaking = game.dialog
   panel = k
   wheelKey = null
-  game.dialog = null
+  game.dialog = k === 'haggle' && game.s.room ? { market: false, time: 0, length: 0 } : null
+  if (k !== 'host' || previousPanel !== 'host') counterState = k === 'host' && said ? { said } : {}
   if (k !== 'kit') game.fitting = null
   touch()
   let s = game.s,
@@ -698,6 +789,16 @@ function open(k) {
     drawShip()
     return root.firstChild.focus({ preventScroll: true })
   }
+  if (k === 'bag') {
+    const root = $('overlay')
+    root.dataset.panel = k
+    root.dataset.motion = previousPanel === k ? 'still' : 'enter'
+    root.classList.remove('underway')
+    root.hidden = false
+    game.hold ??= openHold(s)
+    drawHold()
+    return root.firstChild.focus({ preventScroll: true })
+  }
   if (['overboard', 'flotsam', 'hailShip', 'harbour'].includes(k)) {
     ;[name, sub, body] = dangerPage(s, k)
   } else if (k === 'atlas') {
@@ -723,10 +824,10 @@ function open(k) {
       '</p>'
     if (pause)
       body +=
-        '<p>Guard the amber flash just before contact to open a counter. Dodge the red rush. Chain three hits against a raised shield.</p><p class="caption">Q locks on or releases · E switches target · F strikes · hold R to guard · Space or X dodges. Move sideways to sidestep.</p>'
+        '<p>Guard the amber flash just before contact to open a counter. Dodge the red rush. Chain three hits against a raised shield.</p><p class="caption">Q locks on or releases · E switches target · F strikes, hold it for a special move · hold R to guard · Space or X dodges. Move sideways to sidestep.</p>'
     if (pause && !handheld)
       body +=
-        '<p>Left click to strike, hold to charge. Right click guards. Middle click locks on and the wheel switches opponents. With hybrid aiming, point high or low, or flick as you release.</p><label class="row">Mouse attacks <select data-field="mouseAim">' +
+        '<p>Left click to strike, hold for a special move. Right click guards. Middle click locks on and the wheel switches opponents. With hybrid aiming, point high or low, or flick as you release.</p><label class="row">Mouse attacks <select data-field="mouseAim">' +
         ['Hybrid', 'Assisted']
           .map((v) => '<option ' + (config.mouseAim === v ? 'selected' : '') + '>' + v + '</option>')
           .join('') +
@@ -737,7 +838,7 @@ function open(k) {
       button('road-out', pause ? 'Give them the ' + what : 'Walk on', !pause) +
       '</div>'
   } else if (['host', 'folio'].includes(k)) {
-    ;[name, sub, body] = harbourBook(s, k, richUI())
+    ;[name, sub, body] = harbourBook(s, k, richUI(), counterState)
   } else if (k === 'settings') {
     name = 'Settings'
     sub = 'Appearance & sound'
@@ -759,7 +860,7 @@ function open(k) {
  ${slider('environmentLevel', 'Ambience', 0, 100)}
  ${slider('musicLevel', 'Music volume', 0, 100)}
  </div>
- <div class="row"><label>Music <input type="checkbox" data-field="music" ${config.music ? 'checked' : ''}></label>
+ <div class="row tune"><label>Music <input type="checkbox" data-field="music" ${config.music ? 'checked' : ''}></label>
  <select aria-label="Soundtrack" data-field="soundtrack"><option value="auto">Follow the voyage</option>
  ${Object.entries(soundtrack)
    .map(
@@ -767,10 +868,7 @@ function open(k) {
        `<option value="${key}" ${config.soundtrack === key ? 'selected' : ''}>${track.title}</option>`,
    )
    .join('')}</select></div></section></div>
- <div class="flex">${buttons([
-   ['help', 'Controls'],
-   ['close', 'Done'],
- ])}</div>`
+ <div class="flex shopFoot">${buttons([['help', 'Controls']])}</div>`
   } else if (k === 'help' || k === 'sources') {
     ;[name, sub, body] = manual(k)
   } else if (k === 'market') {
@@ -779,26 +877,12 @@ function open(k) {
     body =
       (head ? '' : parleyLink(s, k)) +
       body +
-      '<div class="flex">' +
+      '<div class="flex shopFoot">' +
       (s.company ? marketCall(s) : '') +
       button('deals', 'Your deals' + (openDeals(s).length ? ' · ' + openDeals(s).length : '')) +
       buttons([
         ['map', 'Port map'],
         ['sources', 'History'],
-        ['close', 'Leave'],
-      ]) +
-      '</div>'
-  } else if (k === 'bag') {
-    name = 'Your cargo'
-    sub = h.name + ' · ' + s.coins + ' silver'
-    body =
-      cargoPage(s) +
-      privateLedger(s) +
-      '<div class="flex">' +
-      buttons([
-        ['deals', 'Your deals'],
-        ['kit', 'Skills & clothes · G'],
-        ['close', 'Close'],
       ]) +
       '</div>'
   } else if (k === 'deals') {
@@ -815,16 +899,21 @@ function open(k) {
   if (k === 'host') {
     if (richUI()) head = crest(household(s), name, sub, s.coins, '')
     else body = parleyLink(s, k) + body
-    game.dialog = opening(body)
+    // The greeting is said once, and a deal is answered. Opening a row is neither.
+    game.dialog = previousPanel === k && !counterState.said ? speaking : opening(body)
   }
   const oldPanel = $('overlay').querySelector('.panel')
   const oldScroll = oldPanel?.querySelector('.leafBody')?.scrollTop || 0
   const useWheel = k === 'pause'
-  const root = $('overlay')
+  const root = $('overlay'),
+    oldScene = root.querySelector('.horizonCut')
   root.dataset.motion = previousPanel === k ? 'still' : previousPanel ? 'switch' : 'enter'
   root.innerHTML = useWheel
     ? wheel(game, excursion)
-    : windPage(k, name, sub, body, game, menu, btn('close', 'Close'), head)
+    : windPage(k, name, sub, body, btn('close', 'Close'), {
+        crest: head,
+        silver: till.includes(k) ? s.coins : null,
+      })
   if (useWheel) wheelKey = connectWheel(root, click, () => sound.fire('notch'))
   $('overlay').hidden = false
   $('overlay').dataset.panel = k
@@ -835,7 +924,8 @@ function open(k) {
     const body = root.querySelector('.leafBody')
     if (body) body.scrollTop = k === 'market' && s.ship.trade.cleared ? 0 : oldScroll
   }
-  if (k === 'map') drawChart($('map'), s, true)
+  if (k === 'map') layPortMap(root, s)
+  keepTime(previousPanel === k ? oldScene : null, root.querySelector('.horizonCut'))
 }
 document.addEventListener('input', (e) => {
   let k = e.target.dataset.field
@@ -933,7 +1023,7 @@ function click(a) {
     config.tone = a === 'flip-tone' ? (config.tone === 'dark' ? 'light' : 'dark') : a.slice(5)
     applyTone()
     store('settings', config)
-    if (panel === 'map') drawChart($('map'), game.s, true)
+    if (panel === 'map') layPortMap($('overlay'), game.s)
     sound.fire('paper')
     return
   }
@@ -969,7 +1059,13 @@ function click(a) {
   const h = s.ship
   const t = h.trade
   if (panel === 'crossing') {
-    if (a === 'skipsea' && t.crossing?.phase !== 'decision') return nextWatch()
+    if (a === 'skipsea' && t.crossing?.phase !== 'decision') {
+      // Something rare is not slept through.
+      const at = waiting(s, t.crossing)
+      if (at == null) return nextWatch()
+      watch = watchSpan(t.crossing) * (t.crossing.fast ? at * 2 - 1 : at)
+      return
+    }
     if (a.startsWith('risk-') && passageChoice(game, a.slice(5))) open('crossing')
     return
   }
@@ -978,6 +1074,22 @@ function click(a) {
       sound.fire('paper')
       saveGame()
     }
+    return open('market')
+  }
+  if (panel === 'market' && a === 'please') {
+    if (!please(s)) return
+    sound.fire('silver')
+    saveGame()
+    flash(officerOf(s.port).name + ' has your present, and asks a quarter of the duty')
+    return open('market')
+  }
+  if (panel === 'market' && a === 'treat') {
+    const p = patient(s),
+      fee = treat(s)
+    if (!fee) return
+    sound.fire('silver')
+    saveGame()
+    flash(p.name + ' is on the mend · +' + fee + ' silver')
     return open('market')
   }
   if (panel === 'market' && a === 'land-unseen') {
@@ -1009,11 +1121,40 @@ function click(a) {
     return
   }
   if (a === 'maker-buy' && s.room && panel === 'host') {
+    const lot = makerLot(s)
+    counterState = {}
     if (buyFromMaker(s)) {
+      counterState.said = 'You bought the ' + inline(lot.name) + ' for ' + lot.cost + ' silver.'
       sound.fire('silver')
       saveGame()
     }
     return open(panel)
+  }
+  if (a.startsWith('home-') && s.room && panel === 'host') {
+    const op = a.slice(5),
+      who = household(s).key,
+      row = op === 'open-' ? 'home-open-' + counterState.asked : a
+    if (op.startsWith('haggle-')) return beginBargain(op)
+    if (op.startsWith('see-'))
+      return speak('host', { mode: 'inspect', focus: op.slice(4), draft: '', message: '' })
+    if (op.startsWith('open-')) {
+      const asked = op.slice(5)
+      counterState = { asked: counterState.asked === asked ? '' : asked }
+      sound.fire('click')
+    } else {
+      const wait = op === 'wait',
+        sample = op.startsWith('try-') && shopSample(s, who, op.slice(4))
+      // A sample is read with its row still open.
+      counterState = sample
+        ? { asked: counterState.asked }
+        : { said: wait ? shopWait(s, who) : shopDeal(s, who, op) || 'The terms no longer hold.' }
+      sound.fire(sample ? 'prick' : wait || op.startsWith('send-') ? 'paper' : 'silver')
+      saveGame()
+    }
+    open(panel)
+    const root = $('overlay')
+    root.querySelector('.askRow')?.scrollIntoView({ block: 'nearest' })
+    return root.querySelector('[data-a="' + row + '"]')?.focus({ preventScroll: true })
   }
   if (a === 'port-aid' && s.port >= 3 && panel === 'portVisit' && game.action?.[1] === 'portVisit') {
     const key = 'pilot-' + s.port
@@ -1029,7 +1170,7 @@ function click(a) {
     return open('portVisit')
   }
   if (menu && panel === 'atlas' && (a === 'traveller-prev' || a === 'traveller-next')) {
-    id = (id + (a === 'traveller-prev' ? 2 : 1)) % 3
+    id = (id + (a === 'traveller-prev' ? people.length - 1 : 1)) % people.length
     title()
     return open('atlas')
   }
@@ -1050,6 +1191,13 @@ function click(a) {
     return speak('market', { mode: 'inspect', focus: a.slice(8), draft: '', message: '' })
   }
   if (a === 'haggle' && panel === 'market') return beginHaggle()
+  if (/^haggle-(buy|sell)-/.test(a) && panel === 'parley') return beginBargain(a)
+  if (a === 'deal-back' && panel === 'haggle') {
+    const sold = game.haggle?.sold,
+      { buy } = game.haggle?.deal ?? {}
+    if (s.room) return open('host', sold && `${buy ? 'Bought' : 'Sold'} for ${sold.cash} silver.`)
+    return speak('market', { mode: 'stock', draft: '', message: '' })
+  }
   if (panel === 'haggle' && a.startsWith('deal-')) {
     const h = game.haggle
     if (a === 'deal-shake') {
@@ -1156,7 +1304,7 @@ function click(a) {
   }
   if (a.startsWith('sail-island-')) {
     const idx = Number(a.slice(12))
-    if (enterIsland(game, idx)) {
+    if (!s.ship.trade.approach && enterIsland(game, idx)) {
       game.nextIsland = null
       close()
       sound.fire('cloth')
@@ -1195,6 +1343,15 @@ function click(a) {
       return
     }
   }
+  if (panel === 'bag') {
+    const did = holdAct(game, game.hold, a)
+    if (did) {
+      if (did.sound) sound.fire(did.sound)
+      if (did.save) saveGame()
+      return drawHold(did)
+    }
+    if (a.startsWith('bound-')) return click('track-market')
+  }
   if (panel === 'kit') {
     const did = characterAct(s, game.fitting, a)
     if (did) {
@@ -1203,9 +1360,17 @@ function click(a) {
       if (!did.still) drawCharacter(did)
       return
     }
+    // A rare piece in the list opens under the lamp on the Cargo page.
+    if (a.startsWith('rare-')) {
+      open('bag')
+      Object.assign(game.hold, { tab: 'rare', piece: a.slice(5) })
+      return drawHold()
+    }
   }
   if (a === 'prev' || a === 'next' || a.startsWith('hero-')) {
-    id = a.startsWith('hero-') ? Number(a.slice(5)) : (id + (a === 'prev' ? 2 : 1)) % 3
+    id = a.startsWith('hero-')
+      ? Number(a.slice(5))
+      : (id + (a === 'prev' ? people.length - 1 : 1)) % people.length
     game.s.id = id
     title()
   } else if (a === 'continue') start(true)
@@ -1239,8 +1404,9 @@ function click(a) {
     if (localId(s) >= 3 || a.startsWith('track-sight-')) view.reach = 0
     s.goal = a.slice(6)
     const remote = /^(?:door|stall)-(\d+)/.exec(s.goal)
-    if (remote && Number(remote[1]) !== regionOf(s)) {
-      game.nextPort = s.destination = Number(remote[1])
+    const remotePort = s.goal === 'garden' ? 1 : remote ? Number(remote[1]) : null
+    if (remotePort != null && remotePort !== regionOf(s)) {
+      game.nextPort = s.destination = remotePort
       s.arrivalGoal = s.goal
       s.goal = 'outward'
     }
@@ -1248,17 +1414,20 @@ function click(a) {
     if (s.port < 0 && s.goal !== 'outward') s.course = null
     aim()
     saveGame()
-  } else if (a === 'buy') {
-    if (s.coins >= 55 && s.upgrade < 2) {
-      s.coins -= 55
-      s.upgrade++
-      sound.fire('silver')
-      sound.fire('chime')
-      saveGame()
-    }
-    open('market')
   } else open(a)
 }
+// Every deal is done by pressing something, so the purses on the page are read
+// before each press and rolled after it. Bargaining shows no purse. What was
+// held before it began is kept for the page that follows.
+let purseWas = new Map()
+document.addEventListener(
+  'click',
+  () => {
+    if (panel !== 'haggle') purseWas = purses()
+  },
+  true,
+)
+window.addEventListener('click', () => rollPurses(purseWas))
 document.addEventListener('click', (e) => {
   let a = e.target.closest('[data-a]')?.dataset.a
   if (a) click(a)
@@ -1267,17 +1436,25 @@ document.addEventListener('click', (e) => {
 })
 $('compass').onclick = () => {
   $('compass').blur()
-  open('map')
+  open(game.s.port < 0 && !game.s.skiff && !game.s.ship.trade.approach ? 'passages' : 'map')
 }
 $('bar').innerHTML =
   btn('ship', 'Your ship (V)', 'sail') +
   btn('map', 'Port map (M)') +
   btn('survey', 'Wide view (Z)') +
-  btn('bag', 'Cabinet (B)') +
+  btn('bag', 'Cargo & specimens (B)') +
   btn('settings', 'Settings') +
   btn('pause', 'Pause (Esc)')
 function aim() {
   let s = game.s
+  if (s.wild) {
+    const w = s.wild
+    const pt = w.mode === 'cave' ? (w.vaultOpen ? { x: 0, z: 7.5 } : { x: 0, z: -37 }) : { x: 0, z: -18.5 }
+    s.yaw = bearing(s, pt)
+    view.pitch = 0.32
+    cameraTime = 1
+    return
+  }
   if (s.room) {
     s.room.yaw = 0
     return
@@ -1339,13 +1516,40 @@ function zoomBy(delta) {
   view.zoom = Math.min(1.45, level)
   view.reach = clamp((level - 1.45) / 1.1, 0, 1)
 }
+function canSpyglass() {
+  return (
+    outdoors() && game.s.port < 0 && !game.s.wild && !game.s.ship.trade.crossing && !game.yard && !game.dialog
+  )
+}
 function toggleSurvey() {
   if (!outdoors()) return
+  if (canSpyglass()) {
+    view.spyglass = !view.spyglass
+    view.reach = 0
+    view.site = null
+    view.zoom = 1
+    sound.fire('click')
+    return
+  }
+  view.spyglass = false
   view.site = null
   view.reach = view.reach > 0.1 ? 0 : 1
   view.zoom = 1
 }
-function press(k) {
+// The strike button comes up. Bowrey's glass marks the way to what he was looking at.
+let glassPlace = null
+function letGo() {
+  if (!playing || panel || menu) {
+    game.windup = null
+    return
+  }
+  if (game.letStrike() === 'look' && glassPlace) {
+    flash('Marked: ' + glassPlace.label)
+    click('track-' + glassPlace.goal)
+  }
+}
+// `hold` is for a button that will tell us when it is let go.
+function press(k, hold = false) {
   if (panel === 'pause' && wheelKey) return wheelKey(k)
   if (panel === 'parley') {
     if (/^[1-4]$/.test(k)) $('overlay').querySelectorAll('.tabs button')[Number(k) - 1]?.click()
@@ -1368,8 +1572,14 @@ function press(k) {
     if (k === 'z') return toggleSurvey()
     if (k === '-' || k === '_') return zoomBy(0.26)
     if (k === '=' || k === '+') return zoomBy(-0.26)
+    if (k === 'escape' && view.spyglass) {
+      view.spyglass = false
+      sound.fire('click')
+      return
+    }
     if (k === 'escape' && view.reach > 0) return toggleSurvey()
     if (k === 'q' || k === 'e') {
+      view.spyglass = false
       view.reach = 0
       view.zoom = 1
     }
@@ -1386,8 +1596,21 @@ function press(k) {
     return
   }
   if (panel === 'crossing') {
-    if (game.sight)
-      return k === ' ' || k === 'enter' ? holdSight(true) : k === 'escape' ? endSight() : undefined
+    const v = game.seaEvent
+    if (v) {
+      const {
+        choices = [],
+        hold,
+        skip,
+      } = v.kind === 'sight' ? { hold: true, skip: true } : wordsFor(v, game.s)
+      if (choices.length) {
+        const o = k === 'escape' ? choices.at(-1) : choices[k - 1]
+        // The last of them is to do nothing, except when the ship is going down.
+        return o && !(k === 'escape' && v.lost) ? answerBeat(o.a) : undefined
+      }
+      if (hold && (k === ' ' || k === 'enter')) return holdBeat(true)
+      return skip && !v.over && k === 'escape' ? endBeat() : undefined
+    }
     if (k === ' ' || k === 'enter') click('skipsea')
     return
   }
@@ -1395,7 +1618,7 @@ function press(k) {
     if (['f', 'e', 'q', 'r', ' ', 'shift'].includes(k)) mouse.cancel()
     if (k === 'escape') return panel ? close() : open('fightPause')
     if (panel === 'fightResult' && (k === 'enter' || k === ' ')) return click('road-out')
-    if (!panel) game.press(k)
+    if (!panel) hold && k === 'f' ? game.pressStrike() : game.press(k)
     return
   }
   if (!menu && game.s.company && k === 'n' && (!panel || panel === 'company'))
@@ -1413,7 +1636,7 @@ function press(k) {
     return
   }
   if (panel) {
-    if ((k === 'm' && panel === 'map') || (k === 'b' && panel === 'bag')) close()
+    if ((k === 'm' && (panel === 'map' || panel === 'passages')) || (k === 'b' && panel === 'bag')) close()
     return
   }
   if (menu) {
@@ -1423,7 +1646,10 @@ function press(k) {
     return
   }
   if (k === 'q') aim()
-  else if (k === 'm' || k === 'b' || k === 'h') open({ m: 'map', b: 'bag', h: 'help' }[k])
+  else if (k === 'm')
+    open(game.s.port < 0 && !game.s.skiff && !game.s.ship.trade.approach ? 'passages' : 'map')
+  else if (k === 'b' || k === 'h') open({ b: 'bag', h: 'help' }[k])
+  else if (hold && k === 'f') game.pressStrike()
   else game.press(k)
 }
 // A tap on the title artwork also unlocks audio. A keyboard gesture can
@@ -1485,7 +1711,7 @@ document.addEventListener('keydown', (e) => {
       game.leadStart = game.s.time
       return
     }
-    press(k)
+    press(k, true)
   }
 })
 document.addEventListener('pointermove', (e) => {
@@ -1494,13 +1720,15 @@ document.addEventListener('pointermove', (e) => {
   wheelKey('aim', e)
 })
 window.addEventListener('blur', () => {
-  holdSight(false)
+  holdBeat(false)
+  game.windup = null
   game.leadStart = null
   heldDial = null
 })
 document.addEventListener('keyup', (e) => {
   keys.delete(e.key.toLowerCase())
-  if (e.key === ' ' || e.key === 'Enter') holdSight(false)
+  if (e.key.toLowerCase() === 'f') letGo()
+  if (e.key === ' ' || e.key === 'Enter') holdBeat(false)
   if (e.key.toLowerCase() === 'r' && game.leadStart != null) {
     if (!menu && !panel) castLead(game, Math.min(1, 0.45 + game.s.time - game.leadStart))
     game.leadStart = null
@@ -1537,7 +1765,7 @@ function identify(now) {
   }
   if (now < inspectAt) return
   inspectAt = now + 98
-  if (view.reach > 0.2) {
+  if (view.reach > 0.2 || view.glass > 0.15) {
     botany.hidden = true
     return
   }
@@ -1637,18 +1865,19 @@ $('world').onpointermove = (e) => {
       return
     }
     if (game.fight?.lock) return
-    player.yaw += (dx * (e.pointerType === 'touch' ? 0.009 : 0.005) * config.sense) / 100
+    const fine = view.glass > 0.3 ? 0.42 : 1
+    player.yaw += (dx * (e.pointerType === 'touch' ? 0.009 : 0.005) * config.sense * fine) / 100
     if (game.s.room) {
       player.yaw = clamp(player.yaw, -0.38, 0.38)
       return
     }
-    view.pitch = clamp(view.pitch + (dy * 0.004 * config.sense) / 100, -0.055, 1)
+    view.pitch = clamp(view.pitch + (dy * 0.004 * config.sense * fine) / 100, -0.055, 1)
     cameraTime = 2
   }
 }
 $('world').onlostpointercapture = () => {
   drag = null
-  if (mouse.guarding || game.windup) mouse.cancel()
+  if (mouse.guarding || mouse.holding) mouse.cancel()
 }
 $('world').onwheel = (e) => {
   if (mouse.wheel(game, e)) return
@@ -1661,7 +1890,8 @@ $('run').onclick = () => {
   touchRun = !touchRun
   $('run').setAttribute('aria-pressed', String(touchRun))
 }
-let guardPointer = null
+let guardPointer = null,
+  strikePointer = null
 // A finger held on the Space pad or on the gust gauge holds the sheet eased.
 let easePointer = null
 document.addEventListener('pointerdown', (e) => {
@@ -1723,8 +1953,8 @@ function touch(keepStick = false) {
                   ['q', 'Look'],
                   ['shift', 'Roll'],
                   [' ', 'Jump'],
-                  ['r', game.s.port >= 3 ? 'Pier' : 'Line'],
-                  ['f', 'Staff'],
+                  ['r', game.s.port >= 3 ? 'Pier' : 'Parry'],
+                  ['f', toolOf(game.s).does],
                   ['e', 'Act'],
                 ]
   )
@@ -1743,6 +1973,14 @@ function padInput(e) {
     guardPointer = e.pointerId
     e.target.setPointerCapture(e.pointerId)
   }
+  // The strike button works on the way up, so it can be held.
+  if (k === 'f' && !game.s.skiff && game.s.port >= 0 && !game.s.room) {
+    if (e.type !== 'pointerdown') return
+    strikePointer = e.pointerId
+    e.target.setPointerCapture(e.pointerId)
+    sound.start()
+    return press(k, true)
+  }
   const opensPanel =
     (k === 'e' &&
       [
@@ -1759,14 +1997,24 @@ function padInput(e) {
         'shelf',
         'workshop',
         'country',
+        'sight',
+        'talk',
       ].includes(game.action?.[1])) ||
     !['e', 'm', 'r'].includes(k)
   if ((e.type === 'click') !== opensPanel) return
   sound.start()
   press(k)
 }
+$('pads').addEventListener('pointercancel', (e) => {
+  if (e.pointerId !== strikePointer) return
+  strikePointer = null
+  game.windup = null
+})
 $('pads').addEventListener('lostpointercapture', (e) => {
   if (e.pointerId === guardPointer) guardPointer = null
+  if (e.pointerId !== strikePointer) return
+  strikePointer = null
+  letGo()
 })
 $('pads').onpointerdown = padInput
 $('pads').onclick = padInput
@@ -1808,6 +2056,7 @@ window.addEventListener('pagehide', saveGame)
 window.onresize = () => {
   apply()
   touch()
+  if (panel === 'map') layPortMap($('overlay'), game.s)
 }
 function key(k) {
   return keys.has(k) ? 1 : 0
@@ -1817,7 +2066,14 @@ function tick(dt) {
     sea = s.port < 0,
     x = key('d') - key('a') + stickX + pad.x,
     z = key('w') - key('s') + stickZ + pad.z
-  let rot = key('arrowright') - key('arrowleft') + pad.turn
+  let rot = key('arrowright') - key('arrowleft') + pad.turn,
+    tilt = key('arrowdown') - key('arrowup') + pad.tilt
+  // With the glass to his eye he stands still, and the same keys turn his head.
+  if (peering(game)) {
+    rot += x
+    tilt -= z
+    x = z = 0
+  }
   if (game.fight) {
     if (!game.fight.lock) s.yaw += rot * dt * 2.7
     return game.tick(dt, {
@@ -1835,19 +2091,14 @@ function tick(dt) {
   }
   cameraTime -= dt
   if (rot) cameraTime = 1.8
-  s.yaw += (rot * dt * 2.7 * config.sense) / 100
-  view.pitch = clamp(view.pitch + (key('arrowdown') - key('arrowup') + pad.tilt) * dt, -0.055, 1)
+  const glassFine = view.glass > 0.3 ? 0.48 : 1
+  s.yaw += (rot * dt * 2.7 * config.sense * glassFine) / 100
+  view.pitch = clamp(view.pitch + tilt * dt * glassFine, -0.055, 1)
   if (game.motion?.kind === 'climb') {
     s.yaw += wrap(game.motion.yaw - s.yaw) * (1 - Math.exp(-9 * dt))
   }
-  if (game.reel && cameraTime <= 0) {
-    s.yaw += clamp(
-      wrap(bearing(game.reel.from, game.reel.to) - s.yaw) * (1 - Math.exp(-6 * dt)),
-      -dt * 4.7,
-      dt * 4.7,
-    )
-  }
-  if (sea && cameraTime <= 0 && view.reach < 0.12) s.yaw += wrap(s.heading - s.yaw) * (1 - Math.exp(-5 * dt))
+  if (sea && cameraTime <= 0 && view.reach < 0.12 && !view.spyglass)
+    s.yaw += wrap(s.heading - s.yaw) * (1 - Math.exp(-5 * dt))
   game.tick(dt, {
     x: clamp(x, -1, 1),
     z: clamp(z, -1, 1),
@@ -1887,10 +2138,97 @@ const surveyInfo = document.createElement('div')
 surveyInfo.id = 'surveyInfo'
 surveyInfo.hidden = true
 $('hud').appendChild(surveyInfo)
+const spyglassEl = document.createElement('div')
+spyglassEl.id = 'spyglass'
+spyglassEl.hidden = true
+spyglassEl.innerHTML = `<div class="spyMask"></div><div class="spyReticle" aria-hidden="true"><svg viewBox="0 0 240 240"><circle cx="120" cy="120" r="114" class="spyOuter"/><circle cx="120" cy="120" r="106" class="spyInner"/><line x1="120" y1="12" x2="120" y2="34"/><line x1="120" y1="206" x2="120" y2="228"/><line x1="12" y1="120" x2="34" y2="120"/><line x1="206" y1="120" x2="228" y2="120"/><circle cx="120" cy="120" r="18" class="spyLock"/><line x1="108" y1="120" x2="132" y2="120" class="spyCross"/><line x1="120" y1="108" x2="120" y2="132" class="spyCross"/></svg></div><div class="spyCard" aria-live="polite"></div>`
+$('hud').appendChild(spyglassEl)
+const spyCard = spyglassEl.querySelector('.spyCard')
+let lastSpy = ''
+// What he has in the glass on land.
+function sightPlace(s) {
+  let near = 0.24
+  glassPlace = null
+  for (const q of placesIn(s)) {
+    const off = Math.abs(wrap(bearing(s, q) - s.yaw)) + dist(s, q) * 0.0002
+    if (off < near && dist(s, q) > 4) {
+      near = off
+      glassPlace = q
+    }
+  }
+  spyglassEl.classList.toggle('locked', !!glassPlace)
+  const markup = glassPlace
+    ? `<div class="spyHead"><strong>${glassPlace.label}</strong></div><div class="spyStats"><span><b>${Math.round(dist(s, glassPlace))}</b> paces ${towards(bearing(s, glassPlace))}</span><span>Let go to mark the way</span></div>`
+    : `<div class="spyHead"><strong>Nothing named that way</strong></div><div class="spyStats"><span>${handheld ? 'Use the stick' : 'Drag, or A and D,'} to look round</span></div>`
+  if (markup !== lastSpy) spyCard.innerHTML = lastSpy = markup
+}
+function spyglassHUD(s) {
+  const ashore = peering(game)
+  const on = (canSpyglass() || ashore) && view.glass > 0.16
+  if (!ashore) glassPlace = null
+  spyglassEl.hidden = !on
+  document.body.classList.toggle('spying', on)
+  if (!on) return
+  spyglassEl.style.opacity = clamp((view.glass - 0.12) / 0.72, 0, 1).toFixed(3)
+  const cx = innerWidth * 0.5,
+    cy = innerHeight * 0.48,
+    lensR = Math.min(innerWidth, innerHeight) * 0.37
+  if (ashore) return sightPlace(s)
+  let best = null,
+    bestScore = Infinity
+  for (const b of seaTraffic(s)) {
+    if (!b.hp) continue
+    const d = dist(s, b)
+    if (d > 310 * (toolOf(s).sight ?? 1)) continue
+    const pLow = view.project(b.x, 2.2, b.z)
+    const pHigh = view.project(b.x, 5.2, b.z)
+    const rLow = pLow.visible ? Math.hypot(pLow.x - cx, pLow.y - cy) : Infinity
+    const rHigh = pHigh.visible ? Math.hypot(pHigh.x - cx, pHigh.y - cy) : Infinity
+    const screenR = Math.min(rLow, rHigh)
+    const off = Math.abs(wrap(bearing(s, b) - s.yaw))
+    const inLens = screenR < lensR * 0.88 || (d > 45 && off < 0.18)
+    const score = (Number.isFinite(screenR) ? screenR / lensR : off * 3) + d * 0.0005
+    if (inLens && score < bestScore) {
+      best = { b, d }
+      bestScore = score
+    }
+  }
+  spyglassEl.classList.toggle('locked', !!best)
+  let markup
+  if (best) {
+    const { b, d } = best
+    const stance = attitude(s, b)
+    const tone = stance.toLowerCase()
+    const [, c1, c2] = houses[b.home]
+    const cargoName = consignments[b.cargo]?.name ?? 'General stores'
+    const gunName = arms[b.arm]?.name ?? 'Unarmed'
+    const hullPct = Math.max(1, Math.round((b.hp / b.max) * 100))
+    const bound = b.anchored ? 'At anchor' : 'Bound for ' + (ports[b.to]?.name ?? 'open sea')
+    markup = `<div class="spyHead"><span class="spyFlag" style="background:linear-gradient(135deg,${c1} 50%,${c2} 50%)"></span><strong>${b.name}</strong><em class="spyAtt ${tone}">${stance}</em></div><div class="spySub">${b.kind} · ${homeFlag(b.home)} · ${bound}</div><div class="spyStats"><span><b>${Math.round(d)}</b> paces ${towards(bearing(s, b))}</span><span>Cargo <b>${cargoName}</b></span><span>${gunName}</span><span>Hull <b>${hullPct}%</b></span></div>`
+  } else {
+    const deg = ((Math.round((s.yaw * 180) / Math.PI) % 360) + 360) % 360
+    const card = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8]
+    const w = regionOf(s) < 3 ? whale(s) : null
+    const wd = w ? dist(s, w) : Infinity
+    const pw = w && wd < 260 ? view.project(w.x, 1.0, w.z) : null
+    const sawWhale = !!(pw?.visible && Math.hypot(pw.x - cx, pw.y - cy) < lensR * 0.85)
+    const nearPort = ports[regionOf(s)]
+    const pd = nearPort ? Math.round(dist(s, nearPort)) : 0
+    markup = sawWhale
+      ? `<div class="spyHead"><strong>Great Whale</strong><em class="spyAtt friendly">Breaching</em></div><div class="spySub">${Math.round(wd)} paces ${towards(bearing(s, w))} · Arabian Sea</div><div class="spyStats"><span>Drag or ← → to sweep</span><span>Z or Esc to lower</span></div>`
+      : `<div class="spyHead"><strong>Spyglass · ${String(deg).padStart(3, '0')}° ${card}</strong><em class="spyAtt neutral">Horizon</em></div><div class="spySub">${nearPort ? nearPort.name + ' · ' + pd + ' paces ' + towards(bearing(s, nearPort)) : 'Open waters'}</div><div class="spyStats"><span>Sweep across sails to identify house, cargo &amp; guns</span><span>Z or Esc to lower</span></div>`
+  }
+  if (markup !== lastSpy) {
+    lastSpy = markup
+    spyCard.innerHTML = markup
+  }
+}
 const bridge = mountBridge($('hud'))
 helm = mountHelm($('hud'))
 astrolabe = mountAstrolabe($('hud'))
 const levelFrame = mountLevel($('hud'))
+const holdFrame = mountHold($('hud'))
+let knew = true
 const orderStrip = mountOrders($('hud'))
 const heelGauge = mountHeel($('hud'), () => (handheld ? padLabels.get(' ') || 'Gust' : 'Space'))
 const surveyBar = document.querySelector('#bar [data-a="survey"]')
@@ -1907,9 +2245,12 @@ const names = Array.from({ length: Math.max(16, oldGoaSites.length) }, (_, j) =>
 })
 function surveyHUD(s) {
   const wide = view.overview > 0.52 && outdoors()
+  const atSea = canSpyglass()
   surveyBar.hidden = !outdoors()
-  surveyBar.classList.toggle('on', wide)
+  surveyBar.title = atSea ? 'Spyglass (Z)' : 'Survey (Z)'
+  surveyBar.classList.toggle('on', wide || !!view.spyglass)
   document.body.classList.toggle('surveying', wide)
+  spyglassHUD(s)
   surveyInfo.hidden = !view.site || !wide
   document.body.classList.toggle('readingCity', !surveyInfo.hidden)
   if (!wide && !surveyHUD.showing) return
@@ -2000,8 +2341,22 @@ function hud(pose = game.s) {
   const rose = levelFrame(game.s, menu)
   if (rose) {
     sound.fire('level')
-    flash('Level ' + rose + ' · choose a skill' + (handheld ? '' : ' · G'))
+    // The second move comes of itself. The rest of a level is a skill to choose.
+    const taught = !knew && mastered(game.s)
+    flash(
+      'Level ' +
+        rose +
+        (taught
+          ? ' · ' +
+            specials[movesOf(game.s)[1]].name +
+            ' learned: hold ' +
+            (handheld ? 'the strike button' : 'F') +
+            ' longer'
+          : ' · choose a skill' + (handheld ? '' : ' · G')),
+    )
   }
+  knew = mastered(game.s)
+  holdFrame(game, view)
   if (game.s.room || game.fight) bridge(pose, null, 0, 0, true)
   surveyHUD(pose)
   $('hud').classList.toggle('fighting', !!game.fight)
@@ -2042,7 +2397,6 @@ function hud(pose = game.s) {
     return
   }
   let desc = g.label
-  if (s.port >= 0 && dist(g, p.tower) < 0.5 && d > 3 && d < game.range) desc = 'Cast a line to the hoist'
   if (game.motion?.edge || underfoot(s))
     desc =
       game.chainUntil > s.time
@@ -2102,14 +2456,13 @@ function hud(pose = game.s) {
     'mark',
     `<span>${!v.visible && off < 0 ? '◀ ' : ''}${Math.ceil(d)}${!v.visible && off >= 0 ? ' ▶' : ''}</span><i></i>`,
   )
-  marker.hidden = d < 2.86 || ((sea || ahead) && $('area').style.opacity === '1')
+  marker.hidden =
+    d < 2.86 || !!s.wild || view.glass > 0.2 || ((sea || ahead) && $('area').style.opacity === '1')
   let prompt = a ? `<span><kbd>E</kbd> ${a[0]}</span>` : ''
   if (sea && !a && pilotCall(s)) prompt = '<span>' + pilotCall(s, handheld) + '</span>'
   if (sea && !s.ship.trade.surf && s.goal === 'outward' && !a && !s.ship.trade.approach)
     prompt = helmHint(game, handheld)
-  if (game.wildRing || (game.canHook && dist(g, p.tower) < 1))
-    prompt += `<span><kbd>R</kbd> Swing from the hoist</span>`
-  if (!sea && s.time < 8 && !prompt && !game.reel)
+  if (!sea && s.time < 8 && !prompt)
     prompt = matchMedia('(pointer:coarse)').matches
       ? '<span>Move with the stick · drag to look</span>'
       : '<span><kbd>WASD</kbd> Move · drag to look</span>'
@@ -2129,7 +2482,7 @@ function hud(pose = game.s) {
       ? '<span>The port map lists who lives where · tap Act at a door</span>'
       : '<span><kbd>M</kbd> Port map · <kbd>E</kbd> at a door</span>'
   if (game.fallen || game.landed?.dur > 1) prompt = ''
-  else if (!sea && !game.reel && !game.street?.held && !s.holding) {
+  else if (!sea && !s.wild && !game.street?.held && !s.holding) {
     const m = game.motion
     const edge = approach(s)
     const fast = game.sprint > 0.42 || game.dash > 0 || game.roofAim > s.time
@@ -2164,8 +2517,10 @@ function hud(pose = game.s) {
   if (game.wading && !a) prompt = ''
   if (handheld && !game.fight && !sea && !s.room && !game.swimming) {
     const key = $('pads').querySelector('[data-k="r"]')
-    const word = s.alarm ? 'Parry' : s.port >= 3 ? 'Pier' : 'Line'
+    const word = s.port >= 3 && !s.alarm ? 'Pier' : 'Parry'
     if (key && key.textContent !== word) key.textContent = word
+    // In the older ports it only parries the watch. Its place is kept, so no other button moves.
+    if (key) key.style.visibility = s.alarm || s.port >= 3 ? '' : 'hidden'
   }
   if (game.swimming) {
     marker.hidden = true
@@ -2201,8 +2556,8 @@ function hud(pose = game.s) {
     prompt = '<span><kbd>E</kbd> ' + a[0] + '</span>'
   set('hint', prompt)
   let tool = sea
-    ? `<span><kbd>A D</kbd> Steer</span><span><kbd>F</kbd> Trim</span><span><kbd>W</kbd> Sail</span><span><kbd>Space</kbd> ${game.lean > 0.04 || game.load > 0.3 ? 'Hold · ease sheet' : game.cool ? 'Gust in ' + game.cool.toFixed(1) : 'Gust'}</span>`
-    : `<span>${icon('staff')}<kbd>F</kbd> Staff</span><span class="${game.canHook ? 'ready' : ''}">${icon('line')}<kbd>R</kbd> Line</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Run</span><span><kbd>X</kbd> Roll</span>`
+    ? `<span><kbd>A D</kbd> Steer</span><span><kbd>F</kbd> Trim</span><span><kbd>W</kbd> Sail</span><span><kbd>Space</kbd> ${game.lean > 0.04 || game.load > 0.3 ? 'Hold · ease sheet' : game.cool ? 'Gust in ' + game.cool.toFixed(1) : 'Gust'}</span><span><kbd>Z</kbd> Spyglass</span>`
+    : `<span>${icon('staff')}<kbd>F</kbd> ${toolOf(s).does}</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Run</span><span><kbd>X</kbd> Roll</span>`
   if (s.port >= 3)
     tool =
       '<span><kbd>R</kbd> Pier</span><span><kbd>M</kbd> District</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Run</span>'
@@ -2227,7 +2582,9 @@ function hud(pose = game.s) {
         ? 'Heavy finish'
         : game.attack.rush
           ? 'Running strike'
-          : 'Staff · ' + game.attack.n + ' / 3') +
+          : game.attack.aim?.shot
+            ? 'Shot'
+            : toolOf(s).does + ' · ' + game.attack.n + ' / 3') +
       '</span><span><kbd>F</kbd> Follow through</span>'
   if (a?.[1] === 'toss') tool = '<span>Follow the arc · throw with E</span>'
   if (game.swimming)
@@ -2245,6 +2602,7 @@ function hud(pose = game.s) {
     if (wind) wind.style.transform = 'rotate(' + wrap(windAngle(pose) - pose.yaw) + 'rad)'
   }
   astrolabe.frame(game, pose, desc)
+  showScene($('vista'), s.port < 0 ? -1 : regionOf(s))
   if (astrolabeActive() && !view.site) drawAstrolabeCompass($('compass'), pose, g, config.localMap)
   else if (config.localMap && !view.site) updateLocalMap($('compass'), pose, g)
 }
@@ -2253,8 +2611,7 @@ let last,
   saveTime = 0
 const display = new Presentation()
 function nextWatch() {
-  game.sight = null
-  drawSight()
+  clearBeat()
   if (!advancePassage(game)) return
   game.watch = null
   if (!game.s.ship.trade.crossing) game.seaTime = 0
@@ -2271,27 +2628,29 @@ function nextWatch() {
   $('msg').style.opacity = 0
   sound.fire('travel')
 }
+const watchSpan = (q) => (q.fast ? 3.6 : 9.5)
 function sailWatch(dt) {
-  const q = game.s.ship.trade.crossing
+  const s = game.s,
+    q = s.ship.trade.crossing
   if (!q) return
-  const span = q.fast ? 3.6 : 9.5
+  const span = watchSpan(q)
   game.seaTime = (game.seaTime ?? 0) + dt
   tickGale(game, q, dt)
   if (q.phase === 'decision') return
-  if (game.sight) {
-    if (tickSight(game.sight, dt, !!game.sight.hold)) endSight()
-    drawSight(game.sight)
-    return
-  }
-  // Midnight, clear of the land. The pilot calls you up to take the star.
-  if (watch / span >= 0.42 && canSight(q)) {
+  if (game.seaEvent) return runBeat(q, dt)
+  const along = (at) => (q.fast ? at * 0.5 + (q.phase === 'in' ? 0.5 : 0) : at)
+  // The pilot or the lookout calls you up.
+  const kind = due(s, q, along(Math.min(1, watch / span)))
+  if (kind) {
     game.steady = config.shake === 'Off'
-    game.sight = newSight(q, game.steady)
-    return drawSight(game.sight)
+    game.seaEvent = begin(kind, s, q, game.steady)
+    if (kind === 'leak') game.hold = { leak: game.seaEvent, turn: 0 }
+    hand = null
+    return drawBeat(game.seaEvent, s)
   }
   watch += dt
   const u = Math.min(1, watch / span)
-  const f = q.fast ? u * 0.5 + (q.phase === 'in' ? 0.5 : 0) : u
+  const f = along(u)
   game.watch = f
   const line = $('sailed')
   const p = line.getPointAtLength(line.getTotalLength() * f)
@@ -2301,51 +2660,164 @@ function sailWatch(dt) {
   $('logline').textContent =
     f < 0.26
       ? 'The last fishing boats turn back.'
-      : f < 0.42
+      : f < NIGHT
         ? 'The lamps of ' + ports[q.from].name + ' go under the horizon.'
         : f < 0.6 && q.sight?.grade === 'true'
           ? q.sight.saved
             ? 'We hold the star. ' + (q.sight.saved > 1 ? 'Two days' : 'A day') + ' saved.'
             : 'We hold the star and lose no time.'
-          : f < 0.74
-            ? q.following
-              ? 'The wind holds through both watches.'
-              : 'We tack against the wind through the night.'
-            : q.sight?.lead
-              ? 'The pilot takes soundings. ' + ports[q.to].name + ' lies dead ahead.'
-              : 'The pilot takes soundings. Land ahead.'
+          : f < 0.6 && q.leak
+            ? 'The hold is baled dry.'
+            : f < DAY || !q.day
+              ? q.following
+                ? 'The wind holds through both watches.'
+                : 'We tack against the wind through the night.'
+              : f < 0.9
+                ? logOf(q)
+                : q.sight?.lead
+                  ? 'The pilot takes soundings. ' + ports[q.to].name + ' lies dead ahead.'
+                  : 'The pilot takes soundings. Land ahead.'
   if (u >= 1) nextWatch()
 }
-function endSight() {
-  const q = game.s.ship.trade.crossing
-  if (q) keepSight(q, game.sight)
-  if (q?.sight.grade === 'true') sound.fire('silver')
+// ── Something to do on the way ──
+// Where the hand points, in pixels, while there is a lantern in it.
+let hand = null
+function aimOf(v) {
+  if (v.kind !== 'leak' && !steered(v.kind)) return
+  const x = key('d') + key('arrowright') - key('a') - key('arrowleft'),
+    y = key('w') + key('arrowup') - key('s') - key('arrowdown')
+  if (x || y) {
+    hand = null
+    return { x, y }
+  }
+  // Press the side of the screen to steer to, harder the further out.
+  if (steered(v.kind)) return { x: v.hold && hand ? clamp((hand.x / innerWidth - 0.5) * 5, -1, 1) : pad.x }
+  const b = v.box
+  return hand && b && { to: { x: (hand.x - b.x0) / (b.x1 - b.x0), y: 1 - (hand.y - b.y0) / (b.y1 - b.y0) } }
+}
+function runBeat(q, dt) {
+  const v = game.seaEvent,
+    before = { ...v, boats: v.boat?.length }
+  const over = tickBeat(v, dt, !!v.hold, aimOf(v))
+  // It is settled when the outcome is known, and the last word stays up a moment.
+  if (v.grade && !v.kept) {
+    v.kept = v.grade === 'wrecked' ? {} : keepBeat(game, q, v)
+    sound.fire(
+      outcome[v.grade] ?? (v.kind === 'ship' ? 'silver' : 'miss'),
+      v.grade === 'lost' ? { kind: 'plunge', power: 1.1, side: 0 } : 2,
+    )
+    if (v.grade !== 'wrecked') saveGame()
+  }
+  if (!v.grade) {
+    const every = (n) => Math.floor(v.t / n) > Math.floor(before.t / n)
+    if (v.kind === 'leak') {
+      if (every(0.17)) sound.fire('spurt', { near: v.near, open: 1 - v.plug, side: v.spot.x - v.lamp.x })
+      if (v.hold && v.found && every(0.38)) sound.fire('thud', 2.4)
+    }
+    if (v.kind === 'fish') {
+      if (v.runs && !before.runs) sound.fire('splash', { kind: 'plunge', power: 0.9, side: v.side })
+      else if (v.t > 1.45 && before.t <= 1.45) sound.fire('splash', { kind: 'plunge', power: 1, side: 0 })
+      if (v.hold && every(0.42)) sound.fire('cloth')
+    }
+    rareSounds(v, before, every)
+  }
+  if (over) return endBeat()
+  drawBeat(v, game.s)
+}
+function clearBeat() {
+  game.seaEvent = null
+  if (game.hold?.leak) game.hold = null
+  drawBeat()
+}
+function endBeat() {
+  const q = game.s.ship.trade.crossing,
+    v = game.seaEvent
+  if (q && v && (!v.kept || v.grade === 'wrecked')) {
+    const got = keepBeat(game, q, v)
+    if (got.grade === 'true') sound.fire('silver')
+    if (got.grade === 'wrecked') return castUp()
+  }
   const heading = $('overlay').querySelector('.frontTitle small, .frontTitle .legend')
   if (q && heading?.textContent.startsWith('At sea')) heading.textContent = 'At sea · ' + q.days + ' days'
-  game.sight = null
-  drawSight()
+  clearBeat()
   saveGame()
 }
-function holdSight(on) {
-  if (!game?.sight || game.sight.hold === on) return
-  game.sight.hold = on
-  if (on) sound.fire('cloth')
+// The ship is gone and the passage with her. The next thing is the island.
+function castUp() {
+  clearBeat()
+  game.watch = null
+  game.seaTime = game.gale = 0
+  game.nextPort = null
+  saveGame()
+  view.wasMenu = true
+  close()
 }
-holdButton().addEventListener('pointerdown', (e) => {
-  e.preventDefault()
-  e.currentTarget.setPointerCapture?.(e.pointerId)
-  sound.start()
-  holdSight(true)
+const outcome = {
+  ...{
+    quick: 'chime',
+    slow: 'thud',
+    lost: 'splash',
+    caught: 'chime',
+    on: 'click',
+    left: 'click',
+    gone: 'miss',
+  },
+  ...{
+    taken: 'chime',
+    rich: 'silver',
+    some: 'chime',
+    full: 'chime',
+    salt: 'miss',
+    split: 'thud',
+    true: 'chime',
+  },
+  ...{ near: 'click', none: 'click', give: 'chime', sell: 'silver', rode: 'chime', battered: 'thud' },
+  ...{ clear: 'chime', scraped: 'thud', wrecked: 'cloth' },
+}
+function rareSounds(v, before, every) {
+  const plunge = (power, side = 0) => sound.fire('splash', { kind: 'plunge', power, side })
+  if (v.kind === 'amber' && v.dipped && !before.dipped) plunge(0.6, 0.3)
+  if (v.kind === 'hulk' && v.going && !before.going) sound.fire('cloth')
+  if (v.kind === 'hulk' && v.boat.length > before.boats) sound.fire('thud', 2.2)
+  if (v.kind === 'rain' && v.hold && v.belly > 0 && every(0.21))
+    sound.fire('spurt', { near: 0.7, open: 0.5, side: 0 })
+  if (v.kind === 'lead') {
+    if (v.hold && !(v.slack > 0) && every(0.24)) sound.fire('notch')
+    if (v.slack > 0 && !(before.slack > 0)) sound.fire('thud', 1.6)
+  }
+  if (v.kind === 'storm' && v.last && v.last !== before.last) {
+    plunge(v.last.met === 'clean' ? 0.7 : 1.25, v.last.angle)
+    if (v.last.met !== 'clean') sound.fire('thud', v.last.met === 'broad' ? 5 : 3)
+  }
+  if (v.kind === 'reef') {
+    if (every(0.7)) plunge(0.35 + 0.5 * Math.min(1, v.run / 60), v.t % 1.4 < 0.7 ? -0.6 : 0.6)
+    if (v.scraped !== before.scraped) sound.fire('thud', 4)
+  }
+  if (v.lost && !before.lost) sound.fire('thud', 6)
+}
+function holdBeat(on) {
+  if (!game?.seaEvent || !!game.seaEvent.hold === on) return
+  game.seaEvent.hold = on
+  if (on) {
+    sound.start()
+    sound.fire('cloth')
+  }
+}
+function answerBeat(a) {
+  if (game.seaEvent) chooseBeat(game, game.s.ship.trade.crossing, game.seaEvent, a)
+}
+connectBeat({
+  hold: holdBeat,
+  skip: endBeat,
+  choose: answerBeat,
+  aim: (x, y) => (hand = { x, y }),
 })
-for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'])
-  holdButton().addEventListener(kind, () => holdSight(false))
-document.querySelector('.sightSkip').addEventListener('click', endSight)
 function frame(now) {
   // The first RAF timestamp can predate the end of scene construction.
   const elapsed = now - (last ?? now)
   const dt = clamp(elapsed / 1000, 0, 0.1)
   last = now
-  pad.sample(panel ? 'panel' : menu ? 'title' : 'play', press, click)
+  pad.sample(panel ? 'panel' : menu ? 'title' : 'play', press, click, undefined, letGo)
   if (playing && !view.site) {
     if (game.s.company && game.s.company.day < Math.floor(game.s.ship.day) + 1 && !game.s.ship.trade.crossing)
       advanceFleet(game.s)
@@ -2395,9 +2867,11 @@ function frame(now) {
     !(game.counter && panel === 'market') &&
     !game.dialog &&
     !game.fitting &&
+    !game.hold &&
     !game.yard
   if (!frozen || stillPanel !== panel) view.render(game, frozen ? 0 : dt, menu, config, pose)
   if (game.yard) pinShip($('overlay'), game.yard)
+  if (game.hold) pinHold($('overlay'), game.hold)
   stillPanel = frozen ? panel : null
   identify(now)
   shadeTone()
@@ -2438,7 +2912,7 @@ if (chartVisit) {
       port: -1,
       foreignSea: p.id >= 3 ? p.id : null,
       x: b.x - 10,
-      z: b.z - p.sign * 7,
+      z: b.z - (ports[p.id]?.sign ?? 1) * 7,
       y: 0,
       goal: 'market',
     })

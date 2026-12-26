@@ -8,6 +8,7 @@ import { dayOf } from './factors.js'
 import { goodsForSale } from './trade.js'
 import { fullHold } from './hold.js'
 import { carryInland } from './road.js'
+import { stamp } from './commerce.js'
 
 export function makerLot(s) {
   const a = household(s)
@@ -23,8 +24,9 @@ export function buyFromMaker(s) {
   if (!b?.canBuy) return false
   ;(s.makers ??= {})[b.a.key] = dayOf(s)
   s.coins -= b.cost
-  const lot = { key: b.key, cost: b.cost, owed: 0, from: s.port }
+  const lot = { key: b.key, cost: b.cost, baseCost: b.price, owed: 0, from: s.port }
   s.ship.trade.lots.push(lot)
+  stamp(s, lot)
   // Bought in the country, it has to be walked back to the gate.
   if (b.a.country) carryInland(s, lot)
   return true

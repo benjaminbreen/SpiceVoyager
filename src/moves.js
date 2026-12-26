@@ -552,7 +552,7 @@ export function acrobat(rig) {
       angle = q.turn
       name = 'roll'
       quick = 34
-    } else if (g.motion || g.reel) name = ''
+    } else if (g.motion) name = ''
     else if (g.jumpCount) {
       const a = g.air
       if (a?.style) {

@@ -16,9 +16,7 @@ import {
   mentioned,
   conclude,
   exchange,
-  errand,
   localLead,
-  send,
   inspect,
   inventory,
   quote,
@@ -27,7 +25,8 @@ import {
   terms,
   trades,
 } from './exchange.js'
-import { kinds, label, measure, trials } from './lots.js'
+import { label, measure, trials } from './lots.js'
+import { shopDeal, shopSample, shopWait } from './shopRows.js'
 
 const esc = (v) =>
   String(v).replace(
@@ -128,9 +127,10 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     busy = false,
     draft = '',
     message = '',
-    // In Helm the button on a house page says Trade, so that is the page it opens.
-    mode = source === 'host' && richUI() && trades(s, id) && !p.offer?.signed ? 'stock' : 'talk',
+    mode = 'talk',
     blade = '',
+    // The row lying open on the Trade page.
+    asked = '',
     // The trial just made, so the page can show it being done.
     scene = null
   // Word of a piece sold abroad is read once, at the next counter the traveler visits.
@@ -219,7 +219,12 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     }
     p.history.push({ day: w.day, player: prompt, reply })
     if (p.history.length > 6) p.history.shift()
-    g.dialog = { market: source === 'market', time: 0, emotion: 'relief', length: Math.min(10, reply.length / 18) }
+    g.dialog = {
+      market: source === 'market',
+      time: 0,
+      emotion: 'relief',
+      length: Math.min(10, reply.length / 18),
+    }
     play('paper')
     save()
   }
@@ -281,6 +286,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
       record,
       helm: richUI(),
       scene,
+      asked,
     })
     stagePiece(root, mode === 'inspect' ? w.stones[focus] : null, scene)
     const page = root.querySelector('.scroll')
@@ -522,28 +528,22 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         }
       }
     }
-    if (op.startsWith('send-') && !p.offer?.signed) {
-      const q = errand(s, id, op.slice(5))
-      if (!q) message = 'The terms no longer hold.'
-      else if (blade !== op) {
-        blade = op
-        message =
-          'This shop cannot pay for such a piece. ' +
-          a.name +
-          ' will send it to ' +
-          kinds[w.stones[op.slice(5)].kind].buyer +
-          ' and keep fifteen in the hundred. About ' +
-          q.pay +
-          ' silver by day ' +
-          q.due +
-          ', once the buyer has had it tried.'
-      } else {
-        blade = ''
-        send(s, id, op.slice(5))
-        message = 'Sent · ' + a.name + ' expects an answer by day ' + q.due
-        play('paper')
-        save()
-      }
+    if (op.startsWith('open-')) asked = asked === op.slice(5) ? '' : op.slice(5)
+    if (op.startsWith('see-')) {
+      focus = op.slice(4)
+      mode = 'inspect'
+      scene = null
+    }
+    if (op.startsWith('haggle-')) return go(op)
+    if (op.startsWith('try-')) {
+      if (shopSample(s, id, op.slice(4))) play('prick')
+      save()
+    }
+    if (/^(take|send|swap)-/.test(op)) {
+      asked = ''
+      message = shopDeal(s, id, op) || 'The terms no longer hold.'
+      play(op.startsWith('send-') ? 'paper' : 'silver')
+      save()
     }
     if (/^(price|buy|bond)-/.test(op) && !p.offer?.signed) {
       const q = quote(s, id, op.split('-')[1], op.startsWith('buy-'), op.startsWith('bond-'))
@@ -558,17 +558,15 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
             : op === 'promise'
               ? 'Pledged · check your book for the due date'
               : 'Terms withdrawn'
-        if (mode === 'talk' && op === 'settle') mode = 'stock'
+        // From a house, the trading is done on the house's own page.
+        if (mode === 'talk' && op === 'settle' && source !== 'host') mode = 'stock'
         play(op === 'settle' ? 'silver' : 'paper')
         save()
       } else message = 'The terms no longer hold.'
     }
     if (op === 'day') {
-      s.ship.day = Math.floor(s.ship.day) + 1
-      exchange(s)
-      message =
-        tidings() ||
-        'Day ' + dayOf(s) + (p.need ? ' · ' + a.name + ' now seeks ' + titleOf(p.need) + '.' : '')
+      asked = ''
+      message = shopWait(s, id)
       save()
     }
     draw()

@@ -11,6 +11,10 @@ import { exchange } from '../src/exchange.js'
 import { stoneIds } from '../src/factors.js'
 import { callWatch } from '../src/watch.js'
 import { routePage } from '../src/routeUI.js'
+import { die, recover } from '../src/survival.js'
+import { victual } from '../src/passage.js'
+import { invoice } from '../src/trade.js'
+import { harbourBook } from '../src/portBook.js'
 
 function start(port = 1) {
   const g = new Game({ ...newRun(0, 1679), port, ...allPorts[port].market, coins: 120 })
@@ -114,4 +118,42 @@ test('Climbing to a roof shakes off the harbour watch faster without fake gimmic
   for (let i = 0; i < 60; i++) g.tick(1 / 60, { x: 0, z: 0 })
   assert.ok(s.alarm && s.alarm.until < initialUntil - 2.0, 'until=' + s.alarm?.until + ' init=' + initialUntil)
   assert.equal(s.alarm.mode, 'search')
+})
+
+test('Wild island from open sea returns to ship at sea, recovery clears s.wild, and loot sells for full value', () => {
+  const g = start(1),
+    s = g.s
+  Object.assign(s, { port: -1, foreignSea: null, x: -120, y: 0, z: 110 })
+  // harbourBook must never crash when opened at sea off ports 0..2
+  assert.ok(harbourBook(s, 'map')[0])
+  assert.equal(victual(s), false)
+
+  assert.ok(enterIsland(g, 0))
+  // Forage cargo cache and verify full resale value (not clamped to 1 silver)
+  Object.assign(s, { x: 12.5, z: 2 })
+  const cacheAct = wildAction(g)
+  assert.ok(actWild(g, cacheAct[1], cacheAct[2]))
+  assert.ok(s.ship.trade.lots.length === 1)
+  assert.ok(invoice(s, 1).cash > 10)
+
+  // Retreating from corsairs must not immediately re-trigger combat on the next tick
+  Object.assign(s, { x: 0, z: -2 })
+  assert.ok(actWild(g, 'wild-fight'))
+  assert.ok(g.fight)
+  leaveFight(g)
+  assert.equal(g.fight, null)
+  g.tick(1 / 60, { x: 0, z: 0 })
+  assert.equal(g.fight, null)
+
+  // Exiting restores ship-at-sea mode (port === -1)
+  assert.ok(exitWild(g))
+  assert.equal(s.wild, null)
+  assert.equal(s.port, -1)
+
+  // Dying in a wild island and recovering clears s.wild cleanly
+  assert.ok(enterIsland(g, 0))
+  die(g, 'Test loss')
+  recover(s)
+  assert.equal(s.wild, null)
+  assert.ok(s.port >= 0)
 })

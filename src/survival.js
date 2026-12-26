@@ -2,7 +2,7 @@ import { harmShare, swimEffort } from './skills.js'
 import { slowSky } from './squalls.js'
 import { allPorts, regionOf, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
-import { floor, walkable, bearing, dist, clamp, wrap, squall } from './world.js'
+import { floor, walkable, bearing, dist, clamp, wrap, seaState } from './world.js'
 import { waveHeight } from './tide.js'
 import { immersion, resetWater, swimSpeed } from './swimming.js'
 
@@ -16,7 +16,7 @@ export function die(g, cause) {
   l.health = 0
   l.over = { port: regionOf(s), cause, fee: Math.ceil(s.coins * 0.22) }
   l.losses++
-  g.attack = g.fight = g.motion = g.reel = g.windup = g.over = null
+  g.attack = g.fight = g.motion = g.windup = g.over = null
   g.lean = g.load = 0
   g.speed = g.swing = g.roll = g.vx = g.vz = 0
   g.emit('miss')
@@ -51,6 +51,7 @@ export function recover(s) {
     goal: 'market',
     room: null,
     country: false,
+    wild: null,
     skiff: null,
     moor: null,
     foreignSea: null,
@@ -88,7 +89,9 @@ export function breath(g, dt) {
   if (l.breath <= 0)
     die(
       g,
-      l.wreck?.capsized ? 'Capsized in a squall. Strength gave out before land.' : 'Exhausted in open water',
+      l.wreck?.capsized
+        ? 'Capsized in a ' + (l.wreck.gale ? 'gale' : 'squall') + '. Strength gave out before land.'
+        : 'Exhausted in open water',
     )
 }
 // Strength spent each second in the water. A spar from the wreck takes
@@ -141,9 +144,27 @@ export function plunge(g) {
   s.goal = 'survive'
   resetWater(g)
   // Under the surface at once, even in the trough of a wave.
-  s.y = Math.min(s.y, waveHeight(s.x, s.z, s.time, squall(s)) - 0.72)
+  s.y = Math.min(s.y, waveHeight(s.x, s.z, s.time, seaState(s)) - 0.72)
   immersion(g, 1 / 60, -4)
   g.emit('save')
+}
+// All that goes down with a ship, but for what is carried off in time.
+export function loseCargo(s, kept = []) {
+  const t = s.ship.trade
+  if (s.quay) s.quay.lot = null
+  for (const { reserved } of t.lots) {
+    const buyer = reserved?.funded && s.bourse?.people[reserved.funded]
+    if (buyer) buyer.cash += reserved.amount
+  }
+  Object.assign(t, {
+    lots: kept,
+    passenger: null,
+    letter: null,
+    surf: null,
+    approach: null,
+    lock: null,
+    crossing: null,
+  })
 }
 export function wreck(g, cause, port = regionOf(g.s), more) {
   const s = g.s,
@@ -166,20 +187,7 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
     h.hull = 0
     h.losses++
     h.run = null
-    if (s.quay) s.quay.lot = null
-    for (const { reserved } of h.trade.lots) {
-      const buyer = reserved?.funded && s.bourse?.people[reserved.funded]
-      if (buyer) buyer.cash += reserved.amount
-    }
-    Object.assign(h.trade, {
-      lots: [],
-      passenger: null,
-      letter: null,
-      surf: null,
-      approach: null,
-      lock: null,
-      crossing: null,
-    })
+    loseCargo(s)
   }
   const free = bearing(s, shore)
   for (const side of [5.35, -5.35, 2.9, -2.9, 0]) {

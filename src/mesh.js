@@ -1,4 +1,4 @@
-import { weave } from './loom.js'
+import { bolt, weave } from './loom.js'
 import { grains } from './sand.js'
 import { thatch } from './thatch.js'
 import { asset } from './assets.js'
@@ -108,6 +108,7 @@ export function material(color) {
     // How much of the colour is kept, how readily the edges rub, how much sky
     // it mirrors.
     mat.userData.craft = new T.Vector3(1, 1, 0.3)
+    mat.userData.shared = true
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.celWeight = toon
       shader.uniforms.craft = { value: mat.userData.craft }
@@ -193,7 +194,9 @@ export function box(g, c, x, y, z, w, h, d, rot = 0) {
   return o
 }
 export function oval(g, c, x, y, z, w, h = w, d = w, flat = false) {
-  let o = mesh(g, flat ? rock : g.userData.street ? smallBall : ball, c, x, y, z)
+  // Nobody can count the sides of a button on a phone.
+  const small = g.userData.street || (handheld && w < 0.02 && h < 0.02)
+  let o = mesh(g, flat ? rock : small ? smallBall : ball, c, x, y, z)
   o.scale.set(w, h, d)
   return o
 }
@@ -266,13 +269,14 @@ const textures = new Map(),
   finishes = new Map()
 export function swatch(name) {
   if (!textures.has(name)) {
-    const tile = ['rosette', 'ikat', 'pinstripe', 'canvas'].includes(name)
-      ? new T.CanvasTexture(weave(name))
-      : name === 'sand'
-        ? new T.CanvasTexture(grains(handheld ? 256 : 512))
-        : name === 'thatch'
-          ? new T.CanvasTexture(thatch())
-          : new T.TextureLoader().load(asset(name + '.webp'))
+    const tile =
+      ['rosette', 'ikat', 'pinstripe', 'canvas'].includes(name) || bolt(name)
+        ? new T.CanvasTexture(weave(name))
+        : name === 'sand'
+          ? new T.CanvasTexture(grains(handheld ? 256 : 512))
+          : name === 'thatch'
+            ? new T.CanvasTexture(thatch())
+            : new T.TextureLoader().load(asset(name + '.webp'))
     tile.wrapS = tile.wrapT = T.MirroredRepeatWrapping
     tile.anisotropy = handheld ? 1 : 4
     tile.colorSpace = T.SRGBColorSpace
@@ -286,6 +290,7 @@ export function surface(name, color = '#ffffff', u = 1, v = 1, plane = '', offse
   if (!paints.has(key)) {
     const m = new T.MeshStandardMaterial({ color })
     m.userData.cut = { name, u, v, plane, offset }
+    m.userData.shared = true
     paints.set(key, m)
   }
   return paints.get(key)
@@ -302,6 +307,9 @@ vec3 brokenRock(sampler2D m,vec2 p){
  return mix(texture2D(m,p).rgb,texture2D(m,q).rgb,k);
 }
 `
+// The teak and cane pictures are strongly coloured. These two take only the
+// grain from them, given how light each picture is, and leave the colour alone.
+const bare = { timber: ['teak', '.36'], wicker: ['cane', '.618'] }
 export function finish(name) {
   if (!finishes.has(name)) {
     const mat = material(new T.Color(0xffffff))
@@ -312,15 +320,36 @@ export function finish(name) {
       mat.metalness = name === 'glaze' ? 0.04 : 0.72
       mat.userData.craft.set(1, 0, name === 'glaze' ? 2.1 : 1.9)
     } else if (name) {
-      mat.map = swatch(name)
+      const [picture, light] = bare[name] ?? [name]
+      mat.map = swatch(picture)
       if (!handheld) mat.bumpMap = mat.map
       mat.bumpScale =
-        { teak: 0.007, masonry: 0.03, tile: 0.03, plaster: 0.012, rock: 0.03, cane: 0.011, canvas: 0.0012 }[
-          name
-        ] ?? 0.004
-      mat.roughness = name === 'teak' ? 0.7 : 0.91
+        {
+          teak: 0.007,
+          timber: 0.007,
+          masonry: 0.03,
+          tile: 0.03,
+          plaster: 0.012,
+          rock: 0.03,
+          cane: 0.011,
+          wicker: 0.011,
+          canvas: 0.0012,
+        }[name] ?? 0.004
+      mat.roughness = name === 'teak' || name === 'timber' ? 0.7 : 0.91
       if (name === 'teak') mat.userData.craft.set(0.46, 1, 0.3)
-      else if (woven.has(name)) mat.userData.craft.y = 0
+      else if (woven.has(name) || bolt(name)) mat.userData.craft.y = 0
+      if (light) {
+        const before = mat.onBeforeCompile
+        mat.onBeforeCompile = (shader, renderer) => {
+          before.call(mat, shader, renderer)
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `float grain=pow(texture2D(map,vMapUv).r/${light},.8);
+            diffuseColor.rgb*=mix(1.,grain,.8)*mix(vec3(1.05,.96,.88),vec3(1.),min(1.,grain));`,
+          )
+        }
+        mat.customProgramCacheKey = () => name
+      }
       if (name === 'rock') {
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {
@@ -384,7 +413,10 @@ export function bake(g) {
         const a = plane[0] ? p.getComponent(i, 'xyz'.indexOf(plane[0])) : uv.getX(i)
         const b = plane[1] ? p.getComponent(i, 'xyz'.indexOf(plane[1])) : uv.getY(i)
         // The grain runs the length of a post, as it does along a beam.
-        const [w, h] = (kind === 'teak' && !plane && spans && spans[Math.floor(i / 8)]) || [1, 1]
+        const [w, h] = ((kind === 'teak' || kind === 'timber') &&
+          !plane &&
+          spans &&
+          spans[Math.floor(i / 8)]) || [1, 1]
         if (h > w * 1.4) uv.setXY(i, b * u, a * v + offset)
         else uv.setXY(i, u < 0 ? 1 + a * u : a * u, b * v + offset)
       }
