@@ -310,7 +310,7 @@ export function landCard(area, s, root) {
   legend.textContent = sub ? sub + ' · ' + day : day
   title.textContent = name
   rules.className = 'rules'
-  rules.innerHTML = '<i></i>' + portScene(s.port < 0 ? -1 : regionOf(s)) + '<i></i>'
+  rules.innerHTML = '<i></i>' + (s.wild ? '' : portScene(s.port < 0 ? -1 : regionOf(s))) + '<i></i>'
   el.append(legend, title, rules)
   root.append(el)
   return el

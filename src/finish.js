@@ -77,6 +77,21 @@ void main(){
 }`
   }
 }
+// Draw a scene into a picture of its own, in light rather than in paint, such
+// as the roof of a cave seen in still water.
+export function inLight(renderer, target, scene, camera) {
+  const was = linear.value,
+    to = renderer.getRenderTarget(),
+    reset = renderer.info.autoReset
+  linear.value = true
+  renderer.info.autoReset = false
+  renderer.setRenderTarget(target)
+  renderer.clear()
+  renderer.render(scene, camera)
+  renderer.setRenderTarget(to)
+  linear.value = was
+  renderer.info.autoReset = reset
+}
 // Let part of a surface melt away, by an amount from 0 to 1. Four samples in
 // each pixel make a smooth fade, and a little noise hides the steps between
 // them. Phones have one sample, and make do with the noise.

@@ -4,7 +4,8 @@ import {
   outerNames,
   outerEnd,
   camp,
-  cave,
+  defile,
+  track,
   height,
   inland,
   site,
@@ -14,6 +15,7 @@ import {
   falls,
 } from './coasts.js'
 import { onSight } from './sights.js'
+import { mouthOf, nearMouth } from './mouths.js'
 import { clearOfBuildings, rng, dist } from './world.js'
 
 export const flora = {
@@ -95,7 +97,8 @@ export function vegetation(i) {
       Math.hypot(u - 40, v - 13) < 6
     )
       return
-    if (i && Math.abs(u - cave[i][0]) < 24 && Math.abs(v - cave[i][1]) < 7) return
+    if (i && Math.abs(u - defile[i][0]) < 24 && Math.abs(v - defile[i][1]) < 7) return
+    if (nearMouth(mouthOf(i), p.x, p.z, space) || track(i, u, v)[0] < 2.4 + space * 0.6) return
     if (i === 1 && u > 45 && u < 74 && Math.abs(v + 5) < 5 + space) return
     if (i === 2 && u > 46 && u < 69 && Math.abs(v - 9) < 5) return
     if (i === 1 && falls.some(([x, z]) => Math.hypot(u - x, v - z) < 11)) return
@@ -302,8 +305,10 @@ export function scatter(i) {
       hypot(u - 40, v - 13) < 3.3 ||
       y < 0.83 ||
       abs(v - trail(i, u)) < 2 ||
-      (abs(u - 112) < 12 && abs(v - cave[i][1]) < 6) ||
-      (abs(u - 48) < 5 && abs(v - 9) < 6)
+      (abs(u - 112) < 12 && abs(v - defile[i][1]) < 6) ||
+      (abs(u - 48) < 5 && abs(v - 9) < 6) ||
+      nearMouth(mouthOf(i), site(i, u, v).x, site(i, u, v).z) ||
+      track(i, u, v)[0] < 1.8
     )
       continue
     if (

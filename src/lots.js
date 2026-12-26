@@ -3,6 +3,8 @@
 // The frauds, trials, and pricing rules draw on Garcia da Orta (Goa, 1563),
 // Jean-Baptiste Tavernier (Paris, 1676), and early modern materia medica.
 
+import { relicOf } from './relics.js'
+
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
 const pick = (r, list) => list[Math.floor(r() * list.length)]
 
@@ -111,6 +113,21 @@ export const kinds = {
     places: ['interior Sumatra', 'Barus', 'Siam'],
   },
 }
+// Old things out of a cave are pieces too, priced each on its own. No dealer
+// stocks them, so they are left out of every list of the kinds of goods.
+Object.defineProperty(kinds, 'relic', {
+  value: {
+    name: 'Old thing',
+    step: 1,
+    floor: 1,
+    tail: 1,
+    cap: 1,
+    keep: 1,
+    buyer: 'a collector of curiosities',
+    trials: [],
+    places: [],
+  },
+})
 const carriers = [
   'a ship from Surat',
   'a Goan household sale',
@@ -183,6 +200,7 @@ export const trials = {
 
 const parts = ['', '¼', '½', '¾']
 export function weightOf(kind, n) {
+  if (kind === 'relic') return 'one piece'
   if (!n) return 'nothing'
   const { step } = kinds[kind]
   if (step === 8) {
@@ -229,6 +247,7 @@ function mark(lot) {
     lot.colour,
     lot.clarity,
     lot.grade,
+    ...(lot.relic ? [lot.relic] : []),
   ].join('|'))
     h = Math.imul(h ^ c.charCodeAt(0), 16777619)
   return h >>> 0
@@ -238,7 +257,7 @@ export function mint(r, about) {
   lot.look = mark(lot)
   return lot
 }
-function forge(r, { id, owner, kind, own = false, place, by, weight, floor }) {
+function forge(r, { id, owner, kind, own = false, place, by, weight, floor, relic }) {
   const k = kinds[kind]
   const w = weight ?? draw(r, kind, floor)
   const lot = {
@@ -255,6 +274,7 @@ function forge(r, { id, owner, kind, own = false, place, by, weight, floor }) {
     witnesses: {},
     trail: [],
   }
+  if (relic) lot.relic = relic
   if (kind === 'pearl') {
     lot.water = r() < (lot.place === 'the Manar fishery' ? 0.12 : 0.45) ? 'yellowish' : 'white'
     const u = r()
@@ -330,6 +350,7 @@ const grade = (lot) => {
   return 1
 }
 export function worth(lot) {
+  if (lot.relic) return relicOf(lot).silver
   return price(lot.kind, lot.weight) * grade(lot) * (lot.marked && !lot.clean ? 0.9 : 1)
 }
 export const flawShare = (lot) =>
@@ -347,6 +368,7 @@ export const flawShare = (lot) =>
 export const free = (kind) => kinds[kind].trials.filter((t) => !trials[t].own)
 
 export function appraise(lot, known = [], { expert = false, trust = 0, warranted = false } = {}) {
+  if (lot.relic) return relicOf(lot).silver
   const weight = known.includes('weigh') ? lot.weight : lot.said
   const silver = price(lot.kind, weight) * (lot.marked && !lot.clean ? 0.9 : 1)
   if (lot.kind === 'pearl') return silver * (known.includes('light') ? grade(lot) : 1)
@@ -564,19 +586,23 @@ export const shown = (lot) => (lot.found.includes('weigh') ? lot.weight : lot.sa
 export const label = (lot) =>
   !lot
     ? 'Piece'
-    : !lot.weight
-      ? 'Lump of paste'
-      : kinds[lot.kind].name + ' of ' + weightOf(lot.kind, shown(lot))
+    : lot.relic
+      ? relicOf(lot).name
+      : !lot.weight
+        ? 'Lump of paste'
+        : kinds[lot.kind].name + ' of ' + weightOf(lot.kind, shown(lot))
 export const provenance = (lot) =>
   lot.by === 'your own find'
     ? 'Your own find at ' + lot.place
     : 'Said to be from ' + lot.place + ', by ' + lot.by
 export const state = (lot) =>
-  !lot.weight
-    ? 'spoiled'
-    : [lot.steeped && 'steeped', lot.marked && (lot.clean ? 'tried with the iron' : 'scorched')]
-        .filter(Boolean)
-        .join(', ') || 'untried'
+  lot.relic
+    ? 'very old'
+    : !lot.weight
+      ? 'spoiled'
+      : [lot.steeped && 'steeped', lot.marked && (lot.clean ? 'tried with the iron' : 'scorched')]
+          .filter(Boolean)
+          .join(', ') || 'untried'
 
 export const claims = (lot) =>
   lot.by === 'your own find' || !lot.weight
@@ -606,6 +632,7 @@ export function verdict(lot) {
     has = (t) => lot.found.includes(t),
     open = claims(lot)
   const say = (tone, head, ...lines) => ({ tone, head, text: lines.filter(Boolean).join(' ') })
+  if (lot.relic) return say('sound', 'Very old', relicOf(lot).about)
   if (!lot.weight) return say('less', 'Paste', 'It went to nothing in the warm water.')
   const short =
     has('weigh') &&
@@ -769,6 +796,7 @@ export function sworn(lot) {
 }
 
 export function measure(lot) {
+  if (lot.relic) return relicOf(lot).real
   const w = shown(lot)
   if (lot.kind === 'bezoar')
     return w >= 36

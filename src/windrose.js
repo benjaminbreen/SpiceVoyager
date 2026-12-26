@@ -242,16 +242,20 @@ export function mountBridge(hud) {
     const region = regionOf(s),
       port = s.port < 0 ? -1 : region,
       day = dayOf(s),
-      key = [s.port, day, s.coins, region, s.country].join('/')
+      key = [s.port, day, s.coins, region, s.country, s.wild?.mode, s.wild?.key].join('/')
     if (key !== last) {
-      title.textContent = s.country
-        ? province(s.port).name
-        : s.port < 0
-          ? ports[region].sub.split(' · ')[0]
-          : ports[region].name
+      title.textContent = s.wild
+        ? s.wild.mode === 'cave'
+          ? s.wild.caveName
+          : s.wild.name
+        : s.country
+          ? province(s.port).name
+          : s.port < 0
+            ? ports[region].sub.split(' · ')[0]
+            : ports[region].name
       sun.textContent = 'Day ' + day
       coin.innerHTML = heap(s.coins) + ' ' + s.coins + ' silver'
-      showScene(emblem, port)
+      showScene(emblem, s.wild ? -1 : port)
       last = key
     }
     if (prev !== desc) {
@@ -264,7 +268,7 @@ export function mountBridge(hud) {
       range.textContent = value
       saved = value
     }
-    const yaw = wrap(s.yaw + (region === 1 ? Math.PI : 0))
+    const yaw = wrap(s.yaw + (region === 1 && !s.wild ? Math.PI : 0))
     const shift = (-50 - (yaw * 400) / (Math.PI * 17)).toFixed(3)
     if (shift !== tape) {
       line.style.transform = 'translateX(' + shift + '%)'

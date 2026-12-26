@@ -287,6 +287,9 @@ body[data-hud] #overlay button.stopPin {
   &[data-kind='walker'] {
     background: #275769;
   }
+  &[data-kind='cave'] {
+    background: #3b2f2a;
+  }
   &[data-kind='house'] {
     background: #1b553c;
   }

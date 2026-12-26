@@ -1,5 +1,6 @@
 import { allPorts, site, bank, trail } from './coasts.js'
 import { portPlan } from './portPlan.js'
+import { intoCrag } from './crag.js'
 import { walkable, floor, rng, clamp } from './world.js'
 import { vegetation, stoneAt } from './field.js'
 import { surfaceAt } from './parkour.js'
@@ -47,6 +48,12 @@ export function relief(p, x, z) {
   const strength = [0, 0, 0, 2.4, 6, 4.3, 12, 1.2, 1.6, 6.5, 4.6, 1.2][p.i]
   let fade = ease((abs(x) - 66) / 53) * ease((z - 7) / 34) * ease((p.distance(x, z) - 4) / 14)
   if (!fade) return 0
+  if (p.cave) {
+    // Level at the way in to the cave.
+    const [u, v] = intoCrag(p.cave, x, z)
+    fade *= ease(max(abs(u) - 5, v - 9, -12 - v) / 14)
+    if (!fade) return 0
+  }
   for (const area of [p.plots, p.blocks, p.stones]) {
     for (const b of area) {
       const q = max(abs(b.x - x) - b.w * 0.5, abs(b.z - z) - b.d * 0.5)

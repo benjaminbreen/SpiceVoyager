@@ -1,3 +1,5 @@
+import { caveNotes } from './caves.js'
+import { relics } from './relics.js'
 import { reading } from './squalls.js'
 import { swell, capacity, trims } from './passage.js'
 import { button, fold } from './parts.js'
@@ -56,7 +58,7 @@ export function manual(k) {
     return [
       'History and invention',
       'Indian Ocean',
-      `<p>The twelve ports are real historical trading hubs of the early modern Indian Ocean. The travelers, merchants, captains, prices, wild islands, and voyages are stylized for play. The chart uses approximate positions, and each port is compressed into walkable streets, hinterlands, and coastal caves.</p><p>The harbour officers’ names are fictional; several titles and customs rates draw on early modern travel and company accounts, while fines, smugglers’ landings, and inland bandits are tuned for play.</p>` +
+      `<p>The twelve ports are real historical trading hubs of the early modern Indian Ocean. The travelers, merchants, captains, prices, wild islands, and voyages are stylized for play. The chart uses approximate positions, and each port is compressed into walkable streets and a stretch of country with one cave in it.</p><p>The harbour officers’ names are fictional; several titles and customs rates draw on early modern travel and company accounts, while fines, smugglers’ landings, and inland bandits are tuned for play.</p>` +
         fold(
           'Squalls',
           `<p class="caption">Squalls are drawn from how tropical squalls behave: a rain cloud a few miles across that travels a little to the right of the breeze north of the equator and to the left south of it, with a gust front running ahead of the rain, the wind blowing out of the cloud the way it is going, and light airs behind it. William Dampier’s <i>Discourse of Trade-Winds</i> (1699), writing of thunder squalls on the coast of Jamaica, has the wind come “fresh out of the Clouds”. Thunder follows each flash at the speed of sound. The game shrinks the distances and the minutes, and a ship here still makes way to windward more easily than a real lateen-rigged trader would.</p>`,
@@ -76,6 +78,20 @@ export function manual(k) {
         fold(
           'On a passage',
           `<p class="caption">The pale light in a squall is from William Dampier’s <i>New Voyage Round the World</i> (1697), chapter 15. He saw a “Corpus Sant” at the masthead in a storm of July 1687, and says that seamen take it aloft as a sign the worst is over, and on the deck as a bad one. A leak is stopped as Henry Mainwaring’s <i>Seaman’s Dictionary</i> (printed 1644) has it done from inside, by driving in tallow and coals. The fishing line is dressed as John Fryer saw it on his way to India in 1673, with a white rag and feathers to pass for a flying fish. He names bonito and albacore, and the dorado is added here. The other captains are the ones you meet in port. How often they cross your road, and that they sell from the hold in open sea, is invented for play.</p><p class="caption">Dampier (chapter 4) tells of a lump of ambergris that swam past a ship at the Cape Verde Islands. Fryer writes that water-snakes on the Indian coast warn a ship she is near land. Mainwaring gives the lead for deep water as 14 pounds. George Shelvocke’s crew caught rain in sheets and blankets. The diary of Fort St George records the storm of March 1679 at Madras. The reefs of the Maldives and Laccadives took many ships. H. C. P. Bell’s <i>The Máldive Islands</i> (1883) lists the <i>Corbin</i> in 1602 and the English ship <i>Persia</i>, whose crew got ashore in their boat, bought a vessel from the islanders and sailed on to Ceylon. Not checked against any source: a ship found with nobody aboard, a pilgrim ship out of water, rain that is salt from the awning at first, and the way a storm sea is met here. How often any of this happens is invented for play.</p>`,
+        ) +
+        fold(
+          'Caves and old things',
+          `<p class="caption">The caves are invented, and so are the men in them. The pictures on their walls follow real sites on the same coast, and the old things buried in them are kinds that have been dug up at real sites. Many of these sites were found by scholars long after 1679, and several are disputed in date. They are listed here with what was read for each.</p><p class="caption">Limestone does go on shining for a moment after a light is taken away, but in life it lasts under a second and a lantern would hardly start it. The game makes it stronger and slower. John Fryer saw the sea glow at night on his way to India in 1673, and a mushroom on Ambon that shines in the dark carries Rumphius’s name, though his own page on it was not read for this. No record was found of a glowing pool in a cave on these coasts.</p><ul class="caption">${caveNotes()
+            .map(
+              (q) =>
+                `<li><b>${q.name}.</b> ${q.text} <a href="${q.url}" target="_blank" rel="noopener">Source</a></li>`,
+            )
+            .join('')}${Object.values(relics)
+            .map(
+              (q) =>
+                `<li><b>${q.name}.</b> ${q.real} <a href="${q.source[1]}" target="_blank" rel="noopener">${q.source[0]}</a></li>`,
+            )
+            .join('')}</ul>`,
         ) +
         fold(
           'Closing a sale by touch',

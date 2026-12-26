@@ -315,14 +315,12 @@ function islandPage(g, helm) {
     i = regionOf(s),
     q = islandSchedule(s, g.nextIsland)
   const isl = q.island,
-    cleared = !!s.wildCleared?.['isl-' + isl.id]?.vaultOpen
+    cleared = !!s.wildCleared?.['isl-' + isl.id]?.stash
   const about =
     `<h3>${isl.name}</h3><p class="caption">${isl.sub}</p>` +
     `<p>${isl.note}</p>` +
     note('<b>Rumoured finds:</b> ' + isl.rumour) +
-    (cleared
-      ? note('You have already opened the vault here, though you can revisit the shore and grotto.')
-      : '') +
+    (cleared ? note('You have already had the smugglers’ goods from this cave.') : '') +
     row('Distance', q.miles + ' nautical miles · ' + q.days + ' days') +
     row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
     row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed')

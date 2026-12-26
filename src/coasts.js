@@ -2,6 +2,8 @@ import { overseas } from './gazetteer.js'
 import { building } from './velha.js'
 import { extra, banks } from './banks.js'
 import { onSight } from './sights.js'
+import { mouthOf } from './mouths.js'
+import { inCrag } from './crag.js'
 const pt = (x, z) => ({ x, z })
 export const ports = [
   {
@@ -86,11 +88,34 @@ export const camp = [
   [48, 9],
   [47, 9],
 ]
-export const cave = [
+// Where the road runs between walls of rock, in Goa and Sindh.
+export const defile = [
   [116, 6],
   [112, 13],
   [112, 9],
 ]
+// The way in to the cave: where it is, which way it opens, and how high the floor lies.
+export const cave = [
+  [130, 48, 0.71, -0.71, 1.3],
+  [72, -42, -1, 0, 2],
+  [144, -6, -0.38, 0.92, 21.2],
+]
+// A worn track to it: where that leaves the road, or in Goa the open ground
+// behind the houses, and how high it is there.
+const turnings = [
+  [122, 9, 4],
+  [57, -21, 1.65],
+  [139, 11, 19.9],
+]
+// How far a point is from the track, and how far along it.
+export function track(i, u, v) {
+  const [a, b] = turnings[i],
+    [mu, mv, du, dv] = cave[i],
+    x = mu + du * 7 - a,
+    y = mv + dv * 7 - b
+  const f = max(0, min(1, ((u - a) * x + (v - b) * y) / (x * x + y * y)))
+  return [hypot(u - a - x * f, v - b - y * f - 1.6 * sin(f * 6.28)), f]
+}
 export const falls = [
   [77, -6],
   [139, 23],
@@ -104,7 +129,7 @@ export function trail(i, u) {
       : i === 2
         ? 9 + 3 * sin((u - 47) * 0.15)
         : 9 + 6 * sin((u - 49) * 0.12))
-  const [a, b] = cave[i]
+  const [a, b] = defile[i]
   if (u > 156) return mix(v, 6, smooth(156, 163, u))
   return mix(b, v, smooth(i ? 10 : 2, i ? 21 : 15, abs(u - a)))
 }
@@ -191,7 +216,7 @@ function altitude(i, u, v) {
       1.22 + rise * (2 + 0.28 * a) + high * (i === 1 ? 12 : 17),
       1 - smooth(2.7, 7, abs(v - trail(i, u))),
     )
-    let [cu, cv] = cave[i]
+    let [cu, cv] = defile[i]
     const cut = max(abs(u - cu) - 9, abs(v - cv) - 3)
     h = mix(h, i === 1 ? 13.1 : 17.65, 1 - smooth(0, 7, cut))
     if (i === 1) {
@@ -262,7 +287,15 @@ function altitude(i, u, v) {
   const [cx, cz] = camp[i]
   h = mix(h, 3.15, 1 - smooth(5, 10, hypot(u - cx, v - cz)))
   if (hypot(u, v) < width - 0.01) return 1.22
-  return min(h, edge * 0.215 + max(0, edge - 6) * 0.92)
+  h = min(h, edge * 0.215 + max(0, edge - 6) * 0.92)
+  // The track climbs or falls evenly to the cave.
+  const [off, along] = track(i, u, v)
+  if (off < 8) h = mix(h, mix(turnings[i][2], cave[i][4], along), 1 - smooth(2, 8, off))
+  // Level ground in the way in to the cave and just before it.
+  const [mu, mv, du, dv, sill] = cave[i],
+    out = (u - mu) * du + (v - mv) * dv,
+    side = abs((v - mv) * du - (u - mu) * dv)
+  return mix(h, sill, 1 - smooth(0, 3, max(side - 3.2, out - 5, -11 - out)))
 }
 // Both physics and the graphics mesh sample these exact triangles.
 export const bounds = [-24, 296, -80, 88]
@@ -325,8 +358,10 @@ export function solid(i, u, v) {
   if (i === 1 && abs(u - 201.6) < 2.15 && abs(v - 2.65) < 1.25) return true
   if (i === 2 && (abs(u - 211) < 3.15 || abs(u - 230) < 3.15) && abs(abs(v - 6) - 9.6) < 4.45) return true
   if ((abs(u - 40) < 1.57 && abs(v - 13) < 1.24) || (abs(u - 31) < 2.6 && abs(v + 5) < 1.93)) return true
+  const p = site(i, u, v)
+  if (inCrag(mouthOf(i), p.x, p.z)) return true
   if (i) {
-    const [a, b] = cave[i]
+    const [a, b] = defile[i]
     if (abs(u - a) < 9.1 && abs(v - b) > 2.5 && abs(v - b) < 5.2) return true
   }
   return false

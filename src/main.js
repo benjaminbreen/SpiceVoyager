@@ -89,7 +89,7 @@ import { peering, specials } from './specials.js'
 import { movesOf } from './tools.js'
 import { mastered } from './skills.js'
 import { leaveFight } from './combat.js'
-import { enterIsland } from './caverns.js'
+import { enterIsland, wildGoal } from './caverns.js'
 import { wildIslands } from './islands.js'
 import { Presentation, step } from './presentation.js'
 import { manual, instruments } from './ledger.js'
@@ -354,12 +354,17 @@ function locationTitle(chamber) {
   clearTimeout(areaTimer)
   if (game.s.room) {
     $('area').innerHTML = resident(game.s)[0] + '<span class="small">' + p.name + '</span>'
+  } else if (game.s.wild) {
+    const { name, sub, mode, caveName } = game.s.wild
+    $('area').innerHTML =
+      (mode === 'cave' ? caveName : name) + '<span class="small">' + sub.split(' · ')[0] + '</span>'
   } else if (game.s.country) {
     $('area').innerHTML = province(game.s.port).name + '<span class="small">' + p.name + '</span>'
   } else
     $('area').innerHTML =
       `${p?.name || (game.s.ship.trade.approach ? 'Landfall · ' + coastal.name : coastal.sub)}<span class="small">${p?.sub || (game.s.ship.trade.approach ? coastal.sub : 'Local waters')}</span>`
-  $('area').style.opacity = 1
+  // Both interfaces show their own card for a wild place.
+  $('area').style.opacity = game.s.wild && richUI() ? 0 : 1
   areaTimer = setTimeout(() => ($('area').style.opacity = 0), 2100)
   helm?.arrive($('area'), game.s, !!game.s.room)
   astrolabe?.arrive($('area'), game.s, !!game.s.room)
@@ -509,6 +514,7 @@ function event(k, v) {
     if (
       richUI() &&
       game.s.port < 0 &&
+      !game.s.wild &&
       !game.s.course &&
       !game.s.ship.trade.surf &&
       !game.s.ship.trade.approach
@@ -891,7 +897,7 @@ function open(k, said = '') {
     ;[name, sub, body] = hagglePage(s, game.haggle)
   } else if (k === 'sight' && game.view) {
     name = game.view.name
-    sub = p.name
+    sub = s.wild?.caveName ?? p.name
     body = '<p>' + game.view.about + '</p><div class="flex">' + button('close', 'Walk on', true) + '</div>'
   } else if (k === 'map' || (k === 'portVisit' && localId(s) >= 3)) {
     ;[name, sub, body] = harbourBook(s, k)
@@ -1449,8 +1455,7 @@ function aim() {
   let s = game.s
   if (s.wild) {
     const w = s.wild
-    const pt = w.mode === 'cave' ? (w.vaultOpen ? { x: 0, z: 7.5 } : { x: 0, z: -37 }) : { x: 0, z: -18.5 }
-    s.yaw = bearing(s, pt)
+    s.yaw = bearing(s, wildGoal(w))
     view.pitch = 0.32
     cameraTime = 1
     return
@@ -2368,7 +2373,7 @@ function hud(pose = game.s) {
   $('rival0').hidden = $('rival1').hidden = true
   let s = game.s,
     sea = s.port < 0,
-    g = target(s),
+    g = s.wild ? wildGoal(s.wild) : target(s),
     a = game.action,
     p = ports[s.port],
     d = dist(s, g)

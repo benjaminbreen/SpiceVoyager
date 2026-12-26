@@ -1,7 +1,10 @@
+import { rng } from './chance.js'
 import { travelers } from './travelers.js'
 import { placeMark } from './landmarks.js'
 import { navigation, gate } from './trade.js'
 import { regionOf } from './coasts.js'
+import { mouthOf } from './mouths.js'
+import { caveName } from './caves.js'
 import { outpost, trunk } from './field.js'
 import { ports, landHeight, solid, inland } from './coasts.js'
 import { neighbour } from './neighbours.js'
@@ -10,13 +13,7 @@ export const TAU = Math.PI * 2,
   clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 export const pt = (x, z) => ({ x, z }),
   dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-export function rng(seed) {
-  let a = seed
-  return () => {
-    a = (Math.imul(1664525, a) + 1013904223) >>> 0
-    return a / 4294967296
-  }
-}
+export { rng }
 // What a traveler is called in passing: a surname, for a man known by one.
 export const shortName = (p) => p.short ?? p.name.split(' ')[0]
 export const people = [
@@ -217,6 +214,8 @@ function quest(s) {
   let goal = s.goal
   if (goal === 'caller' || goal === 'parcel') goal = 'auto'
   if (/^(door|stall)-(\d+)/.test(goal) && Number(goal.split('-')[1]) >= 3) goal = 'market'
+  if (goal === 'cave' && s.port >= 0 && s.port < 3)
+    return { ...mouthOf(s.port), label: caveName('port-' + s.port), goal }
   if (goal === 'garden') {
     if (s.port === 1) return { ...priest, label: 'Speak with Bento · College garden', hint: 'E', goal }
     if (s.port >= 0)

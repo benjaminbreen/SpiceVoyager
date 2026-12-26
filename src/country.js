@@ -1,5 +1,8 @@
 import { foreign } from './gazetteer.js'
 import { province, neighbour } from './neighbours.js'
+import { mouthOf, nearMouth } from './mouths.js'
+import { caveName } from './caves.js'
+import { inCrag, intoCrag, outOfCrag } from './crag.js'
 const { hypot, sin, cos, abs, min, max } = Math
 const site = (i, id, x, z, house) => {
   const a = neighbour(i, id)
@@ -95,7 +98,9 @@ export function walkPosition(q, t) {
 export function markFor(s, plan) {
   const id = Number(s.goal?.split('-')[2])
   const needed =
-    s.goal === 'country' || (s.goal?.startsWith('door-' + s.port + '-') && neighbour(s.port, id)?.country)
+    s.goal === 'country' ||
+    s.goal === 'cave' ||
+    (s.goal?.startsWith('door-' + s.port + '-') && neighbour(s.port, id)?.country)
   return (
     plan.places.find((q) => q.goal === s.goal) ??
     (plan.country || needed
@@ -201,6 +206,35 @@ export function countryPlan(i) {
       const z = R() * 290
       trees.push([far(z) + 6 + R() * 77, z, R()])
     }
+  // The cave, and a path to it from the nearest bend of the road. Nothing
+  // grows against the rock or on the path.
+  const cave = mouthOf(i),
+    step = outOfCrag(cave, 0, 6),
+    crosses = (a) =>
+      Array.from({ length: 12 }, (_, k) => k / 12).some((f) =>
+        blocks.some((b) => contains(b, a.x + (step.x - a.x) * f, a.z + (step.z - a.z) * f, 4)),
+      ),
+    from = closest(
+      roads[0].map(([x, z]) => ({ x, z })).filter((q) => intoCrag(cave, q.x, q.z)[1] > 6 && !crosses(q)),
+      step.x,
+      step.z,
+    )
+  road(from.x, from.z, step.x, step.z)
+  const way = roads.at(-1)
+  way.push([cave.x, cave.z])
+  const clear = (list, r) => {
+    const kept = list.filter((q) => {
+      const x = q.x ?? q[0],
+        z = q.z ?? q[1],
+        w = q.w ? hypot(q.w, q.d) / 2 : r
+      return !nearMouth(cave, x, z, w) && !way.some(([u, v]) => hypot(x - u, z - v) < w + 1.6)
+    })
+    list.splice(0, list.length, ...kept)
+  }
+  clear(trees, 1)
+  clear(plots)
+  clear(stones)
+  places.push({ kind: 'cave', x: cave.x, z: cave.z, goal: 'cave', label: caveName('port-' + i) })
   // The same collision lookup serves the player, camera and route finder.
   // Only index the near bank. The far bank is scenery.
   const cells = new Map()
@@ -225,7 +259,7 @@ export function countryPlan(i) {
       return false
     const list = cells.get(code(x, z))
     if (list) for (const q of list) if (contains(q, x, z)) return false
-    return true
+    return !inCrag(cave, x, z)
   }
   for (let k = 0; k < 15; k++) {
     const z = 26 + k * 12
@@ -255,6 +289,7 @@ export function countryPlan(i) {
     places,
     plots,
     stones,
+    cave,
     stops: [],
     inTown: () => -1,
   }

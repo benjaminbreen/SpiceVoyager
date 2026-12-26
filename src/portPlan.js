@@ -193,9 +193,7 @@ export function portPlan(i, country = false) {
   }
   // Collision footprints of the covered counters, the pilot desk and landed cargo.
   const goods = [
-    [
-      [5, -3, 3, 2],
-    ],
+    [[5, -3, 3, 2]],
     [
       [-10, -3, 10, 4],
       [8, -2, 4, 0.2],
@@ -437,7 +435,7 @@ export function spotAt(i, x, z, country, t = 0) {
     plan.stops.find((q) => Math.hypot(q.x - x, q.z - z) < (q.n === 4 ? 5.5 : 3.9)) ??
     plan.places.find((q) => {
       const v = q.kind === 'walker' ? walkPosition(q, t) : q
-      if (Math.hypot(v.x - x, v.z - z) > (q.kind === 'pass' ? 3.7 : 2.95)) return false
+      if (Math.hypot(v.x - x, v.z - z) > ({ pass: 3.7, cave: 4.5 }[q.kind] ?? 2.95)) return false
       return plan.free((x + v.x) / 2, (z + v.z) / 2)
     })
   )

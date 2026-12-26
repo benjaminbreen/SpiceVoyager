@@ -17,10 +17,9 @@ import {
   wood,
   cream,
   dark,
-  gold,
   surface,
 } from './mesh.js'
-import { ports, site, camp, cave, height, landHeight } from './coasts.js'
+import { ports, site, camp, height, landHeight } from './coasts.js'
 import { location, shells, lookout } from './field.js'
 import { dist, rng, wrap, seaState } from './world.js'
 import { waveHeight } from './ocean.js'
@@ -262,15 +261,7 @@ function campfire(scene, i) {
 
 function finds(scene, i) {
   const g = group(scene),
-    p = location(i, cave[i]),
     q = location(i, lookout[i])
-  const cache = group(g, p.x, p.y, p.z)
-  if (i === 2) cache.rotation.y = 0
-  else cache.rotation.y = i ? PI / 2 : -PI / 2
-  box(cache, surface('teak', '#f7c894'), 0, 0.36, 0, 1.31, 0.72, 0.74)
-  for (const a of [-1, 1]) box(cache, gold, 0.441 * a, 0.398, 0, 0.083, 0.83, 0.79)
-  box(cache, cream, 0, 0.48, 0.38, 0.185, 0.17, 0.045)
-  bake(cache)
   const flag = group(g, q.x, q.y, q.z)
   cyl(flag, wood, 0, 1.75, 0, 0.057, 0.095, 3.6)
   cloth(

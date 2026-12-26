@@ -24,7 +24,21 @@ import { scatter } from './field.js'
 import * as T from 'three'
 import { group, rod, cyl, oval, cloth, mesh, bake, surface, swatch, brokenRock, handheld } from './mesh.js'
 import { rng, dist } from './world.js'
-import { lanes, bounds, site, height, trail, smooth, ports, cave, falls } from './coasts.js'
+import { mouthOf } from './mouths.js'
+import { caveMouth } from './caveMouth.js'
+import {
+  lanes,
+  bounds,
+  site,
+  height,
+  landHeight,
+  trail,
+  smooth,
+  ports,
+  defile,
+  falls,
+  track,
+} from './coasts.js'
 import { vegetation, flora, location } from './field.js'
 import { breeze, bluster, walker } from './ground.js'
 
@@ -175,6 +189,7 @@ function terrain(scene, i) {
             )
             let road = smooth(0.72, 2.16, abs(v - trail(i, u)) + 0.28 * sin(u * 1.4))
             if (i === 1 && (u < 0 || u > 282)) road = 1
+            road = min(road, smooth(0.6, 2, track(i, u, v)[0] + 0.3 * sin(u * 1.3 + v)))
             const woodland = 0.74 + 0.25 * sin(u * 0.45 + sin(v * 0.33)) + 0.19 * sin(v * 0.56)
             const stone = max(smooth(0.59, 1.32, grade), i === 2 ? 0.6 * smooth(10, 21, h) : 0)
             const court = 1 - smooth(12, 17, max(abs(u - 174), abs(v - 5)))
@@ -529,7 +544,7 @@ function brush(scene, i) {
 }
 
 function passage(scene, i) {
-  const [u, v] = cave[i]
+  const [u, v] = defile[i]
   const centre = location(i, [u, v]),
     g = stands(group(scene, centre.x, centre.y, centre.z))
   g.rotation.y = i === 1 ? Math.PI : -Math.PI / 2
@@ -729,10 +744,15 @@ export function landscape(scene) {
   const cover = ports.map((_, i) => ({ m: brush(scene, i), ...site(i, 105, 0) }))
   const sprayNoise = ripples()
   const waters = falls.map(([u, v]) => cataract(scene, u, v, sprayNoise))
-  const caves = [passage(scene, 1), passage(scene, 2)]
+  const defiles = [passage(scene, 1), passage(scene, 2)]
+  const mouths = ports.map((_, i) => {
+    const at = mouthOf(i)
+    return { ...at, g: caveMouth(scene, at, (x, z) => landHeight(i, x, z)) }
+  })
   const falling = (s, t, light) => {
     for (const water of waters) water(s, t, light)
-    for (const c of caves) c.roof.visible = dist(c, s) < 112
+    for (const c of defiles) c.roof.visible = dist(c, s) < 112
+    for (const m of mouths) m.g.visible = dist(m, s) < (light ? 90 : 150)
   }
   const seen = { x: Infinity, z: 0 }
   const ray = new T.Raycaster()

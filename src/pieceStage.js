@@ -5,6 +5,7 @@
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { pieceLook } from './pieceArt.js'
+import { relicModel } from './relicArt.js'
 
 const X = new T.Vector3(1, 0, 0),
   Y = new T.Vector3(0, 1, 0)
@@ -584,8 +585,10 @@ function pool(seed, size, y, colour, opacity) {
 const lose = (o) =>
   o.traverse((x) => {
     if (!x.geometry?.userData.kept) x.geometry?.dispose()
-    x.material?.map?.dispose()
-    x.material?.dispose()
+    for (const m of [x.material ?? []].flat()) {
+      m.map?.dispose()
+      m.dispose()
+    }
   })
 const empty = (group, keep) => {
   for (const o of group.children.filter((x) => x !== keep)) {
@@ -1031,10 +1034,43 @@ function make() {
   return st
 }
 
+// An old thing out of a cave has its own shape, and nothing is tried on it.
+function setDown(st, key) {
+  const model = relicModel(key),
+    middle = new T.Box3().setFromObject(model).getCenter(new T.Vector3()),
+    v = new T.Vector3()
+  // As large as it can be without its corners leaving the round frame when it is turned.
+  let reach = 0
+  model.traverse((o) => {
+    const p = o.geometry?.attributes.position
+    for (let k = 0; k < (p?.count ?? 0); k++)
+      reach = Math.max(reach, v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld).distanceTo(middle))
+  })
+  const k = 0.78 / reach
+  model.scale.setScalar(k)
+  model.position.copy(middle).multiplyScalar(-k)
+  st.pivot.add(model)
+  Object.assign(st, {
+    act: null,
+    free: true,
+    set: 'piece',
+    lift: 0.3,
+    aim: 0,
+    home: 4.1,
+    near: 1.7,
+    far: 5.8,
+  })
+  st.exposureTo = 0.95
+  st.floor.position.y = -1.11
+  st.under.position.y = -1.106
+  st.under.scale.setScalar(2.4)
+  st.under.material.opacity = 0.5
+}
 function build(st, look, trial) {
   empty(st.pivot)
   empty(st.table, st.pivot)
   empty(st.air)
+  if (look.relic) return setDown(st, look.relic)
   look.mark = spot(look.seed)
   const r = seeded(look.seed ^ 0x9e37)
   const heap = look.kind === 'paste',
@@ -1042,15 +1078,7 @@ function build(st, look, trial) {
   const scale = heap ? 0.44 : 0.72 * look.size * (look.kind === 'pearl' ? 0.8 : 1)
   const radius = form(look)
   // Most trials leave the shape as it was, so it is made again only when it has changed.
-  const key = JSON.stringify([
-    look.kind,
-    look.seed,
-    scale,
-    look.shape,
-    look.shed,
-    look.burn,
-    look.fractured,
-  ])
+  const key = JSON.stringify([look.kind, look.seed, scale, look.shape, look.shed, look.burn, look.fractured])
   if (st.shape?.key !== key) {
     st.shape?.solid.dispose()
     st.shape = { key, solid: solid(radius, scale) }
@@ -1117,13 +1145,7 @@ function build(st, look, trial) {
     slip.position.set(0, ground + 0.006, 0.14)
     st.table.add(slip)
     st.table.add(
-      pool(
-        look.seed + 3,
-        reach * 0.72,
-        ground + 0.01,
-        look.stained === 'red' ? '#c92626' : '#edb109',
-        0.72,
-      ),
+      pool(look.seed + 3, reach * 0.72, ground + 0.01, look.stained === 'red' ? '#c92626' : '#edb109', 0.72),
     )
   }
   if (look.fractured) {
@@ -1178,9 +1200,17 @@ let handled = false
 export const shownAfter = (trial) =>
   calm()
     ? 0
-    : ({ weigh: 2, blow: 1.5, steep: 1.9, light: 1.6, iron: 1.9, pin: 1.3, float: 1.5, stain: 1.4, fracture: 1.2 }[
-        trial
-      ] ?? 0)
+    : ({
+        weigh: 2,
+        blow: 1.5,
+        steep: 1.9,
+        light: 1.6,
+        iron: 1.9,
+        pin: 1.3,
+        float: 1.5,
+        stain: 1.4,
+        fracture: 1.2,
+      }[trial] ?? 0)
 // Put the solid piece where the drawing stands on the page. With no piece, or
 // no drawing to replace, the stage is left off the page.
 export function stagePiece(root, lot, scene) {

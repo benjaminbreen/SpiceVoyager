@@ -13,10 +13,10 @@ import { capacity, swell, trims } from './passage.js'
 import { reading } from './squalls.js'
 import { vitality } from './survival.js'
 import { surfaceAt } from './parkour.js'
-import { caveRooms, caveLinks, wildSpots } from './caverns.js'
+import { wildGoal, wildSpots } from './caverns.js'
 import { regionOf } from './coasts.js'
 import { entries } from './gazetteer.js'
-import { chartScale, updateLocalMap } from './chart.js'
+import { chartScale, updateLocalMap, wildChart } from './chart.js'
 import { landCard } from './helm.js'
 import { abilities } from './character.js'
 
@@ -428,53 +428,6 @@ export function drawAstrolabeCompass(canvas, s, goal, localMap = false) {
   c.setTransform(1, 0, 0, 1, 0, 0)
 }
 
-function wildChart(c, s) {
-  const cave = s.wild.mode === 'cave',
-    scale = cave ? 3.2 : 4.2,
-    at = (p) => [(p.x - s.x) * scale, (p.z - s.z) * scale]
-  c.save()
-  c.rotate(-s.yaw)
-  if (cave) {
-    c.strokeStyle = 'rgba(92, 189, 176, 0.5)'
-    c.lineWidth = 10
-    c.lineCap = 'round'
-    for (const [a, b] of caveLinks) {
-      c.beginPath()
-      c.moveTo(...at(caveRooms[a]))
-      c.lineTo(...at(caveRooms[b]))
-      c.stroke()
-    }
-    for (const r of caveRooms) {
-      const vault = r.id === 'vault'
-      c.beginPath()
-      c.arc(...at(r), r.r * scale * 0.85, 0, PI * 2)
-      c.fillStyle = vault ? 'rgba(92, 189, 176, 0.4)' : 'rgba(42, 98, 114, 0.6)'
-      c.fill()
-      c.strokeStyle = vault ? '#7ce2d4' : 'rgba(214, 178, 104, 0.7)'
-      c.lineWidth = 1.8
-      c.stroke()
-    }
-  } else {
-    c.beginPath()
-    c.arc(...at({ x: 0, z: 0 }), 23.5 * scale, 0, PI * 2)
-    c.fillStyle = '#c9b27a'
-    c.fill()
-    c.strokeStyle = '#f3dfae'
-    c.lineWidth = 2
-    c.stroke()
-  }
-  for (const p of wildSpots(s.wild)) {
-    c.beginPath()
-    c.arc(...at(p), p.kind === 'vault' ? 7 : 5, 0, PI * 2)
-    c.fillStyle = p.kind === 'vault' ? '#ffe3a0' : p.kind === 'descend' ? '#4fb8ab' : '#e2b85e'
-    c.fill()
-    c.strokeStyle = '#0c1c25'
-    c.lineWidth = 1.6
-    c.stroke()
-  }
-  c.restore()
-}
-
 const moodCaptions = {
   calm: 'Steady',
   happy: 'Pleased',
@@ -660,9 +613,9 @@ export function mountAstrolabe(hud) {
     if ((h.chain || 0) > prevChain) happyUntil = Math.max(happyUntil, now + 2600)
     prevChain = h.chain || 0
 
-    const wildKey = s.wild ? s.wild.mode + ':' + s.wild.key + ':' + !!s.wild.vaultOpen : ''
+    const wildKey = s.wild ? s.wild.mode + ':' + s.wild.key + ':' + !!s.wild.stash : ''
     if (wildKey && wildKey !== prevWildKey) {
-      if (s.wild.vaultOpen) happyUntil = Math.max(happyUntil, now + 4000)
+      if (s.wild.stash) happyUntil = Math.max(happyUntil, now + 4000)
       else aweUntil = Math.max(aweUntil, now + 4200)
     }
     prevWildKey = wildKey
@@ -724,16 +677,12 @@ export function mountAstrolabe(hud) {
       const w = s.wild
       if (w.mode === 'cave') {
         where = w.name
-        subMeta = w.vaultOpen ? 'Vault opened' : w.caveFought ? 'Path clear' : 'Star Chamber'
-        goalLabel = w.vaultOpen
-          ? 'Surface · return with your haul'
-          : w.caveFought
-            ? 'Open the Star Chamber vault'
-            : 'Explore · The Star Chamber'
+        subMeta = w.sub.split('·')[0].trim()
+        goalLabel = wildGoal(w).label
       } else {
         where = w.name
         subMeta = w.sub.split('·')[0].trim()
-        goalLabel = w.vaultOpen ? 'Board your ship to return' : 'Descend · ' + w.caveName
+        goalLabel = w.stash ? 'Board your ship to return' : 'Look for the cave'
       }
     } else if (sea) {
       where = 'At Sea'
@@ -856,7 +805,7 @@ export function mountAstrolabe(hud) {
         ? '<kbd>E</kbd><span>Speak</span><kbd>R</kbd><span>Leave</span><kbd>M</kbd><span>Map</span>'
         : s.wild
           ? s.wild.mode === 'cave'
-            ? `<kbd>Space</kbd><span>Jump</span><kbd>Shift</kbd><span>Roll</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>R</kbd><span>Surface</span>`
+            ? `<kbd>Space</kbd><span>Jump</span><kbd>Shift</kbd><span>Roll</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>R</kbd><span>Go out</span>`
             : `<kbd>Space</kbd><span>Jump</span><kbd>F</kbd><span>${toolOf(s).does}</span><kbd>B</kbd><span>Hold</span><kbd>M</kbd><span>Chart</span>`
           : s.skiff
             ? '<kbd>W A D</kbd><span>Row</span><kbd>E</kbd><span>Land</span><kbd>M</kbd><span>Map</span>'

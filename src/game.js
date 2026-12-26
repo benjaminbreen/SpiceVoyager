@@ -62,13 +62,14 @@ import {
   ground,
   surfaceAt,
 } from './parkour.js'
-import { bank, pushToSea, regionOf, site, cave, camp } from './coasts.js'
+import { bank, pushToSea, regionOf, site, camp } from './coasts.js'
+import { mouthOf } from './mouths.js'
 import { portCaveInfo } from './islands.js'
 import { wildAction, actWild, wildPress, wildTick, enterPortCave } from './caverns.js'
 import { landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
-import { nearestDoor, surfing, seaState } from './world.js'
+import { inline, nearestDoor, surfing, seaState } from './world.js'
 import { dolphinTick } from './dolphins.js'
 import { orderOn, giveOrder } from './orders.js'
 import {
@@ -235,15 +236,11 @@ export class Game {
       if (this.jumpCount) return null
       const q = spotAt(i, s.x, s.z, s.country, s.time)
       if (q?.kind === 'pass') return [q.label, 'country']
+      if (q?.kind === 'cave') return ['Go into the ' + inline(q.label), 'port-cave']
       if (q?.kind === 'house') return ['Enter ' + q.label, 'workshop', q.id]
       if (q?.kind === 'walker')
         return ['Talk to ' + q.label + ' · ' + neighbour(i, q.id).craft, 'factor', q.id + 1]
       if (!q) {
-        if (s.country) {
-          const mouth = portPlan(i, true).roads[0][9]
-          if (mouth && Math.hypot(s.x - mouth[0], s.z - mouth[1]) < 6.5)
-            return ['Enter ' + portCaveInfo(i).name, 'port-cave']
-        }
         if (s.country && campReady(s, i)) return ['Challenge the backcountry raiders', 'bandit-camp']
         if (call) return call
         if (wayUp(s)) return ['Climb to the roofs', 'ladder']
@@ -276,8 +273,7 @@ export class Game {
     }
     if (dist(s, site(i, 174, 11)) < 1.95 && s.ship.water < capacity(s.ship))
       return ['Fill the jars at the well', 'well']
-    if (cave[i] && dist(s, site(i, cave[i][0], cave[i][1])) < 5.5)
-      return ['Enter ' + portCaveInfo(i).name, 'port-cave']
+    if (dist(s, mouthOf(i)) < 4.5) return ['Go into the ' + inline(portCaveInfo(i).name), 'port-cave']
     if (camp[i] && campReady(s, i) && dist(s, site(i, camp[i][0], camp[i][1])) < 5.5)
       return ['Challenge the hill bandits', 'bandit-camp']
     let p = ports[i]

@@ -10,6 +10,7 @@ import * as T from 'three'
 import { swatch, handheld, age, finish, woven } from './mesh.js'
 import { proud } from './proud.js'
 import { trees } from './groves.js'
+import { caveMouth } from './caveMouth.js'
 import { grasses } from './strandPlants.js'
 import { rng } from './world.js'
 import { reefs } from './trade.js'
@@ -1368,8 +1369,10 @@ export function portArt(plan) {
   inlandHorizon(m, plan)
   for (const b of blocks) street(m, plan, b)
   for (const q of plan.places) frontage(m, plan, q)
-  if (plan.country) landscape(m, plan, R)
-  else acrossLanes(m, plan)
+  if (plan.country) {
+    landscape(m, plan, R)
+    caveMouth(root, plan.cave, (x, z) => soilHeight(plan, x, z))
+  } else acrossLanes(m, plan)
   if (!plan.country) {
     for (const f of features) landmark(m, plan, f)
     skyline(m, plan)
@@ -1732,7 +1735,7 @@ function foreshore(m, plan) {
 
 // Lacquered door leaves, hanging fringes and work set outside the door.
 function frontage(m, plan, q) {
-  if (q.kind === 'walker') return
+  if (q.kind === 'walker' || q.kind === 'cave') return
   const { i, p } = plan,
     { box, face, drum } = m,
     [tile, , trim] = p.palette

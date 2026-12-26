@@ -1,9 +1,10 @@
-// Five uncharted desert & wild islands across the Indian Ocean, plus regional
-// caves tucked into port hinterlands. Players can sail to any island from the
-// sea chart, fight corsairs, forage spices/drugs, and descend into glowing sea caves.
+// Five empty islands and bays that can be reached from the sea chart, and what
+// is hidden in the cave near each port. Smugglers and wreckers use such places
+// because no customs officer goes there. The caves themselves are in caves.js.
 import { entries } from './gazetteer.js'
 import { regionOf } from './coasts.js'
 import { hands } from './company.js'
+import { caveOf } from './caves.js'
 
 const { round, max, hypot } = Math
 
@@ -18,9 +19,8 @@ export const wildIslands = [
     biome: 'coral',
     rareKinds: ['pearl', 'ambergris'],
     cargoKey: 0,
-    caveName: 'The Star Chamber',
-    note: 'A turquoise coral ring hiding a luminous sea grotto. Divers and smugglers prize its pearl beds and sea-cast ambergris.',
-    rumour: 'Fine pearls, sea-cast ambergris, and a sunken vault below the reef.',
+    note: 'A ring of coral with a few palms and no village. Boats put in here to hide goods from the customs house.',
+    rumour: 'Pearls, ambergris cast up by the sea, and a cave in the old reef.',
   },
   {
     id: 1,
@@ -32,9 +32,8 @@ export const wildIslands = [
     biome: 'dragon',
     rareKinds: ['dragonsblood', 'bezoar'],
     cargoKey: 39,
-    caveName: 'Crimson Resin Grotto',
-    note: 'Arid limestone cliffs crowned with umbrella-shaped dragon’s-blood trees. Limestone caves hold ruby resin and wild bezoars.',
-    rumour: 'True Socotra dragon’s blood, bitter aloes, and mountain goat bezoars.',
+    note: 'An empty bay below dry limestone hills, where the dragon’s-blood trees grow. A deep cave opens in the cliff.',
+    rumour: 'Dragon’s blood, bitter aloes, and bezoars from the wild goats.',
   },
   {
     id: 2,
@@ -46,9 +45,8 @@ export const wildIslands = [
     biome: 'sand',
     rareKinds: ['saffron', 'musk'],
     cargoKey: 32,
-    caveName: 'Corsair Tide Vault',
-    note: 'A bleached desert sandbank littered with shattered hulls, where freebooters stash saffron cakes and Tibetan musk pods.',
-    rumour: 'Kashmiri saffron, Tibetan musk pods, and salvaged silver.',
+    note: 'A sandbank with broken ships on it. Men who live by the wrecks keep what they save in a cave in the rock.',
+    rumour: 'Saffron and musk out of a lost ship, and silver.',
   },
   {
     id: 3,
@@ -60,9 +58,8 @@ export const wildIslands = [
     biome: 'jungle',
     rareKinds: ['camphor', 'benzoin'],
     cargoKey: 48,
-    caveName: 'Crystal Camphor Grotto',
-    note: 'Steep forested cliffs above a hidden rocky cove. Inside its cold subterranean springs lie caches of Barus camphor and benzoin.',
-    rumour: 'Pure Barus camphor crystals, almond benzoin, and wild aloeswood.',
+    note: 'Forested cliffs above an empty cove. Camphor and benzoin come down to it from the hills, past the customs.',
+    rumour: 'Barus camphor and benzoin, and a cave with cold springs in it.',
   },
   {
     id: 4,
@@ -74,30 +71,31 @@ export const wildIslands = [
     biome: 'coral',
     rareKinds: ['ambergris', 'bezoar'],
     cargoKey: 35,
-    caveName: 'Sunken Coral Grotto',
-    note: 'A lonely desert atoll swept by warm channel currents that cast pale ambergris onto its beaches — watched by stranded raiders.',
-    rumour: 'Pale grey ambergris, red coral, and shipwrecked chests.',
+    note: 'A low desert island. The current brings ambergris and wreckage to its beach, and stranded sailors watch for both.',
+    rumour: 'Pale grey ambergris, and chests out of wrecks.',
   },
 ]
 
-const portCaves = [
-  ['Mannar Pearl Grotto', ['pearl', 'bezoar'], 27],
-  ['Goa Laterite Cavern', ['bezoar', 'dragonsblood'], 29],
-  ['Sindh Salt Grotto', ['saffron', 'musk'], 32],
-  ['Coral Channel Cave', ['ambergris', 'pearl'], 35],
-  ['Swahili Creek Cavern', ['ambergris', 'dragonsblood'], 38],
-  ['Red Sea Resin Grotto', ['dragonsblood', 'musk'], 39],
-  ['Omani Mountain Cave', ['bezoar', 'saffron'], 43],
-  ['Tapti Smuggler Vault', ['saffron', 'bezoar'], 44],
-  ['Coromandel Sea Cave', ['pearl', 'musk'], 47],
-  ['Aceh Crystal Grotto', ['camphor', 'benzoin'], 48],
-  ['Strait Tin Cavern', ['camphor', 'musk'], 52],
-  ['Java Reef Grotto', ['benzoin', 'camphor'], 53],
+// The fine pieces and the cargo that the smugglers near each port deal in.
+const hidden = [
+  [['pearl', 'bezoar'], 27],
+  [['bezoar', 'dragonsblood'], 29],
+  [['saffron', 'musk'], 32],
+  [['ambergris', 'pearl'], 35],
+  [['ambergris', 'dragonsblood'], 38],
+  [['dragonsblood', 'musk'], 39],
+  [['bezoar', 'saffron'], 43],
+  [['saffron', 'bezoar'], 44],
+  [['pearl', 'musk'], 47],
+  [['camphor', 'benzoin'], 48],
+  [['camphor', 'musk'], 52],
+  [['benzoin', 'camphor'], 53],
 ]
 
 export function portCaveInfo(portId) {
-  const [name, rareKinds, cargoKey] = portCaves[portId] ?? portCaves[0]
-  return { id: 'port-' + portId, portId, name, rareKinds, cargoKey }
+  const id = 'port-' + portId,
+    [rareKinds, cargoKey] = hidden[portId] ?? hidden[0]
+  return { id, portId, name: caveOf({ key: id }).name, rareKinds, cargoKey }
 }
 
 export function islandSchedule(s, islandId) {

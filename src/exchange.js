@@ -306,13 +306,13 @@ export function strike(s, kind, place) {
   if (s.bourse) shelve(s)
   return lot
 }
-// Award a guaranteed rare specimen directly (e.g. from a cave vault or wild island cache).
-export function claimPiece(s, kind, place, by = 'your own find') {
+// Gives the traveler a piece at once: from smugglers' goods, dug up in a cave, or found at sea.
+export function claimPiece(s, kind, place, by = 'your own find', relic) {
   if (!kinds[kind]) return null
   s.strikes = (s.strikes || 0) + 1
   const r = rng(mix(s.seed, 211 + s.strikes))
   const weight = draw(r, kind, kinds[kind].keep)
-  const lot = mint(r, { owner: 'you', kind, own: true, weight, place, by })
+  const lot = mint(r, { owner: 'you', kind, own: true, weight, place, by, relic })
   ;(s.kept ??= []).push(lot)
   if (s.bourse) shelve(s)
   return lot
@@ -474,7 +474,7 @@ function localPrice(s, key, port) {
 }
 // Great pieces find buyers anywhere, so the port moves their price by less.
 const placeShare = (s, kind, port) =>
-  Math.sqrt(markup(s.seed, cargoOf[kind] ?? kind, port, s.ship.day) / 1.55)
+  kind === 'relic' ? 1 : Math.sqrt(markup(s.seed, cargoOf[kind] ?? kind, port, s.ship.day) / 1.55)
 // A piece is worth what its holder or buyer believes of it. A buyer's doubt
 // about an untried stone narrows with trust in the traveler offering it.
 // as 'claim': what the piece is taken for by the traveler, who has checked

@@ -11,6 +11,9 @@ import { doors, ports, dist, TAU, bearing, target } from './world.js'
 import { lodge, outerEnd, site, height, trail, camp, cave, falls } from './coasts.js'
 import { lookout } from './field.js'
 import { mapSheet } from './mapSheet.js'
+import { wildSpots } from './caverns.js'
+import { caveOf } from './caves.js'
+import { SHORE, reachAt } from './isle.js'
 import { squalls } from './squalls.js'
 const relief = mapSheet((c, i, west, north, width, depth) => {
   const im = c.createImageData(width, depth)
@@ -86,6 +89,7 @@ export function updateLocalMap(canvas, s, goal, bare = false) {
     a.port === s.port &&
     a.region === regionOf(s) &&
     a.country === s.country &&
+    a.wild === wildKey(s) &&
     a.goal === s.goal &&
     a.label === goal.label &&
     a.tone === document.body.dataset.tone &&
@@ -113,6 +117,7 @@ export function updateLocalMap(canvas, s, goal, bare = false) {
     port: s.port,
     region: regionOf(s),
     country: s.country,
+    wild: wildKey(s),
     goal: s.goal,
     label: goal.label,
     gx: goal.x,
@@ -129,6 +134,8 @@ export function chartScale(s) {
 }
 // The port map page: the chart fills its side, with a button on every stop.
 export function layPortMap(root, s) {
+  // From inside a cave or on an island, the map marks where the traveler went in or left the ship.
+  if (s.wild) s = { ...s, ...s.wild.returnPos }
   const canvas = root.querySelector('#map'),
     page = root.querySelector('.voyage'),
     goal = (q) => 'track-' + (s.port < 0 ? 'market' : q.goal)
@@ -156,9 +163,10 @@ export function drawChart(canvas, s, large = false, goal, bare = false) {
     canvas.height = Math.round(canvas.clientHeight * dots)
     return drawSurface(canvas, s, true)
   }
-  const region = regionOf(s),
-    scale = chartScale(s)
-  drawSurface(canvas, s, false, scale)
+  const region = s.wild ? null : regionOf(s),
+    scale = s.wild ? wildScale(s) : chartScale(s)
+  if (s.wild) wildSurface(canvas, s)
+  else drawSurface(canvas, s, false, scale)
   if (bare) return
   const c = canvas.getContext('2d'),
     r = canvas.width / 2
@@ -226,6 +234,84 @@ export function drawChart(canvas, s, large = false, goal, bare = false) {
   c.strokeStyle = '#16292b'
   c.lineWidth = 3
   c.stroke()
+  c.restore()
+}
+const wildKey = (s) => s.wild && s.wild.mode + wildSpots(s.wild).length
+const wildScale = (s) => (s.wild.mode === 'cave' ? 3.2 : 4.2)
+// A cave or an island, drawn round the traveler. Both interfaces use it.
+export function wildChart(c, s) {
+  const cave = s.wild.mode === 'cave',
+    scale = wildScale(s),
+    at = (p) => [(p.x - s.x) * scale, (p.z - s.z) * scale]
+  c.save()
+  c.rotate(-s.yaw)
+  if (cave) {
+    c.strokeStyle = 'rgba(92, 189, 176, 0.5)'
+    c.lineWidth = 10
+    c.lineCap = 'round'
+    const { rooms, links, pools } = caveOf(s.wild).shape
+    for (const [a, b] of links) {
+      c.beginPath()
+      c.moveTo(...at(rooms[a]))
+      c.lineTo(...at(rooms[b]))
+      c.stroke()
+    }
+    for (const r of rooms) {
+      c.beginPath()
+      c.arc(...at(r), r.r * scale * 0.85, 0, TAU)
+      c.fillStyle = 'rgba(42, 98, 114, 0.6)'
+      c.fill()
+      c.strokeStyle = 'rgba(214, 178, 104, 0.7)'
+      c.lineWidth = 1.8
+      c.stroke()
+    }
+    c.fillStyle = 'rgba(92, 189, 176, 0.45)'
+    for (const q of pools) {
+      c.beginPath()
+      c.arc(...at(q), q.r * scale, 0, TAU)
+      c.fill()
+    }
+  } else {
+    c.beginPath()
+    for (let k = 0; k < 72; k++) {
+      const x = Math.sin(k * 0.0873),
+        z = Math.cos(k * 0.0873),
+        r = SHORE * reachAt(s.wild, x, z)
+      c.lineTo(...at({ x: x * r, z: z * r }))
+    }
+    c.closePath()
+    c.fillStyle = '#c9b27a'
+    c.fill()
+    c.strokeStyle = '#f3dfae'
+    c.lineWidth = 2
+    c.stroke()
+  }
+  for (const p of wildSpots(s.wild)) {
+    // Something half buried is for the eye to find.
+    if (p.kind === 'find') continue
+    c.beginPath()
+    c.arc(...at(p), p.kind === 'stash' ? 7 : p.kind === 'art' ? 3.4 : 5, 0, TAU)
+    c.fillStyle = p.kind === 'art' ? '#e58a5c' : p.kind === 'descend' ? '#4fb8ab' : '#e2b85e'
+    c.fill()
+    c.strokeStyle = '#0c1c25'
+    c.lineWidth = 1.6
+    c.stroke()
+  }
+  c.restore()
+}
+function wildSurface(canvas, s) {
+  const c = canvas.getContext('2d'),
+    r = canvas.width / 2
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, r * 2, r * 2)
+  c.save()
+  c.translate(r, r)
+  c.beginPath()
+  c.arc(0, 0, r * 0.94, 0, TAU)
+  c.clip()
+  c.fillStyle = '#123440'
+  c.fillRect(-r, -r, r * 2, r * 2)
+  wildChart(c, s)
   c.restore()
 }
 function drawSurface(canvas, s, large, localScale) {

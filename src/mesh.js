@@ -307,9 +307,26 @@ vec3 brokenRock(sampler2D m,vec2 p){
  return mix(texture2D(m,p).rgb,texture2D(m,q).rgb,k);
 }
 `
+// On a whole hillside the two are not enough. This lays the picture in patches,
+// each turned its own way, and softens the joins.
+const patchedRock = handheld
+  ? brokenRock.replace('brokenRock(', 'patchedRock(')
+  : `
+vec2 lot(vec2 v){vec3 p=fract(v.xyx*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.xx+p.yz)*p.zy);}
+vec3 patchedRock(sampler2D m,vec2 p){
+ vec2 dx=dFdx(p),dy=dFdy(p),g=mat2(1.,0.,-.57735,1.1547)*p*1.5,b=floor(g),f=g-b;
+ float z=1.-f.x-f.y,s=step(z,0.),k=2.*s-1.;
+ vec3 w=pow(vec3(-z*k,s-f.y*k,s-f.x*k),vec3(5.)),c=vec3(0.);
+ w/=w.x+w.y+w.z;
+ vec2 at[3];at[0]=b+s;at[1]=b+vec2(s,1.-s);at[2]=b+vec2(1.-s,s);
+ for(int i=0;i<3;i++){vec2 r=lot(at[i]+40.);float a=r.x*6.28;mat2 t=mat2(cos(a),sin(a),-sin(a),cos(a));
+  c+=w[i]*textureGrad(m,t*p+r*9.,t*dx,t*dy).rgb;}
+ return c;
+}
+`
 // The teak and cane pictures are strongly coloured. These two take only the
 // grain from them, given how light each picture is, and leave the colour alone.
-const bare = { timber: ['teak', '.36'], wicker: ['cane', '.618'] }
+const bare = { timber: ['teak', '.36'], wicker: ['cane', '.618'], crag: ['rock'] }
 export function finish(name) {
   if (!finishes.has(name)) {
     const mat = material(new T.Color(0xffffff))
@@ -331,6 +348,7 @@ export function finish(name) {
           tile: 0.03,
           plaster: 0.012,
           rock: 0.03,
+          crag: 0.05,
           cane: 0.011,
           wicker: 0.011,
           canvas: 0.0012,
@@ -350,20 +368,21 @@ export function finish(name) {
         }
         mat.customProgramCacheKey = () => name
       }
-      if (name === 'rock') {
+      if (name === 'rock' || name === 'crag') {
+        const laid = name === 'crag' ? 'patchedRock' : 'brokenRock'
         const before = mat.onBeforeCompile
         mat.onBeforeCompile = (shader, renderer) => {
           before?.call(mat, shader, renderer)
           shader.fragmentShader =
-            brokenRock +
+            (name === 'crag' ? patchedRock : brokenRock) +
             shader.fragmentShader.replace(
               '#include <map_fragment>',
               // One grain size on every face, whichever way it is turned.
               `vec3 lie=abs(normalize(cross(dFdx(brush),dFdy(brush))));lie=pow(lie,vec3(4.));lie/=dot(lie,vec3(1.));
-              diffuseColor.rgb*=brokenRock(map,brush.zy*.27)*lie.x+brokenRock(map,brush.xz*.27)*lie.y+brokenRock(map,brush.xy*.27)*lie.z;`,
+              diffuseColor.rgb*=${laid}(map,brush.zy*.27)*lie.x+${laid}(map,brush.xz*.27)*lie.y+${laid}(map,brush.xy*.27)*lie.z;`,
             )
         }
-        mat.customProgramCacheKey = () => 'broken rock'
+        mat.customProgramCacheKey = () => laid
       }
     }
     finishes.set(name, mat)

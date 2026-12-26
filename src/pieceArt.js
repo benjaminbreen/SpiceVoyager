@@ -2,6 +2,7 @@
 // vein and blotch is drawn from the piece's own record, so a piece looks the
 // same each time it is shown and no two look alike.
 import { kinds, shown } from './lots.js'
+import { relicPicture } from './relicArt.js'
 
 const f = (n) => Math.round(n * 10) / 10
 const hash = (text) => {
@@ -78,6 +79,11 @@ function body(lot) {
     ])}</linearGradient>`
     art = `<path d="${d}" fill="url(#${u}g)" stroke="#5d543a" stroke-width=".8"/><path d="M-22 15q8-5 17-2M6 12q9-4 18 2" stroke="#f1e8c6" stroke-width="1.6" opacity=".6"/><path d="M-52 24q4-3 8 0M44 25q5-3 9 0M-8 27q5-2 9 1" stroke="#a79c76" stroke-width="2"/>`
     return { defs, art, base: 22, rx: 44, ry: 12, k: 1 }
+  }
+  if (lot.relic) {
+    const src = relicPicture(lot.relic)
+    art = src ? `<image href="${src}" x="-46" y="-46" width="92" height="92"/>` : ''
+    return { defs, art, base: 34, rx: 34, ry: 26, k: 1 }
   }
   if (lot.kind === 'bezoar') {
     const tone = rnd()
@@ -390,6 +396,7 @@ export function pieceLook(lot) {
   return {
     id: lot.id,
     kind: lot.weight ? lot.kind : 'paste',
+    relic: lot.relic,
     seed,
     tone: seeded(seed)(),
     size: size(lot),

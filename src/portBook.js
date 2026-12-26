@@ -10,6 +10,7 @@ import { oceanChart, seaChart, chartPage, portHead, wares } from './routeUI.js'
 import { people } from './world.js'
 import { entries, localId, localKeys } from './gazetteer.js'
 import { regionOf } from './coasts.js'
+import { caveLies, caveName } from './caves.js'
 import { streetRoute } from './portWalk.js'
 import { portPlan } from './portPlan.js'
 import { requestFor, goodsForSale } from './trade.js'
@@ -59,7 +60,9 @@ export function harbourBook(s, k, helm = false, state) {
       '<div class="tag">Houses</div>' +
       housesOf(i)
         .map((a, j) => trek('door-' + a.key, a.place, who(a), a, { n: j + 2, kind: 'house' }))
-        .join('')
+        .join('') +
+      '<div class="tag">Out of town</div>' +
+      trek('cave', caveName('port-' + i), caveLies('port-' + i))
   } else {
     const plan = portPlan(i, s.country),
       district = province(i),
@@ -72,13 +75,15 @@ export function harbourBook(s, k, helm = false, state) {
       const a = neighbour(i, stop.id)
       const subtitle = a
         ? who(a)
-        : stop.kind === 'pass'
-          ? s.country
-            ? p.name
-            : district.name
-          : j < 3
-            ? q.contacts[j][0] + ' · ' + q.contacts[j][1]
-            : officerOf(i).name + ' · ' + officerOf(i).craft
+        : stop.kind === 'cave'
+          ? caveLies('port-' + i)
+          : stop.kind === 'pass'
+            ? s.country
+              ? p.name
+              : district.name
+            : j < 3
+              ? q.contacts[j][0] + ' · ' + q.contacts[j][1]
+              : officerOf(i).name + ' · ' + officerOf(i).craft
       return trek(stop.goal, stop.label, subtitle, a, j != null && { n: j + 1, kind: stop.kind })
     }
     directory =
@@ -91,7 +96,7 @@ export function harbourBook(s, k, helm = false, state) {
         .join('') +
       `<div class="tag">${s.country ? p.name : district.name}</div><p class="caption">${s.country ? 'Return through the arch' : district.pass}. The marked way includes the crossing.</p>` +
       portPlan(i, !s.country)
-        .places.filter((stop) => stop.id)
+        .places.filter((stop) => stop.id || stop.kind === 'cave')
         .map((stop) => row(stop))
         .join('')
   }
@@ -152,7 +157,7 @@ function officerPage(s, i) {
   ]
 }
 const points = (plan) => [...plan.stops.slice(0, 4), ...plan.places]
-const stopColour = { pass: '#a62e1c', walker: '#275769', house: '#164631' }
+const stopColour = { pass: '#a62e1c', walker: '#275769', house: '#164631', cave: '#3b2f2a' }
 const districtSheet = mapSheet((ctx, plan, west, north, width, depth, dots) => {
   ctx.translate(-west, -north)
   const ground = (x, z, d, size) => {

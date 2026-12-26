@@ -2,7 +2,7 @@ import { stands } from './solids.js'
 import * as T from 'three'
 import { handheld, swatch } from './mesh.js'
 import { rng, clearOfBuildings } from './world.js'
-import { site, height, trail, cave, camp, solid } from './coasts.js'
+import { site, height, trail, cave, defile, camp, solid } from './coasts.js'
 import { reserve } from './velha.js'
 import { breeze, walker } from './ground.js'
 const { sin, cos, abs, hypot, PI } = Math
@@ -154,7 +154,7 @@ export function margins(i) {
     const y = height(i, u, v)
     if (y < 0.96 || hypot(u, v) < 16 || abs(v - trail(i, u)) < 2.25 || (u > 150 && abs(v - 6) < 23)) continue
     if (
-      hypot(u - cave[i][0], v - cave[i][1]) < 12 ||
+      [cave, defile].some((q) => hypot(u - q[i][0], v - q[i][1]) < 12) ||
       hypot(u - camp[i][0], v - camp[i][1]) < 7 ||
       (i === 1 && reserve(-u, v, 1))
     )
