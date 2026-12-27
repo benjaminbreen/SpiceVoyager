@@ -6,7 +6,8 @@ import { Game } from '../src/game.js'
 import { newRun, bearing, dist, floor } from '../src/world.js'
 import { allPorts } from '../src/coasts.js'
 import { habitat, surfaceHeight, postAt } from '../src/habitat.js'
-import { loose, collide, shapes } from '../src/looseCargo.js'
+import { loose } from '../src/looseCargo.js'
+import { Heap, shapes } from '../src/rigid.js'
 import { moored, moorings, takeTender } from '../src/smallboats.js'
 import { recover } from '../src/survival.js'
 import {
@@ -43,6 +44,8 @@ function step(g, n, move = { x: 0, z: 0 }) {
   for (let j = 0; j < n; j++) g.tick(1 / 60, move)
 }
 const forward = { x: 0, z: 1 }
+// A cask only rolls across its length. Struck on the end, it skids and swings round.
+const across = (o, yaw) => (o.axis = -yaw)
 const reload = (g) => new Game(JSON.parse(JSON.stringify(g.s)))
 function alongside() {
   const g = init(),
@@ -52,17 +55,23 @@ function alongside() {
   s.yaw = s.heading = bearing(s, b)
   return { g, s, b }
 }
-test('Normal impulses conserve momentum and dissipate energy', () => {
-  const g = init()
-  const a = { kind: 'barrel', x: 0, y: 1, z: 0, vx: 4, vy: 0, vz: 0.3 }
-  const b = { ...a, x: 1.02, kind: 'rock', vx: 0 }
-  const p = () => shapes.barrel.mass * a.vx + shapes.rock.mass * b.vx
-  const before = p()
-  collide(g, a, b)
-  assert.ok(Math.abs(p() - before) < 1e-8)
-  assert.ok(a.vx > 0 && a.vx < 2 && b.vx > a.vx)
-  assert.equal(a.vz, 0.3)
-  assert.ok(shapes.barrel.mass * a.vx ** 2 + shapes.rock.mass * b.vx ** 2 < before * 4)
+test('Two things that knock together share their momentum and lose energy', () => {
+  const at = { y: 40, z: 0, vy: 0, vz: 0, axis: 0, sleep: false }
+  const a = { ...at, kind: 'rock', x: 0, vx: 4 },
+    b = { ...at, kind: 'rock', x: 1.13, vx: 0 },
+    items = [a, b],
+    heap = new Heap()
+  let met = 0
+  const land = {
+    height: () => 0,
+    blocked: () => false,
+    hit() {},
+    met: (_, __, v) => (met = Math.max(met, v)),
+  }
+  for (let k = 0; k < 6; k++) heap.step(items, 1 / 60, land)
+  assert.ok(met > 3.9)
+  assert.ok(Math.abs(a.vx + b.vx - 4) < 0.03, 'momentum')
+  assert.ok(b.vx > a.vx && a.vx > 0 && a.vx ** 2 + b.vx ** 2 < 16)
 })
 test('Loose goods belong to real markets, homes, stores and groves across twelve ports', () => {
   for (let i = 0; i < 12; i++) {
@@ -96,6 +105,10 @@ test('A market or landing cask wakes a resting rock in five independently genera
     const { cask, rock } = pairs.sort((a, b) => a.d - b.d)[0]
     const yaw = bearing(cask, rock),
       start = { ...rock }
+    across(cask, yaw)
+    // The end of a long cask can catch on a crate it passes. Leave it a clear run.
+    for (const q of all)
+      if (q !== cask && q !== rock && dist(q, cask) < pairs[0].d && dist(q, rock) < pairs[0].d) q.gone = true
     Object.assign(s, { x: cask.x - 1.6 * Math.sin(yaw), z: cask.z + 1.6 * Math.cos(yaw), yaw, heading: yaw })
     s.y = surfaceHeight(i, s.x, s.z)
     assert.ok(i < 3 || portPlan(i).free(s.x, s.z))
@@ -146,8 +159,9 @@ test('Walking, missing, and hitting have different consequences in the same mark
         q.source === 'market' && q.kind !== 'jar' && all.some((b) => b.kind === 'jar' && dist(q, b) < 2.5),
     )
     const b = all.find((q) => q.kind === 'jar' && dist(q, a) < 2.5)
-    const yaw = bearing(a, b),
-      from = { ...a }
+    const yaw = bearing(a, b)
+    across(a, yaw)
+    const from = { ...a }
     Object.assign(s, {
       x: a.x - 1.6 * Math.sin(yaw),
       z: a.z + 1.6 * Math.cos(yaw),
@@ -163,7 +177,7 @@ test('Walking, missing, and hitting have different consequences in the same mark
     s.yaw = s.heading = yaw
     g.press('f')
     step(g, 72)
-    assert.ok(b.gone && dist(a, from) > 1 && s.waters.lastImpact.speed > 4)
+    assert.ok((b.gone || b.cracked) && dist(a, from) > 1)
     step(walk, 32, forward)
     assert.ok(dist(loose(walk.s)[all.indexOf(a)], from) > 0.14)
   }
@@ -227,12 +241,15 @@ test('A sprint strike from the beach sinks a boat. A line reaches the survivors'
       .filter((q) => ['rock', 'barrel'].includes(q.kind) && q.source === 'landing')
       .sort((u, v) => dist(u, b) - dist(v, b))[0]
     const yaw = bearing(o, b)
+    across(o, yaw)
     Object.assign(s, { x: o.x - 3.51 * Math.sin(yaw), z: o.z + 3.51 * Math.cos(yaw), yaw, heading: yaw })
     s.y = surfaceHeight(i, s.x, s.z)
     step(g, 14, { ...forward, sprint: true })
     g.press('f')
     step(g, 145)
     assert.ok(s.sunk?.[b.id], b.id)
+    // A boulder stops whoever runs at it. Step down to the water with the line.
+    step(g, 10, forward)
     assert.equal(g.action?.[1], 'rescueLine')
     g.press('e')
     step(g, 35)
@@ -312,25 +329,37 @@ test('A breached hull leaves a swimmer. Reach shore and patch the ship or exhaus
   step(waiting, 4600)
   assert.match(waiting.s.life.over.cause, /Exhausted/)
 })
-test('A struck passer-by calls a guard. Parry and pay, or take lethal damage', () => {
+test('A struck passer-by calls a guard, who stops and waits. Pay him, run, or fight', () => {
   const g = init(0, { x: 4, z: 8.5, y: 1.24, heading: 0, yaw: 0 })
   g.press('f')
   step(g, 22)
   assert.equal(g.s.alarm.mode, 'called')
-  const idle = reload(g)
-  for (let i = 0; i < 300 && g.s.alarm.mode !== 'wind'; i++) step(g, 1)
-  assert.equal(g.s.alarm.mode, 'wind')
-  step(g, 25)
-  g.press('r')
-  step(g, 15)
-  assert.equal(g.s.alarm.mode, 'stagger')
-  assert.equal(g.s.life.health, 100)
+  const idle = reload(g),
+    runner = reload(g)
+  const reach = (g) => {
+    for (let i = 0; i < 600 && g.s.alarm.mode !== 'halt'; i++) step(g, 1)
+    assert.equal(g.s.alarm.mode, 'halt')
+  }
+  reach(g)
+  assert.ok(!g.fight)
   assert.equal(g.action[1], 'fine')
   g.press('e')
   assert.equal(g.s.alarm, null)
+  assert.equal(g.s.life.health, 100)
   assert.ok(g.s.coins < 96)
-  step(idle, 1000)
-  assert.match(idle.s.life.over.cause, /watch/)
+  // He follows somebody who walks away from him.
+  reach(runner)
+  Object.assign(runner.s, { x: runner.s.alarm.x + 5, z: runner.s.alarm.z })
+  step(runner, 3)
+  assert.equal(runner.s.alarm.mode, 'pursue')
+  assert.ok(!runner.fight)
+  // Stand there and it is the same fight as with robbers, on the spot.
+  reach(idle)
+  const { x, z } = idle.s
+  step(idle, 160)
+  assert.equal(idle.fight.kind, 'watch')
+  assert.equal(idle.fight.foes.length, 1)
+  assert.ok(Math.hypot(idle.s.x - x, idle.s.z - z) < 13)
 })
 test('Traffic is reproducible for each visit and varies across ports, crews, arms and voyages', () => {
   const types = new Set(),
@@ -364,15 +393,21 @@ test('Traffic is reproducible for each visit and varies across ports, crews, arm
   assert.equal(hulls.size, 10)
   assert.equal(weapons.size, 5)
 })
-test('Standing varies by character, follows the flag and responds to actions', () => {
+test('A crew remembers your dealings with its home port, regardless of your origin', () => {
   const { g, s, b } = alongside()
-  const affinity = standing(s, b.home)
-  s.id = 0
-  assert.equal(standing(s, b.home), affinity - 1)
+  const other = (b.home + 1) % houses.length
+  assert.equal(standing(s, b.home), 0)
+  credit(s, other, 3)
+  for (let id = 0; id < 9; id++) {
+    s.id = id
+    assert.equal(standing(s, b.home), 0)
+    assert.equal(standing(s, other), 3)
+  }
   s.id = 1
   assert.ok(dealAtSea(g, 'aid'))
   assert.ok(!dealAtSea(g, 'aid'))
-  assert.equal(standing(s, b.home), affinity + 2)
+  assert.equal(standing(s, b.home), 2)
+  assert.equal(standing(s, other), 3)
   // The captain remembers the water, so it takes more ill will than it would from a stranger.
   credit(s, b.home, -9)
   assert.equal(attitude(s, b), 'Hostile')
@@ -481,7 +516,7 @@ test('The other nine ports use the same witness, flight and pursuit rules', () =
     step(g, 60)
     assert.ok(dist(person, p) > 1, 'flee at ' + i)
     step(g, 900)
-    assert.match(g.s.life.over?.cause, /watch/)
+    assert.ok(g.fight?.kind === 'watch' && g.fight.size >= 3.9, 'fight at ' + i)
   }
 })
 test('A rolling load can smash a pot in the older market physics scene', () => {

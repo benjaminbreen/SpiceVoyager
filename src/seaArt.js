@@ -6,7 +6,7 @@ import { group, oval } from './mesh.js'
 import { waveHeight } from './tide.js'
 import { floatHull } from './vessels.js'
 import { makeShip } from './roadsteadArt.js'
-import { consignments } from './consignments.js'
+import { homePortOf } from './goods.js'
 import { lookOf } from './crewArt.js'
 import { kamalArt } from './kamalArt.js'
 import { droplets } from './spray.js'
@@ -394,7 +394,7 @@ export function seaArt() {
     } else if (fish) fish.root.visible = false
 
     const { skin } = people[s.id]
-    if (v?.kind === 'sight' || (q && canSight(q))) kamal ??= kamalArt()
+    if (v?.kind === 'sight' || canSight(q, s)) kamal ??= kamalArt()
     if (v?.kind === 'sight') {
       into(scene, kamal.root)
       kamal.root.visible = true
@@ -415,8 +415,10 @@ export function seaArt() {
           shape: v.ship.shape,
           crew: v.ship.crew,
           cloth: c.paint % 3,
-          cargo: c.id % consignments.length,
-          hold: 1,
+          patch: c.paint,
+          cargo: homePortOf(c.cargo),
+          manifest: c.cargo,
+          hold: c.loaded ?? 1,
           alert: 0,
           flash: 0,
           look: lookOf({ key: 'master-' + c.id, name: c.name, port: c.home }),

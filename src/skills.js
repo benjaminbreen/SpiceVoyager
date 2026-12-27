@@ -66,12 +66,23 @@ export const branchOf = (key) => Object.keys(branches).find((b) => branches[b].s
 
 // In the order of `people` in world.js. The two skills each begins with are
 // counted in the ability as shown, so every traveler starts with eleven points.
-// The last six also have a gift of their own, which nobody else can learn. What
-// it does is said in `perk`, and is either below or in gifts.js.
+// A personal gift applies in the relevant activity, independently of skill levels.
 const starts = [
-  { base: { sailing: 2, trading: 1, knowledge: 1, agility: 2, fighting: 3 }, got: ['climb', 'second'] },
-  { base: { sailing: 2, trading: 2, knowledge: 2, agility: 2, fighting: 1 }, got: ['hands', 'gust'] },
-  { base: { sailing: 1, trading: 3, knowledge: 3, agility: 1, fighting: 1 }, got: ['measure', 'drugs'] },
+  {
+    base: { sailing: 2, trading: 1, knowledge: 1, agility: 2, fighting: 3 },
+    got: ['climb', 'second'],
+    gift: 'hook',
+  },
+  {
+    base: { sailing: 2, trading: 2, knowledge: 2, agility: 2, fighting: 1 },
+    got: ['hands', 'gust'],
+    gift: 'swell',
+  },
+  {
+    base: { sailing: 1, trading: 3, knowledge: 3, agility: 1, fighting: 1 },
+    got: ['measure', 'drugs'],
+    gift: 'pinch',
+  },
   {
     base: { sailing: 1, trading: 2, knowledge: 3, agility: 2, fighting: 1 },
     got: ['hands', 'lead'],

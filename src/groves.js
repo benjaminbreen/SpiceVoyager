@@ -1,10 +1,9 @@
+import { treeShader, plantShader, bendPlane } from './plantMotion.js'
 import { breeze, bluster } from './ground.js'
 import { margins } from './strandPlants.js'
 import * as T from 'three'
-import { building, precincts, cloisters, lots } from './velha.js'
-import { height, ports } from './coasts.js'
 import { rng } from './world.js'
-import { vegetation } from './field.js'
+import { vegetation, gardenBeds } from './field.js'
 import { handheld } from './mesh.js'
 import { receiveSun } from './goaLight.js'
 import { spray } from './botanicalAtlas.js'
@@ -296,6 +295,8 @@ function broadTrees(root, list, i, district) {
     s.uniforms.windClock = breeze
     s.uniforms.bluster = bluster
     s.vertexShader =
+      treeShader(s) +
+      plantShader(s) +
       'uniform float windClock,bluster;attribute float leafy;varying float leaf;\n' +
       s.vertexShader
         .replace(
@@ -307,6 +308,15 @@ function broadTrees(root, list, i, district) {
           `
       #include <begin_vertex>
       vec2 stand=instanceMatrix[3].xz;
+      if(shakeCount>0) transformed+=localBend(shiver(stand,(instanceMatrix*vec4(position,1.)).xyz,leafy,.1));
+      // For a young bush bend the stem with its crown, keeping the foot fixed.
+      if(instanceMatrix[1].y<.4){
+        vec3 shift=partLeaves(instanceMatrix[3].xyz+vec3(0.,1.,0.),1.26);
+        float give=smoothstep(.28,5.,position.y);
+        transformed.x+=give*3.5*dot(shift.xz,instanceMatrix[0].xz)/instanceMatrix[1].y;
+        transformed.z+=give*3.5*dot(shift.xz,instanceMatrix[2].xz)/instanceMatrix[1].y;
+        transformed.y+=give*1.68*shift.y;
+      }
       float gustOf=windClock*1.5+dot(stand,vec2(.31,.43));
       float loose=bluster*(smoothstep(1.4,6.,position.y)*.05+.012*length(position.xz));
       transformed.xz+=loose*(vec2(1.,.55)*(sin(gustOf)+.5*sin(gustOf*2.3+1.))+.8*sin(windClock*2.9+position.zx*1.7+stand));
@@ -350,6 +360,7 @@ function broadTrees(root, list, i, district) {
       else tint.setRGB(0.74 + R() * 0.62, 0.82 + R() * 0.32, 0.76 + R() * 0.5)
       stand.setColorAt(j, tint)
     })
+    stand.userData.soft = true
     if (district) stand.castShadow = stand.receiveShadow = true
     stand.computeBoundingSphere()
     thin(stand, near, far)
@@ -387,12 +398,17 @@ export function trees(root, list, palm, i, district = false) {
     s.uniforms.windClock = breeze
     s.uniforms.bluster = bluster
     s.vertexShader =
+      treeShader(s) +
       'uniform float windClock,bluster;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec2 base=instanceMatrix[3].xz;
+      if(shakeCount>0){
+        vec2 bottom=base-instanceMatrix[0].xz*${fan || i === 2 ? '.13' : '1.03'};
+        transformed+=localBend(shiver(bottom,(instanceMatrix*vec4(position,1.)).xyz,uv.x,.12));
+      }
       float feel=windClock*1.9+dot(base,vec2(.43,.55));
       float sway=bluster*(sin(feel)+.48*sin(feel*2.51+position.x+position.z));
       transformed.y+=uv.x*uv.x*(.147*sway+.036*sin(feel*4.+position.z));
@@ -406,6 +422,20 @@ export function trees(root, list, palm, i, district = false) {
   const farLeaf = handheld && !district ? palmShape(fan, true) : null
   const trunk = new T.CylinderGeometry(0.13, 0.218, 1, handheld ? 3 : 5, 1, true)
   const bark = new T.MeshLambertMaterial({ color: 0x805239 })
+  bark.onBeforeCompile = (s) => {
+    s.vertexShader =
+      treeShader(s) +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      if(shakeCount>0){
+        vec2 bottom=instanceMatrix[3].xz-.445*instanceMatrix[1].xz;
+        transformed+=localBend(shiver(bottom,(instanceMatrix*vec4(position,1.)).xyz,0.,.12));
+      }
+    `,
+      )
+  }
   const cells = new Map()
   for (const item of list) {
     const key = floor(item.u / 158) * 32 + floor(item.v / 158)
@@ -443,6 +473,7 @@ export function trees(root, list, palm, i, district = false) {
       crowns.computeBoundingSphere()
       crowns.userData.canopy = { leaf, farLeaf }
     }
+    stems.userData.soft = crowns.userData.soft = true
     root.add(stems, crowns)
   }
 }
@@ -467,49 +498,9 @@ export function groves(i) {
   return root
 }
 
-// Hedges, flowering shrubs and the little garden plots within the cloisters.
-// Use the footprint query for every shrub along the lanes.
 function gardens(root) {
-  const R = rng(16793),
-    plants = []
-  function bed(x, z, size, court = false) {
-    if (!court && (building(x, z, size * 0.22) || Math.abs(x) < 5.67 || Math.hypot(x, z) < 20)) return
-    const y = height(1, -x, z)
-    if (y < 0.79) return
-    plants.push({ x: x + ports[1].x, y, z: z + ports[1].z, s: size })
-  }
-  for (const p of lots) {
-    if (handheld && (Math.abs(p.x) > 149 || p.z < -179)) continue
-    for (const side of [-1, 1]) {
-      if (R() < 0.38) continue
-      const u = side * (p.w / 2 + 0.59)
-      const start = R() * p.d - p.d / 2
-      for (let j = 0; j < (handheld ? 2 : 4); j++) {
-        const v = start - 0.79 * j
-        if (v < -p.d / 2 - 0.71) break
-        bed(p.x + p.c * u + p.s * v, p.z - p.s * u + p.c * v, 0.91 + R() * 0.94)
-      }
-    }
-  }
-  for (const p of precincts) {
-    for (const side of [-1, 1]) {
-      const x = side * (p.w / 2 + 1.63)
-      for (let z = 1 - p.d / 2; z < p.d / 2; z += 1.31) {
-        if (R() < 0.12) continue
-        bed(p.x + p.c * x + p.s * z, p.z - p.s * x + p.c * z, 1.45 + 0.87 * R())
-      }
-    }
-  }
-  for (const p of cloisters)
-    for (const a of [-1, 1])
-      for (const b of [-1, 1])
-        for (let j = 0; j < (handheld ? 5 : 10); j++)
-          bed(
-            p.x + a * (1 + R() * (p.w / 2 - 8.1)),
-            p.z + b * (1 + R() * (p.d / 2 - 8.1)),
-            1.6 + R() * 3,
-            true,
-          )
+  const R = rng(3232)
+  const plants = handheld ? gardenBeds().filter((p) => !p.extra) : gardenBeds()
   const flowers = brush((c, r) => {
     broad(c, r)
     for (let k = 0; k < 52; k++) {
@@ -525,7 +516,12 @@ function gardens(root) {
     }
   })
   const mat = new T.MeshLambertMaterial({ map: flowers, alphaTest: 0.44, side: T.DoubleSide })
-  mat.onBeforeCompile = (s) => receiveSun(s, 1.34)
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader =
+      plantShader(s) +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + bendPlane)
+    receiveSun(s, 1.34)
+  }
   const n = handheld ? 2 : 3
   const beds = new T.InstancedMesh(new T.PlaneGeometry(1, 1), mat, plants.length * n)
   const o = new T.Object3D()

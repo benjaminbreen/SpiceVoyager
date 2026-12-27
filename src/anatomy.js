@@ -115,24 +115,6 @@ export function relief(x, y, nose) {
   )
 }
 // The whole head is one surface. Points crowd toward the features.
-export function skullOf(jaw) {
-  return profile([
-    [-0.171, 0.028, 0.038, 0.064],
-    [-0.164, 0.056, 0.061, 0.055],
-    [-0.15, jaw * 0.36 + 0.043, 0.088, 0.037],
-    [-0.106, jaw, 0.112, 0.023],
-    [-0.078, jaw * 0.5 + 0.067, 0.131, 0.013],
-    [-0.045, 0.141, 0.14, 0.01],
-    [-0.024, 0.146, 0.143, 0.008],
-    [0.003, 0.148, 0.142, 0.004],
-    [0.028, 0.148, 0.142, 0.002],
-    [0.051, 0.148, 0.145, 0.006],
-    [0.085, 0.147, 0.147, 0.002],
-    [0.151, 0.12, 0.125, 0],
-    [0.194, 0.066, 0.075, 0],
-    [0.203, 0.01, 0.02, 0],
-  ])
-}
 export function visage(parent, skin, skull, nose, more = () => 0) {
   const level = fineness(parent),
     low = !level,

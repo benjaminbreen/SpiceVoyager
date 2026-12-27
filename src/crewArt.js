@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { group, oval, rod, ring, bake, path } from './mesh.js'
-import { appearance } from './appearance.js'
+import { appearance, unladen } from './appearance.js'
 import { passer } from './citizen.js'
 import { actors } from './factors.js'
 import { women } from './company.js'
@@ -176,7 +176,7 @@ function friend(ship, p) {
   const key = p.key,
     animal = ['monkey', 'parrot'].includes(p.role)
   if (!animal) {
-    const a = passer(ship, lookOf(p))
+    const a = passer(ship, unladen(lookOf(p)))
     let met
     return {
       root: a.root,

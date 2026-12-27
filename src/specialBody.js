@@ -206,7 +206,7 @@ export function mover(rig) {
       left.hand.updateWorldMatrix(true, false)
       game.offHand = world(p.set(0, -0.06, 0), left.hand)
     }
-    if (stroke && stroke.phase < 0.93 && !game.thrown) {
+    if (stroke && stroke.phase < 0.93 && !game.thrown && !stroke.item) {
       // Where the far half of the weapon has been, for the streak behind it.
       ;(stroke.trail ??= []).push({
         t: s.time,

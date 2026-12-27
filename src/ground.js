@@ -1,3 +1,5 @@
+import { rustlingGrass } from './plantContact.js'
+import { plantShader, bendPlane } from './plantMotion.js'
 import { receiveSun } from './goaLight.js'
 import * as T from 'three'
 import { clearOfBuildings, homes, rng, TAU } from './world.js'
@@ -159,10 +161,12 @@ export function ground(base, p, i) {
 // runs faster in a wind. Adding it up keeps it from jumping when the wind changes.
 export const breeze = { value: 0 },
   bluster = { value: 1 },
+  downwind = { value: new T.Vector2(0, -1) },
   walker = { value: new T.Vector2() }
-export function blow(dt, { force = 1 }) {
+export function blow(dt, { force = 1, angle = 0 }) {
   breeze.value += dt * (0.55 + 0.45 * Math.min(2.2, force))
   bluster.value += (0.35 + 0.65 * Math.min(2.6, force) - bluster.value) * Math.min(1, dt * 1.4)
+  downwind.value.set(Math.sin(angle), -Math.cos(angle))
 }
 // Use the road paint as a planting mask. Clusters are crossed and pitched to
 // keep a full silhouette when the camera orbits or looks down from the tower.
@@ -181,18 +185,18 @@ function grow(root, c, p, i, scale, r) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.breeze = breeze
     shader.uniforms.bluster = bluster
-    shader.uniforms.walker = walker
     shader.vertexShader =
-      'uniform float breeze,bluster;uniform vec2 walker;\n' +
+      plantShader(shader) +
+      'uniform float breeze,bluster;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec2 place=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz;
       float wind=bluster*(sin(breeze*2.36+place.x*1.6+place.y*.42)+.52*sin(breeze*3.7+place.y*2.5));
-      float bend=1.-smoothstep(0.,.92,length(place-walker));
-      transformed.x+=uv.y*uv.y*(wind*.082+bend*.21);
-      transformed.y-=uv.y*(bend*.63+wind*.022);`,
+      transformed.x+=uv.y*uv.y*wind*.082;
+      transformed.y-=uv.y*wind*.022;
+      ${bendPlane}`,
       )
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -201,6 +205,7 @@ function grow(root, c, p, i, scale, r) {
       diffuseColor.rgb*=.51+.85*smoothstep(.04,.95,vMapUv.y);`,
     )
   }
+  const grass = []
   const bush = new T.InstancedMesh(blades, m, 2400)
   const q = new T.Object3D()
   let count = 0
@@ -211,6 +216,7 @@ function grow(root, c, p, i, scale, r) {
     const k = 4 * (Math.floor(n / 2 + x * scale) + Math.floor(n / 2 + z * scale) * n)
     if (pic.data[k] > pic.data[k + 1] * 1.06) continue
     const h = (0.14 + 0.83 * R() ** 2.81) * (i === 1 ? 1.56 : 1)
+    if (h > 0.44) grass.push([x + p.x, 1.207, z + p.z, h])
     for (let a of [-1, 1]) {
       q.position.set(x, 1.207, z)
       q.rotation.set(-0.14 - R() * 0.23, a * 0.785 + R() * 0.37, R() * 0.35 - 0.18, 'YXZ')
@@ -221,6 +227,7 @@ function grow(root, c, p, i, scale, r) {
     }
     if (count >= 2400) break
   }
+  rustlingGrass(i, grass)
   bush.receiveShadow = true
   bush.count = count
   root.add(bush)

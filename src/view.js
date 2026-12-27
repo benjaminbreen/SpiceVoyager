@@ -1,3 +1,7 @@
+import { moveLeaves } from './plantMotion.js'
+import { household } from './hearths.js'
+import { stands } from './standSites.js'
+import { farmLife } from './farmLife.js'
 import { toolOf } from './tools.js'
 import { peering, tension } from './specials.js'
 import { ahead } from './shipping.js'
@@ -8,6 +12,8 @@ import { underway, airOver, passageCamera } from './passageView.js'
 import { gaze, clearView } from './gaze.js'
 import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { citizen, retire } from './citizen.js'
+import { paintPeople, shoulder } from './peoplePoses.js'
+import { laneGait } from './gait.js'
 import { drawPort, leavePort } from './portView.js'
 import { drawWild, leaveWild } from './cavernView.js'
 import { holdArt } from './holdArt.js'
@@ -28,7 +34,7 @@ import { fallView } from './fallView.js'
 import { beachTime } from './landscape.js'
 import { fightArt } from './fightArt.js'
 import { impactArt } from './impactArt.js'
-import { Chase } from './chase.js'
+import { Chase, overWalls } from './chase.js'
 import { seaSpray } from './spray.js'
 import { hamlets } from './hamlets.js'
 import { aboardView } from './crewArt.js'
@@ -53,6 +59,7 @@ import { impact, sway } from './impact.js'
 import { drawInside } from './rooms.js'
 import { traveller } from './people.js'
 import { places } from './places.js'
+import { drawContacts } from './contactArt.js'
 import * as T from 'three'
 import { group, rod, oval, ring, path, cloth, cream, bake, toon, V } from './mesh.js'
 import { ports, people, priest, whale, clamp, TAU, dist, floor, homes, wrap, target } from './world.js'
@@ -337,6 +344,7 @@ export class View {
       this.hold ??= holdArt()
       return this.hold(this, game, t, dt, settings)
     }
+    moveLeaves(game.s, s)
     if (!menu && s.wild) return drawWild(this, game, t, dt)
     if (this.wildScene) leaveWild(this)
     if (!menu && s.port >= 3 && s.room) return drawInside(this, game, t, dt)
@@ -376,7 +384,7 @@ export class View {
     this.glass = T.MathUtils.damp(this.glass || 0, this.spyglass || peering(game) ? 1 : 0, 10, dt)
     const wide = (this.overview = T.MathUtils.damp(this.overview, this.reach, 6.8, dt))
     cam.near = 0.12 + wide * 0.7
-    cam.far = goa || wide > 0.004 ? 1400 : 510
+    cam.far = wide > 0.004 || (goa && (!light || sea)) ? 1400 : goa ? 610 : 510
     if (goa) this.velha ??= oldGoa(this.scene)
     this.velha?.(s, wide, light)
 
@@ -418,6 +426,7 @@ export class View {
     this.scene.fog.density = night ? 0.017 : 0.0102
     this.lamps ??= lamplight(this.scene, shoreLamps())
     this.lamps.update(t, s, night ? lightAt(23) : sun0, this.r.domElement.height)
+    household(this.scene, region, s, sun0, air, waterClock, wide, light)
     if (dusk > 0) {
       this.scene.fog.color.lerp(new T.Color('#ea9364'), dusk).lerp(new T.Color('#3b527a'), darkness)
       this.sun.color.lerp(new T.Color('#ff9865'), dusk).lerp(new T.Color('#a3c2ff'), darkness)
@@ -508,7 +517,7 @@ export class View {
           lifted: s.holding ? (game.liftAt ?? s.time - 1) : street?.lifted,
           launch: Math.max(street?.launch || 0, 0.28 - s.time + (game.castAt ?? -1)),
           clock: s.holding ? s.time : street?.clock,
-          bump: street?.bump,
+          bump: Math.max(street?.bump ?? 0, shoulder(game)),
           game,
           act: sea || menu ? null : heroPlay(game),
         },
@@ -539,6 +548,10 @@ export class View {
     this.shades.forEach((m) => (m.visible = false))
     if (street) {
       const actors = [...this.locals, this.sellers[s.port], this.monk]
+      // Goa's square draws both crews and the church behind the market.
+      // Keep trading partners and people within reach in full detail.
+      const busy = light && s.port === 1 && dist(s, stands(1)[0]) < 17
+      const detail = light ? Math.min(busy ? 3 : 5.75, 5.75 - (this.guests || 0) * 1.6) : 18
       street.walkers.forEach((a, i) => {
         const npc = actors[i],
           v = a.body.position,
@@ -560,8 +573,7 @@ export class View {
             : manner(game, 'street-' + i, v.x, v.z, a.yaw)
         if (
           !npc.distant(
-            !dialog &&
-              (wide > 0.27 || dist(s, v) > (light ? 5.75 - (dealing ? 0 : (this.guests || 0) * 1.6) : 18)),
+            !dialog && (wide > 0.27 || dist(s, v) > (light && dealing ? 5.75 : detail)),
             t,
             a.phase,
             Math.min(1, a.speed * 0.32),
@@ -583,6 +595,7 @@ export class View {
       })
     }
     this.hamlets(s, t, light, this.locals, this.sellers, this.shades)
+    farmLife(this, this.scene, game, light, wide, menu || sea || inside || game.fight)
     townActs(this, this.scene, game, s, t, dt, {
       light,
       wide,
@@ -604,32 +617,31 @@ export class View {
       for (const [j, actor] of crew.entries()) {
         const [mid, len] = lanes[j],
           phase = t * 0.117 + j * 4.5,
-          speed = Math.abs(Math.cos(phase)) * 0.52
+          velocity = Math.cos(phase)
         const z = mid + len * Math.sin(phase),
-          x = (j % 2 ? 1 : -1) * (2.4 + 0.4 * Math.cos(phase))
+          x = (j % 2 ? 1 : -1) * (2.4 + 0.4 * velocity)
         const d = Math.hypot(x + u, z - vv)
-        if (d > 43) continue
+        if (d > 43 || hourOf(s) < 5 + j * 0.57 || hourOf(s) > 21 - j * 0.84) continue
         const q = actor.actor
         q.visible = true
-        const side = x + u > 0 ? 1 : -1
-        q.position.set(
-          p.x + x + side * Math.max(0, 1.06 - d),
-          landHeight(1, p.x + x, p.z + z) + 0.02,
-          p.z + z,
-        )
-        q.rotation.y = d < 3 ? Math.atan2(-u - x, vv - z) : Math.cos(phase) > 0 ? 0 : Math.PI
-        const fleeing = crowdPose(game, 'velha-' + j, q)
-        const f = fleeing ? t * 15 : t * 5.6 + 3 * j,
-          m = fleeing ? 0.93 : d < 2.9 ? 0 : speed
+        q.position.set(p.x + x, landHeight(1, p.x + x, p.z + z) + 0.02, p.z + z)
+        const walk = laneGait(z - mid, len, 0.52 * velocity, 0)
+        q.rotation.y = walk.yaw
+        const id = 'velha-' + j
+        const fleeing = crowdPose(game, id, q)
+        const f = fleeing ? t * 15 : walk.phase,
+          m = fleeing ? 0.93 : walk.speed
         if (!actor.distant(d > (light ? 8.8 - (this.guests || 0) * 2.4 : 18), t, f, m))
-          actor.animate(t + j, f, m, false, 0, 0, false, { greet: d < 3 })
+          actor.animate(t + j, f, m, false, 0, 0, false, {
+            act: fleeing ? null : manner(game, id, q.position.x, q.position.z, q.rotation.y),
+          })
         this.shades[j].visible = true
         this.shades[j].position.copy(q.position)
         this.shades[j].position.y += 0.03
       }
     }
     let sh = this.sailorShadow
-    sh.visible = !sea && !game.swimming
+    sh.visible = !sea && !game.atBench && !game.swimming
     sh.material.opacity = 0.68 / (1 + Math.max(0, s.y - sh.position.y) * 1.2)
     if (!sea) lay(sh, s.x, ground(s) + 0.052, s.z, (a, b) => ground(s, a, b))
     // A capsized ship lies on her side where she went over and settles.
@@ -730,7 +742,7 @@ export class View {
         goa ? 6 + (i % 4) * 3.24 + 1.82 * Math.sin(a) : 8 + i * 0.81 + Math.sin(a),
         goa ? ports[1].z + 61 + Math.cos(a) * 24 + 6 * (i % 3) : Math.cos(a) * 19 - (i % 3) * 48,
       )
-      o.visible = !goa || !light || i % 3 === 0
+      o.visible = darkness < 0.55 && (!goa || !light || i % 3 === 0)
       o.rotation.y = Math.PI / 2 + a
       o.rotation.z = 0.24 * Math.sin(a)
       o.userData.flap(t)
@@ -845,17 +857,21 @@ export class View {
         size *= 1 + narrow * (0.105 + 0.23 * Math.sin(a - s.heading) ** 2)
         aim.add(new V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(2.17 * (1 - narrow)))
       }
-      let v = new V(-Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch))
-      if (!sea && !duel) {
-        v.add(new V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(over * 0.43))
-        // Retract the boom before walls, preserving room for the whole character.
+      const pole = (tilt) =>
+        new V(-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt))
+      // Retract the boom before walls, preserving room for the whole character.
+      const reach = (boom, size) => {
         for (let l = 0.82; l < size; l += 0.22) {
-          const q = aim.clone().addScaledVector(v, l)
+          const q = aim.clone().addScaledVector(boom, l)
+          const [u, v] = inland(s.port, q.x, q.z)
+          // The arch of the viceroys stands close to the landing.
+          const cityBlock = goa && oldBuilding(-u, v, 0.47)
+          if (cityBlock && q.y < landHeight(1, q.x, q.z) + cityBlock.h + 2) {
+            size = Math.max(0.77, l - 0.38)
+            break
+          }
           if (dist(q, p) > 18) {
-            const [u, v] = inland(s.port, q.x, q.z)
-            const cityBlock = goa && oldBuilding(-u, v, 0.47)
             if (
-              (cityBlock && q.y < landHeight(1, q.x, q.z) + cityBlock.h + 2) ||
               q.y < landHeight(s.port, q.x, q.z) + 0.26 ||
               (s.port === 2 &&
                 q.y < landHeight(2, q.x, q.z) + 2.9 &&
@@ -915,7 +931,15 @@ export class View {
             break
           }
         }
+        return size
       }
+      let v = pole(pitch)
+      if (duel?.stay) {
+        this.fightTilt = overWalls((tilt) => reach(pole(tilt), size), snap ? null : this.fightTilt, dt)
+        v = pole(this.fightTilt)
+      }
+      if (!sea && !duel) v.add(new V(Math.cos(a), 0, Math.sin(a)).multiplyScalar(over * 0.43))
+      if (!sea && (!duel || duel.stay)) size = reach(v, size)
       const rock = !sea && solidsAt(s)
       if (rock) size = Math.max(0.77, rock.reach(aim.x, aim.y, aim.z, v.x, v.y, v.z, size, 0.24))
       const arm = snap ? size : T.MathUtils.damp(this.len, size, size < this.len ? 11 : 6, dt)
@@ -1076,7 +1100,7 @@ export class View {
     if (!menu && !sea && !watching) fallView(this, game, s, cam, dt)
     const sight = !menu && game.view
     gaze(this, cam, sight, sight && landHeight(s.port, sight.X, sight.Z), dt)
-    if (!menu) stageView(this, cam, game, dt)
+    if (!menu) stageView(this, cam, game, dt, this.rim, darkness)
     clearView(
       cam,
       s,
@@ -1104,7 +1128,11 @@ export class View {
         hero.actor.visible = true
       }
     }
+    drawContacts(this.scene, game, cam)
     this.effects(game, s, cam)
-    this.paint(this.scene, cam, menu || game.dialog ? 0.64 : 1)
+    // Cannon already supplies contact for the five people in the home
+    // square. The same actors have no rigid bodies in the inland villages.
+    const foot = sea || menu || watching ? null : street ? [] : [...this.locals, ...this.sellers, this.monk]
+    paintPeople(this, game, this.scene, cam, menu || game.dialog ? 0.64 : 1, foot)
   }
 }

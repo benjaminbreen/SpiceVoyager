@@ -116,7 +116,7 @@ export function dustArt(scene) {
   const R = rng(4417)
   let foot = 0
   function raise(s, hit, n, size, push, lift) {
-    const c = hit.kind === 'powder' ? smoke : dustTint(s, hit)
+    const c = hit.kind === 'spill' ? new T.Color(hit.c) : hit.kind === 'powder' ? smoke : dustTint(s, hit)
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + R() * 1.3,
         k = push * (0.5 + R() * 0.8)
@@ -140,7 +140,7 @@ export function dustArt(scene) {
     if (!ashore) puffs.clear()
     else {
       for (const hit of g.impacts)
-        if ((hit.kind === 'dust' || hit.kind === 'powder') && !hit.raised && hit.port === s.port) {
+        if (['dust', 'powder', 'spill'].includes(hit.kind) && !hit.raised && hit.port === s.port) {
           hit.raised = true
           if (s.time - hit.t < 0.3) raise(s, hit, handheld ? 4 : 6, 0.44, 1, 0.55)
         }

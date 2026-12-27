@@ -158,7 +158,10 @@ void main(){
   vec3 r1=cross(dy,N),r2=cross(N,dx);
   float det=dot(dx,r1);
   float fine=1.-smoothstep(5.,22.,far);
-  N=normalize(abs(det)*N-sign(det)*(hx*r1+hy*r2)*fine*.95);
+  // Keep fine grain from turning whole facets away from the lamp. The rough
+  // slopes in the limestone map can grow without bound near grazing angles.
+  vec3 tilt=sign(det)*(hx*r1+hy*r2)*fine*.23;
+  N=normalize(N-tilt/max(1.e-10,abs(det)+length(tilt)*1.38));
 
   float k=smoothstep(.06,.42,a*.62+b*.5);
   vec3 col=mix(low,base,k);
@@ -184,7 +187,7 @@ void main(){
   float s=shaded(vP);
   float near=power*s/(1.7+d*d*.34)*(1.-smoothstep(13.,25.,d));
   float nl=dot(N,L);
-  light+=vec3(1.,.70,.40)*near*mix(max(0.,(nl+.10)/1.10),.35+.65*abs(nl),thin)*11.5;
+  light+=vec3(1.,.70,.40)*near*mix(max(0.,(nl+.10)/1.10),.35+.65*abs(nl),thin)*7.5;
   // A curtain of lime lets the lantern through from behind.
   if(thin>.5){
     float ring=.55+.45*sin(vP.y*15.+a*9.);

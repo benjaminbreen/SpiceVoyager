@@ -1,3 +1,4 @@
+import { recordAt } from './affiliations.js'
 import { toolOf } from './tools.js'
 import {
   survivor,
@@ -9,10 +10,10 @@ import {
   hands,
   remember,
 } from './company.js'
-import { rivalName } from './landfall.js'
 import { fullHold } from './hold.js'
+import { goodInfo } from './goods.js'
 import { moored } from './smallboats.js'
-import { reefs } from './trade.js'
+import { channel, reefs } from './trade.js'
 import { allPorts as ports, regionOf, bank } from './coasts.js'
 import { consignments } from './consignments.js'
 import { actors } from './factors.js'
@@ -22,20 +23,20 @@ import { hullGap, hullOf, nearestOn, shape } from './hulls.js'
 import { vitality, wreck } from './survival.js'
 import { orderOn } from './orders.js'
 
-// These are fictional owners' pennants. A crew may be working far from its home roadstead.
+// An owner's pennant indicates a home roadstead. Political ties belong to people.
 export const houses = [
-  ['Fishery syndicate', '#93452a', '#fff2ce', 2],
-  ['Mandovi factors', '#872a26', '#fceccc', 2],
-  ['Indus brokers', '#22295a', '#efb970', 2],
-  ['Island correspondents', '#a44c28', '#fff1cb', 2],
-  ['Coral Coast pilots', '#155253', '#ffe0ab', 1],
-  ['Coffee shippers', '#7b303a', '#fff3cd', 2],
-  ['Muscat captains', '#92262c', '#e4934c', 0],
-  ['Surat brokers', '#e1a343', '#611831', 0],
-  ['Madras roadstead', '#faf0d5', '#b83c34', 0],
-  ['Aceh river fleet', '#a52b24', '#f9d396', 1],
-  ['Straits pilots', '#164941', '#f4b982', 1],
-  ['Canal merchants', '#1e4150', '#f2d8a2', 1],
+  ['Mannar fishery', '#93452a', '#fff2ce'],
+  ['Goa factors', '#872a26', '#fceccc'],
+  ['Lahari brokers', '#22295a', '#efb970'],
+  ['Mozambique merchants', '#a44c28', '#fff1cb'],
+  ['Mombasa pilots', '#155253', '#ffe0ab'],
+  ['Mocha shippers', '#7b303a', '#fff3cd'],
+  ['Muscat captains', '#92262c', '#e4934c'],
+  ['Surat brokers', '#e1a343', '#611831'],
+  ['Madras roadstead', '#faf0d5', '#b83c34'],
+  ['Aceh river fleet', '#a52b24', '#f9d396'],
+  ['Melaka pilots', '#164941', '#f4b982'],
+  ['Batavia merchants', '#1e4150', '#f2d8a2'],
 ]
 export const arms = {
   swivel: { name: 'Swivel gun', range: 41, cool: 3.3, damage: 37, speed: 24 },
@@ -53,7 +54,7 @@ const classes = [
 ]
 const { hypot, sin, cos, min, max, abs, PI } = Math
 export function standing(s, i) {
-  return (vitality(s).records[i] ?? 0) + (houses[i][3] === s.id ? 1 : 0)
+  return recordAt(s, i)
 }
 export function credit(s, i, amount) {
   const l = vitality(s)
@@ -171,6 +172,21 @@ function advanceLane(b, dt, slow) {
   b.z = b.from.z + 4 * cos(b.phase)
   b.heading = Math.atan2(half * cos(b.phase), 4 * sin(b.phase))
 }
+// Follow the same pilot channel as the player. Mombasa's west bank cuts
+// across the outer approach, while Aceh needs a turn at the sounding.
+function runIn(i, b, a) {
+  const f = a.rival.sold ? 1 : min(1, a.elapsed / max(0.01, a.rival.eta))
+  if (a.cut != null) {
+    b.z = -186 + f * 148
+    b.x = a.cut + Math.sign(a.cut) * (6 + max(0, -111 - b.z) * 0.12)
+    b.heading = PI
+  } else {
+    Object.assign(b, channel(i, i === 4 ? 17 : -17, 186 - 141 * f))
+    b.heading = i === 1 ? -PI / 3 : ports[i].sign === 1 ? 0 : PI
+  }
+  b.anchored = f === 1
+  if (a.rival.sold) b.hold = 0
+}
 export function seaTraffic(s) {
   const i = regionOf(s),
     p = ports[i],
@@ -178,12 +194,21 @@ export function seaTraffic(s) {
   if (w.ships.length) return w.ships
   const rand = rng((s.seed >>> 0) + s.ship.trade.legs * 1349 + i * 7131)
   const initial = Math.floor(rand() * 5)
-  const masters = captainsAt(s, i).filter((c) => c.id !== 29)
+  const a = s.ship.trade.approach
+  const r = a?.to === i ? a.rival : null
+  const incoming = r && !r.sold ? s.company?.captains[r.master] : null
+  const masters = captainsAt(s, i).filter((c) => c !== incoming)
+  // Keep a free trader close to the quay. A master already loaded for
+  // market takes the outward lane even when the harbour is crowded.
+  const working = masters.findIndex((c) => c.loaded)
+  if (working >= 0) masters.splice(1, 0, ...masters.splice(working, 1))
   for (let k = 0; k < 3; k++) {
     const home = k === 0 ? i : (i + 1 + Math.floor(rand() * 11)) % 12
     const [kind, shape, hp, arm, skill] = classes[(initial + k * 2) % 5]
     const side = k === 1 ? -1 : 1
-    const near = side * (10 + rand() * 6),
+    // Keep the cross traffic clear of the ship running in.
+    const outward = incoming && (i === 1 || i === 9 || (i === 4 ? side > 0 : side < 0))
+    const near = side * ((outward ? 33 : 10) + rand() * 6),
       far = side * (44 + rand() * 18)
     const { from, end: to } = lane(i, p, k, near, far)
     const phase = rand() * Math.PI * 2
@@ -199,40 +224,13 @@ export function seaTraffic(s) {
       alert: 0,
       clock: 0,
     })
-    const ship = w.ships.at(-1),
-      t = s.ship.trade
-    if (
-      k === 2 &&
-      !t.lostSail &&
-      !s.company?.captains[29].retired &&
-      (i === 8 || (i === 9 && t.approach?.rival))
-    ) {
-      Object.assign(ship, {
-        id: 'kite',
-        master: 29,
-        home: 8,
-        cargo: 8,
-        to: 9,
-        name: rivalName,
-        shape: 'dhow',
-        kind: 'Trading dhow',
-        skill: 'pilot',
-        arm: 'swivel',
-        hp: t.sailHp ?? 88,
-        max: 88,
-        crew: 9,
-        hold: 2,
-        cloth: 1,
-        mood: 0,
-        anchored: true,
-        heading: i === 9 ? PI : 0,
-        x: i === 8 ? 16 : t.approach.cut + Math.sign(t.approach.cut) * 7,
-        z: i === 8 ? -43 : -186,
-      })
-    } else {
-      if (k !== 1) bindMaster(s, ship, masters.shift())
-      advanceLane(ship, 0, false)
-    }
+    const ship = w.ships.at(-1)
+    const racing = k === 2 && incoming && !incoming.wreck && !incoming.retired
+    if (k !== 1) bindMaster(s, ship, racing ? incoming : masters.shift())
+    if (racing) {
+      ship.racing = true
+      runIn(i, ship, a)
+    } else advanceLane(ship, 0, false)
   }
   // Reuse the old visual anchorages as live encounters. Avoid tenders, the
   // landing lanes and patches too shallow for the new hulls.
@@ -360,14 +358,21 @@ function exchangeAtSea(g, op) {
     return 'Safe conduct under this pennant'
   }
   if (attitude(s, b) === 'Hostile') return false
-  if (b.id === 'kite' && op === 'share' && !b.helped && s.ship.water >= 24 && !s.ship.trade.favour) {
+  if (
+    b.manifest != null &&
+    b.to === 9 &&
+    op === 'share' &&
+    !b.helped &&
+    s.ship.water >= 24 &&
+    !s.ship.trade.favour
+  ) {
     s.ship.water -= 12
     b.helped = true
     s.ship.trade.favour = true
-    credit(s, 8, 1)
-    return 'Aminah sends a boat · one free transfer at Aceh'
+    credit(s, b.home, 1)
+    return 'One boat promised · a free transfer at Aceh'
   }
-  if (b.id === 'kite' && ['stores', 'freight'].includes(op)) return false
+  if (b.manifest != null && ['stores', 'freight'].includes(op)) return false
   if (op === 'stores' && b.hold > 0 && s.coins >= cost) {
     s.coins -= cost
     b.hold--
@@ -430,10 +435,6 @@ export function damageShip(g, b, n, blame = true) {
     g.notice(homeFlag(b.home) + ' · hostile')
   }
   b.hp = max(0, b.hp - n)
-  if (b.id === 'kite') {
-    s.ship.trade.sailHp = b.hp
-    if (!b.hp) s.ship.trade.lostSail = true
-  }
   recordHit(g, b, blame)
   b.flash = 0.3
   if (!b.hp) {
@@ -445,7 +446,8 @@ export function damageShip(g, b, n, blame = true) {
       x: b.x,
       z: b.z,
       cargo: b.cargo,
-      value: b.value,
+      manifest: b.manifest,
+      value: b.hold ? b.value : 0,
       home: b.home,
       crew: b.crew,
       at: s.time,
@@ -577,6 +579,7 @@ export function recoverCrew(g, choice, landed) {
   )
     return false
   const b = w.salvage[k]
+  if (choice === 'take' && !b.value) return false
   const c = s.company?.captains[b.master]
   if (c && ['aid', 'take'].includes(choice))
     remember(s, c, choice === 'aid' ? 3 : -2, choice === 'aid' ? 'You saved my crew' : 'You took the cargo')
@@ -593,7 +596,12 @@ export function recoverCrew(g, choice, landed) {
     if (!choice || choice !== 'take') return false
     s.coins += b.value
     credit(s, b.home, -1)
-    g.notice(consignments[b.cargo].name + ' salvaged · +' + b.value + ' silver')
+    g.notice(
+      (b.manifest != null ? goodInfo(b.manifest).name : consignments[b.cargo].name) +
+        ' salvaged · +' +
+        b.value +
+        ' silver',
+    )
   }
   w.salvage.splice(k, 1)
   return true
@@ -643,17 +651,13 @@ export function trafficTick(g, dt) {
       g.notice(s.company.crew.find((p) => p.role === 'parrot').name + ' cries out · ' + b.name + ' closing')
     }
     const close = hostile && d < weapon.range * 0.98
-    if (b.id === 'kite' && w.i === 9) {
+    if (b.racing) {
       const a = s.ship.trade.approach ?? s.ship.trade.arrival
-      if (a?.rival) {
-        const f = a.rival.sold ? 1 : Math.min(1, a.elapsed / Math.max(0.01, a.rival.eta))
-        b.z = -186 + f * 148
-        b.x = a.cut + Math.sign(a.cut) * (6 + Math.max(0, -111 - b.z) * 0.12)
-        if (a.rival.sold) b.hold = 0
+      if (a?.rival && a.rival.master === b.master) {
+        runIn(w.i, b, a)
         if (b.snared > s.time && !a.rival.sold) a.rival.eta += dt * 0.7
       }
-    }
-    if (!b.anchored) {
+    } else if (!b.anchored) {
       const beforeX = b.x,
         beforeZ = b.z
       advanceLane(b, dt, close || b.snared > s.time)

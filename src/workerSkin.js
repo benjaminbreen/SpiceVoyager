@@ -12,9 +12,15 @@ export function bindWorker(worker, joints) {
   actor.updateWorldMatrix(true, true)
   const unplace = actor.matrixWorld.clone().invert()
 
+  // Tools at the counter require a changing grip. Preserve the two small
+  // finger meshes on the wrist joints, with their original morph targets.
+  const fingers = new Set()
+  if (rig.look?.benchName)
+    for (const { hand } of rig.arms)
+      for (const part of hand.children) if (part.morphTargetInfluences) fingers.add(part)
   const batches = new Map()
   actor.traverseVisible((o) => {
-    if (!o.isMesh) return
+    if (!o.isMesh || fingers.has(o)) return
     let joint = o.parent
     while (joint && !joints.includes(joint)) joint = joint.parent
     const bone = Math.max(0, joints.indexOf(joint))
@@ -54,7 +60,7 @@ export function bindWorker(worker, joints) {
   // longer needed and their shared source geometries belong to mesh.js.
   const partsToRemove = []
   actor.traverse((o) => {
-    if (o.isMesh && o.parent !== hem) partsToRemove.push(o)
+    if (o.isMesh && o.parent !== hem && !fingers.has(o)) partsToRemove.push(o)
   })
   for (const part of partsToRemove) part.removeFromParent()
   if (hem) hem.visible = true
@@ -71,6 +77,7 @@ export function bindWorker(worker, joints) {
     actor.removeFromParent()
     for (const part of parts) part.geometry.dispose()
     if (hem) for (const o of hem.children) o.geometry.dispose()
+    for (const part of fingers) part.geometry.dispose()
     skeleton.dispose()
   }
 }

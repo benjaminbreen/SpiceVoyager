@@ -4,16 +4,15 @@
 // are in travelers.js and the cloth is in cloth.js.
 import * as T from 'three'
 import { box, cyl, garment, group, handheld, oval, path, ring, rod, surface, bake, cloth } from './mesh.js'
-import { profile, scalp, sculpt, strand, visage } from './anatomy.js'
-import { complexion, glove, speech } from './portrait.js'
+import { profile, relief, scalp, sculpt, strand, visage } from './anatomy.js'
+import { complexion, eyeOf, glove, speech } from './portrait.js'
 import { draped, HIP, hung, looseEnd, shell, swathe } from './cloth.js'
 import { smooth } from './gait.js'
 const { sin, cos, PI, abs, max, min } = Math
 const tint = (a, b, k) => new T.Color(a).lerp(new T.Color(b), k)
 const plain = (c, u = 1) => garment('canvas', c, u, u)
 const gold = surface('brass', '#f0bb5a'),
-  silver = surface('brass', '#dfe2dc'),
-  ink = '#26191c'
+  silver = surface('brass', '#dfe2dc')
 const gauss = (x, w) => Math.exp(-((x / w) ** 2))
 
 // ── The body ──
@@ -55,13 +54,13 @@ const on = (body, y, a, off = 0) => {
 
 // ── The face ──
 function skull(f) {
-  const { jaw = 0.112, cheek = 0, chin = 0, long = 0 } = f
+  const { jaw = 0.112, cheek = 0, chin = 0 } = f
   return profile([
-    [-0.171 - long, 0.028 + chin * 0.5, 0.038, 0.066],
-    [-0.164 - long, 0.054 + chin, 0.061, 0.056],
-    [-0.15 - long * 0.8, jaw * 0.36 + 0.043 + chin, 0.088, 0.037],
-    [-0.106 - long * 0.3, jaw, 0.112, 0.023],
-    [-0.078, jaw * 0.5 + 0.067 + cheek * 0.5, 0.131, 0.013],
+    [-0.171, 0.028 + chin * 0.5, 0.038, 0.066],
+    [-0.164, 0.054 + chin, 0.061, 0.056],
+    [-0.15, jaw * 0.36 + 0.043 + chin, 0.088, 0.037],
+    [-0.106, jaw, 0.112, 0.023],
+    [-0.078, jaw * 0.55 + 0.067 + cheek * 0.45, 0.131, 0.013],
     [-0.045, 0.141 + cheek, 0.14, 0.01],
     [-0.024, 0.146 + cheek * 0.8, 0.143, 0.008],
     [0.003, 0.148 + cheek * 0.3, 0.142, 0.004],
@@ -87,91 +86,27 @@ const character = (f) => (x, y) => {
     (f.pouch ?? 0) * 0.0035 * gauss(u - 0.058, 0.022) * gauss(y + 0.03, 0.007)
   )
 }
-function eyeOf(head, side, f, skin, shade) {
-  const { eye = {} } = f
-  const wide = eye.wide ?? 0.035,
-    tall = eye.tall ?? 0.0188,
-    lid = eye.lid ?? 0.3
-  const g = group(head, side * (0.0605 + (eye.gap ?? 0)), -0.001, 0.146)
-  g.rotation.y = side * 0.245
-  g.rotation.z = side * (eye.tilt ?? 0.06)
-  const white = oval(g, '#fff0dc', 0, 0, 0, wide, tall, 0.008)
-  white.geometry = white.geometry.clone()
-  const p = white.geometry.attributes.position
-  for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) * (1 - 0.45 * p.getX(k) ** 2))
-  const iris = group(g),
-    colour = eye.colour ?? '#563222'
-  oval(iris, ink, 0, 0, 0.005, 0.0162, 0.0172, 0.005)
-  oval(iris, colour, 0, 0, 0.007, 0.0146, 0.0157, 0.0048)
-  // Light gathers at the foot of the iris, away from where it enters.
-  oval(iris, tint(colour, '#ffc36b', 0.5), 0.002, -0.0065, 0.0098, 0.0082, 0.005, 0.0025)
-  oval(iris, '#161019', 0, 0.001, 0.0104, 0.0082, 0.0098, 0.003)
-  oval(iris, '#fffdf2', -0.0058, 0.0075, 0.0135, 0.0043)
-  oval(iris, '#fffdf2', 0.0052, -0.0058, 0.0132, 0.0019)
-  // The upper lid rests on the iris, and the lashes grow along its edge.
-  const edge = tall * (1 - 1.15 * lid)
-  const cover = oval(
-    g,
-    tint(skin, shade, 0.35),
-    0,
-    edge + tall * 0.62,
-    -0.0012,
-    wide * 1.1,
-    tall * 0.62,
-    0.0132,
-  )
-  cover.rotation.z = -side * 0.05
-  const line = (c, r, lift, z) =>
-    path(
-      g,
-      c,
-      [
-        [-side * wide * 0.98, edge * 0.05 - 0.002, 0.003 + z],
-        [-side * wide * 0.45, edge * 0.78 + lift, 0.0098 + z],
-        [side * wide * 0.12, edge + lift, 0.0125 + z],
-        [side * wide * 0.66, edge * 0.7 + lift, 0.0085 + z],
-        [side * (wide * 1.12), edge * 0.2 + 0.002, 0.001 + z],
-      ],
-      r,
-    )
-  line(ink, eye.lash ?? 0.0031, 0, 0)
-  if (eye.lash > 0.0033)
-    strand(
-      g,
-      ink,
-      [side * wide * 0.78, edge * 0.5, 0.007],
-      [side * wide * 1.12, edge * 0.45, 0.005],
-      [side * wide * 1.36, edge * 0.95 + 0.004, 0],
-      0.0034,
-    )
-  // The fold above the lid and the soft line under the eye.
-  strand(
-    g,
-    shade,
-    [-side * wide * 0.8, tall * 0.92, 0.004],
-    [0, tall * 1.62, 0.0055],
-    [side * wide, tall * 0.88, -0.003],
-    0.0019,
-  )
-  path(
-    g,
-    shade,
-    [
-      [-side * wide * 0.55, -tall * 0.94, 0.004],
-      [side * wide * 0.3, -tall * 1.04, 0.0045],
-      [side * wide * 0.86, -tall * 0.66, 0.002],
-    ],
-    0.0015,
-  )
-  g.remove(iris)
-  bake(g)
-  bake(iris)
-  g.add(iris)
-  return { g, iris }
+// Thin strokes follow the surface of the skin. A ribbon is enough for the
+// fine hairs and creases that never change the silhouette in profile.
+function stroke(g, colour, a, b, c, width) {
+  const points = [],
+    tri = []
+  const steps = g.userData.street || handheld ? 3 : 6
+  for (let j = 0; j <= steps; j++) {
+    const f = j / steps,
+      t = 1 - f
+    const [x, y, z] = a.map((v, k) => t * t * v + 2 * f * t * b[k] + f * f * c[k])
+    const r = width * sin(PI * f) + 0.00015
+    points.push([x, y - r, z], [x, y + r, z])
+    const i = 2 * j
+    if (i) tri.push([i - 2, i, i + 1, i - 2, i + 1, i - 1])
+  }
+  cloth(g, colour, points, tri)
 }
 function browOf(head, side, f, hair) {
   const { brow = {} } = f
-  const g = group(head, side * 0.057, 0.038, 0.146)
+  const gap = f.eye?.gap ?? 0
+  const g = group(head, side * (0.057 + gap), 0.038, 0.138 - gap * 0.31)
   g.rotation.y = side * 0.245
   const thick = brow.thick ?? 0.0075,
     arch = brow.arch ?? 0.014,
@@ -180,7 +115,7 @@ function browOf(head, side, f, hair) {
   const at = (t) => [
     side * (-0.033 + 0.083 * t),
     lift + (brow.inner ?? -0.002) + arch * sin(PI * min(1, t * 1.12) * 0.86) - 0.003 * t,
-    0.0085 + 0.004 * sin(PI * t) - 0.022 * t * t,
+    0.006 + 0.006 * sin(PI * t) - 0.012 * t * t,
   ]
   strand(
     g,
@@ -190,12 +125,12 @@ function browOf(head, side, f, hair) {
     at(1),
     thick,
   )
-  const n = handheld ? 0 : 7
+  const n = handheld || g.userData.street ? 0 : 3
   for (let j = 0; j < n; j++) {
     const t = j / n,
       a = at(t),
       b = at(min(1, t + 0.24))
-    strand(
+    stroke(
       g,
       hair,
       [a[0], a[1] - thick * 0.35, a[2] + 0.002],
@@ -209,8 +144,8 @@ function browOf(head, side, f, hair) {
 }
 // Hair on the jaw, grown from the same surface as the face.
 function beardOf(base, colour, form, b) {
-  const n = handheld ? 22 : 76,
-    m = handheld ? 6 : 18
+  const n = handheld ? 22 : base.userData.street ? 32 : 52,
+    m = handheld ? 6 : base.userData.street ? 8 : 13
   const upper = profile([
     [0, -0.116],
     [0.22, -0.117],
@@ -242,7 +177,7 @@ function beardOf(base, colour, form, b) {
         close = 1 - 0.5 * under * under
       const thick =
         b.thick * smooth(0, 0.22, t) * (1 - 0.35 * smooth(0.75, 1, t)) * (0.55 + 0.45 * smooth(1.6, 1.1, u))
-      const comb = handheld ? 0 : 0.0021 * sin(58 * a + 2.2 * sin(26 * y)) * smooth(0.05, 0.3, t)
+      const comb = handheld ? 0 : 0.0018 * sin(n * 0.76 * a + 2.2 * sin(26 * y)) * smooth(0.05, 0.3, t)
       const r = thick + comb + 0.0025
       const p = (v) => Math.sign(v) * abs(v) ** 0.84
       points.push([
@@ -255,27 +190,49 @@ function beardOf(base, colour, form, b) {
     }
   cloth(base, colour, points, tri)
 }
+function lockOf(base, shade, points, radius) {
+  const line = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
+    steps = handheld || base.userData.street ? 9 : 14,
+    ring = handheld || base.userData.street ? 5 : 7
+  const { normals, binormals } = line.computeFrenetFrames(steps),
+    out = [],
+    tri = []
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps,
+      p = line.getPointAt(f),
+      r = radius(f)
+    for (let k = 0; k < ring; k++) {
+      const b = (2 * PI * k) / ring
+      out.push(
+        p
+          .clone()
+          .addScaledVector(normals[i], r * cos(b))
+          .addScaledVector(binormals[i], r * 0.62 * sin(b))
+          .toArray(),
+      )
+      const q = i * ring + k,
+        o = i * ring + ((k + 1) % ring)
+      if (i) tri.push([q - ring, o - ring, o, q - ring, o, q])
+    }
+  }
+  cloth(base, shade, out, tri)
+}
 function moustacheOf(base, colour, m) {
   for (const s of [-1, 1]) {
-    const tip = [s * (0.058 + m.out), -0.088 + m.curl, 0.13 - m.out * 0.55]
-    strand(base, colour, [s * 0.001, -0.071, 0.158], [s * 0.034, -0.063 - m.droop, 0.165], tip, m.thick)
-    strand(
+    const points = [
+      [0, -0.071, 0.153],
+      [s * 0.016, -0.072 - 0.34 * m.droop, 0.158],
+      [s * 0.033, -0.074 - m.droop, 0.155],
+      [s * 0.05, -0.084 - 0.4 * m.droop, 0.144],
+      [s * (0.058 + m.out), -0.088 + m.curl, 0.133 - m.out * 0.42],
+    ]
+    if (m.curl > 0) points.push([s * (0.055 + m.out), -0.085 + 1.66 * m.curl, 0.131 - m.out * 0.42])
+    lockOf(
       base,
       colour,
-      [s * 0.008, -0.077, 0.156],
-      [s * 0.032, -0.079 - m.droop, 0.161],
-      [tip[0] * 0.8, tip[1] - 0.004, tip[2] + 0.006],
-      m.thick * 0.8,
+      points,
+      (f) => m.thick * (0.39 + 0.9 * sin(PI * f)) * (1 - 0.96 * smooth(0.49, 1, f)),
     )
-    if (m.curl > 0)
-      strand(
-        base,
-        colour,
-        [tip[0] * 0.86, tip[1] - 0.003, tip[2] + 0.006],
-        [tip[0] * 1.12, tip[1] - 0.002, tip[2] - 0.004],
-        [tip[0] * 1.1, tip[1] + m.curl * 1.3, tip[2] - 0.004],
-        m.thick * 0.42,
-      )
   }
 }
 // Hair worn loose to the shoulders, in waved locks from the temple to the nape.
@@ -283,51 +240,47 @@ function tressesOf(base, hair, { long = 0.17, curl = 0.012, n = 9, thick = 0.028
   const count = handheld ? Math.ceil(n * 0.7) : n
   for (const s of [-1, 1])
     for (let j = 0; j < count; j++) {
-      const a = s * (1.42 + (1.68 * j) / (count - 1)),
-        shade = tint(hair, j % 2 ? '#ffd9a0' : '#1a1014', 0.1),
+      const a = s * (1.78 + (1.29 * j) / (count - 1)),
+        shade = j % 2 ? new T.Color(hair).multiplyScalar(1.3) : hair,
         low = -0.03 - long * (0.84 + 0.16 * sin(j * 2.3)),
         at = (r, y, off = 0) => [r * sin(a + off), y, 0.004 + (r + 0.004) * cos(a + off)]
       const points = Array.from({ length: 7 }, (_, i) => {
         const f = i / 6,
-          y = 0.05 + (low - 0.05) * f
-        return at(0.148 + 0.018 * sin(PI * f) + curl * sin(6.5 * f + j), y, 0.07 * sin(5 * f + j * 1.7))
+          y = 0.127 + (low - 0.127) * f
+        return at(
+          0.104 + 0.044 * smooth(0, 0.3, f) + 0.018 * sin(PI * f) + curl * sin(6.5 * f + j),
+          y,
+          0.07 * sin(5 * f + j * 1.7),
+        )
       })
-      const line = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
-        steps = handheld ? 9 : 16,
-        ring = handheld ? 5 : 8
-      const { normals, binormals } = line.computeFrenetFrames(steps),
-        out = [],
-        tri = []
-      for (let i = 0; i <= steps; i++) {
-        const f = i / steps,
-          p = line.getPointAt(f),
-          r = thick * (0.72 + 0.28 * sin(PI * f)) * (1 - smooth(0.72, 1, f) * 0.93)
-        for (let k = 0; k < ring; k++) {
-          const b = (2 * PI * k) / ring
-          out.push(
-            p
-              .clone()
-              .addScaledVector(normals[i], r * cos(b))
-              .addScaledVector(binormals[i], r * 0.62 * sin(b))
-              .toArray(),
-          )
-          const q = i * ring + k,
-            o = i * ring + ((k + 1) % ring)
-          if (i) tri.push([q - ring, o - ring, o, q - ring, o, q])
-        }
-      }
-      cloth(base, shade, out, tri)
+      lockOf(
+        base,
+        shade,
+        points,
+        (f) => thick * (0.72 + 0.28 * sin(PI * f)) * (1 - smooth(0.72, 1, f) * 0.93),
+      )
     }
 }
-function headOf(spine, h) {
-  const f = h.figure.face,
-    { skin, hair } = h
+export function headOf(spine, h, f = h.figure.face) {
+  const { skin, hair } = h
   const head = group(spine, 0, 0.672, 0.011),
     base = group(head)
   head.scale.fromArray(f.scale ?? [0.96, 0.97, 0.97])
   const shade = new T.Color(skin).multiplyScalar(0.61),
-    form = skull(f)
-  visage(base, skin, form, f.nose ?? [1, 1, 1], character(f))
+    form = skull(f),
+    nose = f.nose ?? [1, 1, 1],
+    extra = character(f)
+  base.userData.age = f.age ?? 0
+  const face = visage(base, skin, form, nose, extra)
+  // Stretch the chin after sampling the jaw so even a long chin has a rounded tip.
+  if (f.long) {
+    const p = face.geometry.attributes.position
+    for (let j = 0; j < p.count; j++) {
+      const y = p.getY(j)
+      p.setY(j, y - f.long * smooth(-0.11, -0.171, y))
+    }
+    face.geometry.computeVertexNormals()
+  }
   const eyes = [],
     brows = [],
     pupils = []
@@ -337,14 +290,18 @@ function headOf(spine, h) {
     oval(ear, skin, 0, 0, 0, 0.026, 0.044, 0.031).rotation.z = -side * 0.26
     oval(ear, shade, side * 0.004, 0.004, 0.021, 0.013, 0.025, 0.011)
     oval(ear, skin, side * 0.004, -0.034, 0.008, 0.013, 0.014, 0.013)
-    const { g, iris } = eyeOf(head, side, f, skin, shade)
+    if (!base.userData.street && !handheld) {
+      strand(ear, skin, [side * 0.016, -0.007, 0.021], [side * 0.029, 0.042, 0.022], [0, 0.027, 0.019], 0.005)
+      strand(ear, skin, [0, -0.009, 0.031], [side * 0.009, 0, 0.034], [side * 0.008, 0.013, 0.032], 0.003)
+    }
+    const { g, iris } = eyeOf(head, side, f, skin)
     eyes.push(g)
     pupils.push(iris)
     brows.push(browOf(head, side, f, f.brow?.colour ?? hair))
     // Lines at the corner of the eye, from years of sun and of laughing.
     const lines = Math.round((f.age ?? 0) * 3)
     for (let j = 0; j < lines; j++)
-      strand(
+      stroke(
         base,
         tint(skin, shade, 0.62),
         [side * 0.103, -0.009 - j * 0.007, 0.121],
@@ -353,28 +310,68 @@ function headOf(spine, h) {
         0.0015,
       )
   }
+  // Tiny flat marks follow the cheek, without a raised bump under raking light.
   for (const [x, y, r] of f.moles ?? []) {
-    const [, rx, rz, z] = form(y)
-    oval(base, shade, x, y, z + rz * Math.sqrt(1 - (x / rx) ** 2) + 0.004, r)
+    const points = [],
+      tri = []
+    for (let i = 0; i < 8; i++) {
+      const u = x + r * cos((i * PI) / 4),
+        v = y + r * sin((i * PI) / 4)
+      const [, rx, rz, z] = form(v)
+      const front = z + rz * max(0, 1 - (abs(u) / rx) ** (2 / 0.84)) ** 0.42
+      points.push([u, v, front + relief(u, v, nose) + extra(u, v) + 0.0007])
+      if (i > 1) tri.push([0, i - 1, i])
+    }
+    cloth(base, shade, points, tri)
   }
-  const [w, tall, deep] = f.nose ?? [1, 1, 1]
+  const [w, tall, deep] = nose
+  const nostril = shade.clone().multiplyScalar(0.34)
   for (const a of [-1, 1])
-    oval(base, shade, a * 0.0095 * w, -0.0605 * tall, 0.151 + 0.008 * deep, 0.0044, 0.002, 0.0042)
+    oval(base, nostril, a * 0.0095 * w, -0.0605 * tall, 0.151 + 0.008 * deep, 0.0044, 0.002, 0.0042)
   if (f.beard) beardOf(base, beardHue, form, f.beard)
   if (f.moustache) moustacheOf(base, tint(f.moustache.colour ?? hair, skin, 0.06), f.moustache)
-  const { mouth, articulate: say } = speech(head, skin, f.teeth)
+  const { mouth, articulate: say } = speech(head, skin, f.teeth, f.mouth)
   mouth.position.z = 0.0062 * (f.lips ?? 0)
   // Each face rests in its own way.
   const articulate = (sound, smile, round) => say(sound, smile + (f.smile ?? 0) * (1 - round), round)
   // Everyone keeps their hair under a borrowed hat, but not what they wear on it.
-  if (f.hair)
-    scalp(base, hair, form, {
-      edge: profile(f.hair.edge),
+  if (f.hair) {
+    const cap = scalp(base, hair, form, {
+      edge: typeof f.hair.edge === 'function' ? f.hair.edge : profile(f.hair.edge),
       knot: f.hair.knot ?? [0, 0.06, -0.2],
       thick: f.hair.thick ?? 0.013,
       parted: f.hair.parted,
       wave: f.hair.wave ?? 0,
     })
+    // On coarse meshes a long triangle can cut through the round of the nape.
+    if (handheld || base.userData.street) {
+      const p = cap.geometry.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const z = p.getZ(i)
+        const back = smooth(0, -0.063, z) * smooth(0.096, -0.052, p.getY(i))
+        p.setZ(i, z - 0.016 * back)
+      }
+    }
+    if (f.hair.curls) {
+      // Small whorls share a continuous surface with the rest of the hair.
+      const p = cap.geometry.attributes.position
+      const axis = new T.Vector3()
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i),
+          y = p.getY(i),
+          z = p.getZ(i)
+        const a = 87 * x + 36 * z + sin(89 * y)
+        const b = 76 * y - 50 * z + sin(87 * x)
+        const roll = 0.02 * (1 - (sin(a) ** 2 + cos(b) ** 2) / 2)
+        axis
+          .set(x, y - 0.06, z)
+          .normalize()
+          .multiplyScalar(roll)
+        p.setXYZ(i, x + axis.x, y + axis.y, z + axis.z)
+      }
+    }
+    if (f.hair.curls || handheld || base.userData.street) cap.geometry.computeVertexNormals()
+  }
   for (const [a, b, c, r, hue] of f.locks ?? []) strand(base, hue ?? hair, a, b, c, r)
   if (f.tresses) tressesOf(base, hair, f.tresses)
   const headdress = group(head)
@@ -540,16 +537,18 @@ const wardrobe = {
           const f = smooth(0.02, -w.long, y)
           return (
             f *
-            (0.036 * sin(8 * a + 1.3) * (0.4 + 0.6 * smooth(0.4, 1.4, abs(a - 0.35))) +
-              0.016 * sin(15 * a + 4 * y))
+            (0.062 * sin(8 * a + 1.3) * (0.4 + 0.6 * smooth(0.4, 1.4, abs(a - 0.35))) +
+              0.026 * sin(15 * a + 4 * y))
           )
         }
-        shell(g, stuff, rows, { n: 84, fold, lip: 0.007 })
+        const fall = (a, y) => smooth(0, -w.long, y) * (0.034 * sin(a + 0.1) + 0.009 * sin(7 * a))
+        shell(g, stuff, rows, { n: 84, fold, fall, lip: 0.007 })
         for (const [c, y, tall] of w.hem) {
           const lift = (r) => [r[0], r[1] + 0.0035, r[2] + 0.0035, r[3]]
           shell(g, plain(c), [lift(at(-w.long + y)), lift(at(-w.long + y + tall))], {
             n: 84,
             fold,
+            fall,
             lip: 0.003,
             ends: 'both',
           })
@@ -561,12 +560,12 @@ const wardrobe = {
         }
         const lap = Array.from({ length: 12 }, (_, i) => over(-w.long - 0.012 + ((w.long + 0.05) * i) / 11))
         const pinch = (a, y) => fold(a, y) + 0.028 * smooth(0, -w.long, y) * sin(26 * (a - 0.1))
-        shell(g, stuff, lap, { from: 0.06, to: 0.78, n: 34, fold: pinch, lip: 0.005 })
+        shell(g, stuff, lap, { from: 0.06, to: 0.78, n: 34, fold: pinch, fall, lip: 0.005 })
         shell(
           g,
           plain(w.hem[0][0]),
           lap.map((r) => [r[0], r[1] + 0.003, r[2] + 0.003, r[3]]),
-          { from: 0.055, to: 0.105, n: 8, fold: pinch, lip: 0.003 },
+          { from: 0.055, to: 0.105, n: 8, fold: pinch, fall, lip: 0.003 },
         )
       },
       { long: w.long },
@@ -674,15 +673,18 @@ const wardrobe = {
           return [y, a + 0.026 + 0.066 * f, b + 0.028 + 0.075 * f, z * (1 - f)]
         }
         const rows = Array.from({ length: 17 }, (_, i) => at(-w.long + ((w.long + 0.08) * i) / 16))
-        const fold = (a, y) => smooth(0.02, -w.long, y) * (0.042 * sin(9 * a) + 0.018 * sin(17 * a + 3))
+        const fold = (a, y) =>
+          smooth(0.02, -w.long, y) * (0.071 * sin(9 * a + 1.1 * y) + 0.024 * sin(17 * a + 3))
+        const fall = (a, y) => smooth(0, -w.long, y) * (0.025 * cos(a + 1) + 0.011 * cos(7 * a + 0.3))
         const open = 0.1
-        shell(g, stuff, rows, { n: 80, from: open, to: 2 * PI - open, fold, lip: 0.007 })
+        shell(g, stuff, rows, { n: 80, from: open, to: 2 * PI - open, fold, fall, lip: 0.007 })
         const lift = (r) => [r[0], r[1] + 0.0035, r[2] + 0.0035, r[3]]
         shell(g, plain(w.edge), [lift(at(-w.long)), lift(at(-w.long + 0.02))], {
           n: 80,
           from: open,
           to: 2 * PI - open,
           fold,
+          fall,
           lip: 0.003,
           ends: 'both',
         })
@@ -765,13 +767,16 @@ const wardrobe = {
         e = 0.05 - 0.022 * smooth(-0.04, 0.05, y)
       return [y, a + e + 0.105 * f + off, b + e + 0.002 + 0.1 * f + off, z * (1 - f) - 0.012 * f]
     }
-    const fold = (a, y) => smooth(0, -long, y) * (0.05 * sin(6.5 * (a - PI)) + 0.018 * sin(14 * a))
+    // The heavy back is cut fuller, with pleats that open below the waist.
+    // Both the lining and braid hang on the same curve as the outer cloth.
+    const fold = (a, y) => smooth(0, -long, y) * (0.078 * sin(6.5 * (a - PI) + y) + 0.028 * sin(14 * a - y))
+    const fall = (a, y) => smooth(0, -long, y) * (0.037 * cos(a) + 0.012 * sin(6 * a + 1.41))
     const side = (y, s, off) => {
       const r = at(y, off),
         a = s * (open - 0.03 - 0.1 * smooth(0, -long, y))
       const p = (v) => Math.sign(v) * abs(v) ** 0.93,
         k = 1 + fold(s < 0 ? 2 * PI + a : a, y)
-      return [r[1] * k * p(sin(a)), y, r[3] + r[2] * k * p(cos(a))]
+      return [r[1] * k * p(sin(a)), y + fall(a, y), r[3] + r[2] * k * p(cos(a))]
     }
     const skirt = draped(
       rig,
@@ -785,7 +790,15 @@ const wardrobe = {
             g,
             m,
             rows.map((r) => [r[0], r[1] + off, r[2] + off, r[3]]),
-            { n: 76, from: open - 0.08, to: 2 * PI - open + 0.08, fold, lip: 0.01, ends: off ? '' : 'low' },
+            {
+              n: 76,
+              from: open - 0.08,
+              to: 2 * PI - open + 0.08,
+              fold,
+              fall,
+              lip: 0.01,
+              ends: off ? '' : 'low',
+            },
           )
         for (const s of [-1, 1])
           edge(
@@ -801,7 +814,7 @@ const wardrobe = {
               k = 1 + fold(a, -long)
             return [
               r[1] * k * Math.sign(sin(a)) * abs(sin(a)) ** 0.93,
-              -long,
+              -long + fall(a, -long),
               r[3] + r[2] * k * Math.sign(cos(a)) * abs(cos(a)) ** 0.93,
             ]
           }),

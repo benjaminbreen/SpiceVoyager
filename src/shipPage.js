@@ -11,7 +11,7 @@ import {
   occupied,
   outfits,
 } from './hold.js'
-import { YARD_FEE, capacity, changeTrim, dyes, handling, victual } from './passage.js'
+import { yardFee, capacity, changeTrim, dyes, handling, victual } from './passage.js'
 import { regionOf, allPorts as ports } from './coasts.js'
 import { schedule } from './trade.js'
 import { dayOf } from './factors.js'
@@ -110,9 +110,9 @@ function condition(s) {
       ? ''
       : button(
           'victual',
-          `Repair and refill · ${YARD_FEE} silver`,
+          `Repair and refill · ${yardFee(s)} silver`,
           'main',
-          s.coins < YARD_FEE ? 'disabled' : '',
+          s.coins < yardFee(s) ? 'disabled' : '',
         )
   return `<div class="stores">${meter('hull', 'Hull') + meter('water', 'Water') + meter('food', 'Food')}</div><div class="reach"><p>${reach(s)}</p>${mend}</div>`
 }

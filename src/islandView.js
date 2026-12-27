@@ -1,3 +1,5 @@
+import { rustlingGrass } from './plantContact.js'
+import { treeShader } from './plantMotion.js'
 // An empty island as it is drawn: sand and grass, the surf round it, palms or
 // dragon's-blood trees, a wreck, and the rock with the cave in it.
 import * as T from 'three'
@@ -6,7 +8,9 @@ import { PaintedMaterial } from './finish.js'
 import { wildSpots } from './caverns.js'
 import { isleHeight, isleOf, outAt, reachAt, SHORE } from './isle.js'
 import { caveMouth } from './caveMouth.js'
-import { chest, goods, watch } from './caveView.js'
+import { goods, watch } from './caveView.js'
+import { seaChest } from './seaChestArt.js'
+import { furnishings, camp } from './seaChest.js'
 import { parcel } from './portGoods.js'
 import { trees } from './groves.js'
 import { grasses } from './strandPlants.js'
@@ -240,6 +244,20 @@ function dragonTrees(scene, list) {
     ),
     o = new T.Object3D(),
     c = new T.Color()
+  m.material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      treeShader(shader) +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        if(shakeCount>0){
+          vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+          transformed+=smoothstep(.0,.5,length(position))*localBend(shiver(instanceMatrix[3].xz,p,.62,3.));
+        }
+        `,
+      )
+  }
   ends.forEach(([x, y, z, s, a, l], k) => {
     o.position.set(x, y - 0.04, z)
     o.rotation.y = a
@@ -398,6 +416,7 @@ export function buildIsland(w, s) {
     if (noise(x * 0.19 + 7, w.id, z * 0.19) < 0.43) continue
     tufts.push([x, ground(x, z) - 0.03, z, 0.3 + 0.34 * r(), r() * 6, 0.8 + 0.5 * r()])
   }
+  rustlingGrass(isle, tufts)
   grasses(scene, w.biome === 'dragon' || w.biome === 'sand' ? 2 : 0, tufts)
   wreck(scene, w, 15.4, 3, 1.25, 0.85, 5 + w.id)
   if (w.biome === 'sand') {
@@ -405,19 +424,18 @@ export function buildIsland(w, s) {
     wreck(scene, w, 13.5, -10.5, 2.3, 0.7, 41)
   }
 
+  const updateChest = seaChest(scene, furnishings(w).box, w.cargoKey)
   const caches = {}
   for (const spot of wildSpots(w).filter((q) => q.kind === 'cache')) {
+    if (spot.id === 'east') continue
     const c = group(scene, spot.x, ground(spot.x, spot.z), spot.z)
-    if (spot.id === 'east') chest(c, 0, -0.05, 0, -1.1)
-    else {
-      // What has been gathered and left in a heap to dry.
-      parcel(c, goods[1], 0.1, 0, 0, 1.05)
-      parcel(c, goods[1], -0.62, 0, 0.18, 0.9)
-      rod(c, '#6b4a30', [-0.9, 0.05, 0.7], [0.8, 0.12, 0.62], 0.05, 0.03)
-    }
+    // What has been gathered and left in a heap to dry.
+    parcel(c, goods[1], 0.1, 0, 0, 1.05)
+    parcel(c, goods[1], -0.62, 0, 0.18, 0.9)
+    rod(c, '#6b4a30', [-0.9, 0.05, 0.7], [0.8, 0.12, 0.62], 0.05, 0.03)
     caches[spot.id] = c
   }
-  const men = watch(scene, w, { x: 0, z: -4 }, ground, 'fought')
+  const men = watch(scene, w, camp, ground, 'fought')
   const ship = playerShip(scene),
     dye = dyes[s.ship.dye]
   ship.userData.fit(hullOf(s).type)
@@ -434,6 +452,7 @@ export function buildIsland(w, s) {
       walker.value.set(game.s.x, game.s.z)
       floatHull(ship, t, PI * 0.35, 0, 0)
       birds(t)
+      updateChest(game)
       for (const [id, m] of Object.entries(caches)) m.visible = !game.s.wild?.looted?.includes(id)
       men.update(game, t)
       rivals(game, t)

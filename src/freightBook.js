@@ -1,3 +1,4 @@
+import { mark, ownerKind } from './cargoMarks.js'
 import { nurses } from './gifts.js'
 import { inline } from './world.js'
 import { button } from './parts.js'
@@ -5,8 +6,18 @@ import { cargoCut } from './prints.js'
 import { entries } from './gazetteer.js'
 import { draft } from './hold.js'
 import { goodsForSale } from './trade.js'
-import { reservationPrice, priceAt } from './commerce.js'
-import { feet, tideNames, lighterOffer, transferPrice, surfStrength, barZ } from './landfall.js'
+import { reservationPrice, priceAt, freeCash } from './commerce.js'
+import {
+  rivalName,
+  rivalLost,
+  rivalNotice,
+  feet,
+  tideNames,
+  lighterOffer,
+  transferPrice,
+  surfStrength,
+  barZ,
+} from './landfall.js'
 
 export const plus = (n) => (n >= 0 ? '+' + n : '−' + Math.abs(n))
 export const label = (k) => goodsForSale[k][0]
@@ -73,20 +84,41 @@ export function noteOfSale(t) {
   return order(
     (v.back
       ? 'Made on the round trip ' + plus(v.trip)
-      : 'Made on this sale ' + plus(v.legProfit ?? v.profit)) + ' silver',
+      : 'Made on this passage ' + plus(v.legProfit ?? v.profit)) + ' silver',
     note(
       (v.lines || [])
-        .map(
-          (l) =>
-            label(l.key) +
-            ' ' +
-            l.amount +
-            (l.owner ? ' for carriage' : l.agreed ? ' signed' : l.wet ? ' damp' : ''),
-        )
+        .map((l) => {
+          const goods = mark(ownerKind(l)) + inline(label(l.key))
+          if (l.share) {
+            const { gross, duty, fee } = l.share
+            return (
+              goods +
+              ' sold for ' +
+              gross +
+              ' · duty −' +
+              duty +
+              ' · your half ' +
+              (l.amount - fee) +
+              ' + ' +
+              fee +
+              ' carriage = ' +
+              l.amount
+            )
+          }
+          if (l.owner)
+            return (
+              goods +
+              ' · ' +
+              l.amount +
+              ' carriage' +
+              (l.advance ? ' now, ' + l.advance + ' received in advance' : '')
+            )
+          return goods + ' ' + l.amount + (l.agreed ? ' signed' : l.wet ? ' damp' : '')
+        })
         .join(' · '),
     ) +
       note(
-        'Last sale ' +
+        'Due to you ' +
           v.gross +
           ' · credit −' +
           v.debt +
@@ -125,12 +157,14 @@ export function barReport(s, q) {
         ' silver.'
       : 'You can cross.')
   if (q.rival) {
-    const l = s.ship.trade.lots.find((l) => l.key === q.rival && !l.reserved && !l.hire)
-    message +=
-      ' The Red Kite is carrying ' +
-      inline(label(q.rival)) +
-      ' there too' +
-      (l ? '. If she sells first, expect ' + priceAt(s, l.key, 9, l.cost, 2) + ' for your first lot.' : '.')
+    const l = s.ship.trade.lots.find((l) => l.key === q.rival.key && !l.reserved && !l.hire && !l.share)
+    if (l)
+      message +=
+        ' If ' +
+        rivalName(s, q.rival) +
+        ' sells first, expect about ' +
+        priceAt(s, l.key, 9, l.baseCost ?? l.cost, q.rival.quantity) +
+        ' for your first lot.'
   }
   return message
 }
@@ -151,13 +185,7 @@ export function sandbarPage(s) {
       note(
         '“Look for the dark water between the white combs. I’ll send the shallow boats ahead if you want them.”',
       ) +
-      (r && !s.ship.trade.lostSail
-        ? note(
-            r.sold
-              ? 'Aminah has delivered two bales.'
-              : 'Aminah brings ' + inline(label(r.key)) + '. Waiting gives her the first sale.',
-          )
-        : '') +
+      (r ? note(rivalNotice(s, a)) : '') +
       (o.possible
         ? button(
             'bar-boats',
@@ -168,14 +196,14 @@ export function sandbarPage(s) {
           ? note('The crews need ' + o.cost + ' silver or more bales to lift.')
           : '') +
       (() => {
-        const cloth = s.ship.trade.lots.find((l) => l.key === 20 && !l.hire)
+        const cloth = s.ship.trade.lots.find((l) => l.key === 20 && !l.hire && !l.share)
         const price = cloth ? reservationPrice(s, cloth, 9) : 0
         return !a.sample &&
           cloth &&
-          (s.bourse?.people['9-m']?.cash ?? Infinity) >= price &&
+          (!s.bourse || freeCash(s.bourse.people['9-m']) >= price) &&
           r &&
           !r.sold &&
-          !s.ship.trade.lostSail &&
+          !rivalLost(s, r) &&
           !s.ship.trade.lots.some((l) => l.reserved)
           ? button('bar-sample', 'Send a swatch · fix one bale at ' + price)
           : ''
@@ -199,7 +227,9 @@ export function pilotCall(s, touch = false) {
           : 'Breakers · reef with F or wait for a lull'
   if (!a) return ''
   if (a.cut == null || a.past)
-    return a.rival && !a.rival.sold && !t.lostSail ? 'Make the quay before Red Kite' : 'Make for the quay'
+    return a.rival && !a.rival.sold && !rivalLost(s, a.rival)
+      ? 'Sell before ' + rivalName(s, a.rival)
+      : 'Make for the quay'
   const d = draft(s, a.off.length)
   if (a.cast && s.time - a.cast.at < 3) return a.cast.low + ' ft ahead · draught ' + d + ' ft'
   return (
@@ -220,8 +250,14 @@ export function seaDecision(q, s) {
         ? 'Squalls all night, and a small pale light creeps along the deck. Seamen say that is a bad sign. If you press on, the wrapper of one bale will take water.'
         : 'Squalls lie ahead. If you press on, the wrapper of one bale will take water.',
   ][q.risk]
+  const master = rivalName(s, q.rival)
   const reason = q.rival
-    ? 'Aminah, master of the Red Kite, signals you. Her spar has split. Tow her to Aceh and she will lend you one of her boats at the river bar.</p><p>' +
+    ? master +
+      ' signals for a tow to ' +
+      port(q.to) +
+      '. A spar has split.' +
+      (q.to === 9 ? ' A boat at the river bar is yours in return.' : '') +
+      '</p><p>' +
       ahead
     : ahead
   const cost = [
@@ -235,14 +271,16 @@ export function seaDecision(q, s) {
     '</p><div class="nextWatch">' +
     (q.pass ? button('risk-pilot', 'Let your pilot find a way round · no loss', true) : '') +
     (nurses(s, q) ? button('risk-treat', 'Treat them yourself · no loss', true) : '') +
-    (q.rival ? button('risk-tow', 'Tow her · 1 day more, and a boat at the bar') : '') +
-    button('risk-race', (q.rival ? 'Leave her and press on · ' : 'Press on · ') + cost, true) +
+    (q.rival
+      ? button('risk-tow', 'Tow ' + master + ' · 1 day more' + (q.to === 9 ? ' and a boat at the bar' : ''))
+      : '') +
+    button('risk-race', (q.rival ? 'Press on without them · ' : 'Press on · ') + cost, true) +
     button(
       'risk-wait',
       ['Stop for the search', 'Rest the crew at anchor', 'Wait for it to pass'][q.risk] +
         ' · 2 days more' +
         (q.cut != null ? ', and high water at the bar' : '') +
-        (q.rival ? ', but the Red Kite sells first' : ''),
+        (q.rival ? ', ' + master + ' sells first' : ''),
     ) +
     '</div>'
   )

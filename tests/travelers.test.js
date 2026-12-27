@@ -13,7 +13,8 @@ import { dutyOn } from '../src/customs.js'
 import { rankIn, trusted } from '../src/goodname.js'
 import { credit, hookReach } from '../src/shipping.js'
 import { priceAt } from '../src/commerce.js'
-import { schedule } from '../src/trade.js'
+import { draft } from '../src/hold.js'
+import { schedule, commissionLot, sellLots } from '../src/trade.js'
 import { finishLanding } from '../src/landfall.js'
 import { newSight } from '../src/starSight.js'
 import { seaDecision } from '../src/freightBook.js'
@@ -160,13 +161,27 @@ test('Khoja Murad is trusted where he lands, until he wrongs the port', () => {
   assert.ok(rankIn(ashore('Kit', 7).s, 7) < 3)
 })
 
-test('Abdul Ghafur is paid for the room he fills, and nobody else is', () => {
-  const { s } = ashore('Ghafur', 4)
-  const q = schedule(s, 9, false)
-  assert.ok(q.spare > 0)
-  assert.equal(q.carriage, gifts.perSpace * q.spare)
-  assert.equal(schedule(ashore('Kit', 4).s, 9, false).carriage, 0)
-  // Paid once, on landing.
+test('Abdul Ghafur can load a second freight parcel and is paid only on delivery', () => {
+  for (const who of ['Kit', 'Ghafur']) {
+    const { s } = ashore(who, 4)
+    // Use the regular Mombasa–Muscat order. Other routes depend on demand.
+    const before = s.coins
+    assert.equal(schedule(s, 6, false).profit, 0)
+    assert.ok(commissionLot(s, 6))
+    assert.equal(draft(s), 3.5)
+    assert.equal(commissionLot(s, 6, 'extra'), who === 'Ghafur')
+    assert.equal(commissionLot(s, 6, 'extra'), false)
+    assert.equal(s.coins, before)
+    if (who === 'Kit') continue
+    assert.equal(s.ship.trade.lots.length, 2)
+    assert.equal(draft(s), 5)
+    const dest = ashore(who, 6).s
+    Object.assign(s, { port: 6, x: dest.x, z: dest.z })
+    assert.ok(sellLots(s))
+    assert.equal(s.coins - before, 28)
+    assert.ok(!sellLots(s))
+  }
+  // Older saves at sea keep their promised payment.
   const g = ashore('Ghafur', 9),
     t = g.s.ship.trade,
     coins = g.s.coins,

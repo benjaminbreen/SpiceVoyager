@@ -1,6 +1,57 @@
 import { rng } from './world.js'
 // Cloths that travelers brought with them. These carry their own dyes.
 const bolts = {
+  // Painted cotton for the Coromandel stalls. Indigo leaves, red flowers and
+  // a running vine on undyed ground. An original repeat, with colours from
+  // metmuseum.org/perspectives/painting-with-dyes-early-modern-south-asia
+  chintz(g) {
+    const outline = '#48212b'
+    const stroke = (d, color, w) => {
+      g.strokeStyle = color
+      g.lineWidth = w
+      g.stroke(new Path2D(d))
+    }
+    const petal = (d, color) => {
+      g.fillStyle = color
+      g.fill(new Path2D(d))
+      stroke(d, outline, 2)
+    }
+    g.lineCap = 'round'
+    for (let i = 0; i < 2; i++)
+      for (let j = -1; j < 5; j++) {
+        g.save()
+        g.translate(128 + i * 256, j * 128 + i * 64)
+        g.scale(j % 2 ? -1 : 1, 1)
+        stroke('M0 0 C-76 51 -27 109 0 128 M-30 69 Q-6 58 35 64', outline, 7)
+        stroke('M0 0 C-76 51 -27 109 0 128 M-30 69 Q-6 58 35 64', '#af5530', 3)
+        for (const sign of [-1, 1]) {
+          g.save()
+          g.translate(-33, 63)
+          g.scale(1, sign)
+          petal('M0 0 Q-28 1 -41 16 L-42 10 Q-62 20 -77 50 Q-58 42 -38 39 L-45 36 Q-13 34 0 0Z', '#275368')
+          stroke('M-9 8 Q-32 27 -64 41 M-26 20 L-33 29 M-47 32 L-47 23', '#f8d590', 2.5)
+          g.restore()
+        }
+        g.translate(47, 63)
+        for (let k = 0; k < 8; k++) {
+          g.rotate(Math.PI / 4)
+          petal('M0 4 C-10 21 -24 34 -12 48 Q-2 46 0 56 Q2 46 12 48 C24 34 10 21 0 4Z', '#ae2921')
+          stroke('M0 17 Q-12 31 -8 41 M0 20 L0 44 M0 17 Q12 31 8 41', '#ffe1a4', 2.6)
+        }
+        for (const [r, dye] of [
+          [18, outline],
+          [15, '#ecaa44'],
+          [10, '#243659'],
+          [5, '#fff0c5'],
+        ]) {
+          g.beginPath()
+          g.arc(0, 0, r, 0, 2 * Math.PI)
+          g.fillStyle = dye
+          g.fill()
+        }
+        g.restore()
+      }
+  },
   // Red cotton painted on the Coromandel coast for the Siamese market: a net of
   // small lozenges, each with a flame-edged flower.
   siamese(g) {

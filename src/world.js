@@ -26,8 +26,8 @@ export const people = [
     skin: '#d68b57',
     hair: '#582a20',
     tool: 'boathook',
-    perk: 'Can jump a second time in the air',
-    story: 'An English sailor, now a private merchant with one small ship.',
+    perk: 'Hooks slipping lines at the quay and reaches twice as far for salvage',
+    story: 'He escaped captivity in Kandy. The Dutch at Mannar offered him food and water.',
   },
   {
     name: 'Dewi',
@@ -38,8 +38,8 @@ export const people = [
     skin: '#aa5c31',
     hair: '#211526',
     tool: 'paddle',
-    perk: 'Rides a gust for twice as long',
-    story: 'A pilot from Makassar, now a private merchant with one small ship.',
+    perk: 'Rides longer gusts and keeps a crest streak through one near miss',
+    story: 'A pilot from Makassar. Daud at the Aceh landing knows her from the river.',
   },
   {
     name: 'Inês da Costa',
@@ -50,8 +50,8 @@ export const people = [
     skin: '#bb6b40',
     hair: '#301823',
     tool: 'pestle',
-    perk: 'Sells for a tenth more',
-    story: 'An apothecary from Goa, now a private merchant with one small ship.',
+    perk: 'Tests a whole shelf of drugs at once, even when short of silver',
+    story: 'An apothecary from Goa. Rosa will vouch for her on the Rua Direita.',
   },
   ...travelers,
 ]

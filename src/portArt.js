@@ -1,3 +1,10 @@
+import { rustlingGrass } from './plantContact.js'
+import { treeShader, plantShader } from './plantMotion.js'
+import { riverWork } from './riverWork.js'
+import { cottage, farmGround } from './farmstead.js'
+import { cultivate } from './cultivation.js'
+import { harbourCloth } from './harbourCloth.js'
+import { watersideWall, landingWorks, ferryHouse, quayEdge, pierRail } from './waterside.js'
 import { stands } from './solids.js'
 import { sandBank, strandHeight } from './tide.js'
 import { portRoof } from './roofline.js'
@@ -13,16 +20,16 @@ import { trees } from './groves.js'
 import { caveMouth } from './caveMouth.js'
 import { grasses } from './strandPlants.js'
 import { rng } from './world.js'
+import { mount, recordPart } from './fittings.js'
 import { reefs } from './trade.js'
 import { skin, dress, acrossLanes, pier, soil, pitch } from './streetArt.js'
-import { lampGlow } from './lamplight.js'
+import { lampGlow, wickTime } from './lamplight.js'
 import { landmarkArt, kit, church1679, drawbridge, volcano, watchtower, townwall } from './landmarkArt.js'
 const { cos, sin, PI, abs, min, max, hypot, round } = Math
 const linen = '#fff1cd',
   teak = '#6e4a33',
   ink = '#311f20',
-  red = '#a43a26',
-  clay = '#bd7040'
+  red = '#a43a26'
 const tint = (c, v) => new T.Color(c).multiplyScalar(v)
 const materials = new Map()
 // The pictures are brighter than old timber, coral stone or fired clay. Keep
@@ -58,6 +65,22 @@ function paint(key) {
   // Surfaces of one kind share a shader and differ only in their numbers. Each
   // new shader makes the player wait as they come into port.
   let kind = 'plain'
+  if (key === 'crop') {
+    kind = key
+    m.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        treeShader(shader) +
+        plantShader(shader) +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          if(shakeCount>0) transformed+=shiver(position.xz,position,.87,2.17);
+          transformed+=partLeaves(position,1.)*.31;
+          `,
+        )
+    }
+  }
   if (key === 'rock') {
     kind = key
     m.onBeforeCompile = (s) => {
@@ -157,26 +180,29 @@ function paint(key) {
     }
   }
   if (map && ['lattice', 'panels', 'blinds'].includes(key)) {
-    // Lamplight through the slats. Each house is lit at its own moment.
+    // Four vertices belong to a single face. Key by the face so the two
+    // halves of a shutter always light at the same moment.
     const strength = { value: { lattice: 1.5, blinds: 1.15, panels: 0.5 }[key] }
     kind = 'slats'
     m.onBeforeCompile = (shader) => {
       shader.uniforms.lampGlow = lampGlow
+      shader.uniforms.wickTime = wickTime
       shader.uniforms.strength = strength
       shader.vertexShader =
         'flat varying float own;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nown=fract(sin(dot(position,vec3(12.99,78.23,37.72)))*4375.85);',
+          '#include <begin_vertex>\nown=fract(float(gl_VertexID / 4)*.618034);',
         )
       shader.fragmentShader =
-        'flat varying float own;uniform float lampGlow,strength;\n' +
+        'flat varying float own;uniform float lampGlow,strength,wickTime;\n' +
         shader.fragmentShader.replace(
           '#include <emissivemap_fragment>',
           `
         float slit=1.-smoothstep(.02,.3,dot(texture2D(map,vMapUv).rgb,vec3(.33)));
         float home=smoothstep(own*1.35,own*1.35+.12,lampGlow);
-        totalEmissiveRadiance+=vec3(1.,.5,.15)*home*(.09+slit)*strength;
+        float flick=.94+.048*sin(7.3*wickTime+31.*own)+.023*cos(12.1*wickTime+11.*own);
+        totalEmissiveRadiance+=vec3(1.,.4,.114)*home*(.09+slit)*strength*flick;
       `,
         )
     }
@@ -241,6 +267,8 @@ function smooth(geo, turns) {
 const apart = (a, b) => hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
 export function mason(root) {
   const bins = new Map()
+  let moving,
+    growing = false
   let cell = '',
     turn = 0,
     turns = 0,
@@ -259,7 +287,18 @@ export function mason(root) {
   // `rim` marks a face whose four sides are true corners (1) or a frame it is
   // sunk within (-1). See age() in mesh.js.
   function face(c, a, b, d, e, mat = '', u = 1, v = 1, rim = 0) {
+    const finish = mat
     if (handheld && (mat === 'glaze' || mat === 'brass')) mat = ''
+    // The light version keeps the cut-outs at the far side of town, without
+    // a separate draw of a handful of distant shutters in every district.
+    if (
+      handheld &&
+      (mat === 'panels' || mat === 'lattice' || mat === 'blinds') &&
+      (abs(a[0]) > 83 || abs(a[2]) > 83)
+    ) {
+      c = tint(c, 0.28)
+      mat = ''
+    }
     // Weaving is finer than masonry.
     if (mat === 'canvas') [u, v] = [u * 1.5, v * 2.5]
     else if (mat === 'cane' && rim) [u, v] = [u * 4, v * 4]
@@ -267,6 +306,21 @@ export function mason(root) {
     if (!bins.has(key)) bins.set(key, { p: [], rgb: [], uv: [], tri: [], trim: [], turns: [], mat })
     const g = bins.get(key),
       j = g.p.length / 3
+    // Orchard trunks have round footprints in the plant grid. The flat
+    // faces in the render batch must not stop a stroke before it reaches them.
+    if (growing && mat !== 'crop') {
+      const runs = (g.groves ??= [])
+      if (runs.at(-1)?.end === g.tri.length) runs.at(-1).end = g.tri.length + (e ? 6 : 3)
+      else runs.push({ from: g.tri.length, end: g.tri.length + (e ? 6 : 3) })
+    }
+    if (moving) recordPart(moving, g)
+    if (moving?.kind === 'leaf' || moving?.kind === 'hang' || finish !== mat) {
+      const tags = (g.tags ??= new Map())
+      tags.set(
+        j,
+        moving?.kind === 'leaf' || moving?.kind === 'hang' ? 'soft' : finish === 'brass' ? 'metal' : 'jar',
+      )
+    }
     const col = c.isColor ? c : new T.Color(c)
     for (const pt of [a, b, d, e ?? d]) {
       g.p.push(...pt)
@@ -407,6 +461,10 @@ export function mason(root) {
       geo.computeVertexNormals()
       smooth(geo, g.turns)
       const m = new T.Mesh(geo, paint(g.mat))
+      m.userData.finish = g.mat
+      if (g.groves) m.userData.groves = g.groves
+      if (g.tags) m.userData.faceTags = g.tags
+      if (g.parts) for (const run of g.parts) run.position = geo.attributes.position
       m.receiveShadow = true
       m.castShadow = true
       // Standing corn parts for a walker.
@@ -425,6 +483,14 @@ export function mason(root) {
     spire,
     arch,
     flush,
+    grove(draw) {
+      growing = true
+      draw()
+      growing = false
+    },
+    mount(x, y, z, kind) {
+      moving = kind ? mount(root, x, y, z, kind) : null
+    },
     cell(x, z) {
       cell = Math.floor(x / 86) + '_' + Math.floor(z / 86) + '_'
     },
@@ -478,6 +544,11 @@ function street(m, plan, b) {
   const simplified = handheld && (Math.hypot(x, z) > 74 || (plan.i === 7 && z > 42))
   const close =
     plan.country || plan.stops.some((q) => q.n < 3 && hypot(x - q.x, z - q.z) < (handheld ? 24 : 47))
+  // The long back walls face the landing at Madras. Leave the street fronts
+  // to dress(), which fits the porches, galleries and door surrounds.
+  const back = z - side * (d / 2 + 0.05)
+  const madras = close && i === 8 && !plan.country
+  const casements = close && !flat && !timber && !plan.country && (!handheld || madras)
   const opening = (cx, h, t, wide, high, front = true) => {
     const sign = front ? Math.sign(t - z) : Math.sign(cx - x)
     const grain = high > 2 ? 'panels' : (i <= 6 || carved) && type % 3 !== 1 ? 'lattice' : 'blinds'
@@ -494,8 +565,10 @@ function street(m, plan, b) {
       h + y,
       front ? t + sign * out : t + offset,
     ]
+    const rear = front && t === back
+    const open = casements && (rear || (!front && !handheld && shade > 0.42)) && grain === 'blinds'
     face(
-      tinting,
+      open ? '#413032' : tinting,
       at(-wide / 2, 0, 0.02),
       at(wide / 2, 0, 0.02),
       at(wide / 2, high, 0.02),
@@ -506,6 +579,25 @@ function street(m, plan, b) {
       -1,
     )
     if (simplified && !close) return
+    if (handheld && !open) {
+      // Face strips and an actual projecting lintel keep the shadow line
+      // without drawing the buried backs of four boxes per window.
+      const trim = i === 5 || i === 6 ? linen : teak
+      const r = wide / 2 + 0.1
+      face(trim, at(-r, high, 0.15), at(r, high, 0.15), at(r, high + 0.13, 0.15), at(-r, high + 0.13, 0.15))
+      if (!close) return
+      face(ink, at(-r, high, 0.15), at(r, high, 0.15), at(r, high, -0.04), at(-r, high, -0.04))
+      face(trim, at(-r, -0.08, 0.09), at(r, -0.08, 0.09), at(r, 0.02, 0.09), at(-r, 0.02, 0.09))
+      for (const k of [-1, 1])
+        face(
+          trim,
+          at(k * r, 0, 0.04),
+          at(k * (r - 0.12), 0, 0.04),
+          at(k * (r - 0.12), high, 0.04),
+          at(k * r, high, 0.04),
+        )
+      return
+    }
     const strip = (dy, depth, height, c) =>
       box(c, cx, h + dy, t, front ? wide + 0.24 : depth, height, front ? depth : wide + 0.24)
     strip(high, 0.34, 0.118, i === 5 ? linen : teak)
@@ -515,6 +607,28 @@ function street(m, plan, b) {
       for (const k of [-1, 1]) {
         const [u, sy, v] = at(wide * 0.513 * k, 0, 0.008)
         box(frame, u, sy, v, front ? 0.093 : 0.18, high, front ? 0.18 : 0.093)
+        if (open) {
+          // Fold the lower leaves back against the wall, clear of the lane.
+          const reach = h < base + 3 ? 0.067 : 0.24 + 0.14 * sin(cx + t + k * 2)
+          const span = Math.sqrt((wide / 2) ** 2 - reach ** 2)
+          const leaf = (u, y, depth = 0) => at(k * (wide * 0.54 + span * u), y, 0.081 + reach * u + depth)
+          // Only the opening behind the slats emits lamplight.
+          const board = (c, low, top, edge, tip) =>
+            face(c, leaf(0, low, edge), leaf(1, low, edge), leaf(1, top, tip), leaf(0, top, tip))
+          board(ink, 0, high, -0.035, -0.035)
+          const count = handheld ? 4 : 7
+          for (let j = 0; j < count; j++)
+            board(tinting, (j * high) / count, ((j + 0.89) * high) / count, 0.041, -0.032)
+          for (const edge of [0, 1])
+            face(
+              frame,
+              leaf(edge, 0, 0.045),
+              leaf(edge, high, 0.045),
+              leaf(edge, high, -0.04),
+              leaf(edge, 0, -0.04),
+            )
+          if (!handheld) for (const dy of [0.17, high - 0.24]) board(ink, dy, dy + 0.049, 0.054, 0.054)
+        }
       }
       if (front && i === 5 && !handheld) arch(linen, cx, h, t, wide, high + 0.3, 0.28)
       if (high < 2 && shade > 0.48) {
@@ -547,7 +661,40 @@ function street(m, plan, b) {
       if (j === 0)
         box(color, x + sign * (w * 0.5 - 0.19), base, z - side * (d / 2 - 0.05), 0.21, top - base, 0.37)
     }
-    opening(x, y + 0.82, z - side * (d / 2 + 0.05), 1.45, 1.6)
+    opening(x, y + 0.82, back, 1.45, 1.6)
+    if (madras) {
+      // High vents on either side of the casement. The slats angle down
+      // towards the street, leaving a dark gap below each one.
+      for (const k of [-1, 1]) {
+        const u = x + k * w * 0.313
+        const sill = y + 1.83 + 0.22 * shade
+        const slat = (c, a, b, out, tip) =>
+          face(
+            c,
+            [u - 0.74, sill + a, back - side * out],
+            [u + 0.74, sill + a, back - side * out],
+            [u + 0.74, sill + b, back - side * tip],
+            [u - 0.74, sill + b, back - side * tip],
+          )
+        slat('#24181b', 0, 0.61, 0, 0)
+        for (let l = 0; l < 4; l++) slat(color, l * 0.15 + 0.03, l * 0.15 + 0.14, 0.12, 0.015)
+        box(teak, u, sill + 0.6, back, 1.73, 0.101, 0.36)
+        box(lime, u, sill - 0.097, back, 1.62, 0.116, 0.29)
+      }
+    }
+  }
+  if (madras) {
+    // Wrap the sides and back, ending just short of the porch and doorway.
+    const band = type % 2 ? '#924c32' : '#b45939'
+    box(band, x, base + 0.33, z - side * 0.07, w + 0.19, 0.29, d + 0.05, 'wash')
+    box(lime, x, base + 0.63, z - side * 0.07, w + 0.205, 0.055, d + 0.065)
+    // Timber ends below the overhang, seated on a continuous wall plate.
+    box(teak, x, top - 0.41, back, w, 0.13, 0.25)
+    if (!handheld) {
+      const count = round(w / 0.84)
+      for (let j = 0; j < count; j++)
+        box(teak, x + w * ((j + 0.5) / count - 0.5), top - 0.31, back - side * 0.18, 0.132, 0.14, 0.55)
+    }
   }
   if (close) {
     const pigment = type % 3 === 1 ? '#82402b' : paint
@@ -635,7 +782,11 @@ function street(m, plan, b) {
     box(teak, x, base + 2.89, g + side * 1.27, w + 0.38, 0.19, 2.84, 'cane')
     for (let t of [-1, 0, 1]) box(stone, x + w * t * 0.46, base, g + side * 2.44, 0.25, 2.94, 0.26)
   }
-  if (!plan.country && (handheld ? close : hypot(x, z) < 118)) dress(m, plan, b, top)
+  if (!plan.country) {
+    const range = hypot(x, z)
+    if (handheld ? close : range < 118) dress(m, plan, b, top)
+    if (range < (handheld ? 52 : 115) || close) watersideWall(m, i, b, shape, wall)
+  }
   if (
     !simplified &&
     (plan.country || ((carved || i === 11) && !close)) &&
@@ -1015,13 +1166,7 @@ function land(root, plan, R) {
       g.ellipse(x, z, 8 + R() * 36, 4 + R() * 21, sin(z) * 0.82, 0, PI * 2)
       g.fill()
     }
-    for (const { x, z, w, d, k } of plan.plots) {
-      g.fillStyle =
-        i === 9 ? '#9ea664' : i === 6 ? '#c29c67' : i === 11 ? '#55713a' : k > 0.55 ? '#bdb060' : '#97a153'
-      g.fillRect(x - w / 2, z - d / 2, w, d)
-      g.fillStyle = i === 9 ? '#b3cc98' : '#75472b55'
-      for (let l = -10; l <= 10; l += 1.6) g.fillRect(x + l, z - d / 2, 0.55, d)
-    }
+    farmGround(g, plan)
   }
   for (const road of roads) {
     g.beginPath()
@@ -1171,7 +1316,8 @@ function bridge(m, b, i = 8) {
   const length = along ? d : w,
     width = along ? w : d
   const point = (u, v, h) => (along ? [x + u, h, z + v] : [x + v, h, z + u])
-  const count = Math.ceil(length / 0.33)
+  const plank = b.clerk == null ? 0.33 : i === 11 ? 0.435 : i === 9 ? 0.215 : i === 6 ? 0.391 : 0.32
+  const count = Math.ceil(length / plank)
   for (let j = 0; j < count; j++) {
     const a = length * (j / count - 0.5) + 0.012,
       b = length * ((j + 1) / count - 0.5) - 0.012
@@ -1202,7 +1348,8 @@ function bridge(m, b, i = 8) {
   }
   for (const sign of [-1, 1]) {
     const a = along ? x + sign * w * 0.47 : x,
-      c = along ? z : z + sign * d * 0.47
+      c = along ? z : z + sign * d * 0.47,
+      opening = sign < 0 ? b.clerk : undefined
     const n = Math.ceil(length / 4.9)
     for (let j = 0; j <= n; j++) {
       const v = (j / n - 0.5) * length * 0.966,
@@ -1214,6 +1361,10 @@ function bridge(m, b, i = 8) {
       if (j === n) continue
       const v1 = v + (length * 0.966) / n,
         mid = (v + v1) * 0.5
+      // The ledger desk stands over the edge of the pier. Stop the rope
+      // at the posts on either side and run the rail up to the booth.
+      if (opening != null && z + v < opening && z + v1 > opening) continue
+      if (b.clerk != null && pierRail(m, i, point, u, v, v1)) continue
       for (const [a, b] of [
         [v, mid],
         [mid, v1],
@@ -1223,7 +1374,13 @@ function bridge(m, b, i = 8) {
         m.face('#c79963', point(u, a, y), point(u, b, h), point(u, b, h + 0.052), point(u, a, y + 0.052))
       }
     }
-    box(tint(rail, 1.25), a, 2.17, c, along ? 0.16 : w, 0.15, along ? d : 0.16)
+    if (opening != null) {
+      for (const [lo, hi] of [
+        [z - d / 2, opening - 1.32],
+        [opening + 1.32, z + d / 2],
+      ])
+        box(tint(rail, 1.25), a, 2.17, (lo + hi) / 2, 0.16, 0.15, hi - lo)
+    } else box(tint(rail, 1.25), a, 2.17, c, along ? 0.16 : w, 0.15, along ? d : 0.16)
   }
 }
 // Shared vertices on the ridge slices keep the gullies continuous.
@@ -1304,6 +1461,64 @@ const shadeTree = ({ x, z }) =>
     rot: k * 1.9 + x,
     scale,
   }))
+// A masula: high sides of thin plank sewn edge to edge with coir over a flat
+// floor, with no ribs, so that it gives when it strikes the beach.
+function surfBoat(m, x, z) {
+  const rows = 5,
+    cuts = handheld ? 10 : 14
+  const at = (side, f, h, out = 0) => [
+    x + side * (1.2 * (1 - 0.93 * abs(f) ** 2.7) * (0.52 + 0.48 * sin(h * 1.4)) + out),
+    1.38 + 0.98 * h + abs(f) ** 3 * (0.1 + 0.36 * h),
+    z + 4.1 * f * (0.9 + 0.1 * h),
+  ]
+  const f = (k) => (2 * k) / cuts - 1
+  for (let k = 0; k < cuts; k++) {
+    const a = f(k),
+      b = f(k + 1)
+    m.face('#6d4630', at(-1, a, 0), at(-1, b, 0), at(1, b, 0), at(1, a, 0), 'teak', 0.4, 0.6)
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < rows; j++) {
+        const h = j / rows,
+          H = (j + 1) / rows
+        m.face(
+          ['#8d5f40', '#a06f4b', '#96684a', '#a97a54', '#8a5a3e'][j],
+          at(side, a, h),
+          at(side, b, h),
+          at(side, b, H),
+          at(side, a, H),
+          'teak',
+          0.3,
+          0.12,
+        )
+        // The stitches cross each seam.
+        if (j && !handheld)
+          for (const u of [0.25, 0.75]) {
+            const c = a + (b - a) * u
+            m.face(
+              linen,
+              at(side, c - 0.006, h - 0.045, 0.012),
+              at(side, c + 0.006, h - 0.045, 0.012),
+              at(side, c + 0.006, h + 0.045, 0.012),
+              at(side, c - 0.006, h + 0.045, 0.012),
+            )
+          }
+      }
+      m.face(teak, at(side, a, 1, 0.05), at(side, b, 1, 0.05), at(side, b, 1, -0.07), at(side, a, 1, -0.07))
+      m.face(
+        teak,
+        at(side, a, 1, 0.05),
+        at(side, b, 1, 0.05),
+        at(side, b, 0.92, 0.05),
+        at(side, a, 0.92, 0.05),
+      )
+    }
+  }
+  for (const u of [-1, 1]) m.box(teak, x, 1.4, z + u * 4.06, 0.17, 1.52, 0.15, 'teak')
+  for (const u of [-0.62, -0.31, 0, 0.31, 0.62]) {
+    const [end, y, w] = at(1, u, 0.84)
+    m.box(teak, x, y, w, 2 * (end - x), 0.07, 0.24, 'teak')
+  }
+}
 // Small oil lamps where people work after dark: the stalls, the workshop doors,
 // the clerk's desk, the landing and the landmarks.
 function hangLamps(m, plan) {
@@ -1335,18 +1550,21 @@ function hangLamps(m, plan) {
       kit(m, x, y, z).lathe(brass, 0, 0, 0, bowl, 14)
       kit(m, x, y, z).lathe(brass, 0, 0, 0, hood, 14)
     }
+    const edge = handheld ? 0.058 : 0.093
+    for (const side of [-1, 1]) m.box(brass, x + side * edge, y - 0.009, z, 0.014, 0.128, 0.014)
     list.push({ x, y: y + 0.05, z, r })
   }
   const stand = (x, z, r = 1) => {
     m.cell(x, z)
     m.box('#a87f5a', x, 1.3, z, 0.1, 1.95, 0.1, 'teak')
     m.box('#a87f5a', x + 0.17, 3.12, z, 0.44, 0.06, 0.07, 'teak')
+    kit(m, x, 2.89, z).rod('#79442b', [0, 0, 0], [0.23, 0.24, 0], 0.026)
     hang(x + 0.34, 2.72, z, 0.36, r)
   }
   if (!plan.country) {
     for (const q of plan.stops.slice(0, 3))
       for (const k of [-1, 1]) hang(q.x + 1.72 * k, 3.36, q.z + 2.36, 0.8, 1.15)
-    hang(-1.55, 2.92, -9, 0.6)
+    hang(-1.34, 2.99, -7.9, 1.08)
     for (const z of [-4.5, -13.5]) for (const k of [-1, 1]) stand(2.95 * k, z + (k > 0 ? 1.2 : 0))
     for (const q of plan.pitches ?? []) hang(q.x, 3.02, q.z, 0.5, 0.9)
   }
@@ -1367,10 +1585,15 @@ export function portArt(plan) {
     m = mason(root)
   land(root, plan, R)
   inlandHorizon(m, plan)
-  for (const b of blocks) street(m, plan, b)
+  for (const b of blocks) {
+    if (b.croft) cottage(m, i, b)
+    else street(m, plan, b)
+  }
   for (const q of plan.places) frontage(m, plan, q)
   if (plan.country) {
     landscape(m, plan, R)
+    cultivate(root, m, plan, R)
+    riverWork(root, m, plan, mason)
     caveMouth(root, plan.cave, (x, z) => soilHeight(plan, x, z))
   } else acrossLanes(m, plan)
   if (!plan.country) {
@@ -1378,76 +1601,25 @@ export function portArt(plan) {
     skyline(m, plan)
     for (const b of plan.bridges) bridge(m, b, i)
     if (i === 8) {
-      // Madras had an open surf landing. A sewn plank lighter is drawn
-      // up on the strand beside the path to the cloth merchants.
-      for (const side of [-1, 1]) {
-        const x = side * 6.8
-        for (let n = 0; n < 12; n++) {
-          const z = -18 + n * 0.74,
-            r = 1.48 * sin(((n + 0.5) * PI) / 12),
-            height = 2.15 + 0.33 * cos(((n + 0.5) * PI) / 6)
-          for (const j of [-1, 1]) {
-            for (let k = 0; k < 3; k++)
-              m.box(
-                k === 2 ? teak : clay,
-                x + j * r * (0.78 + k * 0.11),
-                height - 0.78 + 0.26 * k,
-                z,
-                0.24,
-                0.245,
-                0.79,
-                'teak',
-              )
-            m.box(linen, x + j * r * 1.01, height - 0.59, z, 0.28, 0.61, 0.034)
-          }
-          if (n % 3 === 2) m.box(teak, x, 1.92, z, 2 * r, 0.11, 0.31)
-        }
-      }
+      // Madras had an open surf landing. Two of its boats are drawn up on the
+      // strand beside the path to the cloth merchants.
+      for (const side of [-1, 1]) m.turned(surfBoat)(m, side * 6.8, -14)
     } else if ([3, 4, 7].includes(i)) {
       const stone = tint(pier[i][2], i === 7 ? 1.35 : 1.85)
       m.box(stone, 0, -1, -12, 5.8, 2.38, 24, 'masonry')
       for (let j = 0; j < 4; j++) m.box(stone, 0, -1, -24.33 - j * 0.74, 5.8, 2.1 - j * 0.35, 0.8, 'masonry')
-      for (const sign of [-1, 1])
-        for (let j = 0; j < 5; j++) {
-          kit(m, sign * 2.44, 1.33, -3 - j * 4.74).lathe(
-            ['#b9a98d', '#c9bb9f', '#d3c6ab', '#a88a5c', '#d3c6ab', '#d9ceb6'],
-            0,
-            0,
-            0,
-            [
-              [0.31, 0],
-              [0.3, 0.13],
-              [0.25, 0.19],
-              [0.215, 0.5],
-              [0.225, 0.62],
-              [0.275, 0.69],
-              [0.285, 0.75],
-              [0.24, 0.84],
-              [0.12, 0.89],
-              [0, 0.9],
-            ].slice(handheld ? 2 : 0),
-            handheld ? 8 : 16,
-            'plaster',
-          )
-        }
-    } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24 }, i)
+      quayEdge(m, i, kit)
+    } else bridge(m, { x: 0, z: -12, w: 4.83, d: 24, clerk: -9 }, i)
     for (const [n, q] of plan.stops.slice(0, 3).entries()) {
       m.cell(q.x, q.z)
       stall(m, p, q, n)
     }
     for (const q of plan.pitches) pitch(m, plan, q)
     foreshore(m, plan)
+    landingWorks(m, i)
     highWater(m, plan)
     duneGrass(root, plan)
-    // Each port has its own working foreshore.
-    for (const { j, x, z, rack } of plan.strandGoods) {
-      const c = j % 2 ? p.palette[2] : clay
-      if (rack) {
-        for (let side of [-1, 1]) m.box(teak, x + side * 3, 1.32, z, 0.15, 3, 0.15)
-        for (let k = 0; k < 3; k++)
-          m.box(k === 1 ? linen : c, x + (k - 1) * 1.9, 2.27, z, 1.81, 1.83, 0.08, 'canvas')
-      }
-    }
+    harbourCloth(root, m, plan)
     for (const b of reefs[i])
       for (let j = 0; j < 4; j++) {
         const x = b.x + 2 * sin(j * 5),
@@ -1510,7 +1682,11 @@ export function disposePort(root) {
     if (!m.isMesh) return
     m.geometry.dispose()
     if (m.isInstancedMesh) m.dispose()
-    if (!materials.has(m.material.userData.portKey) && ![...materials.values()].includes(m.material)) {
+    if (
+      !m.material.userData.shared &&
+      !materials.has(m.material.userData.portKey) &&
+      ![...materials.values()].includes(m.material)
+    ) {
       m.material.map?.dispose()
       m.material.dispose()
     }
@@ -1522,101 +1698,14 @@ export function disposePort(root) {
 // the landing to the first broker free. Dimensions are in game metres.
 function foreshore(m, plan) {
   const { p, i } = plan,
-    { box, face, roof, drum, arch } = m
-  const [tile, wall, color, , , stone] = p.palette
+    { box, roof, arch } = m
+  const [tile, wall, , , , stone] = p.palette
   const cane = '#ce9b60',
     rope = '#c88f50'
-  const yard = kit(m, 0, 0, 0)
-  const sack = (x, z, y, c) => {
-    yard.lathe(
-      c,
-      x,
-      y,
-      z,
-      [
-        [0.36, 0],
-        [0.44, 0.07],
-        [0.48, 0.34],
-        [0.47, 0.66],
-        [0.36, 0.88],
-        [0.15, 0.99],
-      ],
-      9,
-      'canvas',
-    )
-    drum(teak, x, y + 0.97, z, 0.17, 0.05, 0.16, 8)
-    yard.lathe(
-      c,
-      x,
-      y + 1.01,
-      z,
-      [
-        [0.14, 0],
-        [0.23, 0.15],
-        [0, 0.05],
-      ],
-      9,
-      'canvas',
-    )
-  }
-  const bale = (x, z, y, c) => {
-    box(c, x, y, z, 1.44, 0.63, 1.14, 'canvas')
-    for (let k of [-1, 1]) box(teak, x + k * 0.43, y, z, 0.035, 0.644, 1.166)
-  }
-  const pot = (x, z, h, c) => {
-    yard.lathe(
-      c,
-      x,
-      1.34,
-      z,
-      [
-        [0.24, 0],
-        [0.33, 0.14],
-        [0.44, 0.36],
-        [0.48, 0.56],
-        [0.44, 0.71],
-        [0.33, 0.83],
-        [0.23, 0.89],
-        [0.235, 0.94],
-        [0.28, 0.985],
-        [0.27, 1],
-      ].map(([r, y]) => [r * h, y * h]),
-      10,
-      'glaze',
-    )
-    drum(linen, x, 1.34 + h * 0.6, z, 0.482 * h, 0.03 * h, 0.478 * h, 10)
-    drum(ink, x, 1.34 + h * 0.98, z, 0.25 * h, 0.018, 0.25 * h, 10)
-  }
-  const pile = (x, z, c, canvas = false) => {
-    for (let k = 0; k < 5; k++) {
-      const y = 1.35 + (k === 4 ? (canvas ? 0.63 : 0.88) : 0)
-      const a = k === 4 ? x : x + ((k % 2) - 0.5) * 1.55,
-        b = k === 4 ? z : z + (Math.floor(k / 2) - 0.5) * 1.19
-      if (canvas) bale(a, b, y, k % 2 ? linen : c)
-      else sack(a, b, y, k % 2 ? c : cane)
-    }
-  }
-  const cloth = (x, z, dye) => {
-    for (let sign of [-1, 1]) box(teak, x + 2.6 * sign, 1.33, z, 0.12, 4.65, 0.12)
-    box(rope, x, 5.76, z, 5.72, 0.074, 0.074)
-    for (let j = -1; j <= 1; j++) {
-      const a = x + j * 1.63,
-        y = 2.86 + 0.3 * cos(j * 5.6)
-      const c = j ? dye : linen
-      face(
-        c,
-        [a - 0.77, y, z - 0.28],
-        [a + 0.77, y, z - 0.25],
-        [a + 0.75, 5.8, z],
-        [a - 0.76, 5.8, z],
-        j ? 'ajrak' : 'madder',
-      )
-    }
-  }
-  const shed = (x, z, w, c) => {
+  const shed = (x, z, w) => {
     for (let k of [-1, 1])
       for (let b of [-1, 1]) box(teak, x + k * (w / 2 - 0.54), 1.34, z + b * 1.85, 0.24, 3.66, 0.24)
-    roof(c, x, 5, z, w + 1.4, 5.52, 2.04, 1.9, i === 4 || i === 9 ? 'thatch' : 'tile')
+    ferryHouse(m, i, x, z, w)
     box(cane, x, 1.34, z, w, 0.32, 4.2, 'teak')
   }
   const screen = (x, z, n) => {
@@ -1630,10 +1719,8 @@ function foreshore(m, plan) {
     for (let k = 0; k < 4; k++) arch(linen, -6 - k * 3.85, 1.36, -2, 3.38, 4.3, 0.9)
     box(wall, -11.8, 5.67, -2, 15.8, 0.86, 1.41)
     roof(tile, -11.8, 6.58, -2, 16.4, 3.64, 1.24, 1.1)
-    pile(5, -3, color, true)
-    cloth(11, -3, '#a74236')
   } else if (i === 4) {
-    shed(-10, -3, 10, '#ebbc79')
+    shed(-10, -3, 10)
     for (let k = 0; k < 15; k++)
       box(
         k % 2 ? teak : cane,
@@ -1646,80 +1733,23 @@ function foreshore(m, plan) {
         'teak',
       )
     screen(6, -2, 1)
-    pot(5, -3, 1.37, clay)
-    pot(5.96, -3.55, 0.85, color)
-  } else if (i === 5) {
-    pile(-6, -3, cane)
-    pile(-9, -4, linen)
-    pile(7, -5, linen)
-    for (let k of [-1, 1]) {
-      box(teak, 6 * k, 1.31, -2, 0.27, 4.71, 0.27)
-      for (let j = 0; j < 3; j++) pot(k * (4.8 + 1.21 * j), -0.4, 1.22 + 0.4 * cos(j), j === 2 ? color : clay)
-    }
-    for (let k = -3; k < 3; k++)
-      face(
-        k % 2 ? '#bb5838' : linen,
-        [2 * k, 6, -2],
-        [2 * k + 2, 6, -2],
-        [2 * k + 2, 7.72, 5],
-        [2 * k, 7.72, 5],
-        'canvas',
-      )
   } else if (i === 6) {
     for (let k of [-1, 1]) {
       box(stone, k * 5, 1.33, -3.6, 2, 6.6, 2.32, 'masonry')
       box(linen, k * 5, 7.78, -3.6, 2.3, 0.29, 2.5)
       for (const n of [-1, 1]) box(stone, k * 5 + n * 0.66, 8, -3.6, 0.62, 0.84, 2.2)
-      pot(k * 4.23, -5.35, 1.58, clay)
-      pot(k * 5.26, -5.55, 1.08, teak)
     }
     arch('#d8aa73', 0, 1.33, -3.65, 8.1, 7, 1.83)
-    pile(-8, -2, color)
-  } else if (i === 7) {
-    cloth(-8, -3, '#354f72')
-    pile(6, -4, red, true)
-    pile(-10, -5, red, true)
-    for (let k of [-1, 1]) {
-      box(teak, k * 4.45, 1.31, -2, 0.24, 5.32, 0.24)
-      box(teak, k * 4.45, 1.31, 5, 0.24, 5.32, 0.24)
-      face(
-        k > 0 ? color : red,
-        [k * 4.7, 6.65, -2],
-        [k * 4.7, 6.65, 5],
-        [0, 5.58, 5],
-        [0, 5.58, -2],
-        'ajrak',
-        2,
-        1,
-      )
-    }
-  } else if (i === 8) {
-    cloth(7, -4, '#ce3731')
-    cloth(-8, -4, '#35556e')
-    for (let j = 0; j < 2; j++) pile(-5 - j * 4, -7, red, true)
-    for (let j = 0; j < 3; j++) pot(5 + j * 1.14, -6.47, 1.12, clay)
   } else if (i === 9) {
-    shed(11, -4, 9, '#c28640')
-    pile(6, -4, '#b0824e')
-    for (let k = 0; k < 3; k++) pot(-6 + k * 0.92, -4.1 + sin(k), 1.14 + 0.31 * cos(k), k ? teak : color)
+    shed(11, -4, 9)
     screen(-7, -1, -1)
   } else if (i === 10) {
-    shed(-10, -4, 7, red)
+    shed(-10, -4, 7)
     for (let k = 0; k < 5; k++) {
       box('#555055', -11.42 + 0.66 * k, 1.73, -5, 0.52, 0.46, 0.84)
       box('#aea298', -11.42 + 0.66 * k, 2.19, -5, 0.54, 0.09, 0.9)
     }
-    pile(6, -4, '#b88c48', true)
-    cloth(11, -2, red)
-  } else {
-    for (let sign of [-1, 1]) {
-      pile(8 * sign, -4, linen)
-      for (let j = 0; j < 3; j++) {
-        drum(teak, sign * (4.15 + j * 0.81), 1.32, -4 + 0.49 * cos(j * 7), 0.42, 1.34, 0.4, 10, 'teak')
-        for (let y of [1.46, 2.39])
-          drum('#3b3025', sign * (4.15 + j * 0.81), y, -4 + 0.49 * cos(j * 7), 0.44, 0.09, 0.43, 10)
-      }
-    }
+  } else if (i === 11) {
     box(teak, -9, 1.3, -5, 0.36, 8, 0.36)
     box(teak, -6.5, 8.67, -5, 6.6, 0.27, 0.32)
     for (let u of [-4, -3.77]) box(rope, u, 5.13, -5, 0.048, 3.5, 0.048)
@@ -1794,22 +1824,9 @@ function frontage(m, plan, q) {
     )
     box(n % 3 ? c : linen, u, h - 0.33, v, 0.37, 0.18, 0.05)
   }
-  for (let k = 0; k < 3; k++) {
-    const u = x + 1.74 + k * 0.53,
-      v = z + s * 0.62
-    if (['cloth', 'loom', 'books'].includes(a.kind)) {
-      for (let l = 0; l < 4; l++)
-        box([trim, linen, tile][(k + l) % 3], u, 1.38 + l * 0.18, v, 0.49, 0.17, 0.89, 'canvas')
-    } else if (a.kind === 'rope') {
-      for (let l = 0; l < 6; l++) drum('#b57739', u, 1.35 + 0.115 * l, v, 0.27, 0.09, 0.28, 10, 'cane')
-    } else {
-      drum('#cf9854', u, 1.34, v, 0.23, 0.59, 0.32, 9, 'cane')
-      drum(['#cc753b', '#874529', '#e8c584'][k], u, 1.93, v, 0.31, 0.14, 0.086, 9)
-    }
-  }
 }
 function landscape(m, plan, R) {
-  const { i, plots, stones } = plan,
+  const { i, stones } = plan,
     { box, drum, face } = m
   for (const q of stones) {
     const { x, z, h, w, d } = q
@@ -1850,67 +1867,6 @@ function landscape(m, plan, R) {
             true,
           )
   }
-  for (const { x, z, k, w, d } of plots) {
-    m.cell(x, z)
-    if (i === 9 || i === 6) {
-      for (const side of [-1, 1]) {
-        box('#8f753e', x + side * w * 0.5, 1.27, z, 0.54, 0.29, d + 0.4)
-        box('#9d813b', x, 1.27, z + side * d * 0.5, w, 0.29, 0.58)
-      }
-      box(i === 6 ? '#638d8b' : '#88a99a', x, 1.342, z, i === 6 ? 0.93 : w - 0.35, 0.018, d - 0.35)
-      if (i === 6) for (let j of [-1, 1]) box('#bd8a57', x + j * 0.66, 1.3, z, 0.29, 0.22, 18)
-    }
-    if ((i === 7 || i === 8) && k > 0.48) {
-      for (let j of [-5, 1, 7]) {
-        for (const u of [-8, 8]) box(teak, x + u, 1.34, z + j, 0.11, 2.32, 0.11)
-        box(teak, x, 3.52, z + j, 16.15, 0.08, 0.08)
-        for (let l = -3; l <= 3; l++)
-          box(
-            i === 8 && l % 3 === 0 ? '#9c3626' : linen,
-            x + 2.1 * l,
-            1.99,
-            z + j,
-            1.95,
-            1.52,
-            0.06,
-            'canvas',
-          )
-      }
-    } else if (i === 11 || i === 9 || i === 4 || i === 7 || i === 8) {
-      for (let u = 1 - w / 2; u < w / 2; u += handheld ? 2.3 : 1.5)
-        for (let l = 1 - d / 2; l < d / 2; l += 2) {
-          const h = (i === 11 ? 2.42 : i === 4 ? 1.38 : 0.59) * (0.41 + k * 0.66 + R() * 0.5)
-          const a = x + u + R() * 0.41,
-            b = z + l + R() * 0.78
-          const color = i === 9 ? (k < 0.5 ? '#9baa42' : '#cabe51') : i === 4 ? '#c0a14f' : '#678534'
-          // A clump of narrow blades: up together from the root, then over.
-          const turn = R() * PI,
-            wide = i === 11 ? 0.075 : 0.05
-          for (let j = 0; j < (handheld ? 3 : 5); j++) {
-            const lean = turn + j * 2.4,
-              out = (0.16 + 0.2 * R()) * (0.6 + h * 0.5),
-              cx = cos(lean),
-              cz = sin(lean),
-              tall = h * (0.82 + 0.36 * R())
-            const px = a + cx * out * 0.42,
-              pz = b + cz * out * 0.42
-            face(
-              tint(color, 0.8 + 0.42 * R()),
-              [a + cx * 0.05, 1.32, b + cz * 0.05],
-              [px - cz * wide, 1.35 + tall * 0.66, pz + cx * wide],
-              [a + cx * out * 1.5, 1.35 + tall, b + cz * out * 1.5],
-              [px + cz * wide, 1.35 + tall * 0.66, pz - cx * wide],
-              'crop',
-            )
-          }
-        }
-    } else if (k > 0.68) {
-      for (const u of [-4, 0, 4]) {
-        box(teak, x + u, 1.36, z, 0.17, 2.01, 0.17)
-        for (let l = 0; l < 5; l++) drum('#bd8d51', x + u, 1.34 + 0.16 * l, z, 0.62, 0.13, 0.6, 10, 'cane')
-      }
-    }
-  }
   for (const q of plan.places.filter((q) => q.house)) {
     const x = q.x - 5,
       z = q.z - 3
@@ -1927,9 +1883,6 @@ function landscape(m, plan, R) {
       box(teak, x, 4.1, z, 3.1, 0.14, 0.19)
       for (const sign of [-1, 1]) box(teak, x + sign * 1.39, 1.31, z, 0.16, 2.85, 0.16)
       box('#d59644', x, 2.64, z, 0.03, 1.53, 0.04)
-    } else {
-      for (let j = 0; j < 7; j++)
-        drum('#c49053', x + (j % 3), 1.34 + Math.floor(j / 3) * 0.64, z, 0.46, 0.62, 0.49, 9, 'cane')
     }
   }
 }
@@ -1951,6 +1904,7 @@ function duneGrass(root, plan) {
     if (plan.strandGoods.some((q) => abs(q.x - x) < 3.4 && abs(q.z - z) < 2)) continue
     spots.push([x, soilHeight(plan, x, z) - 0.05, z, 0.36 + 0.62 * R() * clump, R() * 3.1, 0.72 + 0.4 * R()])
   }
+  rustlingGrass(plan.i, spots)
   grasses(root, dry ? 2 : 0, spots)
 }
 

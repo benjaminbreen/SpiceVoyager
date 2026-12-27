@@ -1,10 +1,11 @@
 // The Cargo page. The player's own hold stands open behind it: what is aboard,
 // what each lot would fetch and where, and the rare pieces, to turn and test.
+import { mark, ownerKind } from './cargoMarks.js'
 import { capacityOf, draft, occupied } from './hold.js'
 import { regionOf, allPorts as ports } from './coasts.js'
-import { goodInfo, homePortOf, tokenOf, valuables } from './goods.js'
+import { goodInfo, tokenOf, valuables } from './goods.js'
 import { heardAgo } from './market.js'
-import { quoteRow, merchant } from './commerce.js'
+import { pledged, merchant } from './commerce.js'
 import { invoice, schedule, setCourse } from './trade.js'
 import { carried, quoteDeck } from './consignments.js'
 import { resin } from './freightBook.js'
@@ -53,17 +54,14 @@ export function offers(s, item) {
   const { lot, rare } = item
   if (item.guest) return []
   const paid = lot ? (lot.owed ? (lot.baseCost ?? lot.cost) : lot.cost) : s.quay.lot.paid
-  const same = lot ? s.ship.trade.lots.filter((l) => l.key === lot.key && !l.hire) : []
   return ports
     .map((_, to) => {
       const value = lot
-        ? !lot.hire && homePortOf(lot.key) === to
-          ? 0
-          : quoteRow(s, lot, to, Math.max(0, same.indexOf(lot)), null)
+        ? (invoice(s, to).rows.find((r) => r.lot === lot)?.amount ?? 0)
         : s.quay.lot.id === to
           ? 0
           : quoteDeck(s, to, true)
-      return { to, value, gain: lot?.hire ? value : value - paid }
+      return { to, value, gain: value - paid + (lot?.advance || 0) }
     })
     .filter((o) => o.value > 0)
     .sort((a, b) => b.value - a.value)
@@ -71,10 +69,16 @@ export function offers(s, item) {
 // The port that would leave most in the purse for everything aboard.
 export function bestPort(s) {
   const from = regionOf(s)
-  return ports
-    .map((_, to) => ({ to, gain: to === from && s.port >= 0 ? -Infinity : invoice(s, to).profit }))
-    .filter((o) => invoice(s, o.to).count)
-    .sort((a, b) => b.gain - a.gain)[0]
+  const promises = s.ship.trade.lots.filter(pledged)
+  const routes = []
+  for (const to of ports.keys()) {
+    if (to === from) continue
+    const q = schedule(s, to, s.course?.to === to && s.course.fast)
+    if (!q.count) continue
+    const due = promises.filter((l) => (l.to ?? l.reserved?.to) === to).length
+    routes.push({ to, gain: q.profit, due, fee: q.fee, wages: q.wages })
+  }
+  return routes.sort((a, b) => b.due - a.due || b.gain - a.gain)[0]
 }
 const next = (s) => s.course?.to ?? (s.goal === 'outward' ? s.destination : null)
 
@@ -84,9 +88,12 @@ function terms(s, { lot, rare, guest }) {
     const q = s.quay.lot
     return `You paid ${q.paid}.${q.to != null && q.due === s.ship.trade.legs + 1 ? ` Sealed for ${merchant(q.to)} in ${port(q.to)}.` : ''}`
   }
-  if (lot.hire) return `Freight for ${merchant(lot.to)} in ${port(lot.to)}, who pays ${lot.hire}.`
+  if (lot.share)
+    return `Halves with ${lot.owner} · ${lot.cost} invested. Sell in ${port(lot.to)}. Keep half after duty plus ${lot.share.fee} for carriage.`
+  if (lot.hire)
+    return `${lot.sponsor ? lot.sponsor + ' · ' : ''}${lot.advance ? lot.advance + ' paid up front. ' : ''}Freight for ${merchant(lot.to)} in ${port(lot.to)}, who pays ${lot.hire}.`
   if (lot.reserved)
-    return `${merchant(lot.reserved.to)} in ${port(lot.reserved.to)} has agreed to pay ${lot.reserved.amount}.`
+    return `${lot.reserved.name ?? merchant(lot.reserved.to)} in ${port(lot.reserved.to)} has agreed to pay ${lot.reserved.amount}.`
   return `${lot.owed ? 'You owe ' + lot.owed : 'You paid ' + lot.cost} in ${port(lot.from)}.`
 }
 function market(s, item) {
@@ -97,7 +104,7 @@ function market(s, item) {
   // The four dearest, with this port and the next one always among them.
   const shown = all.filter((o, j) => j < 4 || o.to === here || o.to === set),
     most = all[0].value
-  return `<div class="fetch" role="group" aria-label="What it would fetch">${shown
+  return `<p class="about">Lot value and margin before shared voyage costs.</p><div class="fetch" role="group" aria-label="What it would fetch">${shown
     .map(({ to, value, gain }) => {
       const days = to === regionOf(s) ? 0 : schedule(s, to, false).days
       const away = to === here ? 'Here' : to === set ? 'Next port' : days ? plural(days, 'day') : 'Close by'
@@ -113,7 +120,7 @@ function market(s, item) {
 }
 // A lot of what dealers trade can be opened and tried here.
 function sample(s, lot) {
-  const key = lot && !lot.hire && tokenOf(lot.key)
+  const key = lot && !lot.share && !lot.hire && tokenOf(lot.key)
   if (!key || lot.reserved || lot.owed || lot.wet) return ''
   return lot.tried || (lot.flaw && lot.known)
     ? `<p class="about">You opened it. ${sampleShows(key, !!lot.flaw)}</p>`
@@ -142,7 +149,7 @@ function cargo(s, h) {
     set = next(s)
   const advice = !best
     ? ''
-    : `<div class="advice"><p>Best port for all of it: <b>${port(best.to)}</b>, about ${Math.abs(best.gain)} silver ${best.gain < 0 ? 'lost' : 'made'}.</p>${best.to === set ? '<span>Next port</span>' : button('bound-' + best.to, 'Sail there next', 'main')}</div>`
+    : `<div class="advice"><p>${best.due ? 'Delivery in' : 'Best estimate for'} <b>${port(best.to)}</b> · ${signed(best.gain)} after passage${best.wages ? ' and wages' : ''}.</p>${best.to === set ? '<span>Next port</span>' : button('bound-' + best.to, 'Sail there next', 'main')}</div>`
   const empty = list.length
     ? ''
     : `<div class="bare"><p>Your hold is empty. A merchant will sell you goods, or pay you to carry theirs.</p>${s.port >= 0 ? button('track-market', 'Find ' + merchant(s.port), 'main') : ''}</div>`
@@ -216,7 +223,7 @@ export function holdPage(s, h) {
           .map((q) =>
             button(
               'pick-' + q.id,
-              `<span>${q.name}</span>`,
+              `<span>${q.lot ? mark(ownerKind(q.lot)) : ''}${q.name}</span>`,
               'bay ' + (h.pick === q.id ? 'on' : ''),
               `data-bay="${q.id}" tabindex="-1"`,
             ),
@@ -294,7 +301,7 @@ export function pinHold(root, h) {
   if (!h.marks) return
   for (const el of root.querySelectorAll('[data-bay]')) {
     const m = h.marks[el.dataset.bay]
-    if (m) el.style.transform = `translate(${m[0].toFixed(1)}px,${m[1].toFixed(1)}px) translate(-50%,-50%)`
+    if (m) el.style.transform = `translate(${m[0].toFixed(1)}px,${m[1].toFixed(1)}px) translate(-50%,-140%)`
   }
 }
 

@@ -2,7 +2,8 @@ import { hullWear } from './skills.js'
 import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
 import { hands } from './company.js'
-import { navigation } from './trade.js'
+import { takeStores, quayDay, suppliedFee } from './daily.js'
+import { navigation, station } from './trade.js'
 import { bearing, squall, windAngle, windForce, gustFront, surfing, clamp, wrap } from './world.js'
 import { weather } from './squalls.js'
 import { orderOn, orders, say } from './orders.js'
@@ -42,9 +43,21 @@ export const stock = (h) => {
 export const trims = ['Full', 'Reefed', 'Press']
 // A yard fills the jars and the food chest and mends the hull for one price.
 export const YARD_FEE = 12
+export const shortStores = (s) => s.ship.food < 100 || s.ship.water < capacity(s.ship)
+export const yardFee = (s) => (shortStores(s) && quayDay(s)?.provisions ? suppliedFee : YARD_FEE)
+export const basketFee = 2
+export function buyBasket(s) {
+  if (!station(s) || !shortStores(s) || s.coins < basketFee || !takeStores(s)) return false
+  s.coins -= basketFee
+  s.ship.food = Math.min(100, s.ship.food + 28)
+  s.ship.water = Math.min(capacity(s.ship), s.ship.water + 18)
+  return true
+}
 export function victual(s) {
-  if (s.port < 0 || s.coins < YARD_FEE) return false
-  s.coins -= YARD_FEE
+  const fee = yardFee(s)
+  if (s.port < 0 || s.coins < fee) return false
+  if (fee < YARD_FEE) takeStores(s)
+  s.coins -= fee
   stock(s.ship)
   return true
 }

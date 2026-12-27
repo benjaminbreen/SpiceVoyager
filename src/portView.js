@@ -1,7 +1,10 @@
+import { household } from './hearths.js'
+import { farmLife } from './farmLife.js'
 import { toolOf } from './tools.js'
 import { peering, tension } from './specials.js'
 import { ahead } from './shipping.js'
 import { gaze, clearView } from './gaze.js'
+import { rattle } from './fittings.js'
 import { surveyor, solidsAt } from './solids.js'
 import { townActs, heroPlay, buyerPlay, stageView, manner, stage, atStall, strolling } from './townActs.js'
 import { lifeArt } from './roadsteadArt.js'
@@ -15,10 +18,15 @@ import { plantSun, townShadow } from './sunShadow.js'
 import { shoreBoats } from './boatArt.js'
 import { carriers } from './carriers.js'
 import { fightArt } from './fightArt.js'
+import { overWalls } from './chase.js'
 import { neighbour } from './neighbours.js'
 import { citizen, passer, retire } from './citizen.js'
+import { paintPeople, shoulder } from './peoplePoses.js'
 import { streetCast } from './appearance.js'
+import { strangers } from './company.js'
 import { walkPosition } from './country.js'
+import { laneGait } from './gait.js'
+import { drawContacts } from './contactArt.js'
 import * as T from 'three'
 import { portPlan } from './portPlan.js'
 import { air as districtAir } from './streetArt.js'
@@ -53,6 +61,7 @@ const tones = Object.fromEntries(
       duskSun: '#ff9b4f',
       moon: '#a9bcff',
       duskSky: '#dba6b4',
+      clearSky: '#bcdcff',
       nightSky: '#8d9be0',
       duskGround: '#8a5a56',
       nightGround: '#3f3a5c',
@@ -109,6 +118,7 @@ function enter(view, i, country, seed) {
       .map((q) => ({ q, npc: citizen(a.scene, neighbour(i, q.id)) }))
     a.traders = [...a.keepers, ...a.locals.map((v) => v.npc)]
     a.traffic = streetCast(a.plan, seed).map((p) => passer(a.scene, p))
+    a.roster = null
     a.carriers = country ? carriers(a.scene, i, seed) : null
     a.root = portArt(a.plan)
     a.scene.add(a.root)
@@ -125,6 +135,22 @@ function enter(view, i, country, seed) {
   return a
 }
 const fleeingFrom = (g, id) => g.fleeing?.[id]?.left > 0
+// Use the recruiting screen's names, including the names reserved by the
+// clerk. Only rebuild the list when the people within sight change.
+function nameShoppers(view, game, visible) {
+  const a = view.remote,
+    s = game.s
+  const crew = s.company?.crew
+  const dock = view.working?.root.visible
+  const roster = [visible, crew?.[0]?.key, crew?.[1]?.key, dock].join('/')
+  if (a.roster !== roster) {
+    a.roster = roster
+    const looks = a.traffic.filter((p) => p.root.visible).map((p) => p.look)
+    if (dock) for (const p of view.working.hands) if (p.look.port === s.port) looks.push(p.look)
+    a.names = new Map(strangers(s, looks).map((p) => [p.key, p.name]))
+  }
+  for (const p of game.civilians.values()) if (p.basket) p.name = a.names.get(p.key)
+}
 export function leavePort(view) {
   const a = view.remote
   a.active = false
@@ -165,31 +191,39 @@ export function drawPort(view, game, s, settings, t, dt) {
   const [haze, daylight, thick] = districtAir[i]
   // Dusk warms the air first, then the hills, and the lamps come on as it goes.
   const warm = gold * (1 - night)
+  // At street height the sun falls across several layers of houses. Leave
+  // the long views from the lookout and the sea clear for navigation.
+  const street = sea || s.country || game.yard ? 0 : 1 - T.MathUtils.smoothstep(wide, 0, 0.55)
+  const clear = street * (1 - air.cloud) * (1 - night)
   scene.fog.color
     .set(haze)
     .lerp(tones.duskAir, warm * 0.82)
     .lerp(tones.nightAir, night)
   scene.fog.density =
-    ((dry ? 0.0051 : 0.0041 + air.rain * 0.0012) * thick * (1 + warm * 0.12) * (game.yard ? 0.4 : 1)) /
+    (((dry ? 0.0051 : 0.0041 + air.rain * 0.0012) + street * 0.0047) *
+      thick *
+      (1 + warm * 0.12) *
+      (game.yard ? 0.4 : 1)) /
     (1 + wide * 1.84)
   plantSun(sun, pos, ray.set(sun0.x, sun0.y, sun0.z).normalize().multiplyScalar(58))
   if (view.r.shadowMap.enabled) a.town.follow(plan, pos, ray)
-  sun.intensity = (3.28 - air.cloud * 1.93) * (1 - night * 0.72) * sun0.direct
+  sun.intensity = (3.28 + clear * 0.54 - air.cloud * 1.93) * (1 - night * 0.72) * sun0.direct
   sun.color
     .set(daylight)
     .lerp(tones.duskSun, warm * 0.9)
     .lerp(tones.moon, night)
   sky.color
     .set('#e4f2fa')
+    .lerp(tones.clearSky, clear)
     .lerp(tones.duskSky, warm * 0.75)
     .lerp(tones.nightSky, night)
   sky.groundColor
     .set(0xad8680)
     .lerp(tones.duskGround, warm * 0.6)
     .lerp(tones.nightGround, night)
-  sky.intensity = 1.46 + air.cloud * 0.17 - night * 0.52
-  rim.intensity = 0.73 - night * 0.46
-  rim.position.set(-4, 2, -8)
+  sky.intensity = 1.46 + air.cloud * 0.17 - night * 0.52 - clear * 0.12
+  rim.intensity = 0.73 - night * 0.46 - clear * 0.19
+  rim.position.set(-4, 2 + 2 * clear, -8 + 13 * clear)
   rim.color.set('#d4ebff')
   throughMist(scene.fog, sun, air, cam, warm, night)
   if (air.gloom) scene.fog.color.multiplyScalar(1 - 0.8 * air.gloom)
@@ -197,9 +231,11 @@ export function drawPort(view, game, s, settings, t, dt) {
   blow(dt, air)
   view.sky.contacts(game, s)
   ;(view.surveyPort ??= surveyor())(scene, s)
+  rattle(a.root, game)
   view.sky(time, cam, settings, air, gold, night, sun0.x)
   view.sky.puffs(s)
   a.lamps.update(time, s, sun0, view.r.domElement.height)
+  household(scene, i, s, sun0, air, time, wide, light, plan)
   view.sky.squalls(s, !!crossing, game.view ? 1 : wide)
   sky.intensity +=
     2.2 *
@@ -249,6 +285,7 @@ export function drawPort(view, game, s, settings, t, dt) {
       sea || game.swimming,
       {
         game,
+        bump: shoulder(game),
         held: s.holding,
         clock: s.time,
         lifted: game.liftAt ?? s.time - 1,
@@ -263,7 +300,12 @@ export function drawPort(view, game, s, settings, t, dt) {
   const roof = s.y > 3 && surfaceAt(i, s.x, s.z, s.country)
   a.shadows[3].position.set(s.x, (roof?.y ?? 1.36) + 0.047, s.z)
   a.shadows[3].visible =
-    !sea && !game.swimming && !game.dialog && !game.motion && Math.abs(s.y - a.shadows[3].position.y) < 1.8
+    !sea &&
+    !game.atBench &&
+    !game.swimming &&
+    !game.dialog &&
+    !game.motion &&
+    Math.abs(s.y - a.shadows[3].position.y) < 1.8
   let speaker
   const spare = (view.guests || 0) * 2.4
   for (const actor of a.traders) actor.actor.visible = false
@@ -309,23 +351,18 @@ export function drawPort(view, game, s, settings, t, dt) {
     if (active) speaker = npc
     const actor = npc.actor
     actor.position.set(x, 1.37, z)
-    if (s.y < 3 && d < 1.22 && !active) {
-      const slide = (1.22 - d) / (d || 1)
-      const px = x + (x - s.x) * slide,
-        pz = z + (z - s.z || 0.0001) * slide
-      if (plan.free(px, pz)) actor.position.set(px, 1.37, pz)
-    }
-    actor.rotation.y = d < 3 ? Math.atan2(s.x - x, s.z - z) : yaw * T.MathUtils.smoothstep(speed, 0, 0.135)
-    const phase = ((yaw > 0 ? x - q.x + 2.23 : 6.69 - (x - q.x)) * Math.PI * 16) / 8.92
+    const facing = active ? Math.atan2(s.x - x, s.z - z) : null
+    const walk = laneGait(x - q.x, 2.23, Math.sign(yaw) * speed, PI / 2, facing)
+    actor.rotation.y = walk.yaw
     actor.visible = !sea && d < 74 && !atFight(game, x, z)
     a.shadows[4 + idx].visible = actor.visible && d < 19
     const fleeing = crowdPose(game, 'neighbour-' + q.id, actor)
     a.shadows[4 + idx].position.set(actor.position.x, 1.387, actor.position.z)
-    if (
-      actor.visible &&
-      !npc.distant(!active && (wide > 0.31 || d > (light ? 9 - spare : 20)), t, phase, speed)
-    )
-      npc.animate(t, fleeing ? t * 15 : phase, fleeing ? 0.91 : speed, false, 0, 0, false, {
+    const phase = fleeing ? t * 15 : walk.phase,
+      pace = fleeing ? 0.91 : walk.speed
+    const distant = !active && (wide > 0.31 || d > (light ? 9 - spare : 20))
+    if (actor.visible && !npc.distant(distant, t, phase, pace))
+      npc.animate(t, phase, pace, false, 0, 0, false, {
         shock: fleeing?.shock,
         flee: fleeing?.left,
         dialog: active ? game.dialog : null,
@@ -335,14 +372,51 @@ export function drawPort(view, game, s, settings, t, dt) {
             : manner(game, 'neighbour-' + q.id, actor.position.x, actor.position.z, actor.rotation.y),
       })
   }
+  a.root.userData.river?.(s.time)
   a.carriers?.(plan, s.time, s, light, wide, game.dialog, game.fight)
+  farmLife(view, a.scene, game, light, wide, sea || game.fight)
   if (game.fight) a.rivals ??= fightArt(a.scene)
   a.rivals?.(game, t)
+  const hour = hourOf(s)
+  let visible = '',
+    baskets = false
   a.traffic.forEach((person, j) => {
     const actor = person.root
+    const lane = 'lane-' + j
+    const key = person.look.key
+    const duty = game.cleanup?.key === key && game.cleanup.port === s.port && game.cleanup
+    const basket = person.look.work === 'basket'
+    const spill =
+      s.spill?.lane === lane && s.spill.port === s.port && s.spill.country === !!s.country && s.spill
+    actor.userData.handsFull = !!spill
+    if (game.civilians?.get(lane)?.basket) game.civilians.delete(lane)
+    if (s.company?.crew.some((p) => p.key === key)) {
+      actor.visible = false
+      return
+    }
+    // During a spill the simulation moves this same person, even after the
+    // end of the shift. Keep bystander reactions and avoidance off the carrier.
+    if (spill) {
+      actor.visible = !game.dialog && !atFight(game, spill.x, spill.z)
+      if (!actor.visible) return
+      visible += ',' + j
+      actor.position.set(spill.x, spill.y, spill.z)
+      actor.rotation.set(0, spill.yaw, 0)
+      person.move(t + j * 1.37, spill.phase, spill.pace, true, 0, null, { spill, state: s })
+      return
+    }
     const [ax, az, bx, bz, shopping] = plan.walks[j]
+    // A few late walkers stay out after the shoppers have gone home.
+    const start = 5.15 + ((j * 7) % 11) * 0.24,
+      end = 17.2 + ((j * 5) % 13) * 0.36
+    if (!duty && (shopping || j % 9 !== 0) && (hour < start || hour >= end)) {
+      actor.visible = false
+      return
+    }
     const len = hypot(bx - ax, bz - az)
-    const phase = (t * 2.95) / len + (shopping ? (shopping === 1 ? 2.15 : -0.51) + 0.22 * (j % 3) : j * 3.43)
+    const elapsed = t - (s.streetDelays?.[key] ?? 0)
+    const phase =
+      (elapsed * 2.95) / len + (shopping ? (shopping === 1 ? 2.15 : -0.51) + 0.22 * (j % 3) : j * 3.43)
     const f = 0.5 + 0.5 * sin(phase),
       stride = f * len
     let x = ax + f * (bx - ax),
@@ -352,62 +426,64 @@ export function drawPort(view, game, s, settings, t, dt) {
       dz = s.z - z
     const side = dx * cos(yaw) - dz * sin(yaw)
     const along = dx * sin(yaw) + dz * cos(yaw)
-    const dodge =
+    let dodge =
       s.y > 3
         ? 0
         : Math.max(0, 1.09 - Math.abs(side)) * Math.max(0, Math.min(1, (2.45 - Math.abs(along)) * 0.83))
-    if (dodge) {
-      const turn = side > 0 ? -1 : 1
-      const tx = x + dodge * turn * cos(yaw),
-        tz = z - dodge * turn * sin(yaw)
-      if (plan.free(tx, tz)) {
+    // A pedestrian needs time to sidestep. Keep the chosen side while
+    // passing, even if the player crosses the centreline of the lane.
+    if ((game.sprint > 0.25 && game.speed > 6.6) || game.roll) dodge *= basket ? 0.15 : 0.32
+    const previous = person.offset ?? 0
+    const turn = Math.abs(previous) > 0.14 && Math.abs(side) < 0.37 ? Math.sign(previous) : side > 0 ? -1 : 1
+    person.offset = previous + T.MathUtils.clamp(turn * dodge - previous, -2.3 * dt, 2.3 * dt)
+    if (person.offset) {
+      const tx = x + person.offset * cos(yaw),
+        tz = z - person.offset * sin(yaw)
+      if (plan.open(tx, tz)) {
         x = tx
         z = tz
       }
     }
-    // A walker can borrow the shoulder of the road to pass another.
-    for (let k = 0; k < j; k++) {
-      const other = a.traffic[k].root
-      if (!other.visible) continue
-      const ox = x - other.position.x,
-        oz = z - other.position.z
-      const d = hypot(ox, oz)
-      if (d > 1.26) continue
-      const sign = Math.sign(ox * cos(yaw) - oz * sin(yaw)) || 1
-      const away = (1.26 - d) * 0.73 * sign
-      const tx = x + away * cos(yaw),
-        tz = z - away * sin(yaw)
-      if (plan.free(tx, tz) && hypot(tx - s.x, tz - s.z) > 0.75) {
-        x = tx
-        z = tz
-      }
+    if (duty) {
+      x = duty.x
+      z = duty.z
     }
     const dist = hypot(s.x - x, s.z - z)
-    actor.visible =
-      !s.company?.crew.some((p) => p.key === person.look.key) &&
-      !game.dialog &&
-      !atFight(game, x, z) &&
-      dist < (light ? 35 : 84) &&
-      wide < 0.54
+    actor.visible = !game.dialog && !atFight(game, x, z) && dist < (light ? 35 : 84) && wide < 0.54
     if (!actor.visible) return
+    visible += ',' + j
     actor.position.set(x, 1.355, z)
     const velocity = cos(phase)
     actor.rotation.y = yaw + (shopping === 1 ? -1 : 1) * PI * T.MathUtils.smoothstep(-velocity, -0.14, 0.14)
-    const fleeing = crowdPose(game, 'lane-' + j, actor)
-    const glance = Math.atan2(s.x - x, s.z - z) - actor.rotation.y
-    const near = wide < 0.28 && dist < (light ? 9 - spare : 17) + (actor.userData.detailed ? 1.2 : 0)
+    const fleeing = !duty && crowdPose(game, lane, actor)
+    if (duty) actor.rotation.set(0, duty.yaw, 0)
+    const step = duty
+      ? duty.phase
+      : fleeing
+        ? t * 15
+        : ((velocity < 0 ? len * 2 - stride : stride) * Math.PI * Math.round(len * 1.81)) / len + j
+    const pace = duty ? duty.pace : fleeing ? 0.92 : 0.69 * Math.abs(velocity)
+    const pedestrian = basket && !fleeing && game.civilians?.get(lane)
+    if (pedestrian) {
+      Object.assign(pedestrian, { key, basket: true, yaw: actor.rotation.y, phase: step, pace })
+      baskets = true
+      const brush = game.brush
+      if (brush?.lane === lane && brush.port === s.port && s.time - brush.at < 0.78)
+        actor.rotation.z += 0.18 * brush.side * sin((PI * (s.time - brush.at)) / 0.78)
+    }
+    const near =
+      !!duty || (wide < 0.28 && dist < (light ? 9 - spare : 17) + (actor.userData.detailed ? 1.2 : 0))
     person.move(
       t + j * 1.37,
-      fleeing
-        ? t * 15
-        : ((velocity < 0 ? len * 2 - stride : stride) * Math.PI * Math.round(len * 1.81)) / len + j,
-      fleeing ? 0.92 : 0.69 * Math.abs(velocity),
+      step,
+      pace,
       near,
       0,
       null,
-      near && !fleeing ? { act: manner(game, 'lane-' + j, x, z, actor.rotation.y) } : null,
+      near && !duty && !fleeing ? { act: manner(game, lane, x, z, actor.rotation.y) } : null,
     )
   })
+  if (baskets) nameShoppers(view, game, visible)
   townActs(view, scene, game, s, t, dt, {
     light,
     wide,
@@ -437,7 +513,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   const swing = foe ? (cam.aspect < 0.9 ? 0.26 : 0.68) : 0
   a.orbit = snap ? swing : T.MathUtils.damp(a.orbit || 0, swing, 8, dt)
   const yaw = s.yaw + a.orbit
-  const pitch = duel ? 0.43 : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
+  let pitch = duel ? 0.43 : Math.max(sea ? 0.16 : 0.09, Math.min(0.97, a.tilt + (sea ? 0.04 : 0)))
   const distance =
     (duel
       ? (cam.aspect < 0.9 ? 8.85 : 6.05) + Math.max(0, (foe ? hypot(foe.x - s.x, foe.z - s.z) : 0) - 3) * 0.34
@@ -477,17 +553,20 @@ export function drawPort(view, game, s, settings, t, dt) {
   look.z += sin(yaw) * a.shoulder
   const eye = look.clone()
   let dist = distance
-  if (!sea && !game.yard && wide < 0.02)
+  const reach = (pitch) => {
     for (let d = 1.65; d < distance; d += 0.38) {
       const x = look.x - sin(yaw) * d * cos(pitch),
         z = look.z + cos(yaw) * d * cos(pitch)
       if ((!plan.free(x, z) || plan.veiled?.(x, z)) && plan.distance(x, z) > 1.15) {
         const surface = surfaceAt(i, x, z, s.country)
         if (surface && look.y + d * sin(pitch) > surface.y + 0.24) continue
-        dist = Math.max(1.5, d - 0.39)
-        break
+        return Math.max(1.5, d - 0.39)
       }
     }
+    return distance
+  }
+  if (duel?.stay) pitch = a.fightTilt = overWalls(reach, snap ? null : a.fightTilt, dt)
+  if (!sea && !game.yard && wide < 0.02) dist = reach(pitch)
   const boom = new V(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
   const rock = !sea && !game.yard && wide < 0.02 && solidsAt(s)
   if (rock) dist = Math.max(1.1, rock.reach(look.x, look.y, look.z, boom.x, boom.y, boom.z, dist, 0.24))
@@ -559,7 +638,7 @@ export function drawPort(view, game, s, settings, t, dt) {
   } else view.seaArt.clear?.()
   if (!sea && !crossing && !game.yard) fallView(view, game, s, cam, dt)
   gaze(view, cam, game.view, 1.34, dt, 0.46)
-  stageView(view, cam, game, dt)
+  stageView(view, cam, game, dt, rim, night)
   clearView(
     cam,
     s,
@@ -571,7 +650,8 @@ export function drawPort(view, game, s, settings, t, dt) {
   view.wasMenu = !!game.dialog || !!game.yard || !!crossing
   if (s.country) view.sky.inland(view.r, cam, settings)
   else view.sky.reflect(view.r, cam, settings, launch ?? ship, sea ? speed : 0)
+  drawContacts(scene, game, cam)
   a.effects(game, s, cam)
   a.splashes(game, s, settings.quality === 'Light', cam)
-  view.paint(scene, cam, speaker ? 0.66 : 1)
+  paintPeople(view, game, scene, cam, speaker ? 0.66 : 1, sea || crossing || game.yard ? null : a.traders)
 }

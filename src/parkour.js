@@ -1,10 +1,11 @@
 import { climbTime, earn, leapReach, once } from './skills.js'
-import { postAt, relief } from './habitat.js'
+import { bankObstacle, relief } from './habitat.js'
 import { districtRoofs, nearRoofs, roofY } from './roofline.js'
 import { portPlan } from './portPlan.js'
 import { ports, homes, dist, bearing, clamp, walkable, floor } from './world.js'
 import { stoneAt } from './field.js'
 import { solidsAt, GIRTH } from './solids.js'
+import { skidTop } from './skids.js'
 const { sin, cos, abs, hypot, max, min, PI } = Math
 const layouts = []
 const mix = (a, b, f) => a + (b - a) * f
@@ -68,6 +69,7 @@ export function ground(s, x = s.x, z = s.z) {
   // Whatever is drawn there and firm enough to stand on. Paving laid on the ground is not a step.
   let firm = solidsAt(s)?.top(x, z, s.y) ?? -Infinity
   if (firm < y + 0.06) firm = -Infinity
+  if (s.port >= 0 && !s.country && !s.room && !s.wild) firm = max(firm, skidTop(s.port, x, z))
   if (s.port >= 3) {
     if (s.country) return max(firm, y + relief(portPlan(s.port, true), x, z))
     return max(firm, portPlan(s.port).strand(x, z) ?? y)
@@ -143,10 +145,11 @@ function pastEaves(s, x, z) {
   return false
 }
 export function canStep(s, x, z) {
-  if (s.port >= 0 && postAt(s.port, s.country, x, z)) return false
+  if (s.port >= 0 && bankObstacle(s.port, s.country, x, z, s)) return false
+  if (s.port >= 0 && !s.country && !s.room && !s.wild && skidTop(s.port, x, z) > s.y + 0.42) return false
   const r = s.y > 3.05 && surfaceAt(s.port, x, z, s.country)
   if (r && s.y >= r.y - 0.68) return true
-  if (s.port >= 3) return portPlan(s.port, s.country).free(x, z) || (!r && pastEaves(s, x, z))
+  if (s.port >= 3) return portPlan(s.port, s.country).free(x, z, true) || (!r && pastEaves(s, x, z))
   if ((!walkable(s.port, x, z, s.y) && !(!r && pastEaves(s, x, z))) || steep(s, x, z)) return false
   const b = stoneAt(s.port, x, z)
   return !b || s.y > b.y + 0.37 * b.w - 0.17

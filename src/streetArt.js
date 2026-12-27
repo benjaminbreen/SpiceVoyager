@@ -734,8 +734,7 @@ const parasols = {
 }
 export function pitch(m, plan, q) {
   const { i } = plan,
-    k = kit(m, q.x, 1.34, q.z, q.turn),
-    R = rng(floor(abs(q.x * 53 + q.z * 19)) + i)
+    k = kit(m, q.x, 1.34, q.z, q.turn)
   m.cell(q.x, q.z)
   const [a, b] = parasols[i],
     n = i === 4 || i === 8 ? 9 : 8
@@ -760,129 +759,14 @@ export function pitch(m, plan, q) {
   k.box(
     i === 7 || i === 8 ? '#9d3a2c' : '#d5b373',
     0,
-    0.01,
+    0,
     -0.1,
     2.9,
-    0.04,
+    0.035,
     1.5,
     i === 7 || i === 8 ? 'madder' : 'cane',
   )
-  const heap = (x, z, r, h, c, basket = '#b98a50') => {
-    k.lathe(
-      basket,
-      x,
-      0.04,
-      z,
-      [
-        [r * 0.72, 0],
-        [r, 0.24],
-      ],
-      8,
-      'cane',
-    )
-    k.lathe(
-      c,
-      x,
-      0.26,
-      z,
-      [
-        [r * 0.92, 0],
-        [r * 0.5, h * 0.7],
-        [0, h],
-      ],
-      8,
-    )
-  }
-  const jar = (x, z, s, c) =>
-    k.lathe(
-      c,
-      x,
-      0.04,
-      z,
-      [
-        [0.13 * s, 0],
-        [0.27 * s, 0.2 * s],
-        [0.25 * s, 0.4 * s],
-        [0.12 * s, 0.56 * s],
-        [0.16 * s, 0.63 * s],
-      ],
-      8,
-    )
-  const row = (f) => {
-    for (let j = 0; j < 4; j++) f(-1.08 + j * 0.72, -0.42 + 0.1 * R(), j)
-  }
-  const back = (f) => {
-    for (let j = 0; j < 3; j++) f(-0.95 + j * 0.88, 0.28, j)
-  }
-  const ball = (x, z, r, c, y = 0.04) =>
-    k.lathe(
-      c,
-      x,
-      y,
-      z,
-      [
-        [r * 0.6, 0],
-        [r, r * 0.8],
-        [r * 0.6, r * 1.6],
-        [0, r * 1.8],
-      ],
-      7,
-    )
-  if (i === 3) {
-    row((x, z, j) => (j % 2 ? heap(x, z, 0.3, 0.24, '#e2a93c') : ball(x, z, 0.21, '#7a5236')))
-    back((x, z) => ball(x, z, 0.24, '#7f9a48'))
-  } else if (i === 4) {
-    row((x, z, j) => heap(x, z, 0.31, 0.2, ['#c2412c', '#e9d6a6', '#7d5a34', '#6d9a3f'][j]))
-    back((x, z, j) => jar(x, z, 1.1, j % 2 ? '#a9502f' : '#c7744a'))
-  } else if (i === 5) {
-    row((x, z, j) => heap(x, z, 0.33, 0.26, ['#8a2f22', '#5e3822', '#c8b06a', '#5e3822'][j]))
-    back((x, z, j) => jar(x, z, 1.2, j === 1 ? '#397a78' : '#bd7040'))
-  } else if (i === 6) {
-    row((x, z, j) => heap(x, z, 0.33, 0.25, ['#5c2217', '#9c4a21', '#d08b34', '#5c2217'][j]))
+  // What is for sale on it is loose. See wares.js. Only the bars of tin are too heavy to stir.
+  if (i === 6)
     for (let j = 0; j < 4; j++) k.box('#b9b7a8', -0.9 + j * 0.6, 0.05, 0.3, 0.2, 0.07, 0.74, '', 0.05, 0.5)
-  } else if (i === 7) {
-    row((x, z, j) =>
-      j % 2 ? k.box('#26356b', x, 0.05, z, 0.42, 0.2 + 0.1 * j, 0.36) : jar(x, z, 0.95, '#d6a13a'),
-    )
-    back((x, z, j) => heap(x, z, 0.32, 0.27, ['#e58a1c', '#c23a2a', '#efc443'][j]))
-  } else if (i === 8) {
-    row((x, z, j) => heap(x, z, 0.33, 0.24, ['#ef8f1f', '#fff6df', '#d2445c', '#f3c33c'][j]))
-    back((x, z, j) => {
-      for (let l = 0; l < 3; l++)
-        k.box(
-          ['#31446f', '#b8432f', '#fff1cd'][(j + l) % 3],
-          x,
-          0.05 + l * 0.13,
-          z,
-          0.68,
-          0.12,
-          0.44,
-          'canvas',
-        )
-    })
-  } else if (i === 9) {
-    row((x, z, j) => heap(x, z, 0.33, 0.23, ['#33231b', '#a83a25', '#33231b', '#7a9a3f'][j]))
-    back((x, z) => ball(x, z, 0.25, '#8a8b3c'))
-  } else if (i === 10) {
-    row((x, z, j) =>
-      j % 2
-        ? jar(x, z, 0.8, '#e9f0ee')
-        : k.lathe(
-            ['#e9f0ee', '#41669c'],
-            x,
-            0.04,
-            z,
-            [
-              [0.12, 0],
-              [0.3, 0.2],
-              [0.31, 0.24],
-            ],
-            9,
-          ),
-    )
-    back((x, z, j) => heap(x, z, 0.31, 0.24, ['#5a1f38', '#d8632a', '#5a1f38'][j]))
-  } else {
-    row((x, z, j) => heap(x, z, 0.32, 0.26, ['#ef8a20', '#f7f0dc', '#c23a2a', '#6d9a3f'][j]))
-    back((x, z, j) => jar(x, z, 1.05, ['#e9f0ee', '#6b4a35', '#e9f0ee'][j]))
-  }
 }

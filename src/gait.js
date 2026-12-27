@@ -121,4 +121,17 @@ export function rise(phase, walk, sprint) {
 // Ground covered by one step at a given speed.
 export const stepLength = (v) => 0.42 + 0.146 * Math.min(10.5, v)
 export const walkShare = (energy) => 1 - smooth(0.5, 0.86, energy)
+
+// A resident walks from -radius to +radius and back. Fit a whole number of
+// steps to each crossing so the feet keep their phase through both turns.
+export function laneGait(offset, radius, velocity, heading, speakerYaw = null) {
+  const length = 2 * radius
+  const distance = velocity < 0 ? length + (radius - offset) : radius + offset
+  const turn = 1 - smooth(-0.135, 0.135, velocity)
+  return {
+    phase: (distance * PI * Math.round(length / 0.47)) / length,
+    yaw: speakerYaw ?? heading - PI * turn,
+    speed: speakerYaw == null ? Math.abs(velocity) : 0,
+  }
+}
 export { smooth, mix }

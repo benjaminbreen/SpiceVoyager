@@ -4,11 +4,12 @@ import { reefs } from './trade.js'
 import { currents } from './world.js'
 import { greatSea, sandBank, tideShader, swellField } from './tide.js'
 export { waveHeight } from './tide.js'
-import { KeelTrack } from './wake.js'
+import { wakes, touch, plop } from './wake.js'
 import { seaPictures, grid, surf } from './surf.js'
 import { coastMask, seaBounds } from './coasts.js'
 import * as T from 'three'
 import { heavens } from './sky.js'
+import { handheld } from './mesh.js'
 import { seaCells, skyCells } from './squallArt.js'
 // Stamp the same hazard radii the pilot uses. Foam can then wrap the
 // outcrops without a mesh or a fragment loop for every rock.
@@ -56,7 +57,12 @@ export function ocean(scene) {
     PICTURE = pictures.size
   const mandovi = { value: 0 }
   let ashore = false,
-    mirrored = null
+    mirrored = null,
+    // How wide a piece of water shows its wakes, and the middle of it.
+    wide = 32,
+    haste = 1
+  const middle = new T.Vector2(),
+    hands = [{}, {}]
   const sunDir = { value: new T.Vector3() }
   const dusk = { value: 0 },
     darkness = { value: 0 },
@@ -87,12 +93,12 @@ export function ocean(scene) {
   const shores = new T.DataTexture(mask.data, mask.w, mask.h, T.RedFormat)
   shores.minFilter = shores.magFilter = T.LinearFilter
   shores.needsUpdate = true
-  const path = new KeelTrack()
+  const stirred = wakes()
   const uniforms = {
     mandovi,
     rocks: { value: reefMask() },
-    track: { value: path.line },
-    splashes: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, -5, 0)) },
+    wake: stirred.shown,
+    wakeAt: stirred.place,
     cetacean: { value: new T.Vector4(0, 0, 0, 0) },
     swimmer: { value: new T.Vector4() },
     sunDir,
@@ -139,7 +145,7 @@ export function ocean(scene) {
       premultipliedAlpha: true,
       vertexShader: `
    uniform vec4 boxSea; uniform float time,storm; uniform vec2 anchor;
-   uniform sampler2D shores;
+   uniform sampler2D shores,wake;uniform vec4 wakeAt;
    ${tideShader}
    float offshore(vec2 uv){return (191.-texture2D(shores,uv).r*255.)/7.;}
    varying vec3 wp;varying vec3 gradient;
@@ -161,6 +167,17 @@ export function ocean(scene) {
       slope=slope*(.18+.82*f)+(1.-f)*shoreDir*(.38*cos(a)*(1.+.86*w));
     }
     gradient=vec3(-slope.x,1.,-slope.y);
+    #ifndef COAST_LITE
+    // The bow wave stands up, and the water is pressed down under a hull.
+    vec2 place=(wp.xz-wakeAt.xy)*wakeAt.z,inset=min(place,1.-place);
+    // Only for ships. A swimmer's rings are finer than the mesh, and would show its corners.
+    if(wakeAt.w>.15&&wakeAt.z>0.&&min(inset.x,inset.y)>0.){
+      vec2 a=vec2(1.3,.6)*wakeAt.w*wakeAt.z,b=vec2(-a.y,a.x);
+      float heap=texture2D(wake,place+a).r+texture2D(wake,place-a).r+texture2D(wake,place+b).r+texture2D(wake,place-b).r;
+      heap*=.25*smoothstep(0.,.07,min(inset.x,inset.y))*(1.-smoothstep(24.,46.,radius));
+      wp.y+=.42*heap/(1.+2.*abs(heap));
+    }
+    #endif
     // Out where the mesh is too coarse to carry a swell, it lies flat.
     wp.y*=1.-smoothstep(105.,240.,radius/modelMatrix[0][0]);
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -233,6 +250,7 @@ export function ocean(scene) {
   // Inland there is no hull or mirror to draw, only the water beyond the fields.
   const inlandView = (renderer, camera, settings) => {
     follow(renderer, camera, settings)
+    stirred.run(renderer, 0, 0, wide, haste, time.value, false)
     uniforms.anchor.value.set(0, 0)
     uniforms.reflectOn.value = 0
     sea.geometry = compact
@@ -243,7 +261,6 @@ export function ocean(scene) {
     uniforms.sizeHull.value.set((b.userData.beam ?? 2.1) / 2.1, (b.userData.length ?? 7) / 7)
     uniforms.hull.value.set(b.position.x, b.position.z, Math.sin(h), Math.cos(h))
     uniforms.velocity.value = Math.abs(speed)
-    path.update(b.position.x, b.position.z, Math.sin(h), Math.cos(h), time.value, speed > 0.4)
     // Concentrate the fine part of the grid beneath the hull, even during
     // an orbit. Let it drift back under the eye as the camera pulls away.
     const delta = uniforms.anchor.value.set(
@@ -255,6 +272,7 @@ export function ocean(scene) {
         T.MathUtils.smoothstep(speed, 0, 2),
     )
     const busy = follow(renderer, camera, settings)
+    stirred.run(renderer, middle.x, middle.y, wide, haste, time.value, camera.position.y < 67)
     uniforms.reflectOn.value = settings.quality === 'Light' || camera.position.y > 67 ? 0 : 1
     sea.geometry = uniforms.reflectOn.value
       ? water
@@ -347,17 +365,52 @@ export function ocean(scene) {
     ashore = s.port >= 0 && s.y > 1 && !g.wading
     const active = s.port >= 0 && !s.room
     uniforms.swimmer.value.set(s.x, s.z, active ? g.wading || 0 : 0, g.speed)
-    const list = g.splashes
-    for (let i = 0; i < 6; i++) {
-      const a = active && list?.[list.length - 1 - i],
-        v = uniforms.splashes.value[i]
-      if (a && a.port === s.port && s.time - a.t < 1.55) v.set(a.x, a.z, a.t, a.power)
-      else v.w = 0
-    }
+    // Under sail the wake lies behind, so the middle does too.
+    const sailing = s.port < 0 && !s.skiff,
+      way = [Math.sin(s.heading), -Math.cos(s.heading)]
+    wide = sailing ? (handheld ? 72 : 96) : s.skiff ? 64 : handheld ? 26 : 32
+    haste = s.port < 0 ? 2.2 : 1.15
+    const back = s.port < 0 ? wide * 0.2 : 0
+    middle.set(s.x - way[0] * back, s.z - way[1] * back)
+    for (const q of s.waters?.splash ?? []) plop(q, q.x, q.z, s.time - q.at, q.heavy ? 1.6 : 0.8)
+    if (!active) return
+    for (const q of g.splashes ?? []) if (q.port === s.port) plop(q, q.x, q.z, s.time - q.t, q.power)
+    if (!(g.wading > 0.012)) return
+    const lie = g.swimming ? g.glide : 0,
+      bob = g.swimming ? Math.sin(2 * g.stroke) : 0
+    // The body, upright or stretched out, with the feet beating behind it.
+    touch(
+      g,
+      s.x - way[0] * 0.3 * lie,
+      s.z - way[1] * 0.3 * lie,
+      way,
+      0.27,
+      0.27 + 0.55 * lie,
+      (0.07 + 0.15 * g.wading) * (1 + 0.6 * bob),
+      T.MathUtils.smoothstep(g.speed, 1.3, 4.6) * (g.swimming ? 1 : 0.5),
+    )
+    // Hands that tread water beat twice as fast, and make the short rings.
+    if (g.swimming)
+      for (const [i, hand] of hands.entries()) {
+        const side = (i ? 1 : -1) * 0.5,
+          beat = Math.sin(4 * g.stroke + i * 1.9)
+        touch(
+          hand,
+          s.x - way[1] * side,
+          s.z + way[0] * side,
+          way,
+          0.2,
+          0.2,
+          0.11 * (1 - 0.6 * lie) * (1 + beat),
+        )
+      }
   }
   update.whale = (fish) => {
     const { x, z } = fish.position
     uniforms.cetacean.value.set(x, z, fish.rotation.y, fish.visible ? 1 : 0)
+    const a = fish.rotation.y
+    if (fish.visible)
+      touch(fish, x, z, [Math.sin(a), Math.cos(a)], 0.95, 3.3, 0.24 - 0.3 * fish.position.y, 0.4)
   }
   const mainWater = scene,
     mainRocks = uniforms.rocks.value

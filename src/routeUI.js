@@ -1,6 +1,7 @@
+import { yardFee } from './passage.js'
 import { inline } from './world.js'
 import { barReport, seaDecision } from './freightBook.js'
-import { defaultBuyer } from './commerce.js'
+import { defaultBuyer, pledged } from './commerce.js'
 import { byWhom } from './merchantBook.js'
 import { entries, localKeys } from './gazetteer.js'
 import { carriageNote } from './consignments.js'
@@ -13,7 +14,8 @@ import { face } from './portraits.js'
 import { cargoCut, cut } from './prints.js'
 import { portScene } from './portScenes.js'
 import { gauges } from './ledger.js'
-import { captainsAt } from './company.js'
+import { captainsAt, patches } from './company.js'
+import { rivalLabel } from './landfall.js'
 import { wildIslands, islandSchedule } from './islands.js'
 import { warning } from './seaLuck.js'
 import {
@@ -28,16 +30,21 @@ import {
 } from './trade.js'
 const signed = (n) => (n >= 0 ? '+' + n : String(n))
 const row = (a, b) => '<div class="row"><span>' + a + '</span><b>' + b + '</b></div>'
-// Goods that other merchants send in the room that is left.
-const spareNote = (q) =>
-  q.carriage
-    ? note(
-        'Other merchants pay ' +
-          q.carriage +
-          ' silver on arrival to fill your ' +
-          (q.spare > 1 ? q.spare + ' spare spaces.' : 'spare space.'),
-      )
-    : ''
+// Loading a parcel is optional. Only the named course earns its carriage.
+function freightNote(s, q) {
+  const other = s.ship.trade.lots.find((l) => pledged(l) && (l.to ?? l.reserved?.to) !== q.to)
+  return (
+    (q.sponsor ? note(q.sponsor + ' covers this direct passage.') : '') +
+    (other
+      ? note(
+          'You still owe a delivery in ' +
+            entries[other.to ?? other.reserved.to].name +
+            '. No payment for it on this passage.',
+        )
+      : '') +
+    (q.carriage ? note('Other merchants owe you ' + q.carriage + ' silver on arrival.') : '')
+  )
+}
 const pin = ([x, y]) => [(x - 31) * 10, (31 - y) * 10].map((n) => +n.toFixed(1))
 export function oceanChart(i, to, f = 0, islandId = null) {
   const origin = entries[i]
@@ -222,7 +229,21 @@ export const wares = (i) =>
     .join('') +
   '</div>'
 
-function rivalPresence(s, to) {
+function rivalPresence(s, to, q) {
+  const c = s.company?.captains[q.rival?.master]
+  if (c) {
+    const patch = patches[c.paint]
+    return note(
+      '<b>' +
+        rivalLabel(s, q.rival) +
+        '</b> · ' +
+        q.rival.quantity +
+        (q.rival.quantity === 1 ? ' lot. ' : ' lots. ') +
+        'Look for the ' +
+        patch.name +
+        ' patch on the sail. A first sale here lowers the next bid.',
+    )
+  }
   const anchored = captainsAt(s, to)
   const bound = (s.company?.captains ?? []).filter((c) => !c.retired && !c.wreck && c.port < 0 && c.to === to)
   const lines = []
@@ -272,8 +293,8 @@ function hindrance(s, q) {
   const h = s.ship,
     [water, food] = q.fast ? [12, 8] : [6, 4]
   const short = [
-    ['water', q.water + water - h.water],
-    ['food', q.food + food - h.food],
+    ['water', (q.waterNeeded ?? q.water + water) - h.water],
+    ['food', (q.foodNeeded ?? q.food + food) - h.food],
   ].filter(([, n]) => n > 0)
   if (s.coins < q.wages)
     return note('Your crew want ' + q.wages + ' silver before they sail. You have ' + s.coins + '.')
@@ -283,7 +304,10 @@ function hindrance(s, q) {
       : 'You need ' + short.map(([k, n]) => Math.ceil(n) + ' more ' + k).join(' and ') + ' for this passage.'
   if (s.port < 0)
     return note(why + ' Land for stores and repairs.') + button('track-market', 'Head for the landing', true)
-  return note(why) + button('victual', 'Fill stores and repair · 12 silver', true, s.coins < 12)
+  return (
+    note(why) +
+    button('victual', 'Fill stores and repair · ' + yardFee(s) + ' silver', true, s.coins < yardFee(s))
+  )
 }
 // The port and the manner of sailing picked on the chart.
 function chosen(g) {
@@ -322,8 +346,8 @@ function islandPage(g, helm) {
     note('<b>Rumoured finds:</b> ' + isl.rumour) +
     (cleared ? note('You have already had the smugglers’ goods from this cave.') : '') +
     row('Distance', q.miles + ' nautical miles · ' + q.days + ' days') +
-    row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
-    row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed')
+    row('Water', Math.floor(h.water) + ' aboard · ' + (q.waterNeeded ?? q.water) + ' needed') +
+    row('Food', Math.floor(h.food) + ' aboard · ' + (q.foodNeeded ?? q.food) + ' needed')
   const approach = !!h.trade.approach
   const foot =
     (approach
@@ -332,7 +356,7 @@ function islandPage(g, helm) {
         ? button('sail-island-' + isl.id, 'Sail to ' + isl.name + cut('right'), true)
         : s.port >= 0
           ? note('Refill your stores before sailing to this wild island.') +
-            button('victual', 'Fill stores & repairs · 12 silver', true, s.coins < 12)
+            button('victual', 'Fill stores & repairs · ' + yardFee(s) + ' silver', true, s.coins < yardFee(s))
           : note('Return to a port to refill stores and repair before sailing to this wild island.')) +
     button('destination-' + defaultBuyer(s, i), 'View ports')
   return [
@@ -370,8 +394,8 @@ function voyagePage(g) {
     })
     .join('')
   const costs =
-    row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
-    row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed') +
+    row('Water', Math.floor(h.water) + ' aboard · ' + (q.waterNeeded ?? q.water) + ' needed') +
+    row('Food', Math.floor(h.food) + ' aboard · ' + (q.foodNeeded ?? q.food) + ' needed') +
     (q.wages ? row('Crew’s pay, on leaving', q.wages + ' silver') : '') +
     (q.fee ? row('Cost of the passage', q.fee + ' silver, taken from your sale there') : '') +
     (v.count ? row('Left after what you paid and these costs', signed(q.profit) + ' silver') : '') +
@@ -389,10 +413,10 @@ function voyagePage(g) {
   const about =
     portHead(to, there.sub) +
     prospect(s, i, to, v) +
-    rivalPresence(s, to) +
+    rivalPresence(s, to, q) +
     `<div class="manner" role="group" aria-label="How to sail">${manner}</div>` +
     peril(s, i, to) +
-    spareNote(q) +
+    freightNote(s, q) +
     (q.cut != null ? note(barReport(s, q)) : '') +
     fold('Stores and costs', costs) +
     fold(
@@ -489,7 +513,7 @@ export function routePage(g, k, helm = false) {
       <p class="caption">${entries[to].rule} · ${entries[to].note}</p><p>Sold there: <b>${localKeys(to)
         .map((k) => goodsForSale[k][0])
         .join(' · ')}</b></p>
-      ${localOrder}${rivalPresence(s, to)}<div class="flex">` +
+      ${localOrder}${rivalPresence(s, to, q)}<div class="flex">` +
       modes +
       '</div><p><b>' +
       q.days +
@@ -509,10 +533,10 @@ export function routePage(g, k, helm = false) {
             q.wages + ' silver',
           )
         : '') +
-      spareNote(q) +
+      freightNote(s, q) +
       carriageNote(s, to) +
-      row('Water', Math.floor(h.water) + ' aboard · ' + q.water + ' needed') +
-      row('Food', Math.floor(h.food) + ' aboard · ' + q.food + ' needed') +
+      row('Water', Math.floor(h.water) + ' aboard · ' + (q.waterNeeded ?? q.water) + ' needed') +
+      row('Food', Math.floor(h.food) + ' aboard · ' + (q.foodNeeded ?? q.food) + ' needed') +
       (q.fee ? row('Cost of the passage', q.fee + ' silver, taken from your sale there') : '') +
       (v.count
         ? row('Your ' + lots + ' there', 'about ' + v.gross + ' silver') +

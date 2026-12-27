@@ -650,11 +650,6 @@ export function caveOf(w) {
     shape: c,
     walls,
     at,
-    // What stands on the floor and cannot be walked through.
-    stands: [
-      { ...at.stash, r: 1.25 },
-      { ...at.cache, r: 0.8 },
-    ],
     height: (x, z) => floorAt(c, x, z),
   }
   made.set(key, cave)

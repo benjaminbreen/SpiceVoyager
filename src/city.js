@@ -126,6 +126,7 @@ class Mason {
     this.trim(p, q, capWidth * 1.26, 0xf2aa68)
   }
   round(c, x, b, z, r, r2, h, n = 12) {
+    if (handheld && max(r, r2) < 0.56) n = min(n, 6)
     for (let j = 0; j < n; j++) {
       const a = (j * PI * 2) / n,
         beta = ((j + 1) * PI * 2) / n
@@ -135,18 +136,18 @@ class Mason {
         pt(a, r, b),
         pt(beta, r, b),
         pt(beta, r2, b + h),
-        pt(a, r2, b + h),
+        r2 ? pt(a, r2, b + h) : null,
         0,
         0.84 + 0.16 * (j % 2),
       )
     }
   }
-  arc(c, x, b, z, r, f, n = 12) {
+  arc(c, x, b, z, r, f, n = handheld ? 7 : 12) {
     for (let j = 0; j < n; j++) {
       const a = (j * PI) / n,
         t = ((j + 1) * PI) / n
       const pt = (a, s) => [x + s * cos(a), b + s * sin(a), z]
-      this.face(c, pt(a, f), pt(t, f), pt(t, r), pt(a, r))
+      this.face(c, pt(a, f), pt(t, f), pt(t, r), r ? pt(a, r) : null)
     }
   }
   window(x, b, z, r, h, trim = lime) {
@@ -604,7 +605,7 @@ function gateway(m) {
   m.roof(laterite, 0, 11.09, 0, 5.45, 2.85, 1.18)
   for (const x of [-5.43, 5.43, -2, 2]) m.round(lime, x, 8.21, 0, 0.53, 0.07, 1.85, 8)
 }
-function waterfront(m) {
+function waterfront(m, jetties) {
   for (let x = -117; x < 134; x += 3) {
     if (abs(x) < 7) continue
     const z = strand(x)
@@ -614,23 +615,27 @@ function waterfront(m) {
     if (x % 12 === 0) m.box(laterite, 0, 1.26, -0.38, 0.74, 1.12, 0.75, 1)
   }
   for (const x of [-92, -65, -24, 24, 54, 86, 114]) {
+    // In a narrow phone view most of these piers are behind the camera.
+    // Give each one its own bounds so it can be culled with its cargo.
+    const pier = handheld ? new Mason() : m
+    if (handheld) jetties.push(pier)
     const z = strand(x),
       n = (abs(x) % 4) + 8
-    m.set(x, z, 0)
+    pier.set(x, z, 0)
     for (let j = 0; j < n; j++) {
-      for (const k of [-1, 1]) if (j % 3 === 0) m.round(wood, k * 1.46, -1, j * 1.12, 0.164, 0.144, 2.9, 6)
-      m.box(j % 2 ? 0x945439 : 0x794630, 0, 1.07, j * 1.12, 3.39, 0.22, 1.104)
+      for (const k of [-1, 1]) if (j % 3 === 0) pier.round(wood, k * 1.46, -1, j * 1.12, 0.164, 0.144, 2.9, 6)
+      pier.box(j % 2 ? 0x945439 : 0x794630, 0, 1.07, j * 1.12, 3.39, 0.22, 1.104)
     }
     for (let j = 0; j < 5; j++) {
       const v = j * 1.31 + 0.33
-      m.round(j % 2 ? 0xad744a : 0x894226, 0.8, 1.3, v, 0.46, 0.42, 0.97, 7)
-      m.round(0xc5915a, 0.8, 2.26, v, 0.42, 0, 0.01, 7)
-      if (!handheld) for (const b of [1.41, 2.07]) m.round(0x47332a, 0.8, b, v, 0.47, 0.47, 0.081, 7)
+      pier.round(j % 2 ? 0xad744a : 0x894226, 0.8, 1.3, v, 0.46, 0.42, 0.97, 7)
+      pier.round(0xc5915a, 0.8, 2.26, v, 0.42, 0, 0.01, 7)
+      if (!handheld) for (const b of [1.41, 2.07]) pier.round(0x47332a, 0.8, b, v, 0.47, 0.47, 0.081, 7)
     }
     // Stacked bales on the upstream edge of the landing.
     for (let j = 0; j < 4; j++) {
       const y = j > 2 ? 2.09 : 1.3
-      m.box(
+      pier.box(
         j === 3 ? 0x873e26 : 0xc6975f,
         -0.81,
         y,
@@ -641,15 +646,15 @@ function waterfront(m) {
         j === 3 ? 5 : 4,
       )
       for (const k of [-0.32, 0.32])
-        m.box(wood, -0.81 + k, y, j === 3 ? 2.35 : j * 1.24 + 1.23, 0.07, 0.81, 1.18)
+        pier.box(wood, -0.81 + k, y, j === 3 ? 2.35 : j * 1.24 + 1.23, 0.07, 0.81, 1.18)
     }
     for (const k of [-1, 1]) {
-      m.box(wood, k * 1.39, 1.22, 0.19, 0.135, 3.41, 0.135)
-      m.box(wood, k * 1.39, 1.22, 3.98, 0.135, 2.84, 0.135)
+      pier.box(wood, k * 1.39, 1.22, 0.19, 0.135, 3.41, 0.135)
+      pier.box(wood, k * 1.39, 1.22, 3.98, 0.135, 2.84, 0.135)
     }
     for (let j = 0; j < 6; j++) {
       const u = -1.66 + j * 0.55
-      m.face(
+      pier.face(
         j === 1 || j === 4 ? (x > 0 ? 0x8d3b26 : 0x376356) : 0xf6d18a,
         [u, 4.03, 4.29],
         [u + 0.56, 4.03, 4.29],
@@ -670,9 +675,10 @@ export function oldGoa(scene) {
     publicWorks = new Mason()
   shades(publicWorks)
   gateway(publicWorks)
-  waterfront(publicWorks)
+  const jetties = []
+  waterfront(publicWorks, jetties)
   warehouses(publicWorks)
-  const temples = [publicWorks.build(root, mat)]
+  const temples = [publicWorks.build(root, mat), ...jetties.map((pier) => pier.build(root, mat))]
   for (const p of precincts) {
     const block = new Mason()
     church(block, p)
@@ -716,7 +722,7 @@ export function oldGoa(scene) {
       const p = d.body.geometry.boundingSphere
       const r = hypot(p.center.x + port.x - s.x, p.center.z + port.z - s.z) - p.radius
       if (d.far) {
-        d.far.visible = light && r > (wide > 0.7 ? 149 : 55)
+        d.far.visible = light && r > (wide > 0.7 ? 119 : 32)
         d.body.visible = !d.far.visible
       }
       d.body.castShadow = r < 33 && wide < 0.36

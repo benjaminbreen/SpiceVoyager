@@ -1,3 +1,4 @@
+import { tiesLine } from './affiliations.js'
 // Helm, the interface the game opens in. Windrose stays underneath: the body
 // keeps data-layout='windrose' and gains data-hud='helm'. This file adds the
 // title screen, the sea instruments and the feedback layer.
@@ -65,7 +66,7 @@ export function helmTitle(id, save, btn) {
  <nav class="hxTop">${nightKey() + btn('help', 'Controls') + btn('settings', 'Settings')}</nav>
  <header><h1>Monsoon</h1><p>Indian Ocean Trade</p></header>
  <section class="hxPlay"><div class="hxCast" role="group" aria-label="Choose who to play">${cast}</div>
- <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p>${toolLine(id)}${abilities(id)}</div>
+ <div class="hxWho"><h2>${h.name}</h2><small>${h.origin}</small><span class="startTie">${tiesLine({ id })}</span><p>${h.story}</p><p class="hxGift">${cut('light')}${h.perk}</p>${toolLine(id)}${abilities(id)}</div>
  <nav class="hxGo" aria-label="Voyages">${
    save
      ? go('continue', 'Continue', true) +

@@ -516,6 +516,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
         if (inspect(s, id, focus, op)) {
           scene = { trial: op, fresh: true, was, named, wait: shownAfter(op) }
           if (trials[op].day) {
+            g.settleStreet?.()
             s.ship.day = Math.floor(s.ship.day) + 1
             exchange(s)
             message =
@@ -566,6 +567,7 @@ export function startParley(g, source, root, { save, go, play, resume, settings 
     }
     if (op === 'day') {
       asked = ''
+      g.settleStreet?.()
       message = shopWait(s, id)
       save()
     }

@@ -43,17 +43,24 @@ export function impactArt(scene) {
     dust(g, s, cam)
     moves(g, cam, scene.userData.weapons)
     const a = g.attack
-    trail.visible = !!(a && g.swing && !a.special && a.phase > 0.25 && a.phase < 0.86)
+    const stopped = a?.aim?.rebound
+    const fade = stopped ? Math.max(0, 1 - (a.phase - stopped) / 0.075) : 1
+    trail.visible = !!(a && g.swing && fade && !a.special && a.phase > 0.25 && a.phase < 0.86)
     if (trail.visible) {
       trail.position.set(s.x, s.y, s.z)
       trail.rotation.y = Math.PI - s.heading
-      trail.material.opacity = Math.sin((Math.PI * (a.phase - 0.25)) / 0.61) * 0.68
+      trail.material.opacity = Math.sin((Math.PI * (a.phase - 0.25)) / 0.61) * (g.fight ? 0.68 : 0.38) * fade
       trail.material.color.set(
         a.counter ? 0x8fffe2 : a.aim?.zone === 'low' ? 0xb0eeef : a.strong ? 0xff915c : 0xfff2d1,
       )
       for (let j = 0; j <= 20; j++) {
         const k = j / 20
-        const q = sweep(a.n, Math.max(0.22, a.phase - 0.24 * (1 - k)), a.aim, a.tool ?? toolOf(s))
+        const q = sweep(
+          a.n,
+          Math.max(0.22, (stopped || a.phase) - 0.24 * (1 - k)),
+          a.aim,
+          a.tool ?? toolOf(s),
+        )
         const w = Math.sin(k * Math.PI) * (a.counter ? 0.373 : a.strong ? 0.265 : 0.184)
         coords.setXYZ(2 * j, q.tx, q.ty, q.tz)
         coords.setXYZ(2 * j + 1, q.tx - q.dx * w, q.ty - q.dy * w + 0.42 * w, q.tz - q.dz * w)
@@ -77,7 +84,7 @@ export function impactArt(scene) {
     for (const hit of g.impacts) {
       if (hit.port !== s.port || s.port < 0) continue
       const age = Math.max(0, s.time - hit.t),
-        grit = hit.kind === 'dust',
+        grit = hit.kind === 'dust' || hit.kind === 'spill',
         parry = hit.kind === 'deflect',
         spark = parry || hit.kind === 'spark' || hit.kind === 'powder'
       const f = age / (grit ? 0.38 : parry ? 0.3 : spark ? 0.17 : 1.14)
@@ -105,17 +112,19 @@ export function impactArt(scene) {
           o.rotation.set(0, -a + 1.57, 0)
         } else {
           color.set(
-            grit
-              ? j % 2
-                ? 0xdcba83
-                : 0xffdbab
-              : hit.kind === 'jar'
+            hit.kind === 'spill'
+              ? hit.c
+              : grit
                 ? j % 2
-                  ? 0xd77045
-                  : 0xffd098
-                : j % 2
-                  ? 0x884020
-                  : 0xd59353,
+                  ? 0xdcba83
+                  : 0xffdbab
+                : hit.kind === 'jar'
+                  ? j % 2
+                    ? 0xd77045
+                    : 0xffd098
+                  : j % 2
+                    ? 0x884020
+                    : 0xd59353,
           )
           if (grit) o.scale.setScalar(size * 0.24 * (1 - f))
           else o.scale.set(size * 0.46, size * 0.23, size * 1.57)

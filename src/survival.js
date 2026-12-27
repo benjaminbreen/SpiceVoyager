@@ -152,7 +152,12 @@ export function plunge(g) {
 export function loseCargo(s, kept = []) {
   const t = s.ship.trade
   if (s.quay) s.quay.lot = null
-  for (const { reserved } of t.lots) {
+  for (const lot of t.lots) {
+    if (kept.some((k) => k === lot || (lot.id != null && k.id === lot.id))) continue
+    const { reserved } = lot
+    const owner = lot.fundedBy && s.bourse?.people[lot.fundedBy]
+    // The cargo and each party's stake are gone. The wage never fell due.
+    if (owner) owner.cash += lot.share?.fee ?? lot.hire ?? 0
     const buyer = reserved?.funded && s.bourse?.people[reserved.funded]
     if (buyer) buyer.cash += reserved.amount
   }

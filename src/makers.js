@@ -1,6 +1,7 @@
 // A person who makes or deals in one of the port's goods sells one lot a day
 // at the door, for a little less than the merchant asks at the market. Who
 // that is comes from each person's entry in neighbours.js.
+import { quayDay } from './daily.js'
 import { trusted } from './goodname.js'
 import { household } from './neighbours.js'
 import { localKeys } from './gazetteer.js'
@@ -15,9 +16,11 @@ export function makerLot(s) {
   if (a?.makes == null) return null
   const key = localKeys(a.port)[a.makes]
   const [name, price] = goodsForSale[key]
-  const cost = Math.max(1, price - 4 - (trusted(s, a.port, 2) ? 2 : 0))
+  const quay = quayDay(s, a.port)
+  const market = quay?.key === key ? (quay.stock ? quay.price : null) : price
+  const cost = Math.max(1, Math.min(price, market ?? price) - 4 - (trusted(s, a.port, 2) ? 2 : 0))
   const bought = s.makers?.[a.key] === dayOf(s)
-  return { a, key, name, price, cost, bought, canBuy: !bought && s.coins >= cost && !fullHold(s) }
+  return { a, key, name, price, market, cost, bought, canBuy: !bought && s.coins >= cost && !fullHold(s) }
 }
 export function buyFromMaker(s) {
   const b = makerLot(s)

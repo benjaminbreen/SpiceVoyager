@@ -1,3 +1,4 @@
+import { PlantGrid } from './roots.js'
 // The lie of an empty island: its shore, the rock at its north end, and what
 // grows or lies on it. The rules and the view both read this. No three.js.
 import { noise, rng } from './chance.js'
@@ -77,13 +78,16 @@ export function isleOf(w) {
   put('palm', palms, 3.4, 5, 21)
   put(w.biome === 'dragon' ? 'dragon' : 'broad', trees, w.biome === 'dragon' ? 5.2 : 4.4, 6, 20)
   put('shrub', shrubs, 1.5, 9, 21.5)
+  const roots = new PlantGrid()
+  for (const q of plants) {
+    const radius = { palm: 0.19, broad: 0.35, dragon: 0.39, shrub: 0.08 }[q.kind]
+    roots.add(q.x, q.z, 0.25 + radius * q.scale, q.y + (q.kind === 'shrub' ? 0.45 : 5) * q.scale, 0, q)
+  }
   const isle = {
     mouth,
+    roots,
     plants,
-    blocks: (x, z) =>
-      outAt(w, x, z) > 23.6 ||
-      inCrag(mouth, x, z) ||
-      plants.some((q) => q.kind !== 'shrub' && hypot(q.x - x, q.z - z) < (q.kind === 'palm' ? 0.42 : 0.6)),
+    blocks: (x, z, from) => outAt(w, x, z) > 23.6 || inCrag(mouth, x, z) || roots.blocks(x, z, from),
   }
   known.set(w.id, isle)
   return isle

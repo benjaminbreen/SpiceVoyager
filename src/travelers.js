@@ -26,9 +26,9 @@ export const travelers = [
     skin: '#d99a6c',
     hair: '#7a4a2a',
     tool: 'telescope',
-    perk: 'Speaks Malay: sells for 15% more in Aceh, Melaka and Batavia',
+    perk: 'Can ask the English Company for a firm bid on pepper bound for Madras',
     story:
-      'An English captain who came to Madras as a boy. He is making a list of Malay words, and trades with one small ship.',
+      'A free merchant who came to Madras as a boy. He collects Malay words on his voyages.',
     figure: {
       height: 1.0,
       build: { chest: 1.02, waist: 0.96, hip: 0.97, shoulder: 1.03, arm: 1, leg: 0.98 },
@@ -64,9 +64,9 @@ export const travelers = [
     skin: '#cf8d5f',
     hair: '#1f1718',
     tool: 'cutlass',
-    perk: 'A present to the harbour officer cuts the duty to a quarter',
+    perk: 'Can take part of a freight fee up front for a smaller total',
     story:
-      'A Greek who went to sea as a boy and learned Siamese at Ayutthaya. He trades with one small ship.',
+      'He learned Siamese at Ayutthaya and found work with Richard Burnaby.',
     figure: {
       height: 0.985,
       build: { chest: 1.05, waist: 0.98, hip: 0.99, shoulder: 1.05, arm: 1.04, leg: 1.02, neck: 1.04 },
@@ -121,9 +121,9 @@ export const travelers = [
     skin: '#d49a72',
     hair: '#4b3226',
     tool: 'pistol',
-    perk: 'Treats the sick: a fee in every port, and fever never stops the ship',
+    perk: 'Treats fever at sea and can take a letter of introduction in place of a fee',
     story:
-      'A Venetian who left home as a boy and taught himself medicine in Mughal India. He trades with one small ship.',
+      'A Venetian physician who tended the household of Prince Muʿazzam in Mughal India.',
     figure: {
       height: 0.975,
       build: { chest: 1.0, waist: 1.03, hip: 1.0, belly: 0.012, shoulder: 0.99, arm: 0.98, leg: 0.98 },
@@ -172,9 +172,9 @@ export const travelers = [
     skin: '#c08660',
     hair: '#8f8580',
     tool: 'sabre',
-    perk: 'Carries an emperor’s letter: every port trusts him when he first lands',
+    perk: 'His imperial seal opens doors in Mocha, Surat and Batavia',
     story:
-      'An Armenian merchant who has carried letters abroad for the emperor of Ethiopia. He trades with one small ship.',
+      'An Armenian merchant who carried letters to India and Batavia for Ethiopia’s emperors.',
     figure: {
       height: 0.99,
       build: {
@@ -234,7 +234,7 @@ export const travelers = [
     skin: '#a8683f',
     hair: '#241a19',
     tool: 'dagger',
-    perk: 'Fills the empty space in the hold with other merchants’ goods, for a fee',
+    perk: 'Can take an extra paying parcel with an order already aboard',
     story: 'A merchant of Surat with one small ship. In later life he owned about twenty.',
     figure: {
       height: 0.965,
@@ -291,8 +291,8 @@ export const travelers = [
     skin: '#6d4029',
     hair: '#1d1517',
     tool: 'spear',
-    perk: 'Steers by the stars: every passage takes a day less, and a star sight is easier',
-    story: 'A pilot from the Swahili coast, now a private merchant with one small ship.',
+    perk: 'Can take a steady star sight even on fast passages',
+    story: 'A pilot from Faza. His family can introduce him to Bwana Ali in Mombasa.',
     figure: {
       height: 1.04,
       build: { chest: 0.97, waist: 0.9, hip: 0.93, shoulder: 1.03, arm: 0.92, leg: 0.9, neck: 0.98 },

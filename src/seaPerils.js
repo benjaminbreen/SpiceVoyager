@@ -12,7 +12,7 @@ import { earn, once } from './skills.js'
 import { damage, islandNear, luck } from './seaLuck.js'
 const { abs, exp, floor, max, min, round, sin, PI } = Math
 
-const free = (l) => !l.hire && !l.reserved
+const free = (l) => !l.hire && !l.share && !l.reserved
 const worth = (l) => l.baseCost ?? l.cost
 const name = (l) => inline(goodInfo(l.key).name)
 const steerer = (s) => 1 + (hands(s, 'pilot') ? 0.2 : 0) + (s.ship.gear?.helm ? 0.15 : 0)

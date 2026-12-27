@@ -1,7 +1,8 @@
 // What a person sells and what they buy, as rows. A house page and the Trade
 // page both show these, so a price is found and taken the same way at each.
 // An outlined price opens the terms under its row. Only a gold button does the deal.
-import { actors, dayOf, stoneIds, titleOf } from './factors.js'
+import { actors, commodities, dayOf, stoneIds, titleOf } from './factors.js'
+import { gifted } from './skills.js'
 import {
   barter,
   bidFor,
@@ -43,6 +44,16 @@ const tested = (item) => {
   return head === 'Unproved' ? 'Not yet tested' : head
 }
 const within = (days) => (days <= 0 ? 'today' : days === 1 ? 'by tomorrow' : 'within ' + days + ' days')
+
+// Compare only drug samples offered here. A rare individual piece still has
+// its own trials, and the next batch must be sampled anew.
+function shelfDrugs(s, id) {
+  const p = s.bourse?.people[id]
+  if (!p || p.offer?.signed || actors[id]?.port !== s.port || !gifted(s, 'pinch')) return []
+  return Object.keys(p.stock).filter(
+    (k) => commodities[k] && k !== 'pearl' && k !== p.need && p.stock[k] > 0 && !sampled(s, id, k),
+  )
+}
 
 // `act` makes the page's own buttons, and `asked` is the row lying open.
 // `bargains` is false on a page that cannot open the bargaining.
@@ -205,7 +216,8 @@ export function shopRows(s, a, { act, asked = '', first, bargains = true }) {
               : quiet(priceTag('Pays', pays))
     const see = piece ? act('see-' + key, 'Examine it') : ''
     // What the merchant at the landing would give for the same lot.
-    const lot = cargo && s.ship.trade.lots.find((l) => l.key === cargo && !l.hire && l.from !== s.port)
+    const lot =
+      cargo && s.ship.trade.lots.find((l) => l.key === cargo && !l.hire && !l.share && l.from !== s.port)
     const scales = lot && a.port === s.port ? invoice(s, s.port, lot.id).cash : 0
     return (
       row(nameOf(s, key), about, button, art(s, key)) +
@@ -250,7 +262,14 @@ export function shopRows(s, a, { act, asked = '', first, bargains = true }) {
   }
 
   const theirs = Object.entries(inventory(s, a.key)).filter(([k]) => k !== p.need)
-  const sale = (first ? first({ price, opened, quiet }) : '') + theirs.map(([k, n]) => forSale(k, n)).join('')
+  const samples = shelfDrugs(s, a.key)
+  const compare = samples.length
+    ? '<div class="flex">' +
+      act('try-shelf', samples.length > 1 ? 'Compare drug samples' : 'Test a pinch') +
+      '</div>'
+    : ''
+  const sale =
+    (first ? first({ price, opened, quiet }) : '') + compare + theirs.map(([k, n]) => forSale(k, n)).join('')
   // Someone who does not deal in rare goods may sell the one piece they hold. They buy nothing.
   const others = p.need ? Object.keys(mine).filter((k) => k !== p.need) : []
   const asksFor = (k) => w.stones[k]?.kind === p.need
@@ -310,7 +329,13 @@ export function shopDeal(s, id, op) {
     : who + ' paid you ' + q.pay + ' silver for ' + what + '.'
 }
 // Try a sample from the shelf, and say what it shows.
-export const shopSample = (s, id, key) => trySample(s, id, key) ?? ''
+export function shopSample(s, id, key) {
+  if (key === 'shelf')
+    return shelfDrugs(s, id)
+      .map((k) => trySample(s, id, k))
+      .join(' ')
+  return trySample(s, id, key) ?? ''
+}
 // Let a day go by at the counter, and say what changed.
 export function shopWait(s, id) {
   s.ship.day = Math.floor(s.ship.day) + 1

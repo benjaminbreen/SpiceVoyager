@@ -1,11 +1,27 @@
+import { restoreLot, quayDay } from './daily.js'
 import { daysSaved, hullWear } from './skills.js'
-import { perSpace, spareSpace } from './gifts.js'
+import { hasTie } from './affiliations.js'
+import { exchange } from './exchange.js'
 import { toolOf } from './tools.js'
 import { vouch, present } from './goodname.js'
 import { company, arrival, ashore, hands, wages } from './company.js'
-import { deliver, accounts, loadFreight, priceAt, settle, stamp, reserve, inspect } from './commerce.js'
+import {
+  accounts,
+  loadFreight,
+  priceAt,
+  settle,
+  stamp,
+  reserve,
+  inspect,
+  escrow,
+  pledged,
+  shelf,
+  takeStock,
+  freeCash,
+} from './commerce.js'
 import { fullHold, capacityOf, prepareHold } from './hold.js'
 import {
+  unloadRival,
   arriveAtBar,
   portWatch,
   finishLanding,
@@ -59,7 +75,7 @@ export function requestFor(s, i) {
   const key = orders[i - 3][j]
   const [item, cost] = goodsForSale[key]
   const bonus = round(cost * 0.55) + 7
-  const aboard = t.lots.some((l) => l.key === key && !l.hire && !l.reserved)
+  const aboard = t.lots.some((l) => l.key === key && !pledged(l))
   return {
     buyer,
     shop,
@@ -230,15 +246,35 @@ export function bid(s, key, to) {
     key,
     to,
     goodsForSale[key][1],
-    s.ship.trade.lots.filter((l) => l.key === key && !l.hire).length,
+    s.ship.trade.lots.filter((l) => l.key === key && (!pledged(l) || (l.to ?? l.reserved?.to) === to)).length,
+  )
+}
+export function canReturn(s) {
+  const lot = s.ship.trade.lots.at(-1)
+  return !!(
+    lot &&
+    station(s) &&
+    lot.from === s.port &&
+    !lot.reserved &&
+    !lot.sailed &&
+    !lot.released &&
+    !lot.advanced &&
+    (lot.advance || 0) <= s.coins &&
+    (lot.quayDay != null || lot.shelfDay != null || lot.warrant || lot.hire || lot.share || lot.stolen)
   )
 }
 export function returnLot(s) {
+  if (!canReturn(s)) return false
   const t = s.ship.trade,
     lot = t.lots.at(-1)
-  if (!station(s) || lot?.from !== s.port || lot.reserved || lot.sailed || lot.advanced) return false
+  if (lot.advance) s.coins -= lot.advance
+  const sender = s.bourse?.people[lot.fundedBy]
+  if (sender) sender.cash += escrow(lot)
   if (lot.warrant) t.warrants[lot.from]++
   else if (!lot.owed) s.coins += lot.cost
+  restoreLot(s, lot)
+  if (lot.shelfDay != null && lot.shelfDay === t.shelf?.day && t.shelf.used[lot.key] > 0)
+    t.shelf.used[lot.key]--
   t.lots.pop()
   if (lot.resin) t.batch = Math.max(0, t.batch - 1)
   if (!t.lots.length) s.goal = 'auto'
@@ -254,24 +290,96 @@ export function buy(s, key) {
     t.lots.push({ key, from: s.port, cost: g[1], owed: g[1], warrant: true })
   } else {
     if (s.port !== homeOf(key)) return false
-    const credit = s.coins < g[1]
+    const quay = quayDay(s)
+    const featured = key === quay.key
+    if (shelf(s, key) <= 0) return false
+    const cost = featured ? quay.price : g[1]
+    const credit = s.coins < cost
     if (credit && (t.lots.length || key !== localKeys(s.port)[1])) return false
-    if (!credit) s.coins -= g[1]
-    t.lots.push({ key, from: s.port, cost: g[1], owed: credit ? g[1] + 5 : 0 })
+    if (!credit) s.coins -= cost
+    const lot = { key, from: s.port, cost, owed: credit ? cost + 5 : 0 }
+    if (featured) {
+      lot.baseCost = g[1]
+      if (credit) lot.financed = cost
+    }
+    takeStock(s, lot)
+    t.lots.push(lot)
   }
   stamp(s, t.lots.at(-1))
   s.goal = 'outward'
   return true
 }
-export function commissionLot(s, to) {
-  if (!station(s) || !loadFreight(s, to)) return false
-  stamp(s, s.ship.trade.lots.at(-1))
+export function commissionLot(s, to, kind = 'carry') {
+  return station(s) && loadFreight(s, to, kind)
+}
+// The Company's warehouse clerk has his own budget. A fresh quote is
+// recomputed at signing and set aside here, just like a reserved sale.
+export function companyBid(s, l) {
+  if (
+    !l ||
+    l.released ||
+    s.id !== 3 ||
+    !hasTie(s, 'eic') ||
+    !station(s) ||
+    l.from !== s.port ||
+    l.sailed ||
+    l.wet ||
+    pledged(l) ||
+    ![7, 21].includes(l.key) ||
+    s.ship.trade.lots.some((q) => q.reserved)
+  )
+    return 0
+  const offer = priceAt(s, l.key, 8, l.baseCost ?? l.cost)
+  return freeCash(s.bourse?.people['8-1']) >= offer ? offer : 0
+}
+// A promised sale can be called off with a payment to the buyer. After
+// departure the only way to divert a joint shipment is to buy out its owner.
+export function releaseTerms(s, l) {
+  if (!l || !station(s)) return null
+  const r = l.reserved
+  const share = l.share && l.sailed
+  if (!r && !share) return null
+  const fundedBy = r?.funded ?? l.fundedBy,
+    p = s.bourse?.people[fundedBy]
+  if (!p) return null
+  const name = r?.name ?? l.owner
+  const cost = 4 + (share ? l.share.stake : 0)
+  return { name, cost, fundedBy, refund: r?.amount ?? l.share.fee }
+}
+function release(s, l) {
+  const offer = releaseTerms(s, l)
+  if (!offer || s.coins < offer.cost) return false
+  const p = s.bourse.people[offer.fundedBy]
+  s.coins -= offer.cost
+  l.baseCost ??= l.cost
+  l.cost += offer.cost
+  p.cash += offer.refund + offer.cost
+  p.trust = Math.max(-4, p.trust - 1)
+  // The payment is final. Don't allow a refund of it via Undo load.
+  l.released = true
+  delete l.reserved
+  delete l.share
+  delete l.owner
+  delete l.fundedBy
+  delete l.to
   return true
 }
 export function marketAction(s, op, id, to) {
   if (!station(s)) return false
   const l = s.ship.trade.lots.find((l) => l.id === id)
-  if (op === 'carry') return commissionLot(s, to)
+  if (['carry', 'share', 'extra', 'advance'].includes(op)) return id === to && commissionLot(s, to, op)
+  if (op === 'release') return release(s, l)
+  if (op === 'company') {
+    const buyer = exchange(s).people['8-1']
+    const amount = companyBid(s, l)
+    if (!amount || buyer.cash < amount) return false
+    buyer.cash -= amount
+    l.reserved = { to: 8, name: 'Thomas', amount, funded: '8-1', company: true }
+    s.destination = 8
+    if (s.course && s.course.to !== 8) s.course = null
+    return true
+  }
+  if (op === 'private') return sellLots(s, (lot) => !pledged(lot))
   if (op === 'sell') return sellLots(s, id)
   if (op === 'reserve') return !!l && reserve(s, l, to)
   if (op === 'night') return loadNightBoat(s, id)
@@ -318,20 +426,24 @@ export function schedule(s, to, fast) {
     water = max(0, stores * 3 + (special?.water ?? 0))
   const v = invoice(s, to)
   const terms = sailingTerms(s, i, to, fast, days)
-  const fee = terms
-    ? max(0, terms.fee - 5 * hands(s, 'purser'))
-    : !fast && v.count
-      ? min(12, max(0, v.cash))
-      : 0
+  const covered = t.lots.find((l) => l.patron && l.hire && l.from === i && l.to === to && !l.sailed)
+  const fee = covered
+    ? 0
+    : terms
+      ? max(0, terms.fee - 5 * hands(s, 'purser'))
+      : !fast && v.count
+        ? min(12, max(0, v.cash))
+        : 0
   const bonus = !terms && fast && v.count ? 10 + 6 * v.count : 0
   const risk = (s.seed + Math.floor(t.legs / 2) + to) % 3
   const riskName = ['A patrol', 'Fever aboard', 'Squalls'][risk]
   const pass = !!t.guide[i]
   const pay = wages(s)
-  // Other merchants' goods in the space that is left, paid for on landing.
-  const spare = spareSpace(s),
-    carriage = perSpace * spare
-  const stored = h.water >= water + (fast ? 12 : 6) && h.food >= food + (fast ? 8 : 4) && h.hull >= 12
+  // The approach to open water consumes stores in real time. Allow for
+  // the run out of harbour in the shore quote, but never deduct it twice.
+  const waterNeeded = water + (fast ? 12 : 6) + (s.port >= 0 ? 8 : 0)
+  const foodNeeded = food + (fast ? 8 : 4) + (s.port >= 0 ? 5 : 0)
+  const stored = h.water >= waterNeeded && h.food >= foodNeeded && h.hull >= 12
   const ok = s.coins >= pay && (terms?.sponsored || stored)
   return {
     to,
@@ -349,14 +461,15 @@ export function schedule(s, to, fast) {
     fee,
     ok,
     stored: !!terms?.sponsored || stored,
+    waterNeeded,
+    foodNeeded,
     risk,
     riskName,
     pass,
     following,
     wages: pay,
-    spare,
-    carriage,
-    profit: v.profit - fee + bonus - pay + carriage,
+    sponsor: covered?.sponsor,
+    profit: v.profit - fee + bonus - pay,
     count: v.count,
   }
 }
@@ -401,11 +514,7 @@ export function castOff(g, to, fast) {
     q.fee += t.lock.fee - paid
     t.lock.fee = 0
   }
-  if (t.arrival?.rival && !t.lostSail && !t.arrival.rival.sold) {
-    const r = t.arrival.rival
-    deliver(s, r.key, 9, r.quantity)
-    r.sold = true
-  }
+  unloadRival(s, t.arrival?.rival)
   if (q.sponsored) {
     h.water = Math.max(h.water, q.water + 16)
     h.food = Math.max(h.food, q.food + 10)

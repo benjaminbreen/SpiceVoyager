@@ -180,7 +180,7 @@ const poses = {
     rig.head.rotation.x += 0.4 * k
     rig.head.rotation.y += 0.17 * sin(t * 6) * k
   },
-  // A bundle on the left shoulder, and a bale on the head.
+  // A bundle on the left shoulder.
   shoulder(rig, t, w, q, run) {
     hand(rig, -1, -0.3, 0.66, 0.16, w)
     rig.spine.rotation.z -= 0.09 * w
@@ -188,16 +188,48 @@ const poses = {
     rig.head.rotation.z -= 0.12 * w
     rig.head.rotation.y -= 0.1 * w
   },
-  bale(rig, t, w) {
-    for (const s of [-1, 1]) hand(rig, s, s * 0.25, 0.85, 0.05, w * (s < 0 ? 1 : 0.94))
-    rig.spine.rotation.x *= 1 - w
-    rig.spine.rotation.z *= 1 - 0.7 * w
-    rig.head.rotation.set(0, 0, 0)
+  trestle(rig, t, w, q, run, dt) {
+    const take = ease(t, 0, 0.34)
+    const lift = ease(t, 0.48, 1.47)
+    const grip = take * (1 - ease(t, 1.51, 1.88))
+    const down = grip * (1 - lift) * w
+    rig.hips.position.y -= 0.28 * down
+    rig.spine.rotation.x += 0.73 * down + 0.12 * grip * w
+    rig.head.rotation.x -= 0.27 * down
+    for (const side of [-1, 1]) {
+      const arm = hand(rig, side, 0.24 * side, -0.33 + 0.34 * lift, 0.53 - 0.13 * lift, w)
+      open(arm, w, dt, grip)
+    }
   },
-  lift(rig, t, w) {
-    const k = w * hump(t, 1)
-    for (const s of [-1, 1]) hand(rig, s, s * 0.23, -0.05, 0.42, w)
-    rig.spine.rotation.x += 0.6 * k
+  stopCask(rig, t, w, q, run, dt) {
+    const catchAt = ease(t, 0, 0.17)
+    const yieldToWeight = ease(t, 0.13, 0.36) * (1 - ease(t, 0.42, 0.86))
+    rig.hips.position.y -= 0.24 * catchAt * w
+    rig.spine.rotation.x += (0.53 - 0.4 * yieldToWeight) * w
+    rig.spine.rotation.z += 0.09 * yieldToWeight * w
+    for (const side of [-1, 1]) {
+      const arm = hand(rig, side, 0.28 * side, -0.145 - 0.14 * yieldToWeight, 0.58 - 0.16 * yieldToWeight, w)
+      open(arm, w, dt, 1 - catchAt * 0.65)
+    }
+  },
+  haul(rig, t, w, q, run, dt) {
+    const grip = ease(t, 0.02, 0.23)
+    const pull = ease(t, 0.2, 0.56) * (1 - ease(t, 0.62, 0.96))
+    rig.hips.position.y -= 0.102 * pull * w
+    rig.spine.rotation.x += w * (0.26 - 0.51 * pull)
+    rig.head.rotation.x -= w * (0.4 - 0.17 * pull)
+    for (const side of [-1, 1]) {
+      const arm = hand(rig, side, 0.07 * side, 0.42 + 0.069 * side - pull * 0.29, 0.51 - 0.21 * pull, w)
+      open(arm, w, dt, grip)
+    }
+  },
+  scoop(rig, t, w, q, run, dt) {
+    const k = w * hump(t, 0.61)
+    rig.hips.position.y -= 0.31 * k
+    rig.spine.rotation.x += 0.8 * k
+    rig.head.rotation.x += 0.12 * k
+    open(hand(rig, 1, 0.104, -0.36, 0.415, k), k, dt, ease(t, 0.17, 0.37))
+    hand(rig, -1, -0.388, -0.045, 0.068, k)
   },
   // Down on the ground with one knee up and the weight on the other hand.
   sit(rig, t, w, q, run, dt) {
@@ -228,6 +260,10 @@ function fold(rig, w) {
 // Gestures that need the staff put away.
 const busy = new Set([
   'salaam',
+  'scoop',
+  'haul',
+  'trestle',
+  'stopCask',
   'sit',
   'cheer',
   'hold',

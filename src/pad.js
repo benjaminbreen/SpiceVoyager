@@ -24,7 +24,7 @@ export class Pad {
       edge = (i) => down[i] && !this.down[i]
     if (this.down[2] && !down[2]) release?.()
     const axis = (n) => (Math.abs(n) < 0.18 ? 0 : (Math.sign(n) * (Math.abs(n) - 0.18)) / 0.82)
-    if (mode === 'play') {
+    if (mode === 'play' || mode === 'fight') {
       this.x = axis(p.axes[0])
       this.z = -axis(p.axes[1])
       this.turn = axis(p.axes[2])
@@ -33,7 +33,18 @@ export class Pad {
       this.guard = !!down[3]
       this.sprint = !!down[10]
       this.ease = !!down[0]
-      for (let [i, key] of [' ', 'shift', 'f', 'r', 'q', 'e', null, 'e', 'm', 'escape'].entries()) {
+      for (let [i, key] of [
+        ' ',
+        'shift',
+        'f',
+        'r',
+        'q',
+        'e',
+        mode === 'fight' ? 'c' : null,
+        'e',
+        'm',
+        'escape',
+      ].entries()) {
         if (key && edge(i)) {
           press(key, true)
           break

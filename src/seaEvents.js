@@ -8,7 +8,7 @@ import { allPorts as ports } from './coasts.js'
 import { clamp, inline } from './world.js'
 import { goodInfo, homePortOf, tokenOf } from './goods.js'
 import { heardAgo } from './market.js'
-import { priceAt, quoteRow, stamp } from './commerce.js'
+import { priceAt, quoteRow, stamp, pledged } from './commerce.js'
 import { fullHold } from './hold.js'
 import { company, day, hands, remember, vessel } from './company.js'
 import { earn, once, gifted } from './skills.js'
@@ -149,7 +149,14 @@ export function offersAt(s, q, c) {
   const cost = goodInfo(c.cargo).cost,
     ask = max(cost, round(cost * (1.16 - 0.03 * c.relation))),
     worth = priceAt(s, c.cargo, q.to, cost)
-  if (c.at !== q.to && homePortOf(c.cargo) !== q.to && worth > ask + 6 && !fullHold(s) && s.coins >= ask)
+  if (
+    c.loaded !== 0 &&
+    c.at !== q.to &&
+    homePortOf(c.cargo) !== q.to &&
+    worth > ask + 6 &&
+    !fullHold(s) &&
+    s.coins >= ask
+  )
     list.push({
       a: 'meet-buy',
       price: ask,
@@ -158,7 +165,7 @@ export function offersAt(s, q, c) {
     })
   if (c.to !== q.to) {
     const best = t.lots
-      .filter((l) => !l.hire && !l.reserved && !l.owed && !l.wet && l.key !== c.cargo)
+      .filter((l) => !pledged(l) && !l.owed && !l.wet && l.key !== c.cargo)
       .filter((l) => homePortOf(l.key) !== c.to && l.from !== c.to)
       .map((lot) => ({
         lot,
@@ -194,7 +201,8 @@ export function passing(s, q) {
       c.port < 0 &&
       !c.wreck &&
       !c.retired &&
-      c.id !== 29 &&
+      c.loaded !== 0 &&
+      c.id !== q.rival?.master &&
       c.relation > -3 &&
       [c.at, c.to].some((i) => i === q.to || i === q.from) &&
       !(c.at === q.from && c.to === q.to) &&
@@ -214,8 +222,10 @@ export function answerShip(g, q, v, a) {
     o = v.offers.find((x) => x.a === a)
   if (v.grade || (a !== 'meet-on' && !o)) return false
   if (a === 'meet-buy') {
+    if (c.loaded === 0 || fullHold(s) || s.coins < o.price) return false
     s.coins -= o.price
     c.cash += o.price
+    c.loaded = Math.max(0, (c.loaded ?? 1) - 1)
     t.lots.push({
       key: c.cargo,
       from: c.at,
@@ -228,7 +238,8 @@ export function answerShip(g, q, v, a) {
     })
     stamp(s, t.lots.at(-1))
   } else if (a === 'meet-sell') {
-    const j = t.lots.findIndex((l) => l.id === o.lot)
+    const j = t.lots.findIndex((l) => l.id === o.lot && !pledged(l) && !l.owed)
+    if (j < 0) return false
     s.coins += o.price
     c.cash -= o.price
     t.profit += o.price - t.lots[j].cost
@@ -470,8 +481,8 @@ function ordinary(s, q) {
 // What comes up now, if anything does.
 export function due(s, q, f) {
   if (!q || q.phase === 'decision') return null
-  if (f >= NIGHT && f < SMALL_HOURS && canSight(q) && !q.leak && !q.struck)
-    return leaks(s, q) ? 'leak' : 'sight'
+  if (f >= NIGHT && f < SMALL_HOURS && canSight(q, s) && !q.leak && !q.struck)
+    return !q.fast && leaks(s, q) ? 'leak' : 'sight'
   if (f < SMALL_HOURS || q.day) return null
   const { night, day } = q.struck ? { night: 'reef' } : fate(s, q)
   if (night) return night

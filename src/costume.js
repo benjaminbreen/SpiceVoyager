@@ -1,6 +1,7 @@
-import { localDress } from './drapery.js'
+import { bands } from './cloth.js'
+import { localDress, travellingCloth } from './drapery.js'
 import * as T from 'three'
-import { group, surface, box, rod, ring, oval, cyl, path, cloth, bake, cream, garment } from './mesh.js'
+import { group, surface, box, rod, ring, oval, cyl, path, bake, cream, garment } from './mesh.js'
 const { sin, cos, PI } = Math
 const bronze = surface('brass', '#e5ac59'),
   leather = '#693828'
@@ -107,13 +108,19 @@ function jacket(g, key, wide, sculpt, rig, tint) {
     1,
     0.028,
   )
-  for (let j = 0; j < 2; j++) {
-    const b = ring(border, binding, 0, 0.015 + 0.067 * j, 0, 0.18, 0.006)
-    b.rotation.x = PI / 2
-    b.scale.set(1.09, 0.87, 1)
-  }
-  box(border, bronze, 0, 0.048, 0.158, 0.089, 0.062, 0.011)
-  box(border, leather, 0, 0.048, 0.165, 0.064, 0.042, 0.009)
+  bands(
+    border,
+    [
+      [0.003, 0.207, 0.158, binding],
+      [0.012, 0.209, 0.159, coat ? leather : silk ? '#ae5a31' : '#304356'],
+      [0.042, 0.204, 0.157],
+      [0.076, 0.197, 0.155, binding],
+      [0.085, 0.196, 0.155],
+    ],
+    { n: 26, fall: (a) => 0.011 * sin(a) },
+  )
+  box(border, bronze, 0, 0.048, 0.163, 0.089, 0.062, 0.011)
+  box(border, leather, 0, 0.048, 0.17, 0.064, 0.042, 0.009)
   path(
     fit,
     leather,
@@ -132,18 +139,23 @@ function jacket(g, key, wide, sculpt, rig, tint) {
     const flap = group(g, 0, 0, -0.14)
     flap.scale.x = wide
     const panel = group(flap, 0, 0, 0.14)
-    cloth(
+    bands(
       panel,
-      fabric,
       [
-        [0, 0.011, -0.15],
-        [0.187 * a, 0.01, -0.092],
-        [0.264 * a, -len + 0.033, -0.19],
-        [0.029 * a, -len, -0.214],
+        [-len, 0.298, 0.246, binding],
+        [-len + 0.012, 0.298, 0.246, fabric],
+        [-len * 0.65, 0.271, 0.212],
+        [-0.118, 0.239, 0.181],
+        [0.011, 0.198, 0.151],
       ],
-      [[0, 1, 2, 0, 2, 3]],
+      {
+        from: a === 1 ? 1.74 : -3.06,
+        to: a === 1 ? 3.06 : -1.74,
+        n: 12,
+        fold: (t, y) => (-y / len) * 0.084 * sin(9 * t + y),
+        fall: (t, y) => (-y / len) * (0.039 * (1 + cos(t)) + 0.013 * sin(5 * t)),
+      },
     )
-    rod(panel, binding, [0.264 * a, -len + 0.033, -0.19], [0.029 * a, -len, -0.214], 0.009)
     bake(flap)
     rig.flaps ??= []
     rig.flaps.push({ flap, side: a })
@@ -189,21 +201,33 @@ function hat(g, key, dye) {
         0.003,
       )
   } else {
-    oval(g, dye?.[0] ?? '#24344c', 0, 0.177, -0.014, 0.203, 0.127, 0.228)
-    for (let j = 0; j < 7; j++) {
-      const band = ring(
-        g,
-        (dye ?? ['#242f44', '#395878', '#50789b', '#f3c895'])[j % 4],
-        0,
-        0.117 + j * 0.019,
-        -0.012,
-        0.188 - 0.002 * j,
-        j === 3 ? 0.012 : 0.024,
+    const [base, light, mid, braid] = dye ?? ['#242f44', '#395878', '#50789b', '#f3c895']
+    oval(g, base, 0, 0.177, -0.014, 0.203, 0.127, 0.228)
+    const wrap = group(g, 0, 0, -0.015)
+    // Each turn is narrower towards the crown and pulled to the pin.
+    for (let j = 0; j < 3; j++) {
+      const y = 0.07 + j * 0.048
+      const r = [0.209, 0.228, 0.215][j]
+      const c = [base, light, mid][j]
+      bands(
+        wrap,
+        [
+          [y, r - 0.027, r - 0.009, c],
+          [y + 0.014, r, r + 0.023, j === 1 ? braid : c],
+          [y + 0.021, r + 0.002, r + 0.025, c],
+          [y + 0.036, r + 0.004, r + 0.027],
+          [y + 0.051, r, r + 0.021],
+          [y + 0.077, r - 0.008, r + 0.013],
+          [y + 0.101, r - 0.045, r - 0.028],
+        ],
+        {
+          n: 32,
+          fold: (a) => 0.019 * sin(3 * a + j),
+          fall: (a) => (j === 1 ? -0.018 : 0.026) * sin(a + 0.48) - 0.005 * cos(3 * a),
+        },
       )
-      band.rotation.set(PI / 2 + 0.068 * cos(j), 0.14 * sin(j * 0.8), 0)
-      band.scale.y = 1.15
     }
-    oval(g, bronze, -0.121, 0.168, 0.177, 0.029, 0.039, 0.02)
+    oval(g, bronze, -0.128, 0.161, 0.195, 0.029, 0.039, 0.02)
   }
   bake(g)
 }
@@ -384,13 +408,14 @@ export function dress(rig, id, seed, sculpt) {
     for (const key of keys) if (!layers.has(key)) layer(key)
     for (const [key, parts] of layers) for (const part of parts) part.visible = keys.includes(key)
   }
-  if (rig.look && id > 3) {
+  if (rig.look) {
     wear(rig.look.kit)
-    if (id > 3) localDress(rig, rig.look, sculpt)
+    localDress(rig, rig.look, sculpt)
   } else if (id > 3)
     wear({
       coat: ['home', 'wrap', 'pilot', 'broker'][seed % 4],
       head: seed % 5 === 0 ? 'straw' : seed % 3 === 1 ? 'scarf' : 'hair',
     })
+  else if (id < 3 && !rig.core) travellingCloth(rig, id)
   return wear
 }

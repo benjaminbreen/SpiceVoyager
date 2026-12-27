@@ -15,9 +15,14 @@ export function indoors(r) {
 }
 export function freeSpace(x, z, side) {
   if (Math.abs(x) > 4.45 || z < -3.12 || z > 3.72) return false
-  if (z < -0.98 && (x < -1.17 || x > 2.25)) return false
+  // Round the corners by the width of a shoulder. Match the two worktops
+  // and the side bench in rooms.js, leaving the middle aisle open.
+  const near = (cx, cz, w, d) =>
+    Math.hypot(Math.max(0, Math.abs(x - cx) - w / 2), Math.max(0, Math.abs(z - cz) - d / 2)) < 0.29
+  if (near(-2.86, -1.85, 2.57, 1.08) || near(3.42, -1.97, 2.18, 1.13)) return false
+  if (z < -2.3 && (x < -1.32 || x > 2.07)) return false
   if (z < -2.61 && Math.abs(x) < 2.6) return false
-  if (x * side > 2.82 && z > 0.48) return false
+  if (near(side * 3.96, 2.07, 1.91, 2.99)) return false
 
   return true
 }

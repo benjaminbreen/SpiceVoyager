@@ -1,8 +1,11 @@
 import { nurses } from './gifts.js'
 import { earn, once } from './skills.js'
 import { draft, fullHold } from './hold.js'
-import { deliver, reservationPrice } from './commerce.js'
-import { roll } from './company.js'
+import { deliver, pledged, reservationPrice, freeCash } from './commerce.js'
+import { exchange } from './exchange.js'
+import { roll, day, competitor, landCargo } from './company.js'
+import { entries } from './gazetteer.js'
+import { goodInfo } from './goods.js'
 
 export const tideNames = ['Low', 'Rising', 'High']
 export const feet = [4, 5.5, 8.5]
@@ -17,9 +20,7 @@ export const barDepth = (a, x, z) => {
 export function sailingTerms(s, i, to, fast, days) {
   const t = s.ship.trade
   const job = t.lots.some((l) => l.hire && l.to === to)
-  const loaded = t.lots.some(
-    (l) => l.from !== to && (!l.hire || l.to === to) && (!l.reserved || l.reserved.to === to),
-  )
+  const loaded = t.lots.some((l) => l.from !== to && (!pledged(l) || (l.to ?? l.reserved?.to) === to))
   const fee = loaded ? (fast ? 5 : 8) + Math.min(6, Math.floor(days / 21)) : 0
   const rotation = (s.seed >>> 0) + t.legs * 7 + Math.floor(s.ship.day) + to + 1
   return {
@@ -28,12 +29,7 @@ export function sailingTerms(s, i, to, fast, days) {
     // A new captain's first landfall comes in on high water.
     tide: to === 9 ? (s.novice ? 2 : (rotation + (fast ? 1 : 0)) % 3) : null,
     cut: to === 9 ? (rotation % 2 ? 1 : -1) * (13 + (rotation % 6)) : null,
-    rival:
-      to === 9 && i === 8 && !t.lostSail && !s.company?.captains[29].retired
-        ? t.legs && rotation % 3 === 0
-          ? 19
-          : 20
-        : null,
+    rival: competitor(s, i, to, days),
   }
 }
 export function loadNightBoat(s, choice) {
@@ -75,7 +71,7 @@ export function onDecision(g, q, answer) {
     q.racing = true
   } else if (answer === 'tow' && q.rival) {
     q.aided = true
-    t.favour = true
+    if (q.to === 9) t.favour = true
     q.days++
     q.food += 2
     q.water += 3
@@ -84,7 +80,31 @@ export function onDecision(g, q, answer) {
   g.emit('save')
   return true
 }
-export const rivalName = 'Aminah · Red Kite'
+const masterOf = (s, r) => s.company?.captains[r?.master]
+export const rivalName = (s, r) => masterOf(s, r)?.name ?? 'The other master'
+export const rivalLost = (s, r) => (r?.master == null ? !!s.ship.trade.lostSail : !!masterOf(s, r)?.wreck)
+export function rivalLabel(s, r) {
+  const c = masterOf(s, r)
+  const key = typeof r === 'number' ? r : r.key
+  return (c ? c.name + ' of ' + entries[c.home].name : 'Another ship') + ' · ' + goodInfo(key).name
+}
+export function rivalNotice(s, a) {
+  const r = a.rival,
+    name = rivalName(s, r)
+  if (!r.sold && rivalLost(s, r)) return name + ' lost a ship before making port.'
+  if (!r.sold && r.beaten)
+    return 'Your ' + goodInfo(r.key).name.toLowerCase() + ' sold before ' + name + ' reached the scales.'
+  if (!r.sold) return name + ' is racing you to the scales with ' + goodInfo(r.key).name.toLowerCase() + '.'
+  return (
+    name +
+    ' landed ' +
+    r.quantity +
+    (r.quantity === 1 ? ' lot' : ' lots') +
+    ' of ' +
+    goodInfo(r.key).name.toLowerCase() +
+    (a.won ? ' after your sale.' : ' first.')
+  )
+}
 export function arriveAtBar(s, q) {
   const t = s.ship.trade,
     a = t.approach
@@ -95,13 +115,11 @@ export function arriveAtBar(s, q) {
     off: [],
     surveyed: !q.fast || q.pass,
   })
-  if (q.rival && !t.lostSail) {
+  if (q.rival && !rivalLost(s, q.rival)) {
     a.rival = {
-      key: q.rival,
+      ...(typeof q.rival === 'number' ? { key: q.rival, quantity: 2, to: q.to } : q.rival),
       eta: q.late ? 0 : (q.aided ? 34 : q.racing ? 48 : 46) + (s.novice ? 60 : 0) + (q.sight?.lead || 0),
-      quantity: 2,
     }
-    if (t.sailHp === 0) t.lostSail = true
   }
   if (q.racing && q.risk === 2 && q.light !== 'aloft') wetBale(s)
   if (q.racing && q.risk === 0) s.ship.hull = Math.max(1, s.ship.hull - 7)
@@ -145,17 +163,27 @@ export function lighterOffer(s) {
     depth = feet[a.tide]
   const need = Math.max(0, Math.ceil((d - depth) / 1.5))
   const lots = t.lots
-    .filter((l) => !a.off.includes(l.id))
-    .sort((l, r) => Number(!!l.hire) - Number(!!r.hire))
+    .filter((l) => !l.small && !a.off.includes(l.id))
+    .sort((l, r) => Number(pledged(l)) - Number(pledged(r)))
     .slice(0, need)
   const cost = transferPrice(t, a.tide, need)
   return { need, d, depth, lots, cost, possible: need > 0 && lots.length === need && s.coins >= cost }
 }
-function unloadRival(s, r = s.ship.trade.approach?.rival) {
-  const t = s.ship.trade
-  if (!r || r.sold || t.lostSail) return false
-  deliver(s, r.key, 9, r.quantity)
+export function unloadRival(s, r) {
+  if (!r || r.sold || rivalLost(s, r)) return false
+  const c = masterOf(s, r)
+  if (c) {
+    if (c.trip !== r.trip || c.cargo !== r.key || c.to !== r.to || !c.loaded || c.retired) return false
+    landCargo(s, c, day(s))
+    const b = s.waters?.ships.find((b) => b.master === c.id && b.racing)
+    if (b) b.hold = 0
+  } else if (r.master == null) {
+    // Pre-fleet saves in the Aceh approach only kept the cargo key.
+    deliver(s, r.key, r.to ?? 9, r.quantity)
+  } else return false
   r.sold = true
+  const a = s.ship.trade.arrival
+  if (a?.rival === r) a.won = !!r.beaten
   return true
 }
 export function crossBar(g, op) {
@@ -178,18 +206,19 @@ export function crossBar(g, op) {
     s.ship.day += 1 / 24
     a.elapsed += 12
   } else if (op === 'sample' && !a.sample) {
-    const l = t.lots.find((l) => l.key === 20 && !l.hire && !l.reserved)
-    if (!l || t.lots.some((l) => l.reserved) || a.rival?.sold || t.lostSail) return false
-    const buyer = s.bourse?.people['9-m']
+    const l = t.lots.find((l) => l.key === 20 && !pledged(l))
+    if (!l || t.lots.some((l) => l.reserved) || a.rival?.sold || (a.rival && rivalLost(s, a.rival)))
+      return false
+    const buyer = exchange(s).people['9-m']
     const amount = reservationPrice(s, l, 9)
-    if (buyer && buyer.cash < amount) return false
-    if (buyer) buyer.cash -= amount
-    l.reserved = { to: 9, name: 'Nur', amount, funded: buyer ? '9-m' : null }
+    if (freeCash(buyer) < amount) return false
+    buyer.cash -= amount
+    l.reserved = { to: 9, name: 'Nur', amount, funded: '9-m' }
     a.sample = true
     a.elapsed += 6
     s.ship.day += 0.5 / 24
   } else return false
-  if (a.rival && a.elapsed >= a.rival.eta) unloadRival(s)
+  if (a.rival && a.elapsed >= a.rival.eta) unloadRival(s, a.rival)
   a.grounded = false
   g.emit('save')
   return true
@@ -199,17 +228,14 @@ export function crossBar(g, op) {
 export function quayWatch(g, dt) {
   const s = g.s,
     a = s.ship.trade.arrival
-  if (!a?.rival || a.rival.sold || s.ship.trade.lostSail || s.ship.trade.approach) return
+  if (!a?.rival || a.rival.sold || rivalLost(s, a.rival) || s.ship.trade.approach) return
   a.elapsed += dt
   if (a.elapsed < a.rival.eta && s.ship.day < (a.landedDay ?? s.ship.day) + 1) return
-  if (unloadRival(s, a.rival)) {
-    a.won = s.ship.trade.settledLeg === s.ship.trade.legs
-    if (!a.won) g.notice('The Red Kite sold her cloth first · the price here has dropped')
-  }
+  if (unloadRival(s, a.rival) && !a.won) g.notice(rivalNotice(s, a))
 }
 export function wetBale(s) {
   const t = s.ship.trade
-  const privateLots = t.lots.filter((l) => !l.hire && !l.reserved && [2, 8, 17, 19, 20].includes(l.key))
+  const privateLots = t.lots.filter((l) => !pledged(l) && [2, 8, 17, 19, 20].includes(l.key))
   const lot = privateLots[t.deck === 'chest' ? 1 : 0]
   if (lot) lot.wet = true
   return !!lot
@@ -237,8 +263,7 @@ export function portWatch(g, i, dt) {
   }
   if (!a) return
   a.elapsed += dt
-  if (a.rival && a.elapsed >= a.rival.eta && unloadRival(s))
-    g.notice('The Red Kite sold her cloth first · the price here has dropped')
+  if (a.rival && a.elapsed >= a.rival.eta && unloadRival(s, a.rival)) g.notice(rivalNotice(s, a))
   if (a.cut == null || a.past) return
   if (s.z > barZ + 10) {
     a.past = true
@@ -267,17 +292,12 @@ export function finishLanding(g, a) {
     landedDay: s.ship.day,
     extra: 0,
     rush: 0,
-    won: !!a.rival && !a.rival.sold && !t.lostSail,
+    won: !!a.rival && !a.rival.sold && !rivalLost(s, a.rival),
   }
   t.approach = null
   t.cleared = null
   let news = 'Landed'
-  if (a.rival)
-    news = t.lostSail
-      ? 'The Red Kite was lost'
-      : a.rival.sold
-        ? 'The Red Kite sold first'
-        : 'Landed ahead of the Red Kite'
+  if (a.rival) news = rivalNotice(s, a)
   if (t.letter?.to === s.port) {
     const witness = t.letter.witness,
       pay = t.letter.pay ?? (witness ? 16 : 6)

@@ -1,6 +1,8 @@
+import { tiesLine } from './affiliations.js'
 // Astrolabe: horological brass & enamel instruments, editorial folio typography,
 // reactive 7-mood 3D portrait medallion, curved vitals arcs, and circular sea dials.
 import { toolLine, toolOf } from './tools.js'
+import { count, label, under } from './pouch.js'
 import { people, bearing, wrap, clamp } from './world.js'
 import { allPorts as ports } from './coasts.js'
 import { dayOf } from './factors.js'
@@ -150,6 +152,7 @@ export function astrolabeTitle(id, save, btn) {
     <div class="asBio">
       <div class="asEyebrow">${h.role} · <em>${h.origin}</em></div>
       <h2>${h.name}</h2>
+      <span class="startTie">${tiesLine({ id })}</span>
       <p>${h.story}</p>
       <div class="asPerk"><i>◆</i><span>${h.perk}</span></div>
     </div>
@@ -733,6 +736,7 @@ export function mountAstrolabe(hud) {
     const seals = []
     if (fight) {
       seals.push(['vital', 'Health ' + fight.hp + ' of ' + fight.full])
+      if (under(fight)) seals.push(['gold', under(fight)])
       if (fight.guardLock) seals.push(['warn', 'Guard broken'])
       else if (fight.combo >= 2) seals.push(['gold', 'Chain ×' + fight.combo])
     } else {
@@ -800,7 +804,8 @@ export function mountAstrolabe(hud) {
     const keyHtml = fight
       ? '<kbd>F</kbd><span>Strike</span><kbd>Space</kbd><span>Dodge</span><kbd>R</kbd><span>Guard</span><kbd>Q</kbd><span>' +
         (fight.lock ? 'Free' : 'Lock') +
-        '</span><kbd>E</kbd><span>Switch</span>'
+        '</span><kbd>E</kbd><span>Switch</span>' +
+        `<kbd>C</kbd><span class="${count(s) ? '' : 'spent'}">${label(s)}</span>`
       : s.room
         ? '<kbd>E</kbd><span>Speak</span><kbd>R</kbd><span>Leave</span><kbd>M</kbd><span>Map</span>'
         : s.wild

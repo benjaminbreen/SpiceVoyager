@@ -8,6 +8,7 @@ import { burst, intersects, duration, strikeTime } from './action.js'
 import { inHand, toolOf } from './tools.js'
 import { holdStep, looking, runOnto, specialStep, thrownStep } from './specials.js'
 import { wildHeight } from './caverns.js'
+import { lobStep, numb, refillRate, useItem } from './pouch.js'
 const { sin, cos, abs, min, max, hypot, PI } = Math
 const ease = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
 const turn = (a, b, rate, dt) => a + wrap(b - a) * (1 - Math.exp(-rate * dt))
@@ -18,6 +19,21 @@ export const roles = [
   { name: 'Shield man', hp: 7, pace: 2.55, wind: 0.93, range: 2.45, rest: 1.12 },
   { name: 'Their leader', hp: 9, pace: 3.48, wind: 0.67, range: 2.95, rest: 0.77 },
 ]
+// The same three ways of fighting, for whoever it is.
+const names = { watch: ['Watchman', 'Shield guard', 'Their captain'] }
+export const nameOf = (c, e) => names[c.kind]?.[e.type] ?? e.spec.name
+// What the pages say of a fight, for anyone who does not say it otherwise.
+export function wordsOf(c) {
+  const what = c.stake?.names ?? 'goods'
+  return {
+    wants: 'They want the ' + what + '.',
+    yields: 'Give them the ' + what,
+    won: 'The way is clear. You claim ' + what + '.',
+    lost: 'You were driven back and lost ' + what + '.',
+    clear: 'Road clear',
+    ...c.words,
+  }
+}
 // Each entry is a coast. Each group within it is one round.
 const routes = [
   [[0], [1, 0]],
@@ -61,7 +77,7 @@ function clean(g) {
     g.jumpBuffer =
     g.rollBuffer =
       0
-  g.attack = g.motion = g.thrown = null
+  g.attack = g.motion = g.thrown = g.lob = null
   g.lunge = 0
   g.shows = []
   g.creep = false
@@ -69,10 +85,26 @@ function clean(g) {
 }
 // A staff fight on open ground. `at` is the middle of the ground, `facing`
 // the way the player looks at the start, `waves` the opponents of each round,
-// and `stake` the lots the fight is over, with their names.
+// and `stake` the lots the fight is over, with their names. `size` is how far the
+// ground is clear, `kind` who they are, and `words` what the pages say of it. With
+// `stay` the traveler is left where it ended.
 export function startFight(
   g,
-  { at, facing, waves, stake = null, title = null, sub = null, onWin = null, onLose = null } = {},
+  {
+    at,
+    facing,
+    waves,
+    size = 5.65,
+    kind = 'robbers',
+    words = null,
+    stay = false,
+    cut = !stay,
+    stake = null,
+    title = null,
+    sub = null,
+    onWin = null,
+    onLose = null,
+  } = {},
 ) {
   const s = g.s
   if (s.port < 0 || s.room || g.local?.held) return
@@ -83,6 +115,11 @@ export function startFight(
   g.fight = {
     rand: rng(9789 + s.seed * 977 + s.port * 345),
     back,
+    size,
+    kind,
+    words,
+    stay,
+    cut,
     stake,
     title,
     sub,
@@ -120,6 +157,7 @@ export function startFight(
     attackBuffer: 0,
     evadeBuffer: 0,
     guardBuffer: 0,
+    itemBuffer: 0,
     foes: [],
   }
   spawn(g)
@@ -160,7 +198,7 @@ function spawn(g) {
     }
   })
   c.target = c.foes[0]
-  c.nextAim = g.previewAim = g.windup = g.thrown = null
+  c.nextAim = g.previewAim = g.windup = g.thrown = g.lob = null
   c.chainUntil = 0
   c.turn = 0
   c.next = 0.7
@@ -177,6 +215,7 @@ function spawn(g) {
     c.guardLock =
     c.attackBuffer =
     c.evadeBuffer =
+    c.itemBuffer =
       0
   g.speed = g.swing = g.hit = 0
   g.attack = null
@@ -197,7 +236,7 @@ export function leaveFight(g) {
   if (!c) return
   if (c.win) c.onWin?.(g)
   else loseStake(g)
-  Object.assign(g.s, c.back)
+  if (!c.stay) Object.assign(g.s, c.back)
   if (!c.win) c.onLose?.(g)
   g.fight = g.previewAim = g.windup = null
   clean(g)
@@ -219,6 +258,7 @@ export function fightPress(g, key, aim) {
     c.attackBuffer = c.counter ? 0.41 : 0.215
     c.nextAim = c.lock ? aim : null
   } else if (key === 'r') c.guardBuffer = 0.24
+  else if (key === 'c') c.itemBuffer = 0.3
   else if (key === ' ' || key === 'shift') c.evadeBuffer = 0.14
 }
 export function nearest(c, s) {
@@ -240,7 +280,7 @@ export function shift(g, p, dx, dz) {
   const c = g.fight,
     x = p.x + dx - c.center.x,
     z = p.z + dz - c.center.z
-  const scale = min(1, 5.65 / max(0.001, hypot(x, z)))
+  const scale = min(1, c.size / max(0.001, hypot(x, z)))
   p.x = c.center.x + x * scale
   p.z = c.center.z + z * scale
   p.y = ground(g.s, p.x, p.z)
@@ -248,7 +288,7 @@ export function shift(g, p, dx, dz) {
 function inertia(g, p, b, dt) {
   shift(g, p, b.pushX * dt, b.pushZ * dt)
   const r = dist(p, g.fight.center)
-  if (r > 5.64) {
+  if (r > g.fight.size - 0.01) {
     const nx = (p.x - g.fight.center.x) / r,
       nz = (p.z - g.fight.center.z) / r
     const out = nx * b.pushX + nz * b.pushZ
@@ -316,8 +356,17 @@ function incoming(g, e) {
     c.guarding = false
     cue(c, 'Guard broken')
   } else {
-    c.hp = max(0, c.hp - (e.heavy ? 2 : 1))
+    c.hp = max(0, c.hp - (e.heavy && !numb(c) ? 2 : 1))
     c.hits++
+    // Under opium he takes the blow and goes on with what he was doing.
+    if (numb(c) && c.hp) {
+      c.inv = 0.6
+      g.hit = 0.6
+      shove(c, e.heading, 3)
+      impact(g, s, 'thud', 0.03)
+      cue(c, 'You feel nothing')
+      return
+    }
     c.stun = 0.34 * recovery(s)
     c.inv = 0.87
     c.combo = 0
@@ -435,6 +484,7 @@ function outgoing(g, e) {
   c.lastHit = c.clock
   if (a.counter) cue(c, 'Counter ×3')
   if (!e.hp) fell(g, e)
+  else if (e.mode === 'stoop') stance(e, 'stagger', 0.6)
   else if (breach) {
     stance(e, 'stagger', 0.68)
     cue(c, 'Guard open')
@@ -491,6 +541,10 @@ function hero(g, dt, input) {
     burst(g, s, 'dust')
     g.emit('roll')
   }
+  if (c.itemBuffer && !g.swing && !c.stun && !c.dodge) {
+    c.itemBuffer = 0
+    useItem(g)
+  }
   c.guarding = !!(
     guard &&
     !c.guardLock &&
@@ -501,7 +555,7 @@ function hero(g, dt, input) {
   )
   c.held = c.guarding ? c.held + dt : 0
   c.block = ease(c.block, c.guarding ? 1 : 0, 24, dt)
-  if (!c.guarding && !g.attack?.special) c.meter = min(1, c.meter + dt * 0.4)
+  if (!c.guarding && !g.attack?.special) c.meter = min(1, c.meter + dt * 0.4 * refillRate(c))
   if (!g.swing && !c.guarding && !c.stun && !c.dodge && c.attackBuffer) {
     const n = c.clock < c.chainUntil ? (g.chain % 3) + 1 : 1
     g.chain = n
@@ -524,7 +578,7 @@ function hero(g, dt, input) {
     c.attackBuffer = c.counter = 0
     g.emit('swing')
   }
-  for (const k of ['attackBuffer', 'evadeBuffer', 'guardBuffer']) c[k] = dec(c[k], dt)
+  for (const k of ['attackBuffer', 'evadeBuffer', 'guardBuffer', 'itemBuffer']) c[k] = dec(c[k], dt)
   if (g.swing) {
     g.swing = dec(g.swing, dt)
     if (!g.swing) g.attack = null
@@ -536,6 +590,8 @@ function hero(g, dt, input) {
     }
   }
   thrownStep(g, dt)
+  lobStep(g)
+  if (c.result || c.between) return
   const oldX = s.x,
     oldZ = s.z
   const special = !!g.attack?.special

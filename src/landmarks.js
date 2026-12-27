@@ -16,7 +16,7 @@ export function clearAt(i) {
     plan = i >= 3 && portPlan(i)
   return (x, z) =>
     plan
-      ? plan.free(x, z) && !postAt(i, false, x, z)
+      ? plan.open(x, z) && !postAt(i, false, x, z)
       : landHeight(i, x, z) > 0.7 &&
         !solid(i, ...(i === 0 ? [x - o.x, z - o.z] : i === 1 ? [o.x - x, z - o.z] : [o.z - z, x - o.x]))
 }

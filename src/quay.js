@@ -42,6 +42,12 @@ export function quayObstacle(s, x, z) {
 }
 
 const cache = new Map()
+const counters = ports.map((p, i) => ({
+  x: p.x - 0.72,
+  z: p.z + p.sign * (i < 3 ? 12 : 9),
+  y: i < 3 ? 1.24 : 1.36,
+}))
+export const counterPlace = (i) => counters[i]
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export function watchSeed(s, i = s.port) {
   const n = (s.seed ^ Math.imul(7919, i + 1) ^ Math.imul(104729, s.ship?.trade?.legs ?? 0)) >>> 0
@@ -59,7 +65,7 @@ export function stations(s, i = s.port) {
     const climb = roofStart(i, pick)
     const lip = approach(climb)
     cache.set(key, {
-      clerk: { x: p.x - 0.72, z: p.z + p.sign * (i < 3 ? 12 : 9), y },
+      clerk: counterPlace(i),
       boat: { x: p.x - 0.72, z: p.z + p.sign * 19.4, y },
       climb,
       lip,

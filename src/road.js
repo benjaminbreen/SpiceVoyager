@@ -69,7 +69,7 @@ export function ambush(i) {
     const plan = portPlan(i, true)
     const clear = ([x, z]) =>
       Array.from({ length: 12 }, (_, k) => (k * PI) / 6).every((a) =>
-        plan.free(x + 5.2 * sin(a), z + 5.2 * cos(a)),
+        plan.open(x + 5.2 * sin(a), z + 5.2 * cos(a)),
       )
     const at = plan.roads[0].slice(5, 16).find(clear)
     spots.set(i, at ? { x: at[0], z: at[1] } : null)

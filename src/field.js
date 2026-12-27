@@ -1,4 +1,5 @@
-import { reserve } from './velha.js'
+import { PlantGrid } from './roots.js'
+import { reserve, building, precincts, cloisters, lots } from './velha.js'
 import { banks } from './banks.js'
 import {
   outerNames,
@@ -130,7 +131,8 @@ export function vegetation(i) {
     const near = shore(i, u, v) < 9
     let type
     if (i === 0) type = rand() < (near ? 0.75 : 0.27) ? 'coconut' : 'palmyra'
-    if (i === 1) type = near ? (rand() < 0.45 ? 'coconut' : 'pandanus') : rand() < 0.74 ? 'mango' : 'pandanus'
+    if (i === 1)
+      type = near ? (rand() < 0.45 ? 'coconut' : 'pandanus') : rand() < 0.74 ? 'mango' : 'pandanus'
     if (i === 2) type = u < 58 ? 'babul' : 'kandi'
     if (i !== 1 && rand() < (i === 2 ? 0.85 : 0.57)) continue
     plant(u, v, type, 0.68 + 0.58 * rand())
@@ -261,17 +263,18 @@ export function outpost(i) {
   return { ...location(i, outerEnd[i]), label: outerNames[i], goal: 'outer' + i, hint: 'E' }
 }
 const thickets = []
-export function trunk(i, x, z) {
+export function groveRoots(i) {
   if (!thickets[i]) {
-    const grid = (thickets[i] = new Map())
+    const grid = (thickets[i] = new PlantGrid())
     for (const q of vegetation(i)) {
-      const r = q.scale * (q.type === 'mango' ? 0.42 : 0.26) + 0.25
-      for (let a = Math.floor(q.x - r); a <= q.x + r; a++)
-        for (let b = Math.floor(q.z - r); b <= q.z + r; b++) grid.set(a * 1024 + b, { q, r })
+      const r = q.scale * (q.type === 'mango' ? 0.42 : q.type === 'pandanus' ? 0.51 : 0.26) + 0.25
+      grid.add(q.x, q.z, r, Infinity, 0, q)
     }
   }
-  const h = thickets[i].get(Math.floor(x) * 1024 + Math.floor(z))
-  return !!h && Math.hypot(h.q.x - x, h.q.z - z) < h.r
+  return thickets[i]
+}
+export function trunk(i, x, z) {
+  return groveRoots(i).blocks(x, z)
 }
 export function landing(s, i) {
   if (dist(s, ports[i]) < 34) return
@@ -375,4 +378,53 @@ export function scatter(i) {
 export function stoneAt(i, x, z, margin = 0.21) {
   const list = scatter(i).grid.get(Math.floor(x) * 1024 + Math.floor(z))
   return list?.find((b) => Math.hypot(b.x - x, b.z - z) < b.w * 0.82 + margin)
+}
+
+// Hedges, flowering shrubs and the little garden plots within the cloisters.
+// Use the footprint query for every shrub along the lanes.
+let beds
+export function gardenBeds() {
+  if (beds) return beds
+  const R = rng(16793),
+    plants = []
+  function bed(x, z, size, court = false, extra = false) {
+    if (!court && (building(x, z, size * 0.22) || Math.abs(x) < 5.67 || Math.hypot(x, z) < 20)) return
+    const y = height(1, -x, z)
+    if (y < 0.79) return
+    plants.push({ x: x + ports[1].x, y, z: z + ports[1].z, s: size, extra })
+  }
+  for (const p of lots) {
+    const far = Math.abs(p.x) > 149 || p.z < -179
+    for (const side of [-1, 1]) {
+      if (R() < 0.38) continue
+      const u = side * (p.w / 2 + 0.59)
+      const start = R() * p.d - p.d / 2
+      for (let j = 0; j < 4; j++) {
+        const v = start - 0.79 * j
+        if (v < -p.d / 2 - 0.71) break
+        bed(p.x + p.c * u + p.s * v, p.z - p.s * u + p.c * v, 0.91 + R() * 0.94, false, far || j > 1)
+      }
+    }
+  }
+  for (const p of precincts) {
+    for (const side of [-1, 1]) {
+      const x = side * (p.w / 2 + 1.63)
+      for (let z = 1 - p.d / 2; z < p.d / 2; z += 1.31) {
+        if (R() < 0.12) continue
+        bed(p.x + p.c * x + p.s * z, p.z - p.s * x + p.c * z, 1.45 + 0.87 * R())
+      }
+    }
+  }
+  for (const p of cloisters)
+    for (const a of [-1, 1])
+      for (const b of [-1, 1])
+        for (let j = 0; j < 10; j++)
+          bed(
+            p.x + a * (1 + R() * (p.w / 2 - 8.1)),
+            p.z + b * (1 + R() * (p.d / 2 - 8.1)),
+            1.6 + R() * 3,
+            true,
+            j >= 5,
+          )
+  return (beds = plants)
 }

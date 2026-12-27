@@ -1,5 +1,6 @@
 import { stands } from './solids.js'
 import { citizen } from './citizen.js'
+import { markWorker } from './peoplePoses.js'
 import { animal, pastures } from './wildlife.js'
 import * as T from 'three'
 import {
@@ -238,6 +239,7 @@ function campfire(scene, i) {
   g.add(sparks)
   const man = citizen(g, { port: i, key: i + '-herder', country: true, model: 6, load: 'gourd' })
   man.actor.position.z = 1.83
+  markWorker(scene, man.actor)
   return (s, t, fire) => {
     g.visible = dist(centre, s) < (handheld ? 36 : 53)
     if (!g.visible) return

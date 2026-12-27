@@ -1,3 +1,5 @@
+import { createCause } from './causes.js'
+import { jostle, glancing } from './peopleContact.js'
 import { breakCargo, scare } from './action.js'
 import { World, Body, Box, Vec3, Sphere, Cylinder } from 'cannon-es'
 import { walkable, ports, homes, priest, dist, clamp, wrap, bearing } from './world.js'
@@ -116,7 +118,7 @@ export class Street {
         ? new Sphere(r)
         : kind === 'crate' || kind === 'tin'
           ? new Box(vector(r, h, r))
-          : new Cylinder(r, r, h, 12)
+          : new Cylinder(r, r, 2 * h, 12)
       const body = add(
         new Body({
           mass: mass * k ** 3,
@@ -281,6 +283,7 @@ export class Street {
     this.carried = null
     this.launch = 0.36
     this.pickAfter = this.clock + 0.65
+    item.cause = createCause(g.s, true, 'throw')
     item.launched = 1.35
     const s = g.s
     const offset = item.kind === 'jar' ? 0.75 : 0.55
@@ -335,9 +338,24 @@ export class Street {
       const { body: b, j } = a,
         v = b.velocity,
         pos = b.position
+      // A recruit's actor leaves the square as soon as they sign on.
+      // Keep the patrol slot so it can be restored if they leave the crew.
+      const hired = j < 3 && !!s.company?.crew.some((p) => p.key === this.port + '-street-' + j)
+      if (hired !== !!a.hired) {
+        a.hired = hired
+        if (hired) {
+          this.world.removeBody(b)
+          v.setZero()
+          a.flee = a.shock = 0
+        } else this.world.addBody(b)
+      }
+      if (hired) continue
       const f = 0.5 - 0.5 * cos(this.clock * (0.53 + j * 0.067) + j * 11)
-      const dx = a.x + a.dx * f - pos.x,
-        dz = a.z + a.dz * f - pos.z
+      // The patrol still follows its own line, but can yield to a porter
+      // crossing the square. Let Cannon move the feet and the collider together.
+      const aside = a.person
+      const dx = a.x + a.dx * f - pos.x + (aside?.aimX || 0),
+        dz = a.z + a.dz * f - pos.z + (aside?.aimZ || 0)
       const k = Math.min(5, 1.57 / Math.max(0.1, Math.hypot(dx, dz)))
       a.shock = Math.max(0, a.shock - dt * 1.93)
       const follow = 1 - Math.exp(-dt * (a.shock > 0 ? 6 : 14))
@@ -360,10 +378,33 @@ export class Street {
       const tz = running ? pace * a.away.z : dz * k - sidestep * g.vx
       v.x += (tx - v.x) * follow
       v.z += (tz - v.z) * follow
-      if (dist(at, pos) < 0.69 && base < this.y + 1.27 && a.shock <= 0 && g.speed > 1.5) {
-        a.shock = 1
-        this.bump = 0.83
-        g.emit('thud', 3)
+      // Sample before Cannon resolves the contact. Its kinematic player
+      // can push a walker, but cannot receive the opposing impulse.
+      const gap = dist(at, pos)
+      if (gap < 0.722 && gap > 0.001 && Math.abs(base - this.y) < 1.27) {
+        const nx = (at.x - pos.x) / gap,
+          nz = (at.z - pos.z) / gap
+        const x = h.velocity.x - v.x,
+          z = h.velocity.z - v.z
+        const closing = -(nx * x + nz * z)
+        const across = nz * x - nx * z
+        const sleeve = gap > 0.615
+        if (!sleeve || glancing(0.615, gap, closing, across)) {
+          if (!sleeve) {
+            const inward = Math.min(0, nx * g.vx + nz * g.vz)
+            g.vx -= inward * nx
+            g.vz -= inward * nz
+          }
+          const hit = jostle(g, a, -1 - j, nx, nz, closing, across, sleeve)
+          if (hit) {
+            a.shock = Math.max(a.shock, hit.force * (sleeve ? 0.39 : 0.79))
+            this.bump = hit.force * 0.48
+            // Transfer momentum once. A trader braced at the counter has
+            // more inertia than someone already walking down the lane.
+            const impulse = Math.min(118, (sleeve ? 39 : 106) * hit.force)
+            b.applyImpulse(vector(-nx * impulse + 34 * nz * hit.drag, 0, -nz * impulse - 34 * nx * hit.drag))
+          }
+        }
       }
     }
     this.world.step(dt)
@@ -378,6 +419,7 @@ export class Street {
     }
     this.startled.length = 0
     for (const a of this.walkers) {
+      if (a.hired) continue
       const b = a.body,
         v = b.velocity,
         q = b.position
@@ -390,12 +432,12 @@ export class Street {
           ? Math.atan2(v.x, v.z)
           : a.yaw
       a.yaw += wrap(yaw - a.yaw) * (1 - Math.exp(-dt * 9))
-      if (d < 0.615 && base < this.y + 1.26 && d > 0.001) {
+      if (d < 0.615 && Math.abs(base - this.y) < 1.26 && d > 0.001) {
         const x = at.x + ((at.x - q.x) * (0.615 - d)) / d,
           z = at.z + ((at.z - q.z) * (0.615 - d)) / d
         if (walkable(s.port, x, z, base)) {
-          at.x = x
-          at.z = z
+          at.x = h.position.x = x
+          at.z = h.position.z = z
         }
       }
       if (a.speed >= 4) v.scale(0.8, v)

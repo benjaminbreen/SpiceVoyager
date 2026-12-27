@@ -3,6 +3,7 @@ import { buildShip } from './shipModel.js'
 import { shape } from './hulls.js'
 import { waveHeight } from './ocean.js'
 import { fleetBerths } from './world.js'
+import { afloat } from './wake.js'
 
 const sum = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k)
 // The head stays laced to the mast. A travelling fold opens out towards the tail.
@@ -89,6 +90,7 @@ export function floatHull(h, t, yaw, heel = 0, storm = 0, coast) {
   h.rotation.order = 'YXZ'
   h.rotation.set(Math.atan2(aft - fore, 2 * long), yaw, Math.atan2(star - port, 2 * across) * 0.71 + heel)
   h.userData.gust.value = t + 0.021 * x
+  if (h.visible) afloat(h, x, z, dx, dz, at(0, 0) - h.position.y)
 }
 const trims = [
   { paint: '#1b5550', band: '#a74829' },

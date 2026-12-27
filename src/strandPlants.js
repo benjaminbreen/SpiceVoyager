@@ -1,10 +1,12 @@
+import { rustlingGrass } from './plantContact.js'
+import { plantShader, bendPlane } from './plantMotion.js'
 import { stands } from './solids.js'
 import * as T from 'three'
 import { handheld, swatch } from './mesh.js'
 import { rng, clearOfBuildings } from './world.js'
 import { site, height, trail, cave, defile, camp, solid } from './coasts.js'
 import { reserve } from './velha.js'
-import { breeze, walker } from './ground.js'
+import { breeze } from './ground.js'
 const { sin, cos, abs, hypot, PI } = Math
 
 // The dark base lets groups of wind-blown grass read as a continuous patch.
@@ -57,7 +59,6 @@ export function grasses(root, i, spots) {
   })
   mat.onBeforeCompile = (s) => {
     s.uniforms.wind = breeze
-    s.uniforms.walker = walker
     s.vertexShader = s.vertexShader.replace(
       '#include <defaultnormal_vertex>',
       '#include <defaultnormal_vertex>\n transformedNormal=mat3(viewMatrix)*vec3(0.,1.,0.);',
@@ -67,20 +68,24 @@ export function grasses(root, i, spots) {
       '#include <normal_fragment_begin>\n normal*=faceDirection;',
     )
     s.vertexShader =
-      'uniform float wind;uniform vec2 walker;\n' +
+      plantShader(s) +
+      'uniform float wind;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec2 location=instanceMatrix[3].xz;
-      float d=distance(walker,location);
       float sway=sin(wind*1.63+.89*location.x+.7*location.y)+.31*sin(wind*3.57-location.y*.72);
-      transformed.x+=uv.y*uv.y*(.121*sway+.26*(1.-smoothstep(.4,1.,d)));
-      transformed.y*=.3+.7*smoothstep(.3,.91,d);
+      transformed.x+=uv.y*uv.y*.121*sway;
+      ${bendPlane}
     `,
       )
   }
-  const mesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1, 1, 2).translate(0, 0.415, 0), mat, spots.length)
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1, 1, 2).translate(0, 0.415, 0),
+    mat,
+    spots.length,
+  )
   const o = new T.Object3D()
   const tint = new T.Color()
   spots.forEach(([x, y, z, h, a, f], j) => {
@@ -152,7 +157,8 @@ export function margins(i) {
     const u = R() * 179 - 13,
       v = R() * 130 - 55
     const y = height(i, u, v)
-    if (y < 0.96 || hypot(u, v) < 16 || abs(v - trail(i, u)) < 2.25 || (u > 150 && abs(v - 6) < 23)) continue
+    if (y < 0.96 || hypot(u, v) < 16 || abs(v - trail(i, u)) < 2.25 || (u > 150 && abs(v - 6) < 23))
+      continue
     if (
       [cave, defile].some((q) => hypot(u - q[i][0], v - q[i][1]) < 12) ||
       hypot(u - camp[i][0], v - camp[i][1]) < 7 ||
@@ -180,6 +186,7 @@ export function margins(i) {
       spots.push([x, H, z, s * (0.61 + 0.55 * R()), R() * PI, tint])
     }
   }
+  rustlingGrass(i,spots,true)
   grasses(root, i, spots)
   crags(root, i, faces, R)
   return root

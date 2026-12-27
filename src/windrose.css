@@ -298,7 +298,7 @@ body[data-layout='windrose'] {
     font-size: 0.94em;
   }
   & #hud #bar,
-  & #hud #tools {
+  & #hud:not(.fighting) #tools {
     display: none;
   }
   & .windHUD {

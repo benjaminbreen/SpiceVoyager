@@ -4,6 +4,8 @@
 import * as T from 'three'
 import { group, box, cyl, oval, rod, cloth, bake, mesh, surface, handheld } from './mesh.js'
 import { caveRock, patchOn, onWall } from './caveRock.js'
+import { seaChest } from './seaChestArt.js'
+import { furnishings } from './seaChest.js'
 import { caveOf } from './caves.js'
 import { clearance, floorAt, hollow, roofOf, waterDepth } from './caveShape.js'
 import { wallPicture } from './rockArt.js'
@@ -17,28 +19,6 @@ import { clamp, rng } from './world.js'
 
 const { sin, cos, PI, max, min, hypot, atan2, exp } = Math
 
-// A sea chest with iron straps. lift: how far the lid is up, from 0 to 1.
-export function chest(parent, x, y, z, turn, size = 1) {
-  const g = group(parent, x, y, z)
-  g.rotation.y = turn
-  g.scale.setScalar(size)
-  const wood = surface('teak', '#b98a5c'),
-    iron = '#3a3634',
-    low = group(g)
-  box(low, wood, 0, 0.27, 0, 1.06, 0.5, 0.62)
-  for (const s of [-1, 1]) {
-    box(low, iron, s * 0.38, 0.27, 0, 0.06, 0.52, 0.65)
-    box(low, '#a98d61', s * 0.55, 0.32, 0, 0.03, 0.05, 0.24)
-  }
-  box(low, '#120d0a', 0, 0.515, 0, 0.98, 0.012, 0.54)
-  bake(low)
-  const lid = group(g, 0, 0.53, -0.31)
-  box(lid, wood, 0, 0.055, 0.31, 1.08, 0.1, 0.64)
-  for (const s of [-1, 1]) box(lid, iron, s * 0.38, 0.06, 0.31, 0.06, 0.12, 0.66)
-  box(lid, '#8d7347', 0, 0.02, 0.635, 0.1, 0.14, 0.03)
-  bake(lid)
-  return { g, lift: (k) => (lid.rotation.x = -1.9 * k) }
-}
 export const goods = [
   { form: 'jar', dye: '#7b3c28', trim: '#5d4433' },
   { form: 'sack', dye: '#8a4a2c', trim: '#2f4a55' },
@@ -46,21 +26,20 @@ export const goods = [
   { form: 'bolt', dye: '#27436b', trim: '#c7a35a' },
 ]
 // What the smugglers have hidden, under matting until it is searched.
-function hoard(scene, at, y, seed) {
-  const g = group(scene, at.x, y, at.z),
-    r = rng(seed)
-  r()
-  g.rotation.y = r() * 6.28
+function hoard(scene, w) {
+  const { stash: at, cases } = furnishings(w)
+  const g = group(scene, at.x, at.y, at.z)
+  g.rotation.y = at.turn
   contact(g, 1.7).position.y = 0.05
-  const box1 = chest(g, 0, 0.02, 0, 0.1, 1),
-    box2 = chest(g, -0.18, 0.62, 0.02, -0.16, 0.62)
+  const box1 = seaChest(scene, cases[1]),
+    box2 = seaChest(scene, cases[2])
   const pile = group(g)
   parcel(pile, goods[0], 0.92, 0, 0.2, 1.05)
   parcel(pile, goods[0], 1.06, 0, -0.42, 0.9)
-  parcel(pile, goods[1], -0.96, 0, 0.1, 1)
+  parcel(pile, goods[1], -0.49, 0, 0.71, 0.79)
   parcel(pile, goods[1], -0.8, 0, -0.54, 0.92)
   parcel(pile, goods[2], 0.1, 0, 0.74, 0.86)
-  parcel(pile, goods[3], 0.42, 0.56, 0, 0.72)
+  parcel(pile, goods[3], 0.62, 0, 0.79, 0.59)
   // The mat hangs in folds over the pile.
   const pts = [],
     faces = [],
@@ -86,14 +65,16 @@ function hoard(scene, at, y, seed) {
   const roll = cyl(off, surface('cane', '#b79a68', 3, 1, 'xz'), 0, 0.13, 0, 0.13, 0.13, 1.7, 16)
   roll.rotation.z = PI / 2
   box(off, surface('cane', '#b79a68', 3, 1, 'xz'), 0, 0.015, 0.3, 1.7, 0.02, 0.62)
-  let shown = 0
-  return (searched, dt) => {
-    shown = searched ? min(1, shown + dt * 1.8) : 0
-    mat.visible = !searched
-    off.visible = searched
-    pile.visible = box2.g.visible = searched
-    box1.lift(shown)
-    box2.lift(shown * 0.8)
+  return (game) => {
+    const w = game.s.wild
+    const pull = w.stash ? clamp((game.s.time - (w.stashAt ?? -1)) / 0.47, 0, 1) : 0
+    mat.visible = pull < 1
+    mat.position.set(pull * 1.37, 0.25 * sin(PI * pull), pull * 1.02)
+    mat.scale.set(1 - pull * 0.46, 1 - pull * 0.8, 1 - pull * 0.83)
+    off.visible = pull === 1
+    pile.visible = true
+    box1(game)
+    box2(game)
   }
 }
 
@@ -122,7 +103,7 @@ export function watch(scene, w, at, ground, done) {
     return m
   })
   const men = [0, 1].map((k) => {
-    const a = 0.6 + k * 2.3
+    const { x, z } = furnishings(w).men[k]
     const man = citizen(scene, {
       port: w.fromPort,
       key: 'cave-' + w.key + '-' + k,
@@ -130,8 +111,6 @@ export function watch(scene, w, at, ground, done) {
       model: 4 + k * 2,
       load: 'gourd',
     })
-    const x = at.x + 1.7 * sin(a),
-      z = at.z + 1.7 * cos(a)
     man.actor.position.set(x, ground(x, z) + 0.03, z)
     const shade = contact(scene, 0.55)
     shade.position.set(x, man.actor.position.y + 0.03, z)
@@ -299,9 +278,8 @@ export function buildCave(w) {
   }
 
   const { at } = cave
-  const stash = hoard(scene, at.stash, floorAt(c, at.stash.x, at.stash.z), w.id + 3)
-  const case_ = chest(scene, at.cache.x, floorAt(c, at.cache.x, at.cache.z), at.cache.z, w.id * 1.7, 0.92)
-  contact(case_.g, 0.85).position.y = 0.05
+  const stash = hoard(scene, w)
+  const updateChest = seaChest(scene, furnishings(w).box, w.cargoKey)
   const men = watch(scene, w, at.guard, (x, z) => floorAt(c, x, z), 'caveFought')
   const wood = cave.look.living > 0.3 ? driftwood(scene, c, w.id + 5) : () => {}
   const flock = bats(scene, c)
@@ -401,6 +379,12 @@ export function buildCave(w) {
       lamp.position.copy(light)
       lamp.intensity = 9 * u.power.value
       back.position.set(s.x - 2.6 * sin(s.yaw), s.y + 2.5, s.z + 2.6 * cos(s.yaw))
+      // Bounce from the nearby wall falls on the wrists and the inside
+      // of the box even when the lantern is low on the far side.
+      const beside = clamp(2.6 - hypot(s.x - at.cache.x, s.z - at.cache.z), 0, 1)
+      back.position.x += (at.cache.x - back.position.x - 0.67 * cos(s.yaw)) * beside
+      back.position.z += (at.cache.z - back.position.z - 0.67 * sin(s.yaw)) * beside
+      back.intensity = 5 + beside * 3.1
       flare.position.copy(light)
       flare.scale.setScalar(0.62 + 0.03 * sin(t * 17))
       flare.visible = !art
@@ -414,8 +398,8 @@ export function buildCave(w) {
           rock.splash(s.x, s.z, t)
         }
       }
-      stash(!!s.wild?.stash, dt)
-      case_.lift(s.wild?.caveLooted?.includes('alcove') ? 0.9 : 0)
+      stash(game)
+      updateChest(game)
       wood(clamp(hypot(light.x - c.pools[0].x, light.z - c.pools[0].z) / 9, 0, 1), t)
       flock(t)
       if (relic) {

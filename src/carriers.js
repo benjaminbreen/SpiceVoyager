@@ -1,3 +1,4 @@
+import { hourOf, shoreDay } from './daylight.js'
 import { group, oval, box, rod, cyl, surface, bake, cream } from './mesh.js'
 import { contact } from './cargo.js'
 import { passer } from './citizen.js'
@@ -57,14 +58,15 @@ export function carriers(scene, port, seed) {
     walker: passer(g, passerby(port, j, true, seed, true)),
   }))
   const update = (plan, t, s, light, wide, dialog, fight) => {
-    g.visible = !!plan.country && !dialog && wide < 0.49
+    const h = hourOf(s)
+    g.visible = !!plan.country && !dialog && wide < 0.49 && h >= 5.25 && h < 18.75 && (h < 11.75 || h > 13.5)
     if (!g.visible) return
     const line = plan.roads[0],
       len = line.length - 1
     const pack = plan.i === 5 || plan.i === 6
     for (const [j, { shade, mule, walker }] of pairs.entries()) {
       const beast = pack && j !== 0
-      const time = t * 0.011 + 2.48 - j * 0.032
+      const time = (((h - 8) * shoreDay) / 24) * 0.011 + 2.48 - j * 0.032
       const u = (0.49 + 0.48 * cos(time)) * len
       const idx = Math.floor(u),
         f = u - idx
@@ -75,7 +77,7 @@ export function carriers(scene, port, seed) {
       const d = hypot(s.x - a, s.z - b)
       // Bearers keep clear of a robbery on the road.
       const visible =
-        d > (beast ? 1.09 : 0.53) &&
+        (!beast || d > 1.09) &&
         d < (light ? 36 : 74) &&
         !(fight && hypot(fight.center.x - a, fight.center.z - b) < 11)
       const char = beast ? mule : walker

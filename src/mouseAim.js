@@ -1,4 +1,5 @@
-import { shapes } from './looseCargo.js'
+import { furnishings } from './seaChest.js'
+import { extent, shapes } from './rigid.js'
 import { bearing, clamp, dist } from './world.js'
 import { filling } from './specials.js'
 
@@ -28,11 +29,21 @@ function pickCargo(g, view, x, y) {
   const s = g.s,
     st = g.local
   if (s.holding || st?.room || st?.held || g.motion || g.jumpCount || s.port < 0) return
+  if (s.wild) {
+    for (const b of furnishings(s.wild).cases) {
+      if (dist(s, b) > 2.1 || ((b.id === 'stash' || b.id === 'strongbox') && !s.wild.stash)) continue
+      const q = view.project(b.x, b.y + 0.4 * b.size, b.z)
+      const radius = Math.abs(q.y - view.project(b.x, b.y + 1.1 * b.size, b.z).y)
+      if (q.visible && Math.hypot(x - q.x, y - q.y) < Math.max(15, radius))
+        return { zone: 'low', dir: 0, yaw: bearing(s, b), prop: true }
+    }
+    return
+  }
   let best,
     score = 1
   const cargo = ((s.country ? s.waters?.inland : s.waters?.loose) ?? [])
-    .filter((o) => !o.gone && !o.held && !o.stem)
-    .map((o) => ({ body: { position: o }, h: shapes[o.kind].r }))
+    .filter((o) => !o.gone && !o.held && !o.stem && !shapes[o.kind].litter)
+    .map((o) => ({ body: { position: o }, h: extent(o).h }))
   for (const o of [...(st?.port === s.port ? st.objects : []), ...cargo]) {
     const p = o.body.position
     if (o.broken || dist(s, p) > 2.07 || Math.abs(p.y - s.y) > 1.95) continue

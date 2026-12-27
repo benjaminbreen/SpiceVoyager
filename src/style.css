@@ -1231,6 +1231,18 @@ body:has(
   background: #fa7357;
   box-shadow: inset 0 2px #ffaf86;
 }
+/* Opium, and betel. */
+.fightCard.numb .full {
+  background: #b99ad6;
+  box-shadow: inset 0 2px #dcc8ee;
+}
+.fightCard.brisk .guardLine i {
+  box-shadow: 0 0 0.5em #8df0c0;
+}
+#tools .spent,
+.asKeys .spent {
+  opacity: 0.5;
+}
 .guardLine {
   height: 0.23em;
   background: #796e62;
@@ -1310,10 +1322,11 @@ body:has(
     white-space: normal;
     text-align: center;
   }
-  .fighting ~ #touch #pads [data-k='f'] {
-    grid-column: span 2;
-    width: 100%;
-    border-radius: 3em;
+  .fighting ~ #touch #pads [data-k='c'] {
+    line-height: 1.15;
+  }
+  .fighting ~ #touch #pads .spent {
+    opacity: 0.5;
   }
   .fighting ~ #touch #pads [data-k='r']:active {
     background: #267158;
@@ -2274,4 +2287,63 @@ body.spying #hint {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s;
+}
+
+/* A clear view of the hands at the quay, shared by both HUDs. */
+#hud:not(.atBench) #counterCaption,
+#hud.atBench > :not(#counterCaption),
+#hud.atBench ~ #touch {
+  display: none !important;
+}
+#counterCaption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1em;
+  background: linear-gradient(transparent, #091321c7 69%, #081322f5);
+  padding: 3.4em max(3vw, env(safe-area-inset-right)) max(2.4vh, env(safe-area-inset-bottom)) max(3vw, env(safe-area-inset-left));
+  font: clamp(14px, 2.2vh, 23px)/1.32 Georgia, serif;
+  text-shadow: 0 1px 3px #000;
+  color: #fff9e9;
+}
+#counterCaption b {
+  display: block;
+  margin-bottom: .17em;
+  font: 600 .86em system-ui, sans-serif;
+  color: #ffdf9f;
+}
+#counterCaption button {
+  white-space: nowrap;
+  background: #091727da;
+  color: #fff3cf;
+  border: 1px solid #e3c78e;
+  font-size: .96em;
+  padding: .68em .95em;
+}
+#counterCaption button:hover {background:#5b4331}
+
+#overlay .bills .quayLedger {
+  margin-block: 0.6em;
+  border-block: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  padding-inline: 0.7em;
+  & .cargoLine:last-child {
+    border: 0;
+  }
+  & time {
+    font: 600 0.91em var(--ui, sans-serif);
+    font-variant-numeric: tabular-nums;
+    padding-right: 0.55em;
+    margin-right: 0.4em;
+    border-right: 1px solid currentColor;
+  }
+  & b {
+    text-transform: none;
+    line-height: 1.35;
+  }
+  & .cargoLine > button {
+    white-space: nowrap;
+  }
 }

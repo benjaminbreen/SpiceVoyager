@@ -1,10 +1,12 @@
+import { shipped, dayPlan } from './daily.js'
+import { goodInfo } from './goods.js'
 import { earn } from './skills.js'
 import { vouch } from './goodname.js'
 import { entries, localKeys, homeOf } from './gazetteer.js'
 import { actors, dealer } from './factors.js'
 import { lane } from './seaLanes.js'
 import { goodsForSale } from './trade.js'
-import { supply, deliver, priceAt } from './commerce.js'
+import { supply, deliver, priceAt, pledged } from './commerce.js'
 import { hear, landedAt, wordTime } from './market.js'
 import { rankIn } from './goodname.js'
 
@@ -36,7 +38,7 @@ export const women = new Set(
   ),
 )
 const hullNames =
-  'Sandpiper Pearl Palm Serpent Swallow Mango Sunbird Dolphin Peacock Betel Cormorant Mullet Tern Sparrow Moon Frigatebird Mace Lotus Marlin Shrimp Heron Cinnamon Bamboo Tamarind Conch Kingfisher Whale Coral Orchid'.split(
+  'Sandpiper Pearl Palm Serpent Swallow Mango Sunbird Dolphin Peacock Betel Cormorant Mullet Tern Sparrow Moon Frigatebird Mace Lotus Marlin Shrimp Heron Cinnamon Bamboo Tamarind Conch Kingfisher Whale Coral Orchid Egret'.split(
     ' ',
   )
 export const roles = {
@@ -55,10 +57,18 @@ const profiles = [
   ['Coastal junk', 'junk', 108, 'carpenter'],
   ['River transport', 'barge', 121, 'carpenter'],
 ]
+// Broad replacement panels identify a master across ports, even after a change of cargo.
+export const patches = [
+  { name: 'indigo', dye: '#233872' },
+  { name: 'madder', dye: '#ac3223' },
+  { name: 'green', dye: '#176556' },
+  { name: 'ochre', dye: '#b3641b' },
+  { name: 'black', dye: '#352932' },
+]
 export function vessel(s, c) {
   const types = c.home >= 8 ? [2, 2, 0, 1] : [0, 0, 1, 3]
-  const [kind, shape, max, skill] = profiles[c.id === 29 ? 0 : types[roll(s, c.id, 'vessel') % 4]]
-  return { kind, shape, max, skill, crew: c.id === 29 ? 9 : 5 + (roll(s, c.id, 'hands') % 10) }
+  const [kind, shape, max, skill] = profiles[types[roll(s, c.id, 'vessel') % 4]]
+  return { kind, shape, max, skill, crew: 5 + (roll(s, c.id, 'hands') % 10) }
 }
 const human = Object.keys(roles).slice(0, 6)
 export const aboard = (s, key) => s.company?.crew.some((p) => p.key === key)
@@ -120,8 +130,29 @@ export function log(s, text) {
   f.news.unshift({ day: f.day, text })
   f.news.length = Math.min(28, f.news.length)
 }
+// An earlier save assigned one master a permanent run and no sailing time.
+// Keep the person's history and any cargo already under way on that run.
+function resumeRun(s, c) {
+  const t = s.ship.trade,
+    q = t.crossing ?? t.approach ?? t.arrival
+  const r = typeof q?.rival === 'number' ? { key: q.rival, quantity: 2 } : q?.rival
+  c.ship = hullNames.at(-1)
+  c.duration = 3 + Math.ceil(lane(c.home, c.to).miles / 105)
+  if (!r || r.sold || c.wreck || c.retired || t.lostSail) return
+  c.cargo = r.key
+  c.loaded = r.quantity
+  c.port = -1
+  c.wake = day(s) + 1
+  q.rival = { ...r, master: c.id, trip: c.trip, to: c.to }
+  const b = s.waters?.ships.find((b) => b.master === c.id)
+  if (b) Object.assign(b, { name: shipName(c), manifest: c.cargo, patch: c.paint, racing: true })
+}
 export function company(s) {
-  if (s.company) return s.company
+  if (s.company) {
+    const old = s.company.captains?.[29]
+    if (old && !old.duration) resumeRun(s, old)
+    return s.company
+  }
   const port = s.port < 0 ? (s.foreignSea ?? s.ship.from ?? 0) : s.port
   const f = (s.company = {
     crew: [],
@@ -134,18 +165,17 @@ export function company(s) {
     friends: {},
     day: day(s),
   })
-  const first = roll(s, 'name') % 29
+  const first = roll(s, 'name') % hullNames.length
   for (let i = 0; i < 30; i++) {
-    const kite = i === 29,
-      home = kite ? 8 : i % 12,
+    const home = i % 12,
       slot = (roll(s, home, 'face') + Math.floor(i / 12)) % 6
     const c = {
       id: i,
       home,
       slot,
       port: home,
-      name: kite ? 'Aminah' : names[home][slot],
-      ship: kite ? 'Red Kite' : hullNames[(i + first) % 29],
+      name: names[home][slot],
+      ship: hullNames[(i + first) % hullNames.length],
       temper: ['prudent', 'daring', 'patient', 'sharp'][roll(s, 'temper', i) % 4],
       cash: 88 + (roll(s, i, 'coin') % 85),
       relation: 0,
@@ -158,13 +188,14 @@ export function company(s) {
       report: { port: home, day: f.day },
       at: home,
     }
-    if (kite) {
-      c.wreck = !!s.ship.trade.lostSail
-      c.hp = s.ship.trade.sailHp ?? 88
-      c.to = 9
-      c.cargo = 20
-    } else plan(s, c)
+    plan(s, c)
     f.captains.push(c)
+  }
+  // One master per port has already paid for stock from a private warehouse.
+  // This is separate from today's finite lighter, which can still be bought out.
+  for (const { id } of entries) {
+    const local = captainsAt(s, id)
+    bookWarehouse(s, local[roll(s, id, 'master') % local.length])
   }
   visit(s, port)
   post(s, port)
@@ -176,18 +207,25 @@ export function remember(s, c, delta, what) {
   c.history.length = Math.min(c.history.length, 4)
   log(s, c.name + ' · ' + what)
 }
-function plan(s, c) {
+function plan(s, c, quay) {
   const i = c.port,
     choices = localKeys(i)
   let best = -Infinity
   for (const k of choices) {
     const cost = goodsForSale[k][1]
+    const aboard = quay?.key === k
+    if (aboard && !quay.left) continue
+    // The first solvent skipper takes the scheduled consignment. Later
+    // skippers can book any space left, at the usual wholesale rate.
+    const first = aboard && quay.first && cost <= c.cash
     for (const { id } of entries) {
       if (id === i) continue
       const days = 3 + Math.ceil(lane(i, id).miles / 105)
-      const rivalry = s.ship.trade.lots.some((l) => l.key === k) && id === s.destination
+      const rivalry = id === s.destination && competingLot(s, k, id)
       const glut = supply(s, k, id, s.company.day - 1)
       const score =
+        (first ? 95 : 0) +
+        (aboard && goodInfo(k).outlets.includes(id) ? 18 : 0) +
         (roll(s, c.id, c.trip, k, id) % 46) -
         days * (c.temper === 'daring' ? 0.55 : c.temper === 'prudent' ? 2 : 1.45) -
         glut * (c.temper === 'sharp' ? 42 : 19) +
@@ -202,17 +240,83 @@ function plan(s, c) {
     }
   }
 }
+function bookWarehouse(s, c) {
+  const i = c.port
+  const choices = localKeys(i).filter((k) => k !== dayPlan(i).key && goodInfo(k).cost <= c.cash)
+  if (!choices.length) return
+  const pick = roll(s, i, 'parcel', c.trip) % 100
+  const key = choices[pick < 65 ? 0 : pick % choices.length]
+  const { cost, outlets } = goodInfo(key)
+  const port = roll(s, i, 'outlet', c.trip) % 100
+  const to = outlets[port < 75 ? 0 : port % outlets.length]
+  if (supply(s, key, to, s.company.day - 1) >= 2) return
+  const loaded = cost * 2 <= c.cash && roll(s, i, 'value', c.trip) % 100 < 55 ? 2 : 1
+  c.cash -= cost * loaded
+  Object.assign(c, { to, cargo: key, loaded, duration: 3 + Math.ceil(lane(i, to).miles / 105) })
+}
+
+// A signed freight fee is unaffected by competition. A partnership still has
+// money at stake. Only a loaded vessel in this sailing window can contest it.
+const competingLot = (s, key, to) =>
+  s.ship.trade.lots.some((l) => l.key === key && !l.hire && !l.reserved && (!l.share || l.to === to))
+export function competitor(s, from, to, days) {
+  const f = s.company
+  if (!f) return null
+  const locals = captainsAt(s, from)
+  for (const c of f.captains) {
+    if (c.wreck || c.retired || !c.loaded || c.to !== to || c.laidUp || f.jobs.some((j) => j.target === c.id))
+      continue
+    if (
+      c.port < 0
+        ? Math.abs(c.wake - day(s) - days) > 2
+        : c.port !== from || locals.length < 2 || c.wake > day(s) + 7
+    )
+      continue
+    if (!competingLot(s, c.cargo, to)) continue
+    return { master: c.id, trip: c.trip, key: c.cargo, quantity: c.loaded, to }
+  }
+  return null
+}
+
+// The animated approach and the daily fleet settle through the same manifest.
+// The trip number guards against settling a stale sighting after a reload.
+export function landCargo(s, c, d, loss = false) {
+  const i = c.to,
+    cost = goodsForSale[c.cargo][1],
+    quantity = c.loaded ?? 1
+  const glut = supply(s, c.cargo, i, d - 1)
+  const receipt =
+    loss || !quantity
+      ? 0
+      : Math.round(cost * quantity * (1.37 - (glut ? 0.36 : 0))) - Math.ceil(c.duration / 4)
+  c.cash = Math.max(0, c.cash + receipt)
+  if (!loss && quantity) {
+    deliver(s, c.cargo, i, quantity, d - 1)
+    c.lastSale = { port: i, key: c.cargo, day: d, quantity }
+  }
+  delete c.loaded
+  c.trip++
+  c.port = i
+  c.loss = loss
+  c.wake = d + (c.temper === 'patient' ? 6 : 2) + (roll(s, c.id, c.trip, 'stay') % 6)
+  c.hp = Math.min(100, c.hp + 12)
+  plan(s, c)
+  if (!loss && roll(s, c.id, c.trip, 'warehouse') % 3 === 0 && !captainsAt(s, i).some((b) => b.loaded))
+    bookWarehouse(s, c)
+}
 // Captains trade on game days. The last skipper at a port waits for relief.
-// Red Kite uses the physical Madras–Aceh crossing instead of a second sale.
 export function advanceFleet(s) {
   const f = company(s)
   if (!f) return
   const now = day(s)
+  const t = s.ship.trade
+  const racing = (t.crossing ?? t.approach ?? t.arrival)?.rival
   while (f.day < now) {
     const d = ++f.day
+    const quays = []
     for (const c of f.captains) {
-      if (c.wreck || c.retired || c.id === 29 || c.wake > d || f.jobs.some((j) => j.target === c.id)) continue
-      const cost = goodsForSale[c.cargo][1]
+      if (c.wreck || c.retired || c.wake > d || f.jobs.some((j) => j.target === c.id)) continue
+      if (racing?.master === c.id && racing.trip === c.trip && !racing.sold) continue
       if (c.port >= 0) {
         if (
           s.port < 0 &&
@@ -220,13 +324,18 @@ export function advanceFleet(s) {
           s.waters?.ships.some((b) => b.master === c.id && b.hp > 0 && Math.hypot(s.x - b.x, s.z - b.z) < 42)
         )
           continue
-        if (!f.captains.some((q) => q !== c && !q.retired && !q.wreck && q.id !== 29 && q.port === c.port)) {
+        if (!f.captains.some((q) => q !== c && !q.retired && !q.wreck && q.port === c.port)) {
           c.wake = d + 1
           continue
         }
-        plan(s, c)
+        const quay = (quays[c.port] ??= {
+          key: dayPlan(c.port).key,
+          left: shipped(s, c.port, d - 2),
+          first: true,
+        })
+        if (!c.loaded) plan(s, c, quay)
         delete c.intel
-        const price = goodsForSale[c.cargo][1]
+        const price = c.loaded ? 0 : goodsForSale[c.cargo][1]
         if (price > c.cash) {
           c.laidUp = true
           c.wake = d + 8
@@ -234,7 +343,26 @@ export function advanceFleet(s) {
           continue
         }
         c.laidUp = false
+        if (s.port === c.port && (c.cargo === quay.key || (!quay.left && quay.first))) {
+          const lack = c.cargo !== quay.key ? 'No ' + goodInfo(quay.key).name.toLowerCase() + ' left. ' : ''
+          log(
+            s,
+            lack +
+              c.ship +
+              ' sailed for ' +
+              place(c.to) +
+              ' with ' +
+              goodInfo(c.cargo).name.toLowerCase() +
+              '.',
+          )
+          quay.first = false
+        }
+        if (c.cargo === quay.key) {
+          quay.left--
+          quay.first = false
+        }
         c.cash -= price
+        c.loaded ??= 1
         const witness = f.captains.find((q) => q !== c && q.port === c.port && !q.retired && !q.wreck)
         c.sighting = {
           id: witness.id,
@@ -248,23 +376,8 @@ export function advanceFleet(s) {
         c.port = -1
         c.wake = d + c.duration
       } else {
-        const i = c.to,
-          loss = roll(s, c.id, c.trip, 'loss') % 100 < (c.temper === 'daring' ? 17 : 6)
-        const glut = supply(s, c.cargo, i, d - 1)
-        const receipt = loss ? 0 : Math.round(cost * (1.37 - (glut ? 0.36 : 0))) - Math.ceil(c.duration / 4)
-        c.cash = Math.max(0, c.cash + receipt)
-        // What a rival lands, the player's buyers have to sell on first. Blue
-        // cloth at Aceh is left to the race with the Red Kite.
-        if (!loss && glut < 2 && !(i === 9 && c.cargo === 20)) {
-          deliver(s, c.cargo, i, 1, d - 1)
-          c.lastSale = { port: i, key: c.cargo, day: d }
-        }
-        c.trip++
-        c.port = i
-        c.loss = loss
-        c.wake = d + (c.temper === 'patient' ? 6 : 2) + (roll(s, c.id, c.trip, 'stay') % 6)
-        c.hp = Math.min(100, c.hp + 12)
-        plan(s, c)
+        const loss = roll(s, c.id, c.trip, 'loss') % 100 < (c.temper === 'daring' ? 17 : 6)
+        landCargo(s, c, d, loss)
       }
     }
     if (s.port >= 0) visit(s, s.port, d)
@@ -272,8 +385,17 @@ export function advanceFleet(s) {
   }
   for (const b of s.waters?.ships ?? []) {
     const c = f.captains[b.master]
-    if (c && !c.wreck && c.port !== s.waters.i && !b.job) {
+    if (
+      c &&
+      !c.wreck &&
+      c.port !== s.waters.i &&
+      !b.job &&
+      !(b.racing && c.id === racing?.master && !racing.sold)
+    ) {
       delete b.master
+      delete b.manifest
+      delete b.patch
+      s.waters.appearance = (s.waters.appearance || 0) + 1
       b.name = mate(s, c).name + ' · harbour lighter'
     }
   }
@@ -336,7 +458,10 @@ function pedestrian(s, look) {
     purser: 'ship’s bookkeeper',
     topman: 'rigger',
   }[role]
-  return { ...person(s, look.key, names[port][n % 6], port, role, look.craft ?? craft), look }
+  return {
+    ...person(s, look.key, look.benchName ?? names[port][n % 6], port, role, look.craft ?? craft),
+    look,
+  }
 }
 // The seamen met on one street. No two share a name with each other, with the
 // crew or with the port's own people: a name already heard passes to the next.
@@ -347,10 +472,12 @@ export function strangers(s, looks) {
       .filter((a) => a.port === s.port)
       .map((a) => a.name),
   ])
+  const reserved = new Set(looks.map((q) => q.benchName).filter(Boolean))
   return looks.map((look) => {
     const p = pedestrian(s, look)
     const pool = [0, 1, 2, 3].flatMap((n) => names[(p.port + n) % 12]),
-      fits = (n) => !heard.has(n) && women.has(n) === (look.id === 5)
+      fits = (n) =>
+        !heard.has(n) && (!reserved.has(n) || look.benchName === n) && women.has(n) === (look.id === 5)
     if (!fits(p.name)) p.name = pool.find(fits) ?? p.name
     heard.add(p.name)
     return p
@@ -457,15 +584,13 @@ export function offers(s, c) {
     .filter((j) => j !== i && day(s) - f.charts[j].day <= 48 && f.charts[j].day > (c.bought?.[j] ?? 0))
     .sort((a, b) => f.charts[b].day - f.charts[a].day)
   const intel = fresh[0] ?? to
-  const rival = captainsAt(s, i).find(
-    (b) => b !== c && b.id !== 29 && b.relation < 2 && !f.jobs.some((j) => j.by === b.id),
-  )
+  const rival = captainsAt(s, i).find((b) => b !== c && b.relation < 2 && !f.jobs.some((j) => j.by === b.id))
   const foe = n % 3 === 2 && rival ? 'rival' : n % 3 === 1 ? 'patrol' : 'raider'
   const raider = ['Black Fin', 'Hookbill', 'Reef Heron', 'The Three Brothers', 'Red Wake', 'Needlefish'][
     (n >>> 9) % 6
   ]
   const premium = c.quoteLeg === leg ? c.quote : tip
-  if (c.id >= 12 && c.id !== 29 && (leg + c.id) % 2 === 0) {
+  if (c.id >= 12 && (leg + c.id) % 2 === 0) {
     const spices = [21, 25, 22, 13, 15, 27, 30, 32, 39, 44, 48, 53, 54].filter((k) => homeOf(k) !== i)
     const spice = spices[(n >>> 6) % spices.length]
     const source = homeOf(spice)
@@ -513,7 +638,7 @@ export const targetName = (s, j) =>
       ? patrols[j.from]
       : (j.raider ?? 'Black Fin')
 export const validLot = (s, j) =>
-  s.ship.trade.lots.find((l) => l.key === j.key && !l.owed && !l.wet && !l.hire && !l.reserved)
+  s.ship.trade.lots.find((l) => l.key === j.key && !l.owed && !l.wet && !pledged(l))
 export const validIntel = (s, j) => {
   const seen = s.company.charts[j.to]?.day
   return seen != null && day(s) - seen <= 48 && seen > (s.company.captains[j.by].bought?.[j.to] ?? 0)
@@ -612,15 +737,22 @@ export function hireCaptain(s, id) {
   if (
     !c ||
     !availableHere(s, c) ||
+    s.port < 0 ||
     c.relation < 3 ||
     s.company.jobs.some((j) => j.by === id || j.target === id)
   )
     return false
   if (!enrol(s, person(s, 'master-' + id, c.name, c.home, 'pilot', 'Master of ' + c.ship))) return false
   c.retired = true
+  // The mate takes over any paid cargo at cost. It stays with that ship.
+  if (c.loaded) c.cash += goodInfo(c.cargo).cost * c.loaded
+  delete c.loaded
   const b = s.waters?.ships.find((b) => b.master === id)
   if (b) {
     delete b.master
+    delete b.patch
+    delete b.manifest
+    s.waters.appearance = (s.waters.appearance || 0) + 1
     b.name = mate(s, c).name + ' · ' + c.ship
   }
   return true
@@ -632,6 +764,9 @@ export function bindMaster(s, b, c) {
     master: c.id,
     home: c.home,
     name: shipName(c),
+    patch: c.paint,
+    manifest: c.loaded ? c.cargo : null,
+    ...(c.loaded ? { hold: c.loaded } : {}),
     cargo: homeOf(c.cargo),
     to: c.to,
     cloth: c.paint % 3,
@@ -656,6 +791,9 @@ export function bindTarget(s, ships) {
         'angry',
         'home',
         'master',
+        'manifest',
+        'patch',
+        'hold',
         'cargo',
         'to',
         'cloth',
@@ -691,7 +829,7 @@ export function recordHit(g, b, blame) {
   if (!f) return
   const c = f.captains[b.master]
   if (c) {
-    c.hp = b.id === 'kite' ? b.hp : (100 * b.hp) / b.max
+    c.hp = (100 * b.hp) / b.max
     if (!b.hp) c.wreck = true
     if (blame && b.grudge !== s.ship.trade.legs) {
       b.grudge = s.ship.trade.legs
@@ -730,13 +868,16 @@ export function takeNotice(s, b, op) {
   )
 }
 export function arrival(s, q) {
+  const f = company(s)
+  const c = f.captains[q.rival?.master]
+  if (c && c.trip === q.rival.trip && !c.wreck && !c.retired) {
+    if (c.port >= 0) c.at = c.port
+    c.port = -1
+    c.wake = day(s) + 1
+    if (q.aided) remember(s, c, 2, 'You took my ship in tow')
+  }
   advanceFleet(s)
-  const f = s.company,
-    kite = f.captains[29]
-  if (!kite.retired && (q.to === 8 || q.rival)) kite.port = q.to
-  if (q.rival) kite.cargo = q.rival
   for (const k of Object.keys(f.settled)) if (/^(?:guard|\d+)-\d+/.test(k)) delete f.settled[k]
-  if (q.aided) remember(s, kite, 2, 'You took Red Kite in tow')
   if (q.wages) log(s, 'Paid ' + q.wages + ' silver to the crew')
 }
 // What the port's own merchant has heard of the others. Letters come straight

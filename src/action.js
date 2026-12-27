@@ -1,3 +1,9 @@
+import { extent, shapes } from './rigid.js'
+import { casePoint, checkCases } from './seaChest.js'
+import { strikeScenery } from './edges.js'
+import { puff } from './contact.js'
+import { brushStrike } from './plantContact.js'
+import { playerCause } from './causes.js'
 import { clamp } from './world.js'
 import { Vec3 } from 'cannon-es'
 import { nearby } from './wildlife.js'
@@ -15,6 +21,42 @@ const smooth = (x) => {
 
 // Actor space, +Z forward. The wrist solve, contact sweep and ribbon share this curve.
 export function sweep(n, f, aim, tool = tools.boathook) {
+  if (aim?.rebound && f > aim.rebound) {
+    const at = aim.rebound
+    const retreat = smooth((f - at - 0.048) / 0.27)
+    const q = sweep(n, at - Math.min(0.116, at - 0.2) * retreat, { ...aim, rebound: 0 }, tool)
+    q.weight *= smooth((1 - f) / 0.235)
+    return q
+  }
+  if (aim?.target) {
+    const p = aim.target,
+      side = aim.dir || (n === 2 ? -1 : 1)
+    // Cock the wrist, drive down, stay on the wood for two frames and recoil.
+    const drive = smooth((f - 0.22) / 0.29),
+      spring = smooth((f - 0.59) / 0.24)
+    const wind = 1 - drive
+    const yaw = Math.atan2(p.dx, p.dz) + side * (0.56 * wind - 0.18 * spring)
+    const angle = Math.asin(p.dy) * drive + 1.05 * wind + 0.68 * spring
+    const dx = sin(yaw) * cos(angle),
+      dy = sin(angle),
+      dz = cos(yaw) * cos(angle)
+    const x = p.x + side * 0.13 * wind,
+      y = p.y + (1.67 - p.y) * wind + 0.15 * spring,
+      z = p.z + (0.16 - p.z) * wind - 0.08 * spring
+    return {
+      x,
+      y,
+      z,
+      dx,
+      dy,
+      dz,
+      tx: x + dx * tool.reach,
+      ty: y + dy * tool.reach,
+      tz: z + dz * tool.reach,
+      side,
+      weight: smooth(f / 0.21) * smooth((1 - f) / 0.28),
+    }
+  }
   if (tool.thrust) return thrust(n, f, aim, tool)
   const turn = smooth((f - 0.18) / 0.54)
   const high = aim?.zone === 'high',
@@ -23,24 +65,30 @@ export function sweep(n, f, aim, tool = tools.boathook) {
   const travel = 1 - 2 * turn
   const angle = (high ? 0.81 : low ? 1.48 : 1.29) * travel * reverse
   const grip = 0.28 + 0.19 * sin(Math.PI * turn)
-  const dip = high
-    ? -1.29 + 1.49 * turn
-    : low
-      ? 0.48 + 0.16 * sin(Math.PI * turn)
-      : aim?.zone === 'mid' && aim.dir
-        ? 0.09 + 0.12 * turn
-        : n === 3
-          ? 0.74 * turn
-          : 0.26 + 0.19 * turn
+  const dip =
+    aim?.level != null
+      ? Math.asin(clamp((0.9 - aim.level) / tool.reach, 0.16, 0.83))
+      : high
+        ? -1.29 + 1.49 * turn
+        : low
+          ? 0.48 + 0.16 * sin(Math.PI * turn)
+          : aim?.zone === 'mid' && aim.dir
+            ? 0.09 + 0.12 * turn
+            : n === 3
+              ? 0.74 * turn
+              : 0.26 + 0.19 * turn
   const dx = sin(angle) * cos(dip),
     dy = -sin(dip),
     dz = cos(angle) * cos(dip)
   const x = 0.09 + grip * sin(angle) + (high ? 0.21 * travel * reverse : 0),
-    y = high
-      ? 1.65 - 0.65 * turn
-      : low
-        ? 0.78 - 0.11 * sin(turn * Math.PI)
-        : 1.09 - 0.14 * turn + (n === 3 ? 0.23 - 0.3 * turn : 0),
+    y =
+      aim?.level != null
+        ? 0.9
+        : high
+          ? 1.65 - 0.65 * turn
+          : low
+            ? 0.78 - 0.11 * sin(turn * Math.PI)
+            : 1.09 - 0.14 * turn + (n === 3 ? 0.23 - 0.3 * turn : 0),
     z = grip * cos(angle)
   const length = tool.reach
   return {
@@ -87,7 +135,71 @@ function thrust(n, f, aim, tool) {
 export const pathOf = (a, f, tool) =>
   a.special ? weaponAt(a.special, f, tool.reach) : sweep(a.n, f, a.aim, tool)
 export const cutting = (a) =>
-  !!a && (a.live ? a.live.some(([p, q]) => a.phase >= p && a.phase <= q) : a.phase >= 0.21 && a.phase <= 0.74)
+  !!a &&
+  !a.aim?.rebound &&
+  (a.live ? a.live.some(([p, q]) => a.phase >= p && a.phase <= q) : a.phase >= 0.21 && a.phase <= 0.74)
+// Choose a reachable upper surface for small pots, kegs and fruit. Only
+// inspect already simulated objects and only once, when starting a swing.
+function lowCargo(g, tool) {
+  const s = g.s,
+    c = cos(s.heading),
+    d = sin(s.heading)
+  let score = Infinity,
+    point
+  function consider(p, r, h) {
+    const z = (p.x - s.x) * d - (p.z - s.z) * c,
+      x = -(p.x - s.x) * c - (p.z - s.z) * d,
+      y = p.y + h - s.y
+    if (z < 0.31 || z > tool.reach + 0.49 + r || Math.abs(x) > 0.26 + r * 0.84 || y < 0.09 || y > 0.83) return
+    const dist = z - r + Math.abs(x) * 0.65
+    if (dist >= score) return
+    score = dist
+    point = { x, y, z }
+  }
+  const st = g.local
+  if (!s.country && st?.port === s.port && !st.room)
+    for (const o of st.objects) if (!o.broken && o !== st.carried) consider(o.body.position, o.r, o.h)
+  const items = s.country ? s.waters?.inland : s.waters?.loose
+  if (items && s.waters.i === s.port)
+    for (const o of items) {
+      if (
+        o.gone ||
+        o.held ||
+        o.stem ||
+        Math.abs(o.x - s.x) > 2.7 ||
+        Math.abs(o.z - s.z) > 2.7 ||
+        shapes[o.kind].still
+      )
+        continue
+      const { r, h } = extent(o)
+      consider(o, r, h)
+    }
+  return point
+}
+
+function aimDown(g, tool, aim) {
+  if (
+    g.jumpCount ||
+    g.fight ||
+    g.s.room ||
+    aim?.zone === 'high' ||
+    (aim?.dir && !aim.prop && aim.zone !== 'low')
+  )
+    return aim
+  const p = g.s.wild ? casePoint(g, tool) : lowCargo(g, tool)
+  if (!p) return aim
+  if (!g.s.wild && !tool.thrust) return { ...aim, level: Math.max(0.09, p.y - 0.105) }
+  const { x, y, z } = p,
+    wx = 0.16,
+    wz = clamp(z - 0.78 * tool.reach, 0.23, 0.54)
+  const r = tool.reach - 0.022
+  const wy = clamp(y + Math.sqrt(Math.max(0, r * r - (x - wx) ** 2 - (z - wz) ** 2)), 0.78, 1.24)
+  const length = hypot(x - wx, z - wz, y - wy)
+  if (length > tool.reach + 0.035 || length < 0.05) return aim
+  const target = { x: wx, y: wy, z: wz, dx: (x - wx) / length, dy: (y - wy) / length, dz: (z - wz) / length }
+  return { ...aim, target }
+}
+
 export function beginSwing(g, aim) {
   const s = g.s,
     tool = inHand(g)
@@ -99,7 +211,7 @@ export function beginSwing(g, aim) {
   g.attack = {
     n,
     hit: new Set(),
-    aim,
+    aim: aimDown(g, tool, aim),
     tool,
     length,
     phase: 0,
@@ -110,7 +222,7 @@ export function beginSwing(g, aim) {
 }
 export function burst(g, p, kind, dx = 0, dz = 0) {
   const { x, y, z } = p
-  g.impacts.push({ t: g.s.time, x, y, z, kind, dx, dz, port: g.s.port })
+  g.impacts.push({ t: g.s.time, x, y, z, kind, dx, dz, port: g.s.port, c: p.c })
   if (g.impacts.length > 20) g.impacts.shift()
 }
 export function scare(w, p) {
@@ -137,6 +249,7 @@ export function breakCargo(g, street, o, dx, dz, damage) {
   g.emit(o.kind === 'jar' ? 'clatter' : 'thud', { kind: o.kind, force: 9, distance: 2, pan: 0 })
 }
 export function intersects(s, a, p, r, h) {
+  if (a.aim?.rebound) return false
   const x = p.x - s.x,
     z = p.z - s.z
   const u = -x * cos(s.heading) - z * sin(s.heading),
@@ -147,6 +260,18 @@ export function intersects(s, a, p, r, h) {
   let hit = false
   for (let j = 0; j < 3; j++) {
     const q = pathOf(a, a.before + ((a.phase - a.before) * (j + 1)) / 3, tool)
+    const y = p.y - s.y
+    // Project in three dimensions for a downward blow. Looking only at
+    // the ground plane shortens a nearly vertical shaft to almost nothing.
+    if (a.aim?.target || a.aim?.level != null) {
+      const length = clamp((u - q.x) * q.dx + (v - q.z) * q.dz + (y - q.y) * q.dy, 0, tool.reach)
+      if (
+        hypot(q.x + length * q.dx - u, q.z + length * q.dz - v) < r + 0.06 &&
+        Math.abs(y - q.y - length * q.dy) < h + 0.06
+      )
+        return true
+      continue
+    }
     const length = clamp((u - q.x) * q.dx + (v - q.z) * q.dz, 0, tool.reach)
     if (
       hypot(q.x + length * q.dx - u, q.z + length * q.dz - v) < r + 0.155 &&
@@ -169,7 +294,9 @@ function contact(g, street, p, id, r, h, kind) {
     dz = z / d
   const power = a.strong ? 2 : 1
   g.recoil = 0.14
-  burst(g, p, 'spark', dx, dz)
+  const material =
+    kind !== 'cargo' ? 'cloth' : id.kind === 'tin' ? 'metal' : id.kind === 'jar' ? 'jar' : 'wood'
+  puff(g, { x: p.x - dx * r, y: p.y, z: p.z - dz * r }, material, -dx, -dz, a.strong ? 1 : 0.7)
   if (kind === 'animal') {
     const health = Math.max(0, p.health - power)
     g.herd[id] = { health, when: s.time, dx, dz }
@@ -185,7 +312,7 @@ function contact(g, street, p, id, r, h, kind) {
     }
   } else if (kind === 'person') {
     scare(id, s)
-    g.reportAssault?.(p)
+    g.reportAssault?.(p, playerCause(g))
     g.emit('thud', 3)
   } else {
     const b = id.body
@@ -198,6 +325,7 @@ function contact(g, street, p, id, r, h, kind) {
       new Vec3((dx - dz * turn) * force, force * lift, (dz + dx * turn) * force),
       new Vec3(0.14, 0.16, -0.12),
     )
+    id.cause = playerCause(g)
     id.launched = 0.82
     breakCargo(g, street, id, dx, dz, power)
     if (!id.broken) g.emit(id.kind === 'tin' ? 'clatter' : 'thud', 4)
@@ -244,17 +372,20 @@ export function actionStep(g, dt) {
   a.before = a.phase
   a.phase = 1 - g.swing / a.length
   if (a.special) specialStep(g, dt)
-  if (g.attack !== a || !cutting(a)) return
-  if (!a.special && a.before < 0.46 && a.phase >= 0.46 && !g.jumpCount) {
-    const dx = sin(s.heading),
-      dz = -cos(s.heading)
-    burst(g, { x: s.x + dx, y: s.y + 0.05, z: s.z + dz }, 'dust', dx, dz)
+  if (g.attack !== a) return
+  if (!a.special && a.before < 0.74 && a.phase >= 0.21 && !a.aim?.rebound) {
+    if (s.wild) checkCases(g, a, pathOf)
+    strikeScenery(g, a, pathOf)
   }
+  if (!cutting(a)) return
+  if (s.wild?.mode !== 'cave') brushStrike(g, pathOf(a, a.phase, a.tool))
+  if (s.wild) return
   const st = g.local
   if (st && st.port === s.port && !st.room) {
     for (const o of st.objects)
       if (!o.broken && o !== st.carried) contact(g, st, o.body.position, o, o.r, o.h, 'cargo')
     for (const w of st.walkers) {
+      if (w.hired) continue
       const p = w.body.position
       contact(g, st, { x: p.x, y: st.y + 0.93, z: p.z }, w, 0.31, 0.78, 'person')
     }

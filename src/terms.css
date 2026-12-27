@@ -1,0 +1,245 @@
+body[data-hud] #overlay .ownerMark {
+  vertical-align: middle;
+  color: var(--wax);
+  margin-right: 4px;
+}
+body[data-hud] #overlay .stowNote summary {
+  cursor: pointer;
+  & span {
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+  }
+  & + small {
+    padding-top: 9px;
+  }
+}
+body[data-hud] #overlay .termChoice .termPrice small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+body[data-hud='helm'] #overlay .lotTerms .termChoice {
+  & b {
+    font-weight: 740;
+  }
+  & .voyageFigure {
+    font-size: 22px;
+  }
+}
+body[data-hud] #overlay .termChoice .ownerMark {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-hud] #overlay .bills .termChoice {
+    transition: none;
+  }
+}
+/* A merchant's offer sits on the same sheet in both interfaces. */
+body[data-hud] #overlay .bills {
+  & .lotTerms,
+  & .stowNote {
+    margin: 10px 0 19px;
+    color: var(--deep);
+    font: 500 15px/1.28 var(--ui);
+    font-variant-numeric: lining-nums tabular-nums;
+    container-type: inline-size;
+    & small,
+    & p {
+      font: 470 14px/1.4 var(--ui);
+      display: block;
+      color: var(--fade);
+      margin: 0;
+    }
+    & p {
+      margin-top: 10px;
+    }
+    & p span {
+      color: var(--fade);
+    }
+    & .voyageFigure {
+      font: 700 20px/1 var(--ui);
+      color: var(--deep);
+      letter-spacing: -0.03em;
+    }
+    & .loss {
+      color: var(--warn, var(--wax));
+    }
+    & .ownerMark {
+      width: 21px;
+      height: 22px;
+      flex: none;
+      color: var(--wax);
+    }
+  }
+  & .termHead,
+  & .stowTop,
+  & .stowTotal,
+  & .cargoMarks,
+  & .cargoMarks span {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  & .termHead {
+    & h3 {
+      color: var(--deep);
+      text-transform: none;
+      letter-spacing: -0.025em;
+      font: var(--head-wt, 600) 26px/1.13 var(--title);
+      margin: 0 0 4px;
+    }
+    & div {
+      flex: 1;
+    }
+    & .cargoCut {
+      width: 60px;
+      height: 60px;
+      flex: none;
+    }
+  }
+  & :is(.termHead, .stowTop) button {
+    background: none;
+    color: var(--deep);
+    box-shadow: none;
+    padding: 8px 0 8px 8px;
+    border: 0;
+    min-height: 42px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    font: 630 14px/1.2 var(--ui);
+    white-space: nowrap;
+    &:hover {
+      color: var(--wax);
+    }
+  }
+  & .termNews {
+    margin: 10px 0 12px;
+    font-size: 14px;
+    color: var(--fade);
+  }
+  & .termCols,
+  & .termChoice {
+    display: grid;
+    grid-template-columns: 25px minmax(0, 1fr) 72px 62px;
+    align-items: center;
+    gap: 7px;
+    padding: 11px 9px;
+    text-align: right;
+  }
+  & .termCols {
+    border-bottom: 2px solid var(--deep);
+    padding-block: 5px;
+    font: 700 11px/1.2 var(--ui);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    & span:first-child {
+      grid-column: span 2;
+      text-align: left;
+    }
+  }
+  & .lotTerms .termChoice {
+    color: inherit;
+    background: none;
+    box-shadow: none;
+    width: 100%;
+    min-height: 64px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid var(--rule);
+    font: 600 15px/1.22 var(--ui);
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: normal;
+    transition: background 0.15s;
+    & > span:first-of-type {
+      text-align: left;
+    }
+    & b {
+      display: block;
+      font: var(--head-wt, 640) 20px/1.14 var(--title);
+      margin-bottom: 3px;
+    }
+    & .termPrice {
+      color: var(--wax);
+    }
+    &:disabled {
+      opacity: 0.55;
+    }
+    &:is(:hover, :focus-visible):enabled {
+      background: color-mix(in srgb, var(--wax) 10%, transparent);
+      box-shadow: inset 3px 0 var(--wax);
+      & .ownerMark {
+        transform: scale(1.13) rotate(-8deg);
+      }
+    }
+  }
+  & .stowNote {
+    border-block: 1px solid var(--rule);
+    padding: 9px 13px 12px;
+    background: color-mix(in srgb, var(--deep) 5%, transparent);
+    & .stowTop b {
+      font-size: 16px;
+    }
+    & .cargoMarks {
+      flex-wrap: wrap;
+      justify-content: start;
+      gap: 5px 15px;
+      margin: 8px 0;
+    }
+    & .cargoMarks span {
+      gap: 4px;
+      font-size: 13px;
+    }
+    & .ownerMark {
+      height: 16px;
+      width: 16px;
+    }
+    & .stowTotal {
+      margin-top: 7px;
+    }
+  }
+  @container (max-width:405px) {
+    & .termHead {
+      gap: 7px;
+      & h3 {
+        font-size: 22px;
+      }
+      & .cargoCut {
+        width: 43px;
+        height: 47px;
+      }
+    }
+    & .termHead small,
+    & .termNews {
+      font-size: 13px;
+    }
+    & .lotTerms .termChoice,
+    & .termCols {
+      grid-template-columns: 18px minmax(0, 1fr) 53px 54px;
+      padding-inline: 4px;
+      gap: 5px;
+    }
+    & .termCols {
+      font-size: 10px;
+      letter-spacing: 0.02em;
+    }
+    & .lotTerms .termChoice {
+      & b {
+        font-size: 18px;
+      }
+      & small {
+        font-size: 13px;
+      }
+      & .termPrice {
+        font-size: 13px;
+      }
+      & .ownerMark {
+        width: 16px;
+      }
+      & .voyageFigure {
+        font-size: 17px;
+      }
+    }
+  }
+}

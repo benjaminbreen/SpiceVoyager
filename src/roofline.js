@@ -12,6 +12,22 @@ export function goanRoof(p) {
 }
 export function portRoof(i, b, country) {
   const { x, type, floors } = b
+  if (b.croft) {
+    const timber = i >= 9,
+      flat = i === 5 || i === 6
+    const base = 1.36 + (timber ? 1.4 : 0) + 2.68 + b.shade * 0.59
+    return {
+      timber,
+      base,
+      flat,
+      eave: base,
+      pad: flat ? 0.18 : 0.66,
+      rise: flat ? 0 : (i === 9 || i === 3 ? 2.17 : 1.44) + b.shade * 0.65,
+      hip: Math.min(b.w * 0.31, i === 9 || i === 7 ? 0.34 : 2.03),
+      side: b.side,
+      parapet: flat,
+    }
+  }
   const timber = i === 9 || (i === 10 && x > 10 && type === 3)
   const base = 1.36 + (timber ? 1.42 : 0) + floors * 3.49
   const flat = i <= 6

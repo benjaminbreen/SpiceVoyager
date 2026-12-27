@@ -8,7 +8,7 @@ import { goodsForSale } from './trade.js'
 import { priceAt } from './commerce.js'
 import { hear as bringWord, wordTime } from './market.js'
 import { entries, localKeys } from './gazetteer.js'
-import { passerby } from './appearance.js'
+import { passerby, unladen } from './appearance.js'
 import { stations } from './quay.js'
 import { visit, regard, rankIn } from './goodname.js'
 import { capacity } from './passage.js'
@@ -56,7 +56,7 @@ function openGround(i, x, z) {
   const free =
     i < 3
       ? (u, v) => walkable(i, u, v, 1.24) && landHeight(i, u, v) > 0.9 && dist({ x: u, z: v }, p) < p.r - 6
-      : (u, v) => portPlan(i).free(u, v) && !postAt(i, false, u, v) && portPlan(i).distance(u, v) > 2
+      : (u, v) => portPlan(i).open(u, v) && !postAt(i, false, u, v) && portPlan(i).distance(u, v) > 2
   for (const [a, b] of [
     [0, 0],
     [1.1, 0],
@@ -111,8 +111,6 @@ const names = [
   'Siti Awang Mei Ahmad',
   'Nyai Karta Dewi Lim',
 ].map((n) => n.split(' '))
-// Whoever greets you by hand has put the basket down.
-const bare = (look) => (['basket', 'bolt', 'bale'].includes(look.work) ? { ...look, work: 'none' } : look)
 let known
 export function friend(s) {
   const key = [s.port, s.seed, s.ship.trade.legs].join('.')
@@ -121,16 +119,16 @@ export function friend(s) {
   const look = passerby(s.port, 40 + slot, false, s.seed)
   // Each port lists women's and men's names by turns.
   const woman = look.id === 5
-  return (known = { key, look: bare(look), name: names[s.port][(slot & 2) + (woman ? 0 : 1)] })
+  return (known = { key, look: unladen(look), name: names[s.port][(slot & 2) + (woman ? 0 : 1)] })
 }
 
 // What the price is worth elsewhere, worked out from the same books the buyers use.
-export function word(s) {
+export function word(s, port) {
   let best
   for (const k of localKeys(s.port)) {
     const [item, cost] = goodsForSale[k]
     for (const p of entries) {
-      if (p.id === s.port) continue
+      if (p.id === s.port || (port != null && p.id !== port)) continue
       const price = priceAt(s, k, p.id, cost)
       const gain = (price - cost) / Math.sqrt(cost)
       if (!best || gain > best.gain) best = { key: k, to: p.id, item, cost, price, gain }
@@ -140,9 +138,8 @@ export function word(s) {
 }
 export function hear(s, who) {
   let w = word(s)
-  // A friend has it from someone lately come from there.
-  if (bringWord(s, w.to, s.ship.day - wordTime(s.port, w.to), who))
-    w = { ...w, price: priceAt(s, w.key, w.to, w.cost) }
+  // A newer shipment can change which goods this port wants most.
+  if (bringWord(s, w.to, s.ship.day - wordTime(s.port, w.to), who)) w = word(s, w.to)
   regard(s).tip = { key: w.key, to: w.to, who }
   return `${w.item} costs ${w.cost} here and fetches ${w.price} in ${entries[w.to].name}. ${who ? 'Say ' + who + ' sent you.' : ''}`.trim()
 }

@@ -5,7 +5,7 @@ import { newRun } from '../src/world.js'
 import { allPorts } from '../src/coasts.js'
 import { catalog } from '../src/goods.js'
 import { accounts } from '../src/commerce.js'
-import { invoice } from '../src/trade.js'
+import { schedule } from '../src/trade.js'
 import { packing } from '../src/holdArt.js'
 import { bestPort, holdAct, holdPage, offers, openHold, stowed } from '../src/holdPage.js'
 
@@ -30,7 +30,7 @@ test('the best port is the one that leaves most in the purse', () => {
   const { s } = laden(),
     best = bestPort(s)
   for (const to of allPorts.keys())
-    if (to !== 7) assert.ok(invoice(s, to).profit <= best.gain, allPorts[to].name)
+    if (to !== 7) assert.ok(schedule(s, to, false).profit <= best.gain, allPorts[to].name)
 })
 test('choosing a port from the page sets the course for it', () => {
   const g = laden(),

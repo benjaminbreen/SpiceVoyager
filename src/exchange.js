@@ -1,3 +1,4 @@
+import { affiliationContext } from './affiliations.js'
 import { earn, has, mastered, pieceSkill } from './skills.js'
 import { movesOf } from './tools.js'
 import { freightTerms, validFreight, bindReservation } from './bargains.js'
@@ -65,7 +66,7 @@ const stock = (w, key) => (key === 'you' ? null : w.people[key].stock)
 // A lot can be handed over if it is dry, paid for and promised to nobody.
 export const lotsOf = (s, key) =>
   s.ship.trade.lots
-    .filter((l) => l.key === cargoOf[key] && !l.hire && !l.reserved && !l.owed && !l.wet)
+    .filter((l) => l.key === cargoOf[key] && !l.hire && !l.share && !l.reserved && !l.owed && !l.wet)
     .sort(
       (a, b) =>
         Number(a.from === s.port) - Number(b.from === s.port) ||
@@ -1081,7 +1082,19 @@ export function brief(s, id, focus) {
         : undefined,
     person: id,
     traveler: people[s.id].name,
-    background: people[s.id].story,
+    background: people[s.id].story + ' ' + affiliationContext(s),
+    consignments: s.ship.trade.lots
+      .filter(
+        (l) =>
+          (l.share || l.hire || l.reserved) && (l.from === a.port || (l.to ?? l.reserved?.to) === a.port),
+      )
+      .map((l) => ({
+        goods: goodInfo(l.key).name,
+        agreement: l.share ? 'joint cargo' : l.hire ? 'freight' : 'fixed sale',
+        sender: l.owner ?? people[s.id].name,
+        destination: entries[l.to ?? l.reserved.to].name,
+        due: l.share ? 'half after duty plus ' + l.share.fee : (l.hire ?? l.reserved.amount),
+      })),
     port: ports[a.port].name,
     district:
       entries[a.port].note +

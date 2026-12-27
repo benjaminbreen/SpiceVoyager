@@ -1,4 +1,4 @@
-import { group, oval, rod, cyl, box, bake, cloth } from './mesh.js'
+import { group, oval, rod, cyl, box, bake, cloth, V } from './mesh.js'
 import { homes, ports } from './world.js'
 // Beyond the piers each town is one mesh. Preserve street widths and roof profiles.
 export function skyline(scene, i) {
@@ -103,12 +103,20 @@ export function distantWalker(actor, skin, coat, hair, trim, p) {
   }
   return {
     root,
-    step(t, f, speed) {
+    step(t, f, speed, wrist) {
       torso.position.y = 0.022 * speed * Math.cos(f * 2) + 0.008 * Math.sin(t * 3)
       for (const { a, arm, leg } of limbs) {
         leg.rotation.x = a * speed * (h > 0.4 ? 0.31 : 0.56) * Math.sin(f)
-        arm.rotation.x = carried ? -0.23 : -leg.rotation.x - 0.12
-        arm.rotation.z = a * 0.118
+        if (wrist) {
+          // The simple arm is one piece with its palm slightly forward.
+          const aim = new V(a * wrist.x, wrist.y, wrist.z).sub(arm.position)
+          const length = Math.sqrt(Math.max(0, aim.lengthSq() - 0.076 ** 2))
+          arm.scale.y = length / 0.578
+          arm.quaternion.setFromUnitVectors(new V(0, -length, 0.076).normalize(), aim.normalize())
+        } else {
+          arm.rotation.set(carried ? -0.23 : -leg.rotation.x - 0.12, 0, a * 0.118)
+          arm.scale.y = 1
+        }
       }
     },
   }

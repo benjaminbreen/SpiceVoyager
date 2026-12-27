@@ -1,6 +1,7 @@
 import { looking, specials } from './specials.js'
 import { movesOf } from './tools.js'
-import { nextBlow } from './combat.js'
+import { chosen, count, label } from './pouch.js'
+import { nameOf, nextBlow, wordsOf } from './combat.js'
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const fallen = ['floored', 'tripped', 'aloft']
 export function battleHUD(g, view, set, touch, pad) {
@@ -12,7 +13,9 @@ export function battleHUD(g, view, set, touch, pad) {
   const target = c.target,
     move = specials[movesOf(g.s)[0]].name
   const threat = c.foes.find((e) => e.hp && (e.mode === 'wind' || (e.mode === 'strike' && !e.connected)))
-  const buttons = pad ? ['X', 'B', 'Y', 'LB', 'RB'] : ['F', 'Space', 'R', 'Q', 'E']
+  const buttons = pad ? ['X', 'B', 'Y', 'LB', 'RB', 'LT'] : ['F', 'Space', 'R', 'Q', 'E', 'C']
+  const { tag } = chosen(g.s),
+    left = count(g.s)
   if (mouse) {
     buttons[0] = 'LMB'
     buttons[2] = 'RMB'
@@ -21,8 +24,11 @@ export function battleHUD(g, view, set, touch, pad) {
   }
   set(
     'status',
-    '<div class="fightCard"><header>' +
-      (c.stake ? 'They want the ' + c.stake.names : 'Robbers') +
+    '<div class="fightCard' +
+      (c.numb > c.clock ? ' numb' : '') +
+      (c.brisk > c.clock ? ' brisk' : '') +
+      '"><header>' +
+      (c.stake ? 'They want the ' + c.stake.names : (c.title ?? 'Robbers')) +
       '</header><div class="vigor">' +
       Array.from({ length: c.full }, (_, i) => '<i class="' + (i < c.hp ? 'full' : '') + '"></i>').join('') +
       '</div><div class="guardLine"><i id="guardFill"></i></div></div>',
@@ -36,17 +42,23 @@ export function battleHUD(g, view, set, touch, pad) {
       buttons
         .map(
           (b, i) =>
-            '<span><kbd>' +
+            (i === 5 && !left ? '<span class="spent"><kbd>' : '<span><kbd>') +
             b +
             '</kbd> ' +
-            ['Hit', 'Dodge', 'Guard', c.lock ? 'Free' : 'Lock', 'Switch'][i] +
+            ['Hit', 'Dodge', 'Guard', c.lock ? 'Free' : 'Lock', 'Switch', label(g.s)][i] +
             '</span>',
         )
         .join(''),
     )
+  else {
+    const pad = document.querySelector('#pads [data-k="c"]'),
+      text = tag + '<br>' + left
+    if (pad && pad.innerHTML !== text) pad.innerHTML = text
+    pad?.classList.toggle('spent', !left)
+  }
   const notice = c.result
     ? c.win
-      ? 'Road clear'
+      ? wordsOf(c).clear
       : 'Down'
     : c.elapsed < 4 && !c.round
       ? touch
@@ -95,9 +107,9 @@ export function battleHUD(g, view, set, touch, pad) {
           ? 'Down'
           : e.mode === 'blind'
             ? 'Blinded'
-            : e.mode === 'stagger'
+            : e.mode === 'stagger' || e.mode === 'stoop'
               ? 'Open'
-              : e.spec.name
+              : nameOf(c, e)
     const text = touch && wind ? (e.heavy ? 'Dodge!' : 'Guard!') : label
     set(
       id,

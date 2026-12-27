@@ -2,6 +2,8 @@
 // and so does a leak on a passage. Every lot aboard stands in its own space in
 // the hold, packed the way that good was packed.
 import * as T from 'three'
+import { ownerKind } from './cargoMarks.js'
+import { tieLabel } from './parcelLabel.js'
 import { handheld, bake, box, cloth, cyl, group, lathe, oval, path, ring, rod, surface } from './mesh.js'
 import { parcel } from './portGoods.js'
 import { capacityOf, draft } from './hold.js'
@@ -145,6 +147,20 @@ function heap(g, kind, color, y, w, d, r, square = false) {
         .getHexString()
     put(g, shade, u * w * 0.95, y + (1 - f * f) * rise * 2.4 + 0.01, v * d * 0.95, r)
   }
+}
+
+// An opened packet in a sea chest uses the same goods as the manifest.
+export function packet(g, key) {
+  const [form, dye, fill] = packing[key] ?? packing[0]
+  const r = rng(107 + key)
+  if (form === 'pole' || form === 'quill') {
+    for (let j = 0; j < 12; j++) {
+      const z = ((j % 5) - 2) * 0.073,
+        y = Math.floor(j / 5) * 0.068
+      rod(g, dye, [-0.29, y, z], [0.28 + r() * 0.07, y, z], 0.037, 0.031)
+      if (form === 'quill') rod(g, dark, [-0.293, y, z], [-0.287, y, z], 0.021)
+    }
+  } else heap(g, fill, dye, 0, 0.29, 0.21, r, true)
 }
 
 // ── The packages, each standing on the floor at its own middle ──
@@ -1053,11 +1069,11 @@ export function holdArt() {
       rare = carried(s),
       type = t.hullType || 'standard'
     const list = [
-      ...t.lots.map((l) => ({ key: l.key, id: String(l.id) })),
+      ...t.lots.map((l) => ({ key: l.key, id: String(l.id), kind: ownerKind(l) })),
       ...(rare ? [{ parcel: rare, id: 'quay' }] : []),
       ...(t.passenger ? [{ guest: true, id: 'guest' }] : []),
     ]
-    const key = JSON.stringify([list.map((l) => [l.id, l.key]), capacityOf(t), rare?.name, type])
+    const key = JSON.stringify([list.map((l) => [l.id, l.key,l.kind]), capacityOf(t), rare?.name, type])
     if (key === stowed) return
     stowed = key
     now = open(type)
@@ -1085,6 +1101,7 @@ export function holdArt() {
           ])
             parcel(g, l.parcel, u, w, e, 1, !!open)
       }
+      if (l.kind) tieLabel(g, l.kind, 1.1)
       bake(g)
       g.position.set(now.xs[j], floor + 0.08, bays[j])
       g.rotation.y = PI / 2 + (j % 2 ? 0.1 : -0.08)

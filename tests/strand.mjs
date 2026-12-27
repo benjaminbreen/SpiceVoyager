@@ -124,6 +124,54 @@ try {
     }
     if (phone) assert.ok(calls < 320 && triangles < 215000, pose[0] + ' over mobile budget')
   }
+  // Check the end of the drawn iron, including the offset from the wrist.
+  // A successful collision in the simulation can still look like a miss.
+  for (const cave of [false, true]) {
+    const contact = await p.evaluate(async (cave) => {
+      const { newRun, bearing } = await import('/src/world.js')
+      const { enterIsland, descendCave, wildHeight } = await import('/src/caverns.js')
+      const { furnishings } = await import('/src/seaChest.js')
+      preview.start(false, { ...newRun(2, 1679), port: 1 })
+      const { game: g, view } = preview,
+        s = g.s
+      enterIsland(g, 0, { free: true })
+      if (cave) descendCave(g)
+      const { box: b } = furnishings(s.wild)
+      s.x = b.x + 1.1 * Math.sin(b.turn)
+      s.z = b.z + 1.1 * Math.cos(b.turn)
+      s.y = wildHeight(s.wild, s.x, s.z)
+      s.yaw = s.heading = bearing(s, b)
+      const config = JSON.parse(localStorage.getItem('monsoon.settings'))
+      const render = () => view.render(g, 1 / 60, false, config)
+      const tick = () => g.tick(1 / 60, { x: 0, z: 0 })
+      render()
+      g.press('f')
+      for (let n = 0; n < 16; n++) tick()
+      render()
+      const { pole } = view.people[s.id].rig
+      let end = 0
+      for (const mesh of pole.children) {
+        mesh.geometry.computeBoundingBox()
+        end = Math.max(end, mesh.geometry.boundingBox.max.y)
+      }
+      const tip = pole.localToWorld(pole.position.clone().set(0, end, 0))
+      const hit = g.caseHit.point
+      const error = Math.hypot(tip.x - hit.x, tip.y - hit.y, tip.z - hit.z)
+      const blow = view.r.domElement.toDataURL('image/jpeg', 0.92).split(',')[1]
+      for (let n = 0; n < 24; n++) tick()
+      g.press('e')
+      for (let n = 0; n < 63; n++) tick()
+      render()
+      const { calls, triangles } = view.r.info.render
+      const open = view.r.domElement.toDataURL('image/jpeg', 0.92).split(',')[1]
+      return { error, blow, open, calls, triangles }
+    }, cave)
+    const place = cave ? 'alcove' : 'wreck'
+    for (const frame of ['blow', 'open'])
+      await writeFile(out + '/' + place + '-' + frame + '.jpg', Buffer.from(contact[frame], 'base64'))
+    console.log(place, contact.calls, contact.triangles, 'tip to impact', contact.error)
+    assert.ok(contact.error < 0.095, place + ' pestle missed the wood')
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

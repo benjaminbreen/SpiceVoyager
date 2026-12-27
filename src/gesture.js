@@ -1,3 +1,4 @@
+import { bracePose, onStage } from './contact.js'
 import { sweep } from './action.js'
 import * as T from 'three'
 import { clamp } from './world.js'
@@ -28,6 +29,35 @@ export function reach(arm, point, weight) {
   upper.quaternion.slerp(up, weight)
   lower.quaternion.slerp(low, weight)
   hand.rotation.x = blend(hand.rotation.x, -0.42, weight)
+}
+// Solve to the tool's end, accounting for the traveler's height and the
+// offset between the wrist joint and the shaft in the closed hand.
+function aimGrip(rig, arm, cut, intoBody, reachLength) {
+  const { upper, lower, hand } = arm
+  const tip = new V(cut.tx, cut.ty - 0.03, cut.tz)
+    .divide(rig.actor.scale)
+    .sub(rig.hips.position)
+    .applyQuaternion(intoBody)
+  const axis = new V(cut.dx, cut.dy, cut.dz).applyQuaternion(intoBody)
+  const grip = tip.clone().addScaledVector(axis, -reachLength)
+  const offset = new V()
+  for (let i = 0; i < 3; i++) {
+    offset
+      .copy(rig.pole.position)
+      .applyQuaternion(hand.quaternion)
+      .applyQuaternion(lower.quaternion)
+      .applyQuaternion(upper.quaternion)
+    reach(arm, grip.clone().sub(offset), 1)
+  }
+  offset
+    .copy(rig.pole.position)
+    .applyQuaternion(hand.quaternion)
+    .add(hand.position)
+    .applyQuaternion(lower.quaternion)
+    .add(lower.position)
+    .applyQuaternion(upper.quaternion)
+    .add(upper.position)
+  return tip.sub(offset).normalize()
 }
 // A limb has weight: it takes a moment to get going and to stop. This is a
 // critically damped spring, so position and speed both stay continuous when
@@ -101,6 +131,7 @@ export function performer(rig) {
   let lookX = 0,
     lookY = 0,
     sneak = 0,
+    guardTool = 0,
     stagger = 0,
     land = 0,
     fall = 0
@@ -166,6 +197,16 @@ export function performer(rig) {
     sneak = damp(sneak, game?.creep && !move && !sea && run > 0.01 && !jump ? 1 : 0, 10)
     land = damp(land, game?.landed ? 0 : (game?.landing || 0) * (run > 0.6 ? 0.45 : 1), 29)
     fall = damp(fall, jump && game?.vertical < 0 ? 1 : 0, 9)
+    const push = game ? bracePose(game) : motion?.push
+    if (push && !move) {
+      hips.position.x += 0.14 * push.x
+      hips.position.z += 0.13 * push.z
+      hips.position.y -= 0.085 * (abs(push.x) + abs(push.z))
+      spine.rotation.z -= 0.32 * push.x
+      spine.rotation.x += 0.28 * push.z
+      head.rotation.z += 0.19 * push.x
+      head.rotation.x -= 0.18 * push.z
+    }
     const direction = game?.hitSide || 1
     hips.position.y -= 0.155 * sneak + 0.077 * land + 0.084 * stagger
     hips.rotation.y += direction * 0.26 * stagger
@@ -209,8 +250,52 @@ export function performer(rig) {
       ).normalize()
       for (const joint of [hips, spine, side.upper, side.lower, side.hand])
         axis.applyQuaternion(joint.quaternion.clone().invert())
+      // Draw a carried tool upright when someone is in the path of its head.
+      // The attack solve below takes over as soon as the swing begins.
+      const h = game.shoulder,
+        b = game.brace
+      let close =
+        (h && h.port === s.port && !!s.country === h.country && s.time >= h.at && s.time - h.at < 0.48) ||
+        (b && onStage(s, b) && s.time - b.last < 0.35)
+      const frame = game.footTraffic
+      if (
+        !close &&
+        frame &&
+        !s.wild &&
+        frame.port === s.port &&
+        frame.country === !!s.country &&
+        s.time - frame.at < 0.2
+      ) {
+        const x = s.x + 0.67 * sin(s.heading) - 0.22 * cos(s.heading),
+          z = s.z - 0.67 * cos(s.heading) - 0.22 * sin(s.heading)
+        for (let i = 0; i < frame.count; i++) {
+          const p = frame.bodies[i]
+          if ((x - p.x) ** 2 + (z - p.z) ** 2 < 0.61 && abs(s.y - p.y) < 1.15) {
+            close = true
+            break
+          }
+        }
+      }
+      guardTool = damp(guardTool, close && !game.fight ? 1 : 0, close ? 24 : 9)
       const carry = clamp(run * 1.45 + (game.bound ? 1 : 0), 0, 1)
-      pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(new V(0, 1, 0), axis), carry)
+      pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(along, axis), carry)
+      if (guardTool > 0.01) {
+        const safe = new V(0.33, 0.94, -0.17).normalize()
+        for (const joint of [hips, spine, side.upper, side.lower, side.hand])
+          safe.applyQuaternion(joint.quaternion.clone().invert())
+        pole.quaternion.slerp(new T.Quaternion().setFromUnitVectors(along, safe), guardTool)
+      }
+    }
+    const search = motion?.search
+    if (search) {
+      const k = search.weight,
+        lean = search.lean * k
+      hips.position.y -= 0.22 * lean
+      hips.position.z += 0.17 * lean
+      spine.rotation.x += 0.74 * lean
+      spine.rotation.y -= 0.24 * lean
+      head.rotation.x += 0.42 * k - 0.35 * lean
+      if (k > 0.08) pole.visible = false
     }
     const stroke = !motion?.held && game?.attack
     const pointer = game?.fight && !game.fight.guarding && !game.fight.dodge && !game.fight.stun
@@ -229,7 +314,7 @@ export function performer(rig) {
     if (cut) {
       const w = cut.weight
       const twist = Math.atan2(cut.dx, cut.dz)
-      const snap = stroke?.strong ? 0.28 : 0.14
+      const snap = stroke.aim?.target || stroke.aim?.level != null ? 0.32 : stroke?.strong ? 0.28 : 0.14
       hips.rotation.y = blend(hips.rotation.y, twist * 0.29, w)
       hips.position.x += 0.096 * twist * w
       hips.position.z += 0.114 * w
@@ -274,7 +359,17 @@ export function performer(rig) {
     for (const [j, { thigh, shin, foot, s: side }] of legs.entries()) {
       const r = side > 0 ? 1 : -1
       let slope = 0
-      if (s && !s.room && !sea && !jump && !move && !roll && s.port >= 0 && (s.port < 3 || s.y > 3)) {
+      if (
+        s &&
+        !s.wild &&
+        !s.room &&
+        !sea &&
+        !jump &&
+        !move &&
+        !roll &&
+        s.port >= 0 &&
+        (s.port < 3 || s.y > 3)
+      ) {
         const x = s.x - r * 0.115 * cos(s.heading),
           z = s.z - r * 0.115 * sin(s.heading)
         const sample = (k) => ground(s, x + sin(s.heading) * k, z - cos(s.heading) * k)
@@ -285,6 +380,12 @@ export function performer(rig) {
       thigh.rotation.x -= flex + fall * 0.36 * r
       shin.rotation.x += flex * 1.92 + 0.21 * fall
       foot.rotation.x -= flex * 0.92 + slope * 0.8
+      if (search) {
+        const bend = search.lean * search.weight
+        thigh.rotation.x -= bend * (r > 0 ? 0.97 : 0.38)
+        shin.rotation.x += bend * 1.19
+        foot.rotation.x -= bend * (r > 0 ? 0.2 : 0.77)
+      }
       if (cut && !jump) {
         const brace = cut.weight
         thigh.rotation.z += 0.21 * r * brace
@@ -330,7 +431,8 @@ export function performer(rig) {
       const pose = part ? talkPose[speech.pose] : null
       const held = pose && !lead && speech.pose !== 'both' && speech.pose !== 'heart' ? 0.12 : pose?.open
       const open = part ? part * held : vault || leap || jump || flinch > 0.1 ? 0.84 : 0
-      const free = gripping && side === 1 && pole.visible ? 0 : open
+      const free =
+        search && side === 1 ? search.weight * 0.74 : gripping && side === 1 && pole.visible ? 0 : open
       arm.pose(free, gripping && !talk ? 1 - free : 0, 0, part ? dt * 0.45 : dt)
       if (rig.lamp && side === -1) {
         const { anchor, frame } = rig.lamp
@@ -410,6 +512,14 @@ export function performer(rig) {
           reach(arm, target, sat(1.5 - abs(f - move.contact) * 5.8) * swing)
         }
       }
+      if (search && side === 1) {
+        const target = new V(search.x, search.y + 0.01, search.z - 0.056)
+          .divide(rig.actor.scale)
+          .sub(hips.position)
+          .applyQuaternion(hips.quaternion.clone().multiply(spine.quaternion).invert())
+        reach(arm, target, search.weight)
+        hand.rotation.z = -0.59 * search.weight
+      }
       if (cut) {
         const w = cut.weight
         if (side > 0) {
@@ -417,7 +527,10 @@ export function performer(rig) {
           const wrist = new V(cut.x, cut.y + 0.065, cut.z).sub(hips.position).applyQuaternion(intoBody)
           reach(arm, wrist, w)
           // Aim the pole in actor space, independently of elbow flexion.
-          const localAxis = new V(cut.dx, cut.dy, cut.dz).applyQuaternion(intoBody)
+          const localAxis =
+            (stroke.aim?.target || stroke.aim?.rebound || stroke.aim?.level != null) && w > 0.99
+              ? aimGrip(rig, arm, cut, intoBody, stroke.tool.reach)
+              : new V(cut.dx, cut.dy, cut.dz).applyQuaternion(intoBody)
           for (const joint of [upper, lower, hand])
             localAxis.applyQuaternion(joint.quaternion.clone().invert())
           // The edge leads, whichever way the cut goes.

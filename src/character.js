@@ -1,6 +1,7 @@
 // The traveler's own page: their figure and what it wears, the skills they can
 // learn, and the things they carry. Skills are drawn as five constellations.
 import { toolLine } from './tools.js'
+import { choose, count, fill, items, pouchOf, refill } from './pouch.js'
 import { people, clamp } from './world.js'
 import { goods as wardrobe, nameOf, slots, unlocked, equip } from './kit.js'
 import { exchange, inventory } from './exchange.js'
@@ -8,7 +9,21 @@ import { titleOf } from './factors.js'
 import { state } from './lots.js'
 import { pieceCut } from './pieceArt.js'
 import { asset } from './assets.js'
-import { tokenCut } from './prints.js'
+import { ship, tokenCut } from './prints.js'
+import { entries } from './gazetteer.js'
+import { merchantOf, officerOf } from './cast.js'
+import {
+  acceptTie,
+  affiliation,
+  canSupply,
+  contact,
+  introduced,
+  introductionPorts,
+  localPatron,
+  patrons,
+  prospects,
+  status,
+} from './affiliations.js'
 import { occupied, capacityOf } from './hold.js'
 import { sign } from './windArt.js'
 import { sheetHead } from './parts.js'
@@ -227,6 +242,52 @@ function clothes(s, fit) {
     .join('')}</div>`
 }
 
+// Small line drawings, each on a square of forty.
+const marks = {
+  dates:
+    'M14 13c5-2 9 3 9 9s-4 10-8 9-7-6-6-11 2-6 5-7ZM26 9c4 0 6 5 5 10s-5 8-8 7M14 13c0-4 3-7 7-8M26 9c-1-2-3-4-5-4',
+  betel:
+    'M20 5c9 5 13 13 11 20-2 6-7 9-11 10-4-1-9-4-11-10C7 18 11 10 20 5ZM20 9v22M20 17l-6-3M20 17l6-3M20 25l-7-3M20 25l7-3',
+  opium:
+    'M20 14c7 0 11 5 11 10s-5 9-11 9-11-4-11-9 4-10 11-10ZM11 19c5 3 13 3 18 0M20 14V8M15 8h10M16 5l4 3 4-3',
+  pepper:
+    'M11 17c-4 8-2 17 9 17s13-9 9-17M11 17h18M13 17c0-6 3-9 7-9s7 3 7 9M15 23h.1M21 21h.1M26 25h.1M18 28h.1M24 30h.1M13 28h.1',
+  silver:
+    'M8 26a9 4 0 1 0 18 0a9 4 0 1 0-18 0M8 26v4c0 5 18 5 18 0v-4M14 15a9 4 0 1 0 18 0a9 4 0 1 0-18 0M14 15v4c0 1 1 2 3 3M32 15v4c0 2-2 3-5 4',
+  pot: 'M12 19c-6 6-3 16 8 16s14-10 8-16M14 15h12v4H14ZM20 15c0-4 2-6 5-7M27 6l1-3M29 9l3 0M24 4l-2-2',
+}
+const pouchMark = (k) =>
+  `<svg class="toolMark" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${marks[k]}"/></svg>`
+// One thing ready for a fight. Choosing it and filling it are both done here.
+function pouch(s) {
+  const { kind } = pouchOf(s)
+  const rows = Object.entries(items)
+    .map(([k, it]) => {
+      const on = k === kind,
+        n = count(s, k),
+        r = refill(s, k)
+      const full = it.many ? `${n} of ${it.many}` : n === 1 ? '1 throw' : `${n} throws`
+      const more = !r
+        ? ''
+        : r.why
+          ? `<span class="refill">${r.why}</span>`
+          : button(
+              'fill-' + k,
+              r.cost ? `Fill · ${r.cost} silver` : 'Fill from your cargo',
+              'refill',
+              `aria-label="Fill the pouch with ${it.name.toLowerCase()}"`,
+            )
+      return `<div class="garment pouched ${on ? 'worn' : ''}">${button(
+        'pouch-' + k,
+        `${pouchMark(k)}<span><b>${it.name}</b><small>${it.how}. ${it.does}</small></span><em>${on ? 'Ready · ' : ''}${full}</em>`,
+        '',
+        `aria-pressed="${on}"`,
+      )}${more}</div>`
+    })
+    .join('')
+  return `<section class="pouch"><h3>In your pouch</h3><p>One of these is ready in a fight. Use it with C, with LT on a controller, or with its own button on a phone.</p>${rows}</section>`
+}
+
 function carried(s) {
   // A piece opens on the Cargo page, where it can be turned over and tried.
   const line = (art, name, about, a) => {
@@ -243,9 +304,102 @@ function carried(s) {
       })
     : []
   const shot = s.life?.ammo ?? 0
-  return `<div class="satchel"><div class="thing inHand">${toolLine(s.id, s)}</div>${rare.join('')}${
+  return `<div class="satchel"><div class="thing inHand">${toolLine(s.id, s)}</div>${pouch(s)}${rare.join('')}${
     shot ? line('<i class="shot"></i>', shot + ' shot', 'For the swivel gun') : ''
   }${line(sign('bag'), 'Cargo aboard', `${occupied(s)} of ${capacityOf(s.ship.trade)} spaces filled`, 'bag')}</div>`
+}
+
+const portNames = (ports) => ports.map((i) => entries[i].name).join(' · ')
+function correspondents(s) {
+  const refs = Object.entries(s.ship.trade.references ?? {}).sort((a, b) => b[1].day - a[1].day)
+  if (!refs.length) return ''
+  return (
+    '<details class="more"><summary>Merchants you’ve served · ' +
+    refs.length +
+    '</summary>' +
+    refs
+      .map(
+        ([i, r]) =>
+          '<p><b>' +
+          merchantOf(+i).name +
+          ' · ' +
+          entries[i].name +
+          '</b><br>Delivery with ' +
+          merchantOf(r.by).name +
+          ' in ' +
+          entries[r.by].name +
+          ' · day ' +
+          (r.day + 1) +
+          '</p>',
+      )
+      .join('') +
+    '</details>'
+  )
+}
+function ties(s, fit) {
+  const a = affiliation(s),
+    current = patrons[a.id],
+    i = s.port,
+    local = localPatron(i)
+  const { actions = [], reason } = prospects(s)
+  const pending = actions.find((o) => o.key === fit.contract)
+  const obligation =
+    'A sponsored parcel takes one cargo space. Your patron pays the passage fee. Deliver it before taking a new commission.'
+  const info = a.service
+    ? obligation
+    : current
+      ? 'Your contact can arrange a shared cargo. You owe no service.'
+      : 'You sail on your own account. A local introduction can open a partnership.'
+  const ports = current ? portNames(introductionPorts(s)) : ''
+  const salutation = current ? contact(s) : people[s.id].role + ' · ' + people[s.id].origin
+  let html = `<div class="patrons" data-slot="ties"><section class="tieHead">${ship}<div>
+    <small>${current ? status(a) : 'Private merchant'}</small>
+    <h3>${current?.name ?? status(a)}</h3>
+    <p>${salutation}</p></div></section>
+    <p>${info}</p>${ports ? `<b>${a.service ? 'Routes to or from ' : 'Introduction in '}${ports}</b>` : ''}`
+  if (fit.signed) html += `<p role="status" class="tieNews">${fit.signed}</p>`
+  if (s.id === 1 || s.id === 8) html += `<p>${people[s.id].story} You can go halves there.</p>`
+  if (s.id === 0 && !s.mannarSupplied)
+    html += `<section><strong>Hendrik’s offer · Mannar</strong><p>The Dutch Company chief will refill your food and water once.</p>${
+      canSupply(s) ? button('tie-stores', 'Take provisions', 'main') : ''
+    }</section>`
+  if (local) {
+    html += `<section><strong>${i === 4 ? 'Fort Jesus' : entries[i].name} · ${local.name}</strong>`
+    if (introduced(s, i))
+      html += `<p>${merchantOf(i).name} knows of you. Ask about going halves at the market.</p>`
+    if (reason) html += `<p>${reason}</p>`
+    if (s.id === 4 && a.id === 'eic')
+      html += `<p>${
+        actions.some((o) => o.key === 'siam')
+          ? 'Burnaby’s letter offers you a place with Kosa Lek in the service of Siam.'
+          : 'Deliver freight to Madras or Melaka for a letter from Burnaby about Siamese service.'
+      }</p>`
+    if (pending) {
+      const p = patrons[pending.next.id]
+      html += `<div class="tieSign" data-slot="sign"><b>${p?.name ?? 'Sail independently'}</b><p>${
+        !p
+          ? (a.id === 'ethiopia' ? 'You must give up the imperial seal for the rest of this voyage. ' : '') +
+            'You lose this patron’s backing and introductions. Your earned standing stays.'
+          : pending.next.service
+            ? (pending.key === 'siam' ? 'This ends your English Company tie. ' : '') + obligation
+            : officerOf(i).name + ' will vouch for you in ' + entries[i].name + '. You owe no service.'
+      }</p>${p && pending.next.service ? `<p>Routes to or from ${portNames(p.ports)}</p>` : ''}
+        <div class="flex">${button('sign-' + pending.key, 'Confirm', 'main')}${button('tie-cancel', 'Cancel')}</div></div>`
+    } else if (actions.length) {
+      html += `<div class="flex">${actions.map((o) => button('tie-' + o.key, o.label, o.key === 'leave' ? '' : 'main')).join('')}</div>`
+    }
+    html += '</section>'
+  } else html += `<section><p>${reason}</p></section>`
+  return (
+    html +
+    correspondents(s) +
+    `<details class="more"><summary>Port authorities</summary>
+    ${Object.values(patrons)
+      .filter((p) => !p.abroad)
+      .map((p) => `<p><b>${p.name}</b><br>${portNames(p.ports)}</p>`)
+      .join('')}
+    <p>At Mombasa the Portuguese garrison and the Swahili households have separate interests.</p></details></div>`
+  )
 }
 
 export function openCharacter(s) {
@@ -278,17 +432,20 @@ export function characterPage(s, fit) {
     ['skills', 'Skills' + (free > 0 ? `<i class="free">${free}</i>` : '')],
     ['clothes', 'Clothes'],
     ['carried', 'Carried'],
+    ['ties', 'Ties'],
   ]
     .map(([k, label]) =>
       button('tab-' + k, label, fit.tab === k ? 'selected' : '', `aria-pressed="${fit.tab === k}"`),
     )
     .join('')
   const body =
-    fit.tab === 'clothes'
-      ? clothes(s, fit)
-      : fit.tab === 'carried'
-        ? carried(s)
-        : `<div class="heavens"><div class="skyRoom">${sky(s, fit)}</div><div class="skyCard" aria-live="polite">${card(s, fit.pick, fit)}</div></div>`
+    fit.tab === 'ties'
+      ? ties(s, fit)
+      : fit.tab === 'clothes'
+        ? clothes(s, fit)
+        : fit.tab === 'carried'
+          ? carried(s)
+          : `<div class="heavens"><div class="skyRoom">${sky(s, fit)}</div><div class="skyCard" aria-live="polite">${card(s, fit.pick, fit)}</div></div>`
   return `<section class="panel charPage" tabindex="-1" role="dialog" aria-label="${who.name}" data-tab="${fit.tab}">
  <div class="doll">${doll}<div class="dollTurn">${button('left', '‹', '', 'aria-label="Turn left"')}<span>Drag to turn</span>${button('right', '›', '', 'aria-label="Turn right"')}</div></div>
  <div class="charSheet">${sheetHead(who.name, `${who.role} · ${who.origin.replace(/\s+/g, ' ')}`, s.coins)}
@@ -387,9 +544,31 @@ export function characterAct(s, fit, a) {
     return { still: true }
   }
   if (verb === 'tab') {
+    fit.contract = fit.signed = null
     fit.tab = key
     fit.detail = false
     return { sound: 'click' }
+  }
+  if (fit.tab === 'ties' && (verb === 'tie' || verb === 'sign')) {
+    fit.signed = null
+    if (verb === 'tie' && key !== 'stores') {
+      fit.contract = key === 'cancel' ? null : key
+      return {
+        sound: 'paper',
+        focus: fit.contract ? 'sign-' + key : 'tab-ties',
+        scroll: fit.contract ? 'sign' : 'ties',
+      }
+    }
+    const confirm = key === 'stores' || key === fit.contract
+    fit.contract = null
+    if (!confirm || !acceptTie(s, key)) return {}
+    fit.signed =
+      key === 'stores'
+        ? 'Food and water replenished.'
+        : key === 'leave'
+          ? 'Released from your obligations.'
+          : 'Your letter has been signed.'
+    return { sound: 'paper', save: true, focus: 'tab-ties', scroll: 'ties' }
   }
   if (verb === 'star') {
     fit.pick = key
@@ -408,6 +587,13 @@ export function characterAct(s, fit, a) {
     fit.selected = s.kit[key]
     face(key)
     return { sound: 'cloth', scroll: key }
+  }
+  if (verb === 'pouch') return choose(s, key) ? { sound: 'click', save: true, focus: a } : {}
+  if (verb === 'fill') {
+    const paid = refill(s, key)?.cost
+    if (!fill(s, key)) return {}
+    choose(s, key)
+    return { sound: paid ? 'silver' : 'cloth', save: true, focus: 'pouch-' + key }
   }
   if (verb === 'try') {
     fit.selected = key

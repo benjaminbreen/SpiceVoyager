@@ -1,3 +1,4 @@
+import { hourOf } from './daylight.js'
 import { stands } from './solids.js'
 import { Vector3 } from 'three'
 import { group, box, oval, cyl, rod, ring, cloth, bake, surface, path, handheld } from './mesh.js'
@@ -450,6 +451,7 @@ export function hamlets(scene) {
       if (i !== s.port || s.room || d > 44) continue
       const npcs = [sellers[i], ...locals]
       npcs.forEach((npc, j) => {
+        if (j && (hourOf(s) < 5.25 + j * 0.4 || hourOf(s) > 18 + j * 0.55)) return
         const f = t * (0.47 + j * 0.037) + j * 1.79
         const u = j === 0 ? 174 : j === 1 ? 174 + 8 * Math.sin(f * 0.44) : j === 2 ? 169 : 180
         const v = j === 0 ? 0.32 : j === 1 ? 7.93 : j === 2 ? 2 + Math.sin(f) * 1.6 : 3.1
@@ -461,10 +463,6 @@ export function hamlets(scene) {
           b = j === 2 ? Math.cos(f) : 1
         const toward = site(i, u + a, v + (j === 1 ? 0 : b))
         const separation = dist(s, q)
-        if (j && separation < 0.78 && separation > 0.001) {
-          q.x += ((q.x - s.x) * (0.78 - separation)) / separation
-          q.z += ((q.z - s.z) * (0.78 - separation)) / separation
-        }
         const close = separation < 4
         npc.actor.visible = true
         npc.actor.position.set(q.x, y + 0.015, q.z)

@@ -1,3 +1,4 @@
+import { fieldEdges } from './fieldEdges.js'
 import { stands } from './solids.js'
 import { PaintedMaterial } from './finish.js'
 import * as T from 'three'
@@ -274,6 +275,7 @@ export function farther(scene) {
   for (let i = 0; i < 3; i++) {
     const root = local(scene, i)
     const animate = i === 2 ? gate(root) : ponds(root, i)
+    fieldEdges(root, i)
     roots.push({ root, animate, p: site(i, 224, 6) })
   }
   return (s, t) => {

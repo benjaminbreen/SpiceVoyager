@@ -1,3 +1,4 @@
+import { tiesLine } from './affiliations.js'
 import { goalFor } from './factors.js'
 import { inline } from './world.js'
 import { mapSheet } from './mapSheet.js'
@@ -322,7 +323,7 @@ export function beginnings(id, chosen, replace, helm = false) {
           row(m.name + ' trades at the landing', m.craft[0].toUpperCase() + m.craft.slice(1), '', face(m)) +
           '<div class="tag">Sold here</div>' +
           wares(chosen) +
-          `<div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button>${face({ hero: id })}<span><b>${people[id].name}</b><small>${people[id].perk}</small></span><button data-a="traveller-next" aria-label="Next traveler">›</button></div>` +
+          `<div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button>${face({ hero: id })}<span><b>${people[id].name}</b><small>${tiesLine({ id })}<br>${people[id].perk}</small></span><button data-a="traveller-next" aria-label="Next traveler">›</button></div>` +
           fold('About ' + p.name, note(p.note)),
         button('start-atlas', 'Begin in ' + p.name + cut('right'), true) +
           note(
@@ -340,7 +341,7 @@ export function beginnings(id, chosen, replace, helm = false) {
    .map((j) => goodsForSale[j][0])
    .join(' · ')}</p>
  <div class="travellerChoice"><button data-a="traveller-prev" aria-label="Previous traveler">‹</button><b>${people[id].name}</b><button data-a="traveller-next" aria-label="Next traveler">›</button></div>
- <p class="caption">You begin with a small ship, 96 silver and one bezoar to sell. ${people[id].perk}.</p>
+ <p class="caption">${tiesLine({ id })}. You begin with a small ship, 96 silver and one bezoar to sell. ${people[id].perk}.</p>
  <p class="caption">${merchantOf(chosen).name}, ${merchantOf(chosen).craft}, trades at the landing. Buy a cargo there or take freight to carry, then sail for another port.</p>
  ${replace ? '<p>Beginning here replaces your current voyage.</p>' : ''}
  <div class="flex">${button('start-atlas', (replace ? 'Replace save · ' : 'Begin in ') + p.name, true)} ${button('close', 'Back')}</div></div></div>`,

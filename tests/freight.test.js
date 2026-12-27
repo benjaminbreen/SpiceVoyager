@@ -157,7 +157,7 @@ test('A sunk competitor cannot unload. A tow costs time and buys a transfer.', (
   commissionLot(s, 9)
   buy(s, 20)
   inward(g)
-  const b = seaTraffic(s).find((b) => b.id === 'kite')
+  const b = seaTraffic(s).find((b) => b.master === s.ship.trade.approach.rival.master)
   damageShip(g, b, 200)
   assert.ok(crossBar(g, 'wait'))
   assert.equal(supply(s, 20, 9), 0)

@@ -132,11 +132,11 @@ export function manual(k) {
     ) +
     fold(
       'If robbers or the watch stop you',
-      '<p class="caption">Robbers: F strikes. Hold F for the special move on your Character page. From level 3, hold it longer for the second. Each uses up part of your guard. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. You can also pause and hand the goods over.</p><p class="caption">The watch are the port’s guards. They come for a cargo landed unseen, a stolen boat, or a blow struck in the street. Get out of their sight, or walk up to the guard and press E to pay the fine.</p>',
+      '<p class="caption">F strikes. Hold F for the special move on your Character page. From level 3, hold it longer for the second. Each uses up part of your guard. Hold R to guard, or tap it on the amber cue to parry. Space or X dodges a red attack. Q locks on and E changes opponent. C eats or throws what is ready in your pouch. Choose it on the Character page, under Carried. If robbers want your goods, you can also pause and hand them over.</p><p class="caption">The watch are the port’s guards. They come for a cargo landed unseen, a stolen boat, or a blow struck in the street. Get out of their sight, or let the guard come up to you. He stops and waits: press E to pay the fine, run, or stay and fight. If you win you pay nothing, but you lose standing in that port.</p>',
     ) +
     fold(
       'Controller',
-      '<p class="caption">A jump, B roll, X strike, hold X for a special move, Y guard, RB interact, LB aim, LT creep. Hold the left stick button to run. View opens the chart and Menu pauses. Use the directional pad in menus.</p>',
+      '<p class="caption">A jump, B roll, X strike, hold X for a special move, Y guard, RB interact, LB aim, LT creep. In a fight LT uses what is in your pouch. Hold the left stick button to run. View opens the chart and Menu pauses. Use the directional pad in menus.</p>',
     ) +
     '<div class="flex shopFoot">' +
     button('sources', 'History and invention') +

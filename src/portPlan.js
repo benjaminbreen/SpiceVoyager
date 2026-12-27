@@ -2,6 +2,8 @@ import { countryPlan, townLife, walkPosition } from './country.js'
 import { foreign } from './gazetteer.js'
 import { sitesOf } from './sights.js'
 import { sandBank, strandHeight } from './tide.js'
+import { waresOf } from './wares.js'
+import { shapes } from './rigid.js'
 // x runs along the quay. Positive z points inland. Centres, waters and
 // traffic share these coordinates with the local chart and collision mesh.
 const { sin, cos, hypot, abs, min, max, PI } = Math
@@ -20,7 +22,11 @@ const plans = [
 const cache = new Map()
 export function portPlan(i, country = false) {
   if (country) {
-    if (!cache.has(-i)) cache.set(-i, countryPlan(i))
+    if (!cache.has(-i)) {
+      const plan = countryPlan(i)
+      cache.set(-i, plan)
+      plan.open = roundWares(plan)
+    }
     return cache.get(-i)
   }
   if (cache.has(i)) return cache.get(i)
@@ -191,51 +197,54 @@ export function portPlan(i, country = false) {
   function inside(x, z, q, pad) {
     return abs(x - q.x) < q.w / 2 + pad && abs(z - q.z) < q.d / 2 + pad
   }
-  // Collision footprints of the covered counters, the pilot desk and landed cargo.
+  // Collision footprints of the covered counters and the pilot desk. The last
+  // number marks landed cargo, which gives way when it is pushed (see wares.js).
   const goods = [
-    [[5, -3, 3, 2]],
+    [[5, -3, 3, 2, 1]],
     [
       [-10, -3, 10, 4],
       [8, -2, 4, 0.2],
-      [5, -3, 2, 1],
+      [5, -3, 2, 1, 1],
     ],
     [
-      [-7.5, -3, 5, 2],
-      [7, -5, 3, 2],
-      [-6, -0.4, 3, 1],
-      [6, -0.4, 3, 1],
+      [-7.5, -3, 5, 2, 1],
+      [7, -5, 3, 2, 1],
+      [-6, -0.4, 3, 1, 1],
+      [6, -0.4, 3, 1, 1],
     ],
     [
-      [-5, -4, 2, 3.5],
-      [5, -4, 2, 3.5],
-      [-8, -2, 3, 2],
+      [-5, -3.6, 2, 2.4],
+      [5, -3.6, 2, 2.4],
+      [-5, -4, 2, 3.5, 1],
+      [5, -4, 2, 3.5, 1],
+      [-8, -2, 3, 2, 1],
     ],
     [
-      [6, -4, 3, 2],
-      [-10, -5, 3, 2],
+      [6, -4, 3, 2, 1],
+      [-10, -5, 3, 2, 1],
     ],
     [
       [6.8, -14, 2.74, 8.7],
       [-6.8, -14, 2.74, 8.7],
-      [-7, -7, 7, 2],
-      [6, -6.47, 3, 1],
+      [-7, -7, 7, 2, 1],
+      [6, -6.47, 3, 1, 1],
     ],
     [
       [11, -4, 9, 4],
-      [6, -4, 3, 2],
-      [-5, -4, 3, 1],
+      [6, -4, 3, 2, 1],
+      [-5, -4, 3, 1, 1],
       [-9, -1, 4, 0.3],
     ],
     [
       [-10, -4, 7, 4],
-      [6, -4, 3, 2],
+      [6, -4, 3, 2, 1],
     ],
     [
-      [-6, -4, 5, 1.6],
-      [6, -4, 5, 1.6],
+      [-6, -4, 5, 1.6, 1],
+      [6, -4, 5, 1.6, 1],
       [-9, -5, 0.4, 0.4],
     ],
-  ][i - 3].map((v) => box(...v))
+  ][i - 3].map(([x, z, w, d, loose]) => ({ ...box(x, z, w, d), loose }))
   goods.push(box(marker[0], marker[1] + 1.53, 3, 1))
   // Cloth hung on a line above head height. A walker passes under it. The camera keeps in front of it.
   const veils = (
@@ -253,16 +262,26 @@ export function portPlan(i, country = false) {
   if (i === 3) for (let j = 0; j < 5; j++) goods.push(box(-4.1 - 3.85 * j, -2, 0.46, 1))
   const trunks = new Map()
   const cell = (x, z) => Math.floor(x / 5) * 1024 + Math.floor(z / 5)
-  const obstacle = (x, z, r = 0.38) =>
+  const obstacle = (x, z, r = 0.38, walking = false) =>
     blocks.some((q) => inside(x, z, q, r)) ||
     features.some((q) => inside(x, z, q, r)) ||
-    stops.some((q) => q.n < 3 && abs(q.x - x) < 2.9 + r && abs(z - q.z - 3.92) < 2.17 + r) ||
+    // Keep the wider clearance when laying out paths and planting.
+    stops.some(
+      (q) =>
+        q.n < 3 &&
+        (walking
+          ? hypot(max(0, abs(q.x - x) - 2.655), max(0, abs(z - q.z - 4.25) - 1.81)) < 0.27
+          : abs(q.x - x) < 2.9 + r && abs(z - q.z - 3.92) < 2.17 + r),
+    ) ||
     goods.some((q) => inside(x, z, q, r))
-  function free(x, z) {
+  function free(x, z, walking = false) {
     if (abs(x) > width + 3 || z > depth + 3) return false
     if (abs(x) < 2.1 && z >= -21 && z < 0) return true
     if (distance(x, z) < 1.1 && !onBridge(x, z)) return false
-    return !obstacle(x, z) && !trunks.get(cell(x, z))?.some(([u, v]) => hypot(x - u, z - v) < 0.52)
+    return (
+      !obstacle(x, z, walking ? 0.27 : 0.38, walking) &&
+      !trunks.get(cell(x, z))?.some(([u, v]) => hypot(x - u, z - v) < 0.52)
+    )
   }
   // The sloping sand between the level ground and the water, or null anywhere else.
   function strand(x, z) {
@@ -414,6 +433,7 @@ export function portPlan(i, country = false) {
     edge,
     distance,
     free,
+    veils,
     veiled,
     strand,
     trees: vegetation,
@@ -426,8 +446,32 @@ export function portPlan(i, country = false) {
   out.pitches = pitches.filter((q) =>
     out.places.every((v) => hypot(v.x - q.x, v.z - q.z) > (v.kind === 'walker' ? 6.4 : 5)),
   )
-  goods.push(...out.pitches)
+  // The town was laid out round the landed cargo. From here on it can be moved,
+  // so only those who choose a way or a place to stand still go round it.
+  for (let k = goods.length - 1; k >= 0; k--) if (goods[k].loose) goods.splice(k, 1)
+  // Of a street seller's pitch only the shade is fixed.
+  for (const q of out.pitches)
+    for (const [x, z] of [
+      [0, 0.6],
+      ...([3, 5, 6, 7].includes(i)
+        ? [
+            [-1.6, -1],
+            [1.6, -1],
+            [-1.5, 1.4],
+          ]
+        : []),
+    ])
+      goods.push(
+        box(q.x + x * cos(q.turn) + z * sin(q.turn), q.z - x * sin(q.turn) + z * cos(q.turn), 0.1, 0.1),
+      )
+  out.open = roundWares(out)
   return out
+}
+// Free ground with nothing set down on it.
+function roundWares(plan) {
+  const list = waresOf(plan)
+  return (x, z) =>
+    plan.free(x, z) && !list.some((q) => hypot(q.x - x, q.z - z) < shapes[q.kind].r * (q.k ?? 1) + 0.38)
 }
 export function spotAt(i, x, z, country, t = 0) {
   const plan = portPlan(i, country)

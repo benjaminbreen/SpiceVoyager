@@ -114,6 +114,37 @@ export class Foley {
   impact(clatter, { kind, force = 3, pan = 0, distance = 0 }) {
     const level = Math.min(1.04, 0.34 + 0.098 * force) / (1 + distance * 0.055)
     const hit = new Gesture(this, pan * 0.68, level)
+    if (kind === 'stone' || kind === 'metal') {
+      hit.rustle(0, 3460, 0.072, 0.37, 600)
+      hit.tone(0, 198, 0.124, 0.24, 88)
+      hit.tone(0.002, between(1167, 1290), kind === 'metal' ? 0.41 : 0.055, 0.09)
+      if (kind === 'metal') hit.tone(0.004, 1972, 0.317, 0.076)
+      else hit.rustle(0.052, 1758, 0.15, 0.093, 952)
+      return
+    }
+    if (kind === 'trunk' || kind === 'stalk') {
+      const hard = kind === 'trunk'
+      hit.rustle(0, hard ? 1430 : 680, 0.14, 0.4, 188)
+      hit.tone(0, hard ? 243 : 165, 0.14, 0.32, hard ? 116 : 72)
+      if (hard) hit.tone(0.008, 470, 0.072, 0.12, 370)
+      else hit.rustle(0.024, 2350, 0.18, 0.22, 490, 0.012)
+      return
+    }
+    if (kind === 'wood') {
+      for (const delay of [0, 0.092, 0.259]) {
+        const level = 1 - delay * 2
+        hit.tone(delay, between(204, 251), 0.15, 0.22 * level, 129)
+        hit.tone(delay + 0.025, 497, 0.087, 0.08 * level, 309)
+        hit.rustle(delay, 900, 0.12, 0.27 * level, 233)
+      }
+      return
+    }
+    if (kind === 'dust' || kind === 'leaf' || kind === 'cloth') {
+      hit.rustle(0, kind === 'dust' ? 1430 : 885, 0.17, 0.34, 231)
+      hit.tone(0, 156, 0.097, 0.096, 86)
+      return
+    }
+    if (kind === 'jar') clatter = true
     if (kind === 'fruit' || kind === 'ball') {
       const soft = kind === 'fruit'
       hit.rustle(0, 890, 0.109, soft ? 0.098 : 0.21, 241)
@@ -163,6 +194,93 @@ export class Foley {
     }
   }
   fire(kind, value, scene = {}) {
+    if (
+      kind === 'jostle' ||
+      kind === 'arrange' ||
+      kind === 'tread' ||
+      kind === 'flock-call' ||
+      kind === 'bell' ||
+      kind === 'field-work' ||
+      kind === 'animal-reply'
+    ) {
+      const level = 1 / (1 + 0.14 * value.distance + 0.015 * value.distance ** 2)
+      const e = new Gesture(this, value.pan * 0.85, level)
+      if (kind === 'jostle') {
+        const w = value.force
+        e.rustle(0, 1100, 0.24, 0.28 * w, 233, 0.024)
+        e.tone(0.014, 182, 0.13, 0.16 * w, 87)
+        e.rustle(0.036, 2493, 0.34, 0.29 * w, 653, 0.042)
+        e.clip(this.samples.step, grit[Math.floor(Math.random() * grit.length)], 0.22, 0.18 * w, 0.83)
+        e.tone(0.169, 131, 0.12, 0.083 * w, 69)
+      } else if (kind === 'tread') {
+        const hoof = value.hoof
+        const n = Math.floor(Math.random() * sand.length)
+        e.clip(
+          this.samples.step,
+          (value.grass ? sand : grit)[n],
+          0.147,
+          0.074 * value.force,
+          hoof ? 1.5 : 1.13,
+        )
+        e.tone(0, hoof ? 303 : 152, 0.098, 0.053 * value.force, hoof ? 146 : 86)
+        if (hoof) e.tone(0.072, 391, 0.078, 0.039, 227)
+      } else if (kind === 'arrange') {
+        e.rustle(0, 1570, 0.19, 0.175, 577, 0.022)
+        if (value.place) {
+          e.tone(0.027, 184, 0.174, 0.14, 77)
+          e.rustle(0.037, 731, 0.14, 0.18, 228)
+          if (value.kind === 'jar') e.tone(0.042, 875, 0.29, 0.063)
+        } else {
+          e.rustle(0.115, 775, 0.31, 0.16, 2490, 0.066)
+          if (value.kind === 'fruit' || value.kind === 'orange') e.tone(0.64, 261, 0.135, 0.067, 136)
+        }
+      } else if (kind === 'bell') {
+        const hz = between(814, 866)
+        for (const delay of [0, between(0.107, 0.185)]) {
+          e.tone(delay, hz, 0.49, 0.036 - delay * 0.108)
+          e.tone(delay, hz * 1.57, 0.235, 0.018)
+          e.tone(delay, hz * 2.47, 0.166, 0.009)
+        }
+      } else if (kind === 'animal-reply') {
+        e.clip(this.samples.goat, 1.47, 0.89, 0.64, value.lamb ? 1.29 : 0.95)
+      } else if (kind === 'flock-call') {
+        // Breath under a rising lip whistle and a shorter falling chirp.
+        e.rustle(0, 1800, 0.44, 0.081, 2480, 0.06, 3)
+        e.tone(0.014, 1230, 0.36, 0.042, 1870, 0.095)
+        e.tone(0.257, 1810, 0.31, 0.039, 1190, 0.03)
+        e.rustle(0.29, 2120, 0.27, 0.071, 918, 0.013, 3)
+        e.tone(0.58, 229, 0.12, 0.08, 126)
+      } else if (value.wet) {
+        e.rustle(0, 1138, 0.267, 0.26, 329, 0.008)
+        e.rustle(0.09, 2358, 0.34, 0.153, 584, 0.032)
+        for (let j = 0; j < 4; j++) {
+          const f = between(480, 946)
+          e.tone(between(0.02, 0.29), f, 0.059, 0.03, f * 1.55)
+        }
+      } else if (value.cut) {
+        e.rustle(0, 963, 0.223, 0.21, 3890, 0.054)
+        e.rustle(0.057, 3540, 0.121, 0.24, 722)
+        e.tone(0.061, 386, 0.11, 0.059, 196)
+      } else {
+        e.tone(0, 208, 0.149, 0.153, 79)
+        e.rustle(0, 918, 0.138, 0.29, 180)
+        e.rustle(0.069, 2117, 0.47, 0.185, 483, 0.091)
+        if (value.iron) e.tone(0.003, 867, 0.17, 0.047, 768)
+      }
+      return
+    }
+    if (kind === 'windlass') {
+      const reel = new Gesture(this, value.pan * 0.85, 0.84 / (1 + 0.19 * value.distance))
+      // Hemp running over the sheave and the pawl seating under weight.
+      reel.rustle(0, 355, 0.83, 0.23, 1162, 0.11)
+      reel.rustle(0.12, 706, 0.67, 0.16, 237, 0.08, 5)
+      reel.tone(0.029, 179, 0.43, 0.039, 264, 0.08)
+      for (const t of [0, 0.116, 0.255, 0.422]) {
+        reel.tone(t, 306, 0.087, 0.072, 138)
+        reel.rustle(t, 1630, 0.065, 0.131, 365)
+      }
+      return
+    }
     if (kind === 'ordnance') {
       const e = new Gesture(this, value.pan, 1 / (1 + value.distance * 0.05))
       if (value.arm === 'darts' || value.arm === 'hook') {
@@ -176,6 +294,33 @@ export class Foley {
       }
       return
     }
+    if (kind === 'basket-bounce') return this.impact(false, value)
+    if (kind === 'cask-roll') {
+      const level = Math.min(1, value.force * 0.23) / (1 + value.distance * 0.16)
+      const rim = new Gesture(this, value.pan * 0.77, level)
+      rim.tone(0, between(146, 169), 0.117, 0.172, 75)
+      rim.rustle(0, 451, 0.21, 0.28, 209)
+      rim.tone(0.038, 516, 0.053, 0.034, 338)
+      return
+    }
+    if (kind === 'hooves') {
+      const step = new Gesture(this, value.pan, 0.55 / (1 + value.distance * 0.19))
+      for (const beat of [0, 0.049, 0.137]) {
+        step.tone(beat, between(297, 403), 0.075, 0.085, 148)
+        step.rustle(beat, 1560, 0.096, 0.25, 350)
+      }
+      return
+    }
+    if (kind === 'rope-slip') {
+      const pull = new Gesture(this, -0.31, 1, 0.52)
+      pull.rustle(0, 1025, 0.64, 0.29, 2900, 0.035)
+      for (let i = 0; i < 6; i++) {
+        const t = i * 0.069 + i * i * 0.004
+        pull.tone(t, 178 + 6 * i, 0.123, 0.053, 122 + i * 19, 0.014)
+        pull.rustle(t, 475, 0.142, 0.32, 171, 0.009)
+      }
+      return
+    }
     if (kind === 'splash') return this.splash(value)
     if (kind === 'step' || kind === 'jump' || kind === 'land') return this.foot(kind, value, scene)
     if (kind === 'goat') {
@@ -183,8 +328,18 @@ export class Foley {
       this.bleat = !this.bleat
       if (this.bleat) voice.clip(this.samples.goat, 0.168, 1.28, 1.84)
       else voice.clip(this.samples.goat, 1.47, 0.89, 1.43)
+    } else if (kind === 'unlatch') {
+      const hinge = new Gesture(this, 0, 0.68)
+      hinge.rustle(0, 2010, 0.072, 0.27, 490)
+      hinge.tone(0.045, 1407, 0.135, 0.068, 1230)
+      hinge.tone(0.072, 630, 0.09, 0.07)
+      hinge.rustle(0.17, 670, 0.52, 0.18, 189, 0.052, 4)
+      for (let j = 0; j < 6; j++)
+        hinge.tone(0.19 + j * 0.047, 331 - j * 28, 0.098, 0.036, 273 - j * 22, 0.012)
+      hinge.tone(0.713, 190, 0.158, 0.16, 97)
+      hinge.rustle(0.72, 948, 0.121, 0.16, 322)
     } else if (kind === 'thud' || kind === 'clatter') {
-      this.impact(kind === 'clatter', value?.kind ? value : { force: value })
+      this.impact(kind === 'clatter', value && typeof value === 'object' ? value : { force: value })
     } else if (kind === 'skid') {
       // Soles dragging over grit, or hissing over wet stone.
       const power = Math.min(1.3, Math.max(0.6, value?.power ?? 1))
@@ -279,6 +434,15 @@ export class Foley {
       page.rustle(0, 1530, 0.19, 0.136, 3400, 0.04)
       page.rustle(0.09, 2780, 0.27, 0.145, 670, 0.066)
       page.rustle(0.179, 520, 0.101, 0.24, 220)
+    } else if (kind === 'cloth' && value?.leaf) {
+      // The first scrape travels with the body. The lighter return is
+      // delayed as the stalk straightens, with more crackle in dry grass.
+      const { pan, strength, dry, woody } = value
+      const leaves = new Gesture(this, pan, (0.37 + 0.78 * strength) * (value.passive ? 0.6 : 1))
+      leaves.rustle(0, dry ? 3810 : 1810, 0.25, 0.21, dry ? 1270 : 520, 0.011)
+      leaves.rustle(0.033, 740, 0.31, 0.17, dry ? 5060 : 3280, 0.051)
+      leaves.rustle(woody ? 0.24 : 0.16, dry ? 5140 : 3400, 0.28, 0.113, 840, 0.012)
+      if (woody || dry) leaves.rustle(0.072, woody ? 650 : 3430, 0.073, 0.18, 137, 0.003, 1.82)
     } else if (kind === 'cloth' || kind === 'catch') {
       const cloth = new Gesture(this, -0.21, 1, 0.24)
       cloth.rustle(0, 1039, 0.235, 0.123, 3200, 0.046)

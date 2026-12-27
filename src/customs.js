@@ -10,7 +10,8 @@ import { pleased, presentShare } from './gifts.js'
 // The officer's share, in hundredths.
 export const rate = (port) => officerOf(port)?.duty ?? 0
 // True once the cargo of this call has been landed unseen.
-export const landedUnseen = (s, port = s.port) =>
+export const landedUnseen = (s, port = s.port) => attempted(s, port) && !s.customs.inspected
+export const attempted = (s, port = s.port) =>
   !!s.customs && s.customs.port === port && s.customs.visit === watchSeed(s, port)
 // Reckoned lot by lot, so selling a cargo piecemeal costs the same as selling it whole.
 export const dutyOn = (s, value, port = s.port) =>
@@ -26,7 +27,7 @@ export const seenLanding = (s, port = s.port) => (watchSeed(s, port) >>> 7) % 3 
 // sell for here. Nothing sold on this call pays duty. Returns the fine the
 // watch will ask if the boat was seen, and 0 if it was not.
 export function landUnseen(s, value) {
-  if (s.port < 0 || s.room || s.country || s.alarm || !(value > 0) || landedUnseen(s)) return null
+  if (s.port < 0 || s.room || s.country || s.alarm || !(value > 0) || attempted(s)) return null
   const fine = seenLanding(s) ? fineFor(s, value) : 0
   s.customs = { port: s.port, visit: watchSeed(s) }
   return fine

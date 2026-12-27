@@ -31,14 +31,29 @@ const of = (key) => ({ who: cast[key].name, role: cast[key].craft })
 
 function freight(s) {
   return s.ship.trade.lots
-    .filter((l) => l.hire)
+    .filter((l) => l.hire || l.share)
     .map((l) => ({
-      id: 'carry-' + l.from + '-' + l.to,
+      id: 'carry-' + l.from + '-' + l.to + (l.extra ? '-extra' : ''),
       kind: 'carry',
       ...of(l.to + '-m'),
-      what: 'Carry one lot of ' + cargo(l.key) + ' to ' + port(l.to),
+      what: l.share
+        ? 'Sell ' +
+          cargo(l.key) +
+          ' in ' +
+          port(l.to) +
+          ' and split the proceeds with ' +
+          l.owner +
+          ' · ' +
+          l.share.fee +
+          ' for carriage'
+        : 'Carry one lot of ' +
+          cargo(l.key) +
+          ' to ' +
+          port(l.to) +
+          (l.sponsor ? ' for ' + l.sponsor : '') +
+          (l.advance ? ' · ' + l.advance + ' already paid' : ''),
       where: l.to,
-      pay: l.hire,
+      pay: l.hire ?? null,
       due: null,
       go: 'market',
     }))
@@ -49,7 +64,7 @@ function fixed(s) {
     .map((l) => ({
       id: 'sale-' + l.from + '-' + l.reserved.to,
       kind: 'sale',
-      ...of(l.reserved.to + '-m'),
+      ...of(l.reserved.company ? '8-1' : l.reserved.to + '-m'),
       what: 'Deliver your ' + cargo(l.key) + ' to ' + port(l.reserved.to) + ' at the price agreed',
       where: l.reserved.to,
       pay: l.reserved.amount,
@@ -96,16 +111,17 @@ function letters(s) {
 function introductions(s) {
   const l = s.regard?.letter
   if (!l || !cast[l.to + '-m']) return []
+  const key = cast[l.recipient]?.port === l.to ? l.recipient : l.to + '-m'
   return [
     {
       id: 'introduce-' + l.from + '-' + l.to,
       kind: 'introduce',
-      ...of(l.to + '-m'),
-      what: 'Take a letter of introduction to ' + cast[l.to + '-m'].name + ' in ' + port(l.to),
+      ...of(key),
+      what: 'Take a letter of introduction to ' + cast[key].name + ' in ' + port(l.to),
       where: l.to,
       pay: null,
       due: null,
-      go: 'market',
+      go: cast[key].kind === 'merchant' ? 'market' : null,
     },
   ]
 }

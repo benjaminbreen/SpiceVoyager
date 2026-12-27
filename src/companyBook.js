@@ -6,6 +6,7 @@ import { actors } from './factors.js'
 import { ship, cargoCut, cut } from './prints.js'
 import { nearestShip } from './shipping.js'
 import {
+  patches,
   vessel,
   hireSurvivor,
   advanceFleet,
@@ -43,7 +44,7 @@ const btn = (key, text, kind = '', disabled = false) =>
   `<button type="button" data-a="co:${key}" class="${kind}" ${disabled ? 'disabled' : ''}>${text}</button>`
 const place = (key) => goodsForSale[key][0]
 const badge = (c) =>
-  `<svg viewBox="0 0 58 42" aria-hidden="true" class="burgee"><path d="M1 1v40" stroke="currentColor" stroke-width="2"/><path fill="${['#af4529', '#2f7771', '#835075', '#c57431', '#2a5143'][c.paint]}" d="M3 2q15-4 28 3t26 0L45 19l12 12q-14 5-26-1T3 28Z"/><g fill="#ffedc7">${Array.from({ length: 1 + (c.slot % 3) }, (_, j) => `<path transform="translate(${13 + 12 * j} ${14 + 2 * j})" d="M0 -7 5 0 0 7 -5 0Z"/>`).join('')}</g></svg>`
+  `<svg viewBox="0 0 58 42" aria-hidden="true" class="burgee"><path d="M1 1v40" stroke="currentColor" stroke-width="2"/><path fill="${patches[c.paint].dye}" d="M3 2q15-4 28 3t26 0L45 19l12 12q-14 5-26-1T3 28Z"/><g fill="#ffedc7">${Array.from({ length: 1 + (c.slot % 3) }, (_, j) => `<path transform="translate(${13 + 12 * j} ${14 + 2 * j})" d="M0 -7 5 0 0 7 -5 0Z"/>`).join('')}</g></svg>`
 function relation(c) {
   return c.wreck
     ? 'Ship lost'
@@ -497,7 +498,12 @@ export function book(game, faces = false) {
       const details = nearby
         ? c.laidUp
           ? 'Seeking credit'
-          : place(c.cargo) + ' · bound for ' + port(c.to)
+          : (c.loaded ? place(c.cargo) + ' × ' + c.loaded : 'Seeking ' + inline(place(c.cargo))) +
+            ' · bound for ' +
+            port(c.to) +
+            ' · ' +
+            patches[c.paint].name +
+            ' sail patch'
         : c.retired
           ? 'Serving aboard your ship'
           : c.wreck
@@ -707,10 +713,10 @@ export async function captainTalk(g, form, save, redraw) {
         person: c.name,
         vessel: c.ship,
         temper: c.temper,
-        port: port(c.port),
+        port: port(c.port) || 'at sea',
         destination: port(c.to),
         openToBargain: c.quoteLeg !== s.ship.trade.legs,
-        cargo: place(c.cargo),
+        cargo: c.loaded ? place(c.cargo) + ' × ' + c.loaded : 'Seeking ' + place(c.cargo),
         history: c.history,
         memory: c.memory,
         standing: c.relation,

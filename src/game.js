@@ -1,6 +1,19 @@
-import { toolOf } from './tools.js'
-import { gustRest, gustTime, jumps, once, pace as skillPace } from './skills.js'
+import { gifted, gustRest, gustTime, jumps, once, pace as skillPace } from './skills.js'
 import { slowSky } from './squalls.js'
+import { brace as bodyContact } from './contact.js'
+import { solidsAt, substance } from './solids.js'
+import { cleanupTick } from './cleanup.js'
+import { crossingTick } from './crossings.js'
+import { livestockTick } from './livestock.js'
+import { foliageTick, plantContact } from './plantContact.js'
+import { peopleContact } from './peopleContact.js'
+import { movers } from './impacts.js'
+import { braceAction, brace, standTick, standAction, rightStand, settleStand } from './topple.js'
+import { skidTick } from './skids.js'
+import { carrierTick, settleSpill, spillAction, spillPress } from './spills.js'
+import { dockAction, dockPress, dockTick, settleDock } from './dockIncident.js'
+import { herdAction, herdPress, herdTick, settleHerd } from './herding.js'
+import { nextEvent, quayDay } from './daily.js'
 import { shoreDay } from './daylight.js'
 import { landmark } from './goodname.js'
 import { nearSight } from './landmarks.js'
@@ -22,6 +35,9 @@ import { airborne, tuck, fall, enter, collapse, recovery, floored, waterAt } fro
 import { skidding, balance, pickup, ROLL } from './footwork.js'
 import { stepLength } from './gait.js'
 import { berth, hullOf } from './hulls.js'
+import { fieldAction } from './farmRoutes.js'
+import { fieldAt, fieldJobs } from './countryWork.js'
+import { benchAt } from './bench.js'
 import { wayUp, hitsLighter, passing, quayObstacle, workBoat } from './quay.js'
 import { tenderAction, tenderPress, takeTender, driveTender } from './smallboats.js'
 import { neighbour } from './neighbours.js'
@@ -173,8 +189,8 @@ export class Game {
     delete save.below
     delete save.caves
   }
-  reportAssault(p) {
-    reportAssault(this, p)
+  reportAssault(p, cause) {
+    reportAssault(this, p, cause)
   }
   // A short performance over whatever else the body is doing.
   emote(name, seconds) {
@@ -182,6 +198,12 @@ export class Game {
   }
   notice(text) {
     this.emit('notice', text)
+  }
+  settleStreet() {
+    settleStand(this)
+    settleDock(this)
+    settleHerd(this)
+    settleSpill(this)
   }
   get action() {
     if (this.s.life.over || this.s.life.wreck) return null
@@ -207,6 +229,16 @@ export class Game {
       const ship = !landing && nearestShip(s, 16)
       if (ship) return ['Hail ' + ship.name, 'hailShip']
     }
+    if (this.s.port >= 0 && !this.atBench && !this.local?.held) {
+      const assist =
+        dockAction(this) ??
+        braceAction(this) ??
+        (this.s.strays?.lead >= 0 ? herdAction(this) : null) ??
+        standAction(this) ??
+        spillAction(this) ??
+        herdAction(this)
+      if (assist) return assist
+    }
     const load = cargoAction(this)
     const call = !this.jumpCount && !this.swimming && callAction(this.s)
     if (underfoot(this.s)) return load ?? null
@@ -225,6 +257,15 @@ export class Game {
       const boat = tenderAction(s)
       if (boat || s.skiff) return boat
     }
+    const bench = !call && (benchAt(this) ?? fieldAt(this))
+    if (bench)
+      return [
+        this.atBench
+          ? 'Step back'
+          : 'Watch ' + bench.name + ' ' + ((bench.field && fieldAction(bench, s)?.task) || bench.task),
+        'bench',
+        bench,
+      ]
     if (localId(s) >= 3) {
       const p = foreign(localId(s))
       if (i < 0) {
@@ -301,9 +342,19 @@ export class Game {
     if (what === 'bandit-camp') return challengeBandits(this)
     if (what === 'sandbar') return this.emit('sandbar')
     if (what === 'rescueLine') return castRescueLine(this)
+    if (what === 'brace') return brace(this, a)
+    if (what === 'right-stall') return rightStand(this)
+    if (what === 'dock-catch') return dockPress(this, a)
+    if (what === 'spill' || what === 'gather') return spillPress(this, a)
+    if (what === 'herd') return herdPress(this, a)
     if (what === 'fine') return payWatch(this)
     if (what === 'castLoad' || what === 'pickLoad') return handleCargo(this, a)
     if (what === 'hailShip' || what === 'flotsam') return this.emit(what)
+    if (what === 'bench') {
+      this.atBench = this.atBench ? null : i
+      this.benchSince = s.time
+      return
+    }
     if (what === 'ladder') {
       const { x, z, yaw } = wayUp(s)
       Object.assign(s, { x, z, yaw, heading: yaw })
@@ -323,6 +374,7 @@ export class Game {
       const p = foreign(localId(s))
       if (what === 'workshop') return welcome(this, i)
       if (what === 'country') {
+        this.settleStreet()
         s.country = !s.country
         if (!s.country) passGate(s)
         const exit = portPlan(s.port, s.country).places.find((q) => q.kind === 'pass')
@@ -352,6 +404,7 @@ export class Game {
         if (!s.visited.includes(p.id)) s.visited.push(p.id)
         landed(this)
       } else if (what === 'launch') {
+        this.settleStreet()
         advanceStores(s)
         if (p.id === 8) s.ship.trade.surf = true
         Object.assign(s, {
@@ -406,6 +459,7 @@ export class Game {
       case 'door':
         return welcome(this, i)
       case 'sail': {
+        this.settleStreet()
         advanceStores(s)
         const boarding = this.swimming
         resetWater(this)
@@ -495,6 +549,7 @@ export class Game {
     if (!w.loading || w.down < 0.25) this.press('f', aim === undefined ? w.aim : aim)
   }
   press(key, aim) {
+    if (this.atBench && key !== 'e') this.atBench = null
     if (this.s.life.over) return
     if (key === 't') {
       if (this.sitting) this.sitting = null
@@ -509,13 +564,6 @@ export class Game {
     }
     if (this.fight) return fightPress(this, key, aim)
     if (this.s.wild) return wildPress(this, key, aim, beginSwing)
-    if (this.s.alarm && key === 'r' && this.s.port >= 0 && !this.s.room) {
-      if (!(this.parryReady > this.s.time)) {
-        this.parry = this.s.time + 0.37 + (toolOf(this.s).hilt ?? 0)
-        this.parryReady = this.s.time + 0.85
-      }
-      return
-    }
     let s = this.s,
       sea = s.port < 0
     if (s.room) return indoorPress(this, key)
@@ -547,8 +595,10 @@ export class Game {
           gustRest(s) *
           (s.kit.coat === 'pilot' ? 0.65 : 1) *
           (orderOn(this, 'cook') || orderOn(this, 'purser') ? 1.35 : 1)
-        if (this.speed > 4 && s.ship.mode !== 1 && swell(s) > 0.78) {
-          const h = s.ship
+        const h = s.ship
+        const wave = this.speed > 4 && h.mode !== 1 ? swell(s) : 0
+        if (wave > 0.78) {
+          if (!h.chain) h.savedCrest = false
           h.chain = Math.min(8, h.chain + 1)
           h.lastRide = s.time
           if (h.chain === 3) once(s, 'crest-' + h.trade.legs, 5, 'Rode three crests')
@@ -562,7 +612,12 @@ export class Game {
               ? 'Mastered the swell ×' + h.chain + ' · flying'
               : 'Caught the crest ×' + h.chain + ' · faster recharge',
           )
-        } else s.ship.chain = 0
+        } else if (wave >= 0.6 && h.chain && !h.savedCrest && gifted(s, 'swell')) {
+          // One shoulder of the wave keeps the run alive. Only a crest gives the kick.
+          h.savedCrest = true
+          h.lastRide = s.time
+          this.notice('Dewi held the swell ×' + h.chain + ' · catch the next crest')
+        } else h.chain = 0
         if (surf) {
           this.boost += 0.8
           this.gustKick = Math.max(this.gustKick || 0, 1.05)
@@ -643,6 +698,11 @@ export class Game {
     return this.local
   }
   tick(dt, input) {
+    if (this.atBench) {
+      this.idle = 0
+      if (Math.hypot(input.x || 0, input.z || 0) > 0.12 || this.atBench !== (benchAt(this) ?? fieldAt(this)))
+        this.atBench = null
+    }
     if (this.s.life.over) return
     if (this.fallen) {
       if (this.s.life.health > 0) this.fallen = null
@@ -657,9 +717,20 @@ export class Game {
       }
       return
     }
+    const walkX = this.s.x,
+      walkZ = this.s.z
     this.stepGame(dt, input)
     const s = this.s
     if (s.life.over || s.life.wreck) return
+    if (s.port >= 0) crossingTick(this, dt)
+    const unloading = s.port >= 0 && skidTick(this, dt)
+    if (s.port >= 0 || s.strays) herdTick(this, dt)
+    livestockTick(this, dt)
+    if (s.port >= 0) foliageTick(this)
+    const moving = movers(this, (this.movingLoads ??= []))
+    if (s.port >= 0 || s.topple) standTick(this, dt, moving)
+    if (s.port >= 0 || s.spill || s.fallenLoad) carrierTick(this, dt, moving)
+    cleanupTick(this, dt)
     breath(this, dt)
     if (!s.wild) {
       watchTick(this, dt)
@@ -667,7 +738,47 @@ export class Game {
     }
     restTick(this, dt, input)
     // The day goes on ashore, and quickly while you sit and watch it.
-    if (s.port >= 0) s.ship.day += (dt / shoreDay) * (this.sitting ? 5 : 1)
+    if (s.port >= 0) {
+      const incident = unloading || s.strays || s.spill || s.topple || (s.dockFall && !s.dockFall.result)
+      const days = (dt / shoreDay) * (this.sitting && !incident ? 5 : 1)
+      const event = nextEvent(s)
+      const time = s.ship.day % 1
+      s.ship.day += days
+      if (
+        event &&
+        time + days + 1e-9 >= (event.hour - 8) / 24 &&
+        !s.country &&
+        !s.room &&
+        !this.fight &&
+        !s.wild &&
+        !this.atBench &&
+        !s.skiff
+      ) {
+        const q = quayDay(s)
+        if (event.run) {
+          const r = event.run
+          const who = fieldJobs(s.port)[r.worker].name
+          if (r.loss === 2 || (r.goods && r.worker === 1 && r.loss))
+            this.notice(who + ' reached the market empty-handed')
+          else
+            this.notice(
+              who +
+                (r.loss ? ' saved half the ' : ' brought ') +
+                r.produce +
+                (r.goods
+                  ? ' · ' + q.name + ' now ' + q.price + ' silver'
+                  : q.provisions
+                    ? ' · Cheaper ship’s stores'
+                    : ' · Stores already spoken for'),
+            )
+        } else if (event.loading && q.stock)
+          this.notice(q.merchant + ' is loading ' + q.name.toLowerCase() + ' at the quay')
+        else if (event.hoist === 3 && q.loaded)
+          this.notice(q.name + ' · ' + q.loaded + ' aboard, ' + q.stock + ' left for sale')
+      }
+    }
+    if (s.port >= 0 || s.dockFall) dockTick(this, dt, moving)
+    if (s.port >= 0) peopleContact(this, walkX, walkZ, dt)
     moodTick(this)
     if (s.life.over || s.room || s.wild || this.fight || s.ship.trade.crossing) return
     if (!s.country) trafficTick(this, dt)
@@ -808,6 +919,7 @@ export class Game {
         a = s.heading
       }
       this.creep = !!slow
+      if (s.time < this.stumbleUntil) mag *= Math.max(0, 1 - (this.stumbleUntil - s.time) * 4)
       const fast = !slow && !this.roll && !limping && (this.bound || (input.sprint && mag > 0.27))
       this.sprint += ((fast ? 1 : 0) - this.sprint) * (1 - Math.exp(-dt * (fast ? 13 : 18)))
       const flow =
@@ -881,7 +993,15 @@ export class Game {
         if (step(s.x, nz)) s.z = nz
       } else if (canStep(s, nx, s.z) || waterStep(this, nx, s.z)) s.x = nx
       if (s.port < 3 && (canStep(s, s.x, nz) || waterStep(this, s.x, nz))) s.z = nz
+      const attempted = Math.hypot(this.vx, this.vz)
+      const rejectedX = s.x === ox ? -this.vx : 0,
+        rejectedZ = s.z === oz ? -this.vz : 0
       const wall = !this.swimming && clearOf(s, ox, oz)
+      const lost = Math.hypot(rejectedX, rejectedZ)
+      const normalX = wall ? wall.x : lost ? rejectedX / lost : 0,
+        normalZ = wall ? wall.z : lost ? rejectedZ / lost : 0
+      const approachSpeed = wall ? -(normalX * this.vx + normalZ * this.vz) : lost
+      const plantForce = this.swimming ? undefined : plantContact(this, ox, oz, dt)
       if (wall) {
         // Keep the part of the stride that runs along the face.
         const into = Math.min(0, this.vx * wall.x + this.vz * wall.z)
@@ -889,7 +1009,6 @@ export class Game {
         this.vz -= wall.z * into
       }
       const moved = Math.hypot(s.x - ox, s.z - oz)
-      const attempted = Math.hypot(this.vx, this.vz)
       const blocked = attempted > 1 && moved < attempted * dt * 0.61 && !this.jumpCount
       if (s.x === ox) this.vx = 0
       if (s.z === oz) this.vz = 0
@@ -903,14 +1022,24 @@ export class Game {
         startMove(this)
       )
         return
+      if ((wall || lost) && !this.jumpCount && !this.swimming && !this.wading) {
+        const point =
+          wall?.point ??
+          (approachSpeed > 1.35 && solidsAt(s)?.strike(s.x, s.y + 0.74, s.z, -normalX, 0, -normalZ, 0.57))
+        const knock =
+          plantForce ??
+          bodyContact(this, point, normalX, normalZ, approachSpeed, substance(wall?.tag ?? point?.tag))
+        if (knock > 0.48) {
+          this.vx += normalX * knock * 1.85
+          this.vz += normalZ * knock * 1.85
+        }
+      }
       if (blocked && !this.wading && !this.blocked && this.speed > 4 && this.hitLock <= 0) {
         this.hit = 1
         this.dash = 0
         this.hitLock = 0.76
         this.roll = 0
-        burst(this, s, 'dust')
         this.hitSide = Math.sign(Math.cos(a) * (nx - s.x) + Math.sin(a) * (nz - s.z)) || 1
-        this.emit('thud', 2)
       }
       this.blocked = blocked
       this.speed = moved / dt

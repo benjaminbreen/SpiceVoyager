@@ -6,7 +6,15 @@ import { handheld } from './mesh.js'
 import { homes, ports, floor } from './world.js'
 
 // Windows read this directly. See paint() in portArt.js.
-export const lampGlow = { value: 0 }
+export const lampGlow = { value: 0 },
+  wickTime = { value: 0 }
+// The street lamps stay alight, but most households put out their lights
+// before midnight. Varying thresholds in the window shaders stagger bedtime.
+export function roomLight(day) {
+  const hour = day.hour
+  const asleep = T.MathUtils.smoothstep(hour, 20.5, 23.58) + 1 - T.MathUtils.smoothstep(hour, 4.3, 5.7)
+  return day.lamps * (1 - 0.84 * asleep)
+}
 const flicker = `float flick(float k,float t){return .9+.06*sin(t*7.3+k*17.)+.05*sin(t*12.7+k*31.);}`
 // Mannar, Goa and Lahari Bandar: two lamps on each house front, one at the
 // stall, one at the clerk's desk and a pair on the landing.
@@ -38,7 +46,7 @@ export function shoreLamps() {
 }
 export function lamplight(scene, lamps) {
   const n = lamps.length,
-    uniforms = { lit: lampGlow, t: { value: 0 }, height: { value: 700 } }
+    uniforms = { lit: { value: 0 }, t: wickTime, height: { value: 700 } }
   const flames = new T.BufferGeometry()
   flames.setAttribute(
     'position',
@@ -111,7 +119,11 @@ export function lamplight(scene, lamps) {
       const q = lamps[(j * 7 + 3) % n]
       const a = j * 2.39996,
         rad = 1.1 + ((j * 0.618) % 1) * 5.2
-      pos.push(q.x + Math.cos(a) * rad, (q.ground ?? 1.39) + 0.7 + ((j * 0.37) % 1) * 2.7, q.z + Math.sin(a) * rad)
+      pos.push(
+        q.x + Math.cos(a) * rad,
+        (q.ground ?? 1.39) + 0.7 + ((j * 0.37) % 1) * 2.7,
+        q.z + Math.sin(a) * rad,
+      )
       meta.push((j * 0.731) % 1, 0.55 + ((j * 0.41) % 1) * 0.9, j % 3 === 0 ? 1 : 0)
     }
     const mg = new T.BufferGeometry()
@@ -159,7 +171,8 @@ export function lamplight(scene, lamps) {
   return {
     update(t, s, day, height) {
       const on = day.lamps > 0.01
-      lampGlow.value = day.lamps
+      lampGlow.value = roomLight(day)
+      uniforms.lit.value = day.lamps
       sparks.visible = pools.visible = on && n > 0
       if (motes) motes.visible = on && s.port >= 0 && !s.room
       uniforms.t.value = t

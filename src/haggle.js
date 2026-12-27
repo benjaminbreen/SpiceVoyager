@@ -44,7 +44,7 @@ const woven = (k) => /cloth|cotton|chintz|yarn|silk|calico|muslin|sash/i.test(go
 const steps = [0.07, 0.08, 0.09, 0.09],
   more = 0.1,
   presses = 2
-const yours = (lot) => !lot.hire && !lot.reserved
+const yours = (lot) => !lot.hire && !lot.share && !lot.reserved
 export const lots = (s) => s.ship.trade.lots.filter((l) => yours(l) && l.from !== s.port)
 const bill = (s) => invoice(s, s.port, yours)
 // Even a cheap lot is worth reading. Each right answer keeps at least 2 silver.

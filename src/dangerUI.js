@@ -5,6 +5,8 @@ import { dist } from './world.js'
 import { effort } from './survival.js'
 import { regionOf } from './coasts.js'
 import { entries } from './gazetteer.js'
+import { goodInfo } from './goods.js'
+import { patches } from './company.js'
 import { consignments } from './consignments.js'
 import {
   houses,
@@ -21,6 +23,7 @@ import {
   hookReach,
 } from './shipping.js'
 
+const manifest = (b) => (b.manifest != null ? goodInfo(b.manifest).name : consignments[b.cargo].name)
 const notice = (t) => '<p class="caption">' + t + '</p>'
 const money = (n) => n + ' silver'
 const flag = (i) => {
@@ -56,12 +59,14 @@ export function dangerPage(s, k) {
       flag(prize.home),
       '<p>' +
         prize.crew +
-        ' crew are clinging to a spar beside the drifting ' +
-        inline(consignments[prize.cargo].name) +
-        '. There is room for one load.</p>' +
+        ' crew are clinging to a spar' +
+        (prize.value
+          ? ' beside the drifting ' + inline(manifest(prize)) + '. There is room for one load.'
+          : '. The hold was empty.') +
+        '</p>' +
         '<div class="flex">' +
         button('sea-aidCrew', 'Rescue crew · +2 standing', true) +
-        button('sea-loot', 'Take cargo · ' + prize.value + ' silver · −1 standing') +
+        (prize.value ? button('sea-loot', 'Take cargo · ' + prize.value + ' silver · −1 standing') : '') +
         '</div>',
     ]
   }
@@ -80,15 +85,10 @@ export function dangerPage(s, k) {
           ? button(a, priceTag('Buy', n))
           : '<small class="figure">' + priceTag('Costs', n) + '</small>',
       )
-    const hold =
-      b.id === 'kite'
-        ? s.ship.trade.approach?.rival?.key === 19
-          ? 'Painted chintz'
-          : 'Indigo-blue cloth'
-        : consignments[b.cargo].name
+    const hold = manifest(b)
     const master = !b.withdrawn && b.master != null && s.company ? s.company.captains[b.master] : null
     const sells =
-      b.withdrawn || state === 'Hostile' || b.id === 'kite' || !b.hold
+      b.withdrawn || state === 'Hostile' || b.manifest != null || !b.hold
         ? ''
         : buy(
             'sea-stores',
@@ -103,11 +103,17 @@ export function dangerPage(s, k) {
       ? note('She has yielded. No trade until the next landfall.')
       : state === 'Hostile'
         ? buy('sea-peace', 'Safe conduct', 'They let you pass.', 22)
-        : b.id === 'kite'
-          ? note('Aminah is carrying two bales of cloth to sell at Aceh.') +
-            (!b.helped && s.ship.water >= 24 && !s.ship.trade.favour
-              ? row('Share 12 water', 'She sends a boat to meet you at the bar.', button('sea-share', 'Give'))
-              : '')
+        : b.manifest != null
+          ? note(
+              b.hold
+                ? 'This shipment is for the market in ' + entries[b.to].name + '.'
+                : 'The cargo has gone ashore.',
+            ) +
+            (!b.helped && b.to === 9 && s.ship.water >= 24 && !s.ship.trade.favour
+              ? row('Share 12 water', 'A boat will meet you at the bar.', button('sea-share', 'Give'))
+              : !b.helped && s.ship.water >= 26
+                ? row('Share 12 water', 'Your standing rises by 2.', button('sea-aid', 'Give'))
+                : '')
           : group('She sells', sells) +
             (sells ? '' : note('Her hold is empty.')) +
             (bid
@@ -164,11 +170,12 @@ export function dangerPage(s, k) {
       '</b> · ' +
       (b.hp ? attitude(s, b) : 'Sunk') +
       ' <div class="caption">' +
+      (b.master != null ? b.name + ' · ' + (patches[b.patch]?.name ?? 'dyed') + ' patch · ' : '') +
       b.kind +
       ', bound for ' +
       entries[b.to].name +
       ' with ' +
-      inline(consignments[b.cargo].name) +
+      inline(manifest(b)) +
       ' · armed with ' +
       arms[b.arm].name.toLowerCase() +
       '</div></div></div>'
@@ -208,12 +215,11 @@ export function dangerHUD(g, handheld) {
     out +=
       w.mode === 'called'
         ? 'Watch alerted'
-        : w.mode === 'wind'
-          ? '<strong>Parry · ' + (handheld ? 'now' : 'R') + '</strong>'
+        : w.mode === 'halt'
+          ? '<strong>' + (s.coins >= w.fee ? 'Pay, run or fight' : 'Run or fight') + '</strong>'
           : w.mode === 'stagger'
             ? 'Guard staggered'
             : 'Watch · ' + Math.ceil(dist(w, s)) + ' paces'
-    out += ' · ' + w.hp + ' / 4'
   }
   if (s.port < 0) {
     const w = register(s)
@@ -231,7 +237,9 @@ export function dangerHUD(g, handheld) {
     if (b) {
       out +=
         '<span>' +
-        flag(b.home) +
+        (b.master == null
+          ? flag(b.home)
+          : s.company.captains[b.master].name + ' of ' + entries[b.home].name) +
         '</span><span>' +
         b.kind +
         ' · ' +
@@ -239,6 +247,8 @@ export function dangerHUD(g, handheld) {
         ' · ' +
         Math.round(dist(s, b)) +
         ' paces</span>'
+      if (b.manifest != null && b.hold)
+        out += '<span>' + inline(manifest(b)) + ' × ' + b.hold + ' → ' + entries[b.to].name + '</span>'
       out += bar('Their hull', b.hp, '/ ' + b.max, b.max)
       const gun = arms[weapon(s)]
       out +=

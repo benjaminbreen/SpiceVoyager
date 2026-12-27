@@ -1,5 +1,9 @@
 // The merchant's screen: the one place in a port where cargo changes hands.
 // Every row is something this person buys, sells or asks the player to carry.
+import { quayDay } from './daily.js'
+import { exchange } from './exchange.js'
+import { marketHours } from './portHours.js'
+import { yardFee } from './passage.js'
 import { inline } from './world.js'
 import { mayHaggle } from './haggle.js'
 import { entries, localKeys } from './gazetteer.js'
@@ -8,16 +12,27 @@ import { priceTag } from './silver.js'
 import { regionOf } from './coasts.js'
 import { carried, quoteDeck, rate } from './consignments.js'
 import { occupied, capacityOf, fullHold } from './hold.js'
-import { goodsForSale, invoice, schedule, requestFor, bid } from './trade.js'
-import { defaultBuyer, freight, priceAt, reservationPrice } from './commerce.js'
+import { goodsForSale, invoice, schedule, requestFor, bid, companyBid, releaseTerms } from './trade.js'
+import {
+  defaultBuyer,
+  regularBuyer,
+  contract,
+  pledged,
+  priceAt,
+  reservationPrice,
+  shelf,
+  freeCash,
+} from './commerce.js'
 import { heardAgo, lastWord } from './market.js'
 import { sampleShows } from './lots.js'
-import { merchantOf } from './cast.js'
+import { merchantOf, person } from './cast.js'
+import { rivalNotice, rivalLabel } from './landfall.js'
+import { termsStrip, manifestLine, forecastLot } from './termsStrip.js'
 import { ledger } from './deals.js'
 import { houseLot, sealFee, ownSale } from './house.js'
 import { officerOf } from './cast.js'
-import { rate as dutyRate, dutyOn, landedUnseen, fineFor } from './customs.js'
-import { mayPlease, patient, physicFee, pleased, presentCost, presentShare } from './gifts.js'
+import { rate as dutyRate, dutyOn, attempted, landedUnseen, fineFor } from './customs.js'
+import { mayPlease, patient, patientLetter, physicFee, pleased, presentCost, presentShare } from './gifts.js'
 import { face } from './portraits.js'
 import { barReport, resin, noteOfSale, fort, ort, shore, label, port, plus } from './freightBook.js'
 import { button, note, fold, group, row } from './parts.js'
@@ -76,8 +91,6 @@ function harbourRivals(s, i) {
   )
 }
 const buyer = (i) => merchantOf(i).name
-// Helm asks for the brief page: goods and prices first, rules folded away.
-const sum = (n, brief) => (brief && n >= 0 ? n + ' silver' : plus(n))
 
 // What the player could sell here that the harbour officer takes a share of.
 export const dutiable = (s, i = s.port, local = invoice(s, i)) =>
@@ -90,6 +103,7 @@ function customs(s, i, local) {
   if (!o || !value) return ['', '']
   const eased = Math.round(dutyOn(s, value, i) * presentShare)
   if (landedUnseen(s, i)) return [note('This cargo came ashore unseen. You pay no duty on it.'), '']
+  if (attempted(s, i)) return [note('The watch checked the cargo. The usual duty applies.'), '']
   return [
     note(
       o.name +
@@ -125,46 +139,86 @@ function customs(s, i, local) {
 
 // Somebody in the port is ill, and has heard that a physician has landed.
 function sickbed(s) {
-  const p = patient(s)
+  const p = patient(s),
+    letter = patientLetter(s)
   return p
     ? row(
         p.name + ' is ill',
         p.craft[0].toUpperCase() + p.craft.slice(1) + '. Asks for you as a physician.',
-        button('treat', priceTag('Treat', physicFee(s))),
+        button('treat', priceTag('Treat', physicFee(s))) +
+          (letter ? button('treat-letter', 'Letter to ' + letter.name + ' in ' + letter.port) : ''),
         face(p),
       )
     : ''
 }
 
 // What the player holds that this merchant will take.
+function releaseOption(s, lot) {
+  const terms = releaseTerms(s, lot)
+  if (!terms) return ''
+  const ask = lot.share ? 'Buy out ' + terms.name : 'Cancel the sale to ' + terms.name
+  return fold(
+    ask,
+    note(
+      'Pay ' +
+        terms.cost +
+        ' silver to trade this lot freely. ' +
+        terms.name +
+        ' will trust you less. You cannot undo this.',
+    ) + button('book-release-' + lot.id, ask + ' · ' + terms.cost, false, s.coins < terms.cost),
+  )
+}
 function selling(s, i, local, brief) {
   const t = s.ship.trade
   let rows = ''
-  for (const l of t.lots) {
+  for (const l of [...t.lots].sort((a, b) => Number(pledged(b)) - Number(pledged(a)))) {
     if (!local.rows.some((r) => r.lot === l)) continue
     const bill = invoice(s, i, l.id),
       value = bill.cash
-    const about = l.hire
-      ? brief
-        ? l.owner +
-          '’s freight. Pays ' +
-          l.hire +
-          (bill.fee ? ', less ' + bill.fee + ' for the passage.' : '.')
-        : 'Freight for ' + l.owner + '. The fee is paid here.'
-      : (l.owed ? 'You owe ' + l.owed + ' for it' : 'You paid ' + l.cost) +
-        ' in ' +
-        port(l.from) +
-        (l.reserved ? '. Price fixed at ' + l.reserved.amount : '') +
-        (l.wet ? '. The wrapper is wet: 9 less' : '') +
-        expected(s, i, l, bill.gross) +
-        '.' +
-        (l.flaw ? ' ' + buyer(i) + ' opened it. ' + sampleShows(tokenOf(l.key), true) : '')
+    const split = bill.rows[0]?.share
+    const about = split
+      ? 'Halves with ' +
+        l.owner +
+        ' · Sale ' +
+        split.gross +
+        ', duty ' +
+        split.duty +
+        '. Your half ' +
+        (bill.gross - split.fee) +
+        ' plus ' +
+        split.fee +
+        ' carriage.' +
+        (bill.fee ? ' Passage costs ' + bill.fee + '.' : '')
+      : l.hire
+        ? brief
+          ? l.owner +
+            '’s freight. Pays ' +
+            l.hire +
+            (bill.fee ? ', less ' + bill.fee + ' for the passage.' : '.')
+          : 'Freight for ' +
+            l.owner +
+            (l.advance ? '. You took ' + l.advance + ' in advance.' : '. The fee is paid here.')
+        : (l.owed ? 'You owe ' + l.owed + ' for it' : 'You paid ' + l.cost) +
+          ' in ' +
+          port(l.from) +
+          (l.reserved ? '. Price fixed at ' + l.reserved.amount : '') +
+          (l.wet ? '. The wrapper is wet: 9 less' : '') +
+          expected(s, i, l, bill.gross) +
+          '.' +
+          (l.flaw ? ' ' + buyer(i) + ' opened it. ' + sampleShows(tokenOf(l.key), true) : '')
     rows += row(
       label(l.key),
       about,
-      s.coins + value >= 0 ? act('sell', l.id, priceTag(l.hire ? 'Deliver' : 'Sell', value)) : '',
+      s.coins + value >= 0
+        ? act(
+            'sell',
+            l.id,
+            priceTag(l.share ? 'Divide' : l.hire ? 'Deliver' : l.reserved ? 'Honor' : 'Sell', value),
+          )
+        : '',
       l.key,
     )
+    rows += releaseOption(s, l)
     if (l.wet && s.coins >= 4) rows += act('wrap', l.id, 'Change the wrapper · 4')
     if (l.resin) rows += resin(l, true, i, t.furniture === 'cabinet')
   }
@@ -187,9 +241,11 @@ function selling(s, i, local, brief) {
           o.buyer + ' pays ' + o.bonus + ' more after seeing a sample.',
           button('track-door-' + i + '-' + o.j, 'Find ' + o.buyer),
         )
-  if (local.count > 1) {
+  const free = invoice(s, i, (l) => !pledged(l))
+  if (free.count > 1) {
+    const local = free
     const all = row(
-      'Everything at once',
+      'All private cargo',
       'Sales ' +
         local.gross +
         (local.fee ? ', less ' + local.fee + ' for the passage' : '') +
@@ -199,12 +255,12 @@ function selling(s, i, local, brief) {
         '.',
       button('unload', priceTag('Sell all', local.cash), true, s.coins + local.cash < 0),
     )
-    rows = brief ? all + rows : rows + all
+    rows = brief && local.count === free.count ? all + rows : rows + all
   }
   if (mayHaggle(s))
     rows += row(
       'Bargain instead',
-      'Sell everything by bargaining. A good bargain ends up to a third higher.',
+      'Bargain over the unpromised lots. A good bargain ends up to a third higher.',
       button('haggle', 'Bargain'),
     )
   const rule =
@@ -235,15 +291,21 @@ function expected(s, i, l, now) {
 }
 // What this merchant sells, priced against the port the player means to sail for.
 function buying(s, i, to, brief) {
+  const quay = quayDay(s, i)
   const t = s.ship.trade
   const room = !fullHold(s)
+  const strip = termsStrip(s, to)
   let rows = ''
   const kinds = localKeys(i)
+  const offered = strip && contract(s, to)?.key
+  const current = t.lots.length ? schedule(s, to, s.course?.to === to && s.course.fast) : null
   if (i === 8 && kinds.length >= 2) [kinds[0], kinds[1]] = [kinds[1], kinds[0]]
   if (t.warrants?.[i]) kinds.unshift(i + 6)
   if (room)
     for (const k of kinds) {
-      const cost = goodsForSale[k][1],
+      if (offered === k) continue
+      const featured = quay.key === k,
+        cost = featured ? quay.price : goodsForSale[k][1],
         next = bid(s, k, to),
         info = goodInfo(k),
         warrant = k >= 6 && k <= 8,
@@ -252,10 +314,24 @@ function buying(s, i, to, brief) {
         .filter((e) => e.id !== i && e.id !== to)
         .map((e) => ({ to: e.id, value: bid(s, k, e.id) }))
         .sort((a, b) => b.value - a.value)[0]
-      const bestHint =
-        best && best.value >= next + 12 ? ' Best in ' + port(best.to) + ', about ' + best.value + '.' : ''
+      const bestHint = best && best.value >= next + 12 ? ' ' + port(best.to) + ' ≈ ' + best.value + '.' : ''
+      const available = warrant ? t.warrants[i] : shelf(s, k)
+      const after =
+        available && (credit || cost <= s.coins)
+          ? forecastLot(s, to, {
+              key: k,
+              from: i,
+              cost,
+              baseCost: goodsForSale[k][1],
+              financed: cost,
+              owed: credit ? cost + (warrant ? 0 : 5) : 0,
+            })
+          : null
+      let net = after ? ' Est. net ' + plus(after.profit) + ' with this lot.' : ''
+      if (current && after && after.profit < current.profit && t.lots.some((l) => l.key === k))
+        net += ' ' + buyer(to) + ' pays less for another lot.'
       rows += row(
-        label(k),
+        label(k) + (available && (featured || available < 3) ? ' · ' + available + ' left' : ''),
         brief
           ? 'About ' +
               next +
@@ -263,7 +339,8 @@ function buying(s, i, to, brief) {
               port(to) +
               (lastWord(s, to).landed[k] ? '. ' + buyer(to) + ' has some' : '') +
               '.' +
-              bestHint
+              bestHint +
+              net
           : (info?.note ? info.note + ' ' : '') +
               buyer(to) +
               ' pays about ' +
@@ -272,12 +349,15 @@ function buying(s, i, to, brief) {
               port(to) +
               (lastWord(s, to).landed[k] ? ', and has some already' : '') +
               '.' +
-              bestHint,
-        credit
-          ? button('load-' + k, 'On credit · owe ' + (cost + (warrant ? 0 : 5)))
-          : s.coins >= cost
-            ? button('load-' + k, priceTag('Buy', cost))
-            : '<small class="figure">' + priceTag('Costs', cost) + '</small>',
+              bestHint +
+              net,
+        !available
+          ? '<small class="figure">Sold out</small>'
+          : credit
+            ? button('load-' + k, 'On credit · owe ' + (cost + (warrant ? 0 : 5)))
+            : s.coins >= cost
+              ? button('load-' + k, priceTag('Buy', cost))
+              : '<small class="figure">' + priceTag('Costs', cost) + '</small>',
         k,
       )
     }
@@ -301,6 +381,24 @@ function buying(s, i, to, brief) {
     }
   }
   if (!room) rows += note('Your hold is full.')
+  if (strip) return strip + group('Buy for ' + port(to), rows)
+  if (room && !t.lots.some((l) => l.hire || l.share)) {
+    const regular = regularBuyer(i)
+    const order = regular !== to && contract(s, regular)
+    if (order)
+      rows =
+        row(
+          'Freight for ' + port(regular),
+          buyer(i) +
+            ' needs a carrier for ' +
+            inline(label(order.key)) +
+            '. ' +
+            order.hire +
+            ' silver on delivery.',
+          button('quote-' + regular, 'See terms'),
+          order.key,
+        ) + rows
+  }
   if (brief)
     return (
       '<div class="billRoute"><div><div class="tag">Buy for ' +
@@ -329,19 +427,13 @@ function buying(s, i, to, brief) {
 // What the merchant asks the player to carry.
 function carrying(s, i, to, brief) {
   const t = s.ship.trade
-  const held = t.lots.find((l) => l.hire)
+  const held = t.lots.find((l) => l.hire || l.share)
   let rows = ''
   if (held && ![i, to].includes(held.to))
-    rows += note('Your freight is for ' + port(held.to) + '. Sailing to ' + port(to) + ' earns no fee on it.')
-  if (!held && !fullHold(s)) {
-    const job = freight(i, to)
-    rows += row(
-      label(job.key) + ' for ' + buyer(to),
-      'One lot to ' + port(to) + '. The fee is paid there, and your stores for the passage are paid here.',
-      act('carry', to, brief ? 'Carry · pays ' + job.hire : 'Carry · ' + sum(job.hire, brief), !occupied(s)),
-      job.key,
+    rows += note(
+      'Your delivery is for ' + port(held.to) + '. Sailing to ' + port(to) + ' earns no fee on it.',
     )
-  }
+
   if (mayIntroduce(s, to))
     rows += row(
       'A letter to ' + buyer(to),
@@ -355,7 +447,13 @@ function carrying(s, i, to, brief) {
     )
   const letter = s.regard?.letter
   if (letter)
-    rows += note('You carry a letter of introduction to ' + buyer(letter.to) + ' in ' + port(letter.to) + '.')
+    rows += note(
+      'You carry a letter of introduction to ' +
+        (person(letter.recipient)?.name ?? buyer(letter.to)) +
+        ' in ' +
+        port(letter.to) +
+        '.',
+    )
   if (i === 8 && !t.night && !t.letter) {
     const kaveriCrew = !!s.company?.crew?.some((p) => p.key === '8-5')
     rows += fold(
@@ -377,7 +475,7 @@ function carrying(s, i, to, brief) {
         ? 'The boat crews remember Kaveri. They will see your bales through the surf.'
         : 'Thomas has word that his letter arrived. The boatmen still want someone to speak for them.',
     )
-  return group(brief ? 'Carry' : 'Carry for ' + buyer(i), rows)
+  return group(brief ? 'Letters and introductions' : 'Letters from ' + buyer(i), rows)
 }
 
 // What is in the hold and stays there.
@@ -390,26 +488,60 @@ function aboard(s, i, to, local, brief) {
     const price = reservationPrice(s, l, to)
     const mayFix =
       !fixed &&
-      !l.hire &&
+      !pledged(l) &&
+      !l.released &&
       !l.sailed &&
       !l.wet &&
       l.from === i &&
-      (s.bourse?.people[to + '-m']?.cash ?? Infinity) >= price
+      freeCash(s.bourse?.people[to + '-m']) >= price
     rows += row(
       label(l.key),
-      l.hire
-        ? 'Freight for ' + buyer(l.to) + ' in ' + port(l.to) + '. Pays ' + l.hire + ' there.'
-        : (l.owed ? 'You owe ' + l.owed : 'You paid ' + l.cost) +
+      l.share
+        ? 'Halves with ' +
+            l.owner +
+            ' · You paid ' +
+            l.cost +
+            '. Deliver to ' +
+            buyer(l.to) +
+            ' in ' +
+            port(l.to) +
+            ' for half after duty plus ' +
+            l.share.fee +
+            '.'
+        : l.hire
+          ? 'Freight for ' +
+            buyer(l.to) +
+            ' in ' +
+            port(l.to) +
+            '. Pays ' +
+            l.hire +
+            ' there.' +
+            (l.advance ? ' Already paid ' + l.advance + '.' : '') +
+            (l.sponsor ? ' Backed by ' + l.sponsor + '.' : '')
+          : (l.owed ? 'You owe ' + l.owed : 'You paid ' + l.cost) +
             ' in ' +
             port(l.from) +
             (l.reserved
-              ? '. ' + buyer(l.reserved.to) + ' pays ' + l.reserved.amount + ' in ' + port(l.reserved.to)
+              ? '. ' +
+                (l.reserved.name ?? buyer(l.reserved.to)) +
+                ' pays ' +
+                l.reserved.amount +
+                ' in ' +
+                port(l.reserved.to)
               : '') +
             (l.sample ? '. Marked swatch: 6 more at Aceh' : '') +
             '.',
       mayFix ? act('reserve', l.id, 'Fix the price · ' + price) : '',
       l.key,
     )
+    rows += releaseOption(s, l)
+    const offer = companyBid(s, l)
+    if (offer)
+      rows += row(
+        'East India Company · Madras',
+        'Thomas offers a firm price on this pepper. Accept to commit the lot.',
+        act('company', l.id, 'Accept · ' + offer),
+      )
     if (l.resin) rows += resin(l, true, i, t.furniture === 'cabinet')
   }
   const c = carried(s)
@@ -438,13 +570,6 @@ function aboard(s, i, to, local, brief) {
       t.passenger ? 'Kaveri and Thomas’s letter' : 'Thomas’s letter',
       'For Aceh. Pays ' + (t.letter.pay ?? (t.passenger ? 16 : 6)) + ' there.',
     )
-  if (
-    t.lots.at(-1)?.from === i &&
-    !t.lots.at(-1).reserved &&
-    !t.lots.at(-1).advanced &&
-    !t.lots.at(-1).sailed
-  )
-    rows += button('unpack', 'Return the last lot')
   // Folded only when there is nothing to do with what is aboard.
   return (brief && !rows.includes('<button') ? fold : group)(
     'In your hold · ' + occupied(s) + ' of ' + capacityOf(t) + ' spaces',
@@ -456,8 +581,8 @@ function aboard(s, i, to, local, brief) {
 // The passage to the chosen port, and getting ready for it.
 function sailing(s, i, to, brief) {
   const h = s.ship
-  const q = schedule(s, to, false)
-  const short = h.water < q.water + 11 || h.food < q.food + 8
+  const q = schedule(s, to, s.course?.to === to && s.course.fast)
+  const short = h.water < q.waterNeeded || h.food < q.foodNeeded
   let rows = note(
     port(to) +
       ' is ' +
@@ -469,6 +594,7 @@ function sailing(s, i, to, brief) {
         ? ' The passage costs ' + q.fee + ' and what you carry should clear ' + plus(q.profit) + '.'
         : ''),
   )
+  if (q.rival) rows += note('Also sailing · ' + rivalLabel(s, q.rival))
   if (q.cut != null) rows += note(barReport(s, q))
   if (!q.sponsored && (short || h.hull < 18))
     rows += note(
@@ -479,7 +605,7 @@ function sailing(s, i, to, brief) {
     '<div class="flex">' +
     button('depart', brief ? 'Open the chart' : 'Go to the pier', true) +
     (!q.ok || short || h.water < 50 || h.food < 40 || h.hull < 50
-      ? button('provision', 'Refill stores · 12')
+      ? button('provision', 'Refill stores · ' + yardFee(s))
       : '') +
     button('ship', 'Refit the ship') +
     '</div>'
@@ -526,7 +652,7 @@ function elsewhere(s, i, to) {
     fold(
       'How prices work',
       note(
-        'Goods are dearer the farther they come. A price falls while the monsoon is bringing ships in with that good, rises when they cannot come, and drops with each lot landed. Of another port you know only the last price you heard. Captains bring news from the port they left, and letters come from any port where you are known. Fix a price before sailing and it holds, but the lot must go to that port. The passage is paid once, out of the first sale.',
+        'The price at the quay falls when a delivery arrives and rises as lots sell. Buy before loading and other captains have less to carry. Wait at the market to see the next change. Goods are dearer the farther they come. A price falls while the monsoon is bringing ships in with that good, rises when they cannot come, and drops with each lot landed. Of another port you know only the last price you heard. Captains bring news from the port they left, and letters come from any port where you are known. Fix a price before sailing and it holds, but the lot must go to that port. The passage is paid once, out of the first sale.',
       ) +
         (i === 9
           ? note(
@@ -542,20 +668,13 @@ function arrival(s, i) {
   const a = s.ship.trade.arrival
   if (!a?.rival || a.to !== i) return ''
   return (
-    note(
-      s.ship.trade.lostSail
-        ? 'The Red Kite was lost.'
-        : a.rival.sold
-          ? 'Aminah of the Red Kite sold two lots of ' +
-            inline(label(a.rival.key)) +
-            (a.won ? ' after your first sale.' : ' before you. Prices already fixed still hold.')
-          : 'You reached the market before the Red Kite.',
-    ) + (a.expense ? note('The boat crews were paid ' + a.expense + ' silver.') : '')
+    note(rivalNotice(s, a)) + (a.expense ? note('The boat crews were paid ' + a.expense + ' silver.') : '')
   )
 }
 
 // [title, subtitle, body] for the market panel.
 export function merchantPage(s, brief = false) {
+  exchange(s)
   const i = regionOf(s),
     to = defaultBuyer(s, i),
     m = merchantOf(i),
@@ -567,7 +686,9 @@ export function merchantPage(s, brief = false) {
     noteOfSale(s.ship.trade) +
     sickbed(s) +
     selling(s, i, local, brief) +
+    manifestLine(s, to) +
     buying(s, i, to, brief) +
+    marketHours(s) +
     rareCounter(s, i) +
     carrying(s, i, to, brief) +
     aboard(s, i, to, local, brief) +

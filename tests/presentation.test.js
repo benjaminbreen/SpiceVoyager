@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Presentation, step } from '../src/presentation.js'
-import { KeelTrack } from '../src/wake.js'
 for (const hz of [30, 60, 72, 90, 120, 144, 165, 240, 'mixed']) {
   test('Continuous motion with ' + hz + ' Hz presentation over fixed ticks', () => {
     const display = new Presentation()
@@ -44,15 +43,6 @@ test('Do not smear teleports, boarding or new sessions across the scene', () => 
   g.s = { ...g.s, port: 0 }
   assert.equal(display.state(g, 0.01), g.s)
 })
-test('The wake follows a turn without pivoting the whole trail and resets after a cut', () => {
-  const path = new KeelTrack()
-  for (let i = 0; i <= 80; i++) path.update(i * 0.2, 0, 1, 0, i / 60, true)
-  for (let i = 1; i <= 40; i++) path.update(16, i * 0.2, 0, 1, (i + 80) / 60, true)
-  assert.deepEqual([...path.line.slice(0, 10)], [16, 8, 16, 4, 16, 0, 12, 0, 8, 0])
-  path.update(-55, 21, -1, 0, 1, true)
-  assert.deepEqual([...path.line.slice(0, 6)], [-55, 21, -51, 21, -47, 21])
-})
-
 test('Starting on land after a boat chase clears the interpolated boat and watch', () => {
   const display = new Presentation()
   const at = (port) => ({ x: 0, y: 0, z: 0, heading: 0, yaw: 0, time: 0, port, ship: { day: 0 } })

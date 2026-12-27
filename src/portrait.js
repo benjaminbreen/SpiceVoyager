@@ -1,7 +1,120 @@
 import * as T from 'three'
-import { mesh, group, bake, oval } from './mesh.js'
+import { mesh, group, bake, oval, cloth, finish, handheld } from './mesh.js'
 const { sin, cos, PI, abs, max } = Math
 const skinMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: T.DoubleSide })
+// A continuous curved opening, with the wet rim, lashes and eyelid fold on
+// the same surface. The iris has its own joint for the direction of gaze.
+export function eyeOf(head, side, { eye = {} }, skin) {
+  const {
+    wide = 0.035,
+    tall = 0.0188,
+    gap = 0,
+    lid = 0.3,
+    tilt = 0.06,
+    lash = 0.0031,
+    colour = '#563222',
+  } = eye
+  const eyeX = 0.0605 + gap
+  const g = group(head, side * eyeX, -0.001, 0.141 - gap * 0.31)
+  g.rotation.y = side * (0.293 + gap * 3)
+  g.rotation.z = side * tilt
+  const iris = group(g)
+  const small = handheld || g.userData.street
+  const n = small ? 9 : 16
+  const z = (x, y) => 0.011 - 0.012 * (x / wide) ** 2 - 0.004 * (y / tall) ** 2
+  const flesh = new T.Color(skin),
+    shadow = flesh.clone().multiplyScalar(0.54),
+    light = flesh.clone().lerp(new T.Color('#ffd9ae'), 0.14),
+    white = new T.Color('#fff0d8'),
+    corner = new T.Color('#bf8570'),
+    ink = new T.Color('#26141c')
+  // Build each of the two moving parts as one mesh with vertex colours.
+  const points = [],
+    faces = [],
+    colors = []
+  function put(x, y, depth, tint) {
+    points.push([x, y, depth])
+    colors.push(tint.r, tint.g, tint.b)
+  }
+  function mount(parent) {
+    const o = cloth(parent, finish(''), points, faces)
+    o.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    points.length = faces.length = colors.length = 0
+  }
+  const top = tall * (0.87 - 0.72 * lid),
+    bottom = tall * 0.68
+  for (let j = 0; j <= n; j++) {
+    const u = (2 * j) / n - 1,
+      x = u * wide,
+      outer = side * u,
+      curve = (1 - u * u) ** 0.89,
+      a = top * curve * (1 - outer * 0.12),
+      b = -bottom * curve,
+      d = z(x, a),
+      h = z(x, b),
+      l = lash * (1.64 + 0.72 * outer) * (0.18 + 0.82 * (1 - u * u) ** 0.31)
+    const ivory = white.clone().lerp(corner, 0.75 * u ** 6)
+    const begin = points.length
+    put(x, b - 0.007 * curve, h - 0.009, flesh)
+    put(x, b - 0.003 * curve, h - 0.001, light)
+    put(x, b - 0.0016, h + 0.0005, shadow)
+    put(x, b, h + 0.0005, shadow)
+    put(x, b, h, ivory)
+    put(x, 0.46 * b, z(x, 0.46 * b), ivory)
+    put(x, 0, z(x, 0), ivory)
+    put(x, a * 0.63, z(x, a * 0.63), ivory.clone().multiplyScalar(0.89))
+    put(x, a, d, ivory.clone().multiplyScalar(0.54))
+    put(x, a, d + 0.0016, ink)
+    put(x, a + l, d + 0.0014, ink)
+    put(x, a + l, d, light)
+    put(x, a + l + 0.004 * curve, d - 0.001, flesh)
+    put(x, a + l + 0.006 * curve, d - 0.002, shadow)
+    put(x, a + l + 0.014 * curve, d - 0.006, flesh)
+    const rows = points.length - begin
+    if (j)
+      for (let k = begin + 1; k < points.length; k++)
+        faces.push([k - rows - 1, k - 1, k, k - rows - 1, k, k - rows])
+  }
+  mount(g)
+  const irisHue = new T.Color(colour),
+    amber = irisHue.clone().lerp(new T.Color('#f7af4f'), 0.32),
+    pupil = new T.Color('#180f18'),
+    shine = new T.Color('#fffdf5').multiplyScalar(1.36)
+  // Offset the iris toward the nose to compensate for the angle of the socket.
+  const center = -side * 0.0048
+  const radial = n + 6,
+    rx = Math.min(0.017, wide * 0.48),
+    ry = 0.505 * (top + bottom)
+  const rings = [0, 0.57, 0.63, 0.85, 0.96, 1]
+  for (const [i, r] of rings.entries())
+    for (let j = 0; j < radial; j++) {
+      const theta = (2 * PI * j) / radial,
+        x = center + r * rx * cos(theta),
+        y = (top - bottom) * 0.5 + r * ry * sin(theta)
+      const sun = max(0, -sin(theta)) * (0.75 + 0.25 * cos(13 * theta))
+      const tincture = i < 2 ? pupil : i > 3 ? ink : irisHue.clone().lerp(amber, sun)
+      put(x, y, z(x, y) + 0.002 + 0.001 * (1 - r * r), tincture)
+      const a = i * radial + j,
+        b = i * radial + ((j + 1) % radial)
+      if (i) faces.push([a - radial, a, b, a - radial, b, b - radial])
+    }
+  for (const [x, y, radius] of [
+    [center - rx * 0.4, ry * 0.44, 0.0041],
+    [center + rx * 0.46, -ry * 0.47, 0.0018],
+  ]) {
+    const first = points.length
+    put(x, y, z(x, y) + 0.004, shine)
+    for (let j = 0; j < 10; j++) {
+      const a = (2 * PI * j) / 10,
+        u = x + radius * cos(a),
+        v = y + radius * sin(a)
+      put(u, v, z(u, v) + 0.0036, shine)
+      faces.push([first, first + 1 + j, first + 1 + ((j + 1) % 10)])
+    }
+  }
+  mount(iris)
+  return { g, iris }
+}
 // Each pose uses the same rings. The GPU blends the three phalanges and the
 // opposable thumb together without an extra draw for every knuckle.
 function fingers(side, skin, pose) {
@@ -112,13 +225,13 @@ export function glove(hand, s, skin, sculpt, street) {
   }
 }
 // Lip edges, mouth cavity, teeth and tongue share a curved seam against the cheeks.
-export function speech(head, skin, bite = '#ffe3be') {
+export function speech(head, skin, bite = '#ffe3be', { width = 0.042, full = 1, quirk = 0.0014 } = {}) {
   const colors = [],
     idx = [],
     N = 20
   const shade = new T.Color(skin),
-    upper = shade.clone().lerp(new T.Color('#712731'), 0.63),
-    lower = shade.clone().lerp(new T.Color('#d05b53'), 0.52)
+    upper = shade.clone().lerp(new T.Color('#6a242f'), 0.65),
+    lower = shade.clone().lerp(new T.Color('#cd5853'), 0.53)
   const dark = new T.Color('#34151e'),
     teeth = new T.Color(bite),
     tongue = new T.Color('#b14749')
@@ -146,31 +259,31 @@ export function speech(head, skin, bite = '#ffe3be') {
     for (let k = 0; k <= N; k++) {
       const u = (2 * k) / N - 1,
         r = 1 - u * u,
-        w = 0.034 + 0.006 * smile - 0.01 * round
-      const corner = (0.003 + smile * 0.008) * u * u + 0.0014 * u
-      const peak = 0.002 * Math.exp(-((abs(u) - 0.26) ** 2) / 0.036)
+        w = width + 0.006 * smile - 0.012 * round
+      const corner = (0.002 + smile * 0.009) * u * u + quirk * u
+      const peak = 0.0028 * full * Math.exp(-((abs(u) - 0.26) ** 2) / 0.046)
       const y = corner + r * (sound * 0.004 + 0.001)
       const gap = r * (0.0016 + 0.017 * sound)
       const ys = [
-        y + 0.009 * r,
-        y + (0.004 + peak) * r,
+        y + 0.011 * r * full,
+        y + (0.005 * full + peak) * r,
         y + 0.0004 * r,
         y,
         y - gap * 0.035,
-        y - gap * 0.26,
-        y - gap * 0.28,
+        y - gap * (0.035 + 0.225 * Math.min(1, 3 * sound)),
+        y - gap * (0.035 + 0.245 * Math.min(1, 3 * sound)),
         y - gap * 0.69,
         y - gap * 0.83,
         y - gap,
-        y - gap - 0.002 * r,
-        y - gap - 0.006 * r,
-        y - gap - 0.01 * r,
+        y - gap - 0.003 * r * full,
+        y - gap - 0.008 * r * full,
+        y - gap - 0.013 * r * full,
       ]
       const depth = [
         -0.004, 0.003, 0.005, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.006, 0.004, -0.004,
       ]
       for (let j = 0; j < rows.length; j++) {
-        const z = 0.139 + 0.251 * ys[j] - u * u * 0.006 + 0.003 * round * r + depth[j] * r
+        const z = 0.141 + 0.245 * ys[j] - u * u * 0.008 + 0.003 * round * r + depth[j] * r
         pos.setXYZ(j * (N + 1) + k, w * u, ys[j], z)
       }
     }
@@ -240,8 +353,20 @@ export function complexion(base, s, hair) {
       const socket = Math.exp(-(((x - 0.063) / 0.05) ** 2 + ((y - 0.019) / 0.032) ** 2))
       const fringe = T.MathUtils.smoothstep(y, 0.044, 0.105)
       const underLip = Math.exp(-((x / 0.035) ** 2 + ((y + 0.113) / 0.01) ** 2))
-      const a = 1.01 + 0.11 * cos(17 * x) - 0.34 * socket - 0.21 * fringe - 0.18 * underLip
-      c.setXYZ(j, tint.r * (a + cheek * 0.33), tint.g * (a - cheek * 0.147), tint.b * (a - cheek * 0.026))
+      const nose = Math.exp(-((x / 0.026) ** 2 + ((y + 0.048) / 0.017) ** 2))
+      const age = base.userData.age || 0
+      const trough = Math.exp(-(((x - 0.059) / 0.039) ** 2 + ((y + 0.025) / 0.009) ** 2))
+      const temple = Math.exp(-(((x - 0.126) / 0.034) ** 2 + ((y - 0.027) / 0.046) ** 2))
+      const turn = Math.exp(-(((x - 0.046 + 0.54 * (y + 0.076)) / 0.008) ** 2 + ((y + 0.076) / 0.025) ** 2))
+      const a =
+        1.02 +
+        0.1 * cos(17 * x) -
+        0.27 * socket -
+        0.15 * fringe -
+        0.2 * underLip -
+        age * (0.32 * trough + 0.19 * temple + 0.2 * turn)
+      const warmth = cheek + 0.63 * nose
+      c.setXYZ(j, tint.r * (a + warmth * 0.24), tint.g * (a - warmth * 0.11), tint.b * (a - warmth * 0.055))
     }
   }
 }

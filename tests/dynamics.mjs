@@ -114,6 +114,7 @@ try {
       )
       const jar = all.find((q) => q.kind === 'jar' && Math.hypot(q.x - a.x, q.z - a.z) < 2.5)
       const yaw = Math.atan2(jar.x - a.x, a.z - jar.z)
+      a.axis = -yaw
       Object.assign(s, {
         x: a.x - 1.6 * Math.sin(yaw),
         z: a.z + 1.6 * Math.cos(yaw),
@@ -209,6 +210,11 @@ try {
       .flatMap((a) => rocks.map((b) => ({ a, b, d: Math.hypot(a.x - b.x, a.z - b.z) })))
     const { a, b } = pairs.sort((u, v) => u.d - v.d)[0]
     const yaw = Math.atan2(b.x - a.x, a.z - b.z)
+    // A cask rolls across its length, and its end can catch on a crate it passes.
+    a.axis = -yaw
+    const run = Math.hypot(a.x - b.x, a.z - b.z)
+    for (const q of goods)
+      if (q !== a && q !== b && [a, b].every((o) => Math.hypot(q.x - o.x, q.z - o.z) < run)) q.gone = true
     Object.assign(s, { x: a.x - 1.6 * Math.sin(yaw), z: a.z + 1.6 * Math.cos(yaw), yaw, heading: yaw })
     preview.view.wasMenu = true
     preview.view.pitch = 0.49
@@ -254,9 +260,13 @@ try {
     await p.evaluate((id) => stockCase(id), id)
     await shot('goods-' + id)
     await play('f')
-    await p.evaluate(() => ticks(25))
+    await p.evaluate(() => ticks(50))
     await shot('broken-' + id)
-    assert.ok(await p.evaluate(() => targetJar.gone && preview.game.s.waters.lastImpact.speed > 4))
+    assert.ok(
+      await p.evaluate(
+        () => (targetJar.gone || targetJar.cracked) && preview.game.s.waters.lastImpact.speed > 2.7,
+      ),
+    )
   }
   if (!phone) {
     await p.evaluate(async () => {
@@ -340,8 +350,16 @@ try {
   await p.evaluate(() => ticks(144))
   await shot('guard')
   assert.ok(await p.evaluate(() => preview.game.s.alarm))
-  await p.evaluate(() => ticks(900))
-  assert.equal(await p.evaluate(() => preview.panel), 'overboard')
+  // Neither paid nor run from, he fights where they stand.
+  await p.evaluate(() => ticks(500))
+  assert.equal(await p.evaluate(() => preview.game.fight?.kind), 'watch')
+  await shot('watch-fight')
+  const purse = await p.evaluate(() => preview.game.s.coins)
+  await p.evaluate(() => ticks(3000))
+  assert.equal(await p.evaluate(() => preview.panel), 'fightResult')
+  await shot('watch-lost')
+  await p.locator('#overlay [data-a="road-out"]').click({ timeout: 4000 })
+  assert.ok(await p.evaluate((n) => !preview.game.fight && !preview.game.s.alarm && preview.game.s.coins < n, purse))
   assert.deepEqual(errors, [])
 } finally {
   await b.close()

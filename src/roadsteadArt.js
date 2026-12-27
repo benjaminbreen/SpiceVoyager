@@ -1,14 +1,19 @@
 import { aimLoad } from './looseCargo.js'
 import { detailArt } from './detailArt.js'
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { horizonRig } from './harborRig.js'
 import { group, box, cyl, rod, cloth, bake, handheld } from './mesh.js'
 import { buildShip } from './shipModel.js'
 import { shape } from './hulls.js'
 import { floatHull } from './vessels.js'
 import { parcel } from './portGoods.js'
+import { stow, packing } from './holdArt.js'
+import { lookOf } from './crewArt.js'
 import { consignments } from './consignments.js'
 import { propArt } from './propArt.js'
 import { houses, register, seaTraffic } from './shipping.js'
+import { patches } from './company.js'
 import { dist } from './world.js'
 import { passer } from './citizen.js'
 import { appearance } from './appearance.js'
@@ -22,6 +27,29 @@ const faces = [
   [0, 1, 2],
   [0, 2, 3],
 ]
+
+// On the horizon, one painted hull and one set of sails per ship.
+// The coarse model's meshes all use the ship's own coordinates. Its
+// sails share a texture, a gust uniform and the same reef setting.
+function combineDistant(frame, dress) {
+  const planks = [],
+    sails = []
+  frame.traverse((o) => {
+    if (o.isMesh) (o.geometry.attributes.cut ? sails : planks).push(o)
+  })
+  for (const set of [[dress, ...planks], sails]) {
+    if (set.length < 2) continue
+    const [first, ...others] = set
+    const merged = mergeGeometries(set.map((o) => o.geometry))
+    first.geometry.dispose()
+    first.geometry = merged
+    for (const o of others) {
+      o.removeFromParent()
+      o.geometry.dispose()
+      if (!o.material.userData.shared) o.material.dispose()
+    }
+  }
+}
 export function badge(g, home, y, z, size = 1) {
   const [, a, b] = houses[home]
   const f = group(g, 0, y, z)
@@ -39,17 +67,17 @@ export function badge(g, home, y, z, size = 1) {
   return f
 }
 // `b.look` is how the master looks, for a ship whose captain you can speak to.
-export function makeShip(root, b) {
+export function makeShip(root, b, master) {
   const parent = group(root),
     hull = shape(b.shape),
     [, color, border] = houses[b.home]
   parent.userData.gust = { value: 0 }
-  const kite = b.id === 'kite'
+  const patch = patches[b.patch]
   const dressing = {
     paint: color,
-    cloth: kite ? '#b32e20' : b.cloth === 2 ? '#e1af73' : '#fce6ba',
-    band: kite ? '#ffe7ad' : b.cloth === 1 ? color : border,
-    kite,
+    cloth: b.cloth === 2 ? '#e1af73' : '#fce6ba',
+    band: patch?.dye ?? (b.cloth === 1 ? color : border),
+    patch: !!patch,
   }
   // Each picture of her is made the first time it is wanted.
   const pictures = {}
@@ -57,13 +85,14 @@ export function makeShip(root, b) {
     if (pictures[kind]) return pictures[kind]
     const g = (pictures[kind] = group(parent)),
       coarse = kind === 'distant'
-    buildShip(g, b.shape, { ...dressing }, coarse, parent.userData.gust)
+    const frame = buildShip(g, b.shape, { ...dressing }, coarse, parent.userData.gust)
     // Her house's flag, on a staff at the stern.
     const z = hull.aft * 0.93,
       top = hull.deckAt(z) + 4.4,
       dress = group(g)
     badge(dress, b.home, top, z, 1.35)
     rod(dress, wood, [0, hull.deckAt(z), z], [0, top - 1.4, z], 0.055, 0.048, 5)
+    if (coarse) horizonRig(dress, hull)
     if (!coarse && ['swivel', 'chase', 'chain'].includes(b.arm)) {
       const z = hull.fore * 0.6,
         y = hull.railY(z) + 0.24
@@ -72,30 +101,59 @@ export function makeShip(root, b) {
       rod(dress, trim, [0, y + 0.19, z + 1.2], [0, y + 0.2, z + 1.32], 0.128, 0.13, 9)
     }
     bake(dress)
+    const hullAndFlag = dress.children[0]
+    const points = hullAndFlag.geometry.attributes.position
+    const fly = []
+    for (let n = 0; n < points.count; n++) {
+      const x = points.getX(n),
+        h = points.getY(n),
+        at = points.getZ(n)
+      if (x > 0.1 && h > top - 1.5 && abs(at - z) < 0.39) fly.push({ n, x, h, at })
+    }
+    if (coarse) combineDistant(frame, hullAndFlag)
+    const clothPoints = hullAndFlag.geometry.attributes.position
+    g.userData.flutter = (clock) => {
+      for (const { n, x, h, at } of fly) {
+        const u = clock * 4.3 - x * 3.1
+        clothPoints.setY(n, h + 0.048 * x * sin(u + 0.3 * h))
+        clothPoints.setZ(n, at + 0.133 * x * cos(u))
+      }
+      clothPoints.needsUpdate = true
+    }
     return g
   }
   const cargo = group(parent),
     [from, to] = hull.hatch ?? hull.load
-  for (let j = 0; j < 3; j++) {
+  // A named shipment uses the same packing as the corresponding lot in the hold.
+  const count = b.manifest == null ? 3 : min(b.hold, 2)
+  for (let j = 0; j < count; j++) {
     const kind = consignments[b.cargo],
       x = j === 2 ? 0 : j ? 0.42 : -0.42,
       z = (from + to) / 2,
       y = hull.deckAt(z) + (hull.hatch ? 0.26 : 0.02) + (j === 2 ? 0.52 : 0)
-    if (!handheld) parcel(cargo, kind, x, y, z, 0.93)
-    else box(cargo, kind.dye, x, y + 0.24, z, 0.69, 0.45, 0.55)
+    const shift = count === 1 ? 0 : x
+    if (handheld) box(cargo, packing[b.manifest]?.[1] ?? kind.dye, shift, y + 0.24, z, 0.69, 0.45, 0.55)
+    else if (b.manifest == null) parcel(cargo, kind, shift, y, z, 0.93)
+    else {
+      const load = stow(cargo, b.manifest, j + 1)
+      load.position.set(shift, y, z)
+      load.scale.setScalar(count === 1 ? 0.94 : 0.72)
+    }
   }
   bake(cargo)
   const sailors = []
   function show(v, light, t, wide) {
     const far = wide > 0.33 || v > (light ? 36 : 86)
-    draw(far ? 'distant' : 'near')
+    draw(far ? 'distant' : 'near').userData.flutter(t + parent.position.z * 0.172)
     for (const k in pictures) pictures[k].visible = (k === 'distant') === far
     const count = !far && v < (light ? 22 : 58) ? (light ? 1 : Math.min(hull.crew.length, b.crew)) : 0
     while (sailors.length < count) {
       const j = sailors.length
       const npc = passer(
         parent,
-        (j === 0 && b.look) ||
+        (j === 0 &&
+          (b.look ||
+            (master && lookOf({ key: 'master-' + master.id, name: master.name, port: master.home })))) ||
           appearance({ port: b.home, key: 'sea-' + b.id + '-' + j, model: j === 1 ? 5 : 4, load: 'none' }),
       )
       npc.root.position.set(...hull.on(...hull.crew[j], 0.02))
@@ -160,7 +218,7 @@ function make(view, scene, s) {
     root = group(scene)
   const objects = propArt(root),
     details = detailArt(root, w.i)
-  const vessels = seaTraffic(s).map((b) => makeShip(root, b))
+  const vessels = seaTraffic(s).map((b) => makeShip(root, b, s.company?.captains[b.master]))
   const revision = w.appearance
   const guardGroup = group(root)
   let guard
@@ -202,7 +260,7 @@ function make(view, scene, s) {
       show(v, light, t, wide)
     }
     const m = s.alarm
-    guardGroup.visible = !!(m && s.port === m.port && s.time >= m.called)
+    guardGroup.visible = !!(m && !g.fight && s.port === m.port && s.time >= m.called)
     if (guardGroup.visible) {
       guard ??= passer(
         guardGroup,
@@ -214,13 +272,15 @@ function make(view, scene, s) {
         const arm = rig.arms[1]
         if (spear.parent !== arm.hand) arm.hand.add(spear)
         spear.visible = true
-        const raised = m.mode === 'wind' ? 1 - m.timer / 0.61 : 0
-        const stab = m.mode === 'swing' ? min(1, m.timer * 2) : 0
+        // He levels it at you while he waits for his answer, and draws back at the end.
+        const level = m.mode === 'halt' ? min(1, (2.4 - m.timer) * 5) : 0
+        const back = level ? max(0, 1 - m.timer / 0.5) : 0
         const flinch = m.mode === 'stagger' ? min(1, m.timer * 3) : 0
-        rig.spine.rotation.x += 0.25 * stab - 0.36 * flinch
-        arm.upper.rotation.set(-0.63 - 1.84 * raised - 0.91 * stab, 0.1, 0.18)
-        arm.lower.rotation.set(-0.58 - 0.22 * raised + 0.41 * stab, 0, 0)
-        spear.rotation.x = 1.18 + raised * 1.7 + 0.4 * stab
+        rig.spine.rotation.x += 0.12 * level - 0.36 * flinch
+        rig.spine.rotation.y -= 0.35 * level
+        arm.upper.rotation.set(-0.63 - 0.42 * level + 0.7 * back, 0.1, 0.18)
+        arm.lower.rotation.set(-0.58 - 0.1 * level - 0.5 * back, 0, 0)
+        spear.rotation.x = 1.18 + 1.35 * level
       })
     }
     let n = 0

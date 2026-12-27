@@ -1,16 +1,18 @@
 import { performances } from './acting.js'
 import { distantWalker } from './distant.js'
-import { glove, speech, complexion } from './portrait.js'
+import { glove, complexion } from './portrait.js'
 import { performer, reach as solveArm } from './gesture.js'
 import { ankle, rise, plantOf, walkShare, smooth } from './gait.js'
 import { acrobat } from './moves.js'
+import { bands, swathe } from './cloth.js'
 import { dress } from './costume.js'
 import * as T from 'three'
-import { sculpt, strand, skullOf, visage, scalp, coil, hairlines } from './anatomy.js'
-import { person } from './figure.js'
+import { sculpt, strand, coil, hairlines } from './anatomy.js'
+import { headOf, person } from './figure.js'
+import { faceOf } from './faces.js'
 import { holding } from './heldArt.js'
 import { tools } from './tools.js'
-import { group, surface, box, cyl, rod, oval, ring, path, cloth, cream, bake, garment } from './mesh.js'
+import { group, box, cyl, rod, oval, ring, path, cream, bake, garment } from './mesh.js'
 import { rng, TAU, clamp } from './world.js'
 const { sin, cos, PI, abs } = Math
 const metal = '#c18a46',
@@ -18,205 +20,102 @@ const metal = '#c18a46',
   sole = '#362320',
   ink = '#26191c'
 function faceModel(parent, s, hair, id, R, variant, look) {
-  const head = group(parent, 0, 0.672, 0.011),
-    base = group(head),
-    eyes = [],
-    brows = [],
-    pupils = []
-  const masculine = id === 0 || id === 3 || id === 4 || id === 6
-  const jaw = (masculine ? 0.119 : 0.102) * (variant ? 0.88 + (variant % 7) * 0.037 : 1)
-  if (variant) head.scale.set(0.92 + (variant % 5) * 0.036, 0.96 + (variant % 3) * 0.042, 1)
-  let shadow = new T.Color(s).multiplyScalar(0.61)
-  const skull = skullOf(jaw)
-  const nose = look
-    ? [0.82 + (variant % 7) * 0.067, 0.92 + (variant % 4) * 0.051, 0.83 + (variant % 5) * 0.085]
-    : [masculine ? 1.05 : 0.9, 1, 1]
-  visage(base, s, skull, nose)
-  // The outer tips notch into the temples. Only the lids contract when blinking.
-  for (let side of [-1, 1]) {
-    let ear = group(base, side * 0.146, -0.008, 0.002)
-    oval(ear, s, 0, 0, 0, 0.027, 0.045, 0.032).rotation.z = -side * 0.28
-    oval(ear, shadow, 0, 0.004, 0.023, 0.014, 0.026, 0.011)
+  const f = { ...faceOf(id, variant, look) }
+  const covered = look && ['veil', 'scarf', 'cap', 'brim', 'knot', 'straw'].includes(look.head)
+  const plait = look?.head === 'hair' && look.haircut === 'plait'
+  const curls = !covered && id > 3 && look?.haircut === 'curls'
+  const tied = id === 1 || (id === 5 && look && !covered && !plait)
+  const drawn = tied || plait || id === 2
+  f.hair = {
+    edge: hairlines[drawn ? 'drawn' : 'short'],
+    knot: drawn ? [0, 0.12, -0.2] : [0.04, 0.24, -0.12],
+    thick: covered ? 0.009 : tied || plait ? 0.014 : 0.023,
+    parted: drawn,
+    curls,
+    wave: curls ? 1.15 : drawn ? 0.21 : 0.7,
+  }
+  if (id === 0) {
+    f.moles = []
+    for (const side of [-1, 1])
+      for (let i = 0; i < 7; i++)
+        f.moles.push([side * (0.047 + R() * 0.058), -0.032 - R() * 0.018, 0.0014 + R() * 0.0011])
+  }
+  const { head, base, headdress, eyes, brows, pupils, mouth, articulate } = headOf(
+    parent,
+    { skin: s, hair },
+    f,
+  )
+  const line = new T.Color(hair).multiplyScalar(1.21)
+  for (const side of [-1, 1]) {
     if (id !== 3 && (id !== 0 || side < 0) && (!look || id === 5 || variant % 3 === 1)) {
+      const ear = group(base, side * 0.147, -0.01, 0.002)
       ring(ear, id === 2 ? '#efd7af' : metal, 0, -0.048, 0.018, 0.019, 0.0038)
       if (id === 2 || (id === 5 && variant % 3 !== 1)) oval(ear, cream, 0, -0.071, 0.017, 0.008, 0.015, 0.008)
     }
-    let sideTilt = side * 0.245
-    let eye = group(head, side * (0.0605 + (variant ? ((variant % 5) - 2) * 0.0023 : 0)), -0.001, 0.146)
-    eye.rotation.y = sideTilt
-    eye.rotation.z = side * (id === 1 ? 0.135 : look ? (variant % 7) * 0.029 - 0.034 : 0.065)
-    const width = (masculine ? 0.034 : 0.036) * (variant ? 0.91 + (variant % 4) * 0.04 : 1)
-    const sclera = oval(eye, '#fbe6ce', 0, 0, 0, width, 0.0188, 0.008)
-    sclera.geometry = sclera.geometry.clone()
-    const white = sclera.geometry.attributes.position
-    for (let k = 0; k < white.count; k++) white.setY(k, white.getY(k) * (1 - 0.45 * white.getX(k) ** 2))
-    const iris = group(eye)
-    oval(iris, ink, 0, 0.0006, 0.005, 0.0157, 0.017, 0.005)
-    oval(iris, '#f9b658', 0.005, -0.007, 0.012, 0.003, 0.003, 0.0015)
-    oval(iris, id === 0 ? '#3c5b52' : '#563222', 0, 0.001, 0.007, 0.0144, 0.0158, 0.0048)
-    oval(iris, '#181521', 0, 0.003, 0.0104, 0.009, 0.012, 0.003)
-    oval(iris, '#fffbea', -0.006, 0.009, 0.013, 0.0044)
-    path(
-      eye,
-      ink,
-      [
-        [-side * width, 0, 0.004],
-        [-side * 0.014, 0.017, 0.009],
-        [side * 0.014, 0.018, 0.009],
-        [side * (width + 0.005), 0.008, 0.002],
-      ],
-      0.0032,
-    )
-    strand(
-      eye,
-      shadow,
-      [-side * 0.024, 0.016, 0.004],
-      [0, 0.029, 0.004],
-      [side * 0.032, 0.016, -0.003],
-      0.0018,
-    )
-    strand(
-      eye,
-      ink,
-      [side * 0.019, 0.016, 0.007],
-      [side * 0.032, 0.011, 0.005],
-      [side * 0.042, 0.012, 0],
-      0.003,
-    )
-    path(
-      eye,
-      shadow,
-      [
-        [-side * 0.015, -0.018, 0.004],
-        [side * 0.011, -0.019, 0.004],
-        [side * 0.028, -0.013, 0.003],
-      ],
-      0.0016,
-    )
-    eye.remove(iris)
-    bake(eye)
-    bake(iris)
-    eye.add(iris)
-    pupils.push(iris)
-    eyes.push(eye)
-    let brow = group(head, side * 0.057, 0.038, 0.146)
-    brows.push(brow)
-    brow.rotation.y = sideTilt
-    strand(
-      brow,
-      hair,
-      [-side * 0.031, -0.006, 0.006],
-      [side * 0.004, masculine ? 0.006 : 0.016, 0.011],
-      [side * 0.048, 0.001, -0.011],
-      (masculine ? 0.009 : 0.0065) * (look?.elder ? 0.87 : 1),
-    )
-    for (let j = 0; j < (id === 0 ? 8 : look ? variant % 5 : 3); j++) {
-      let x = 0.064 + R() * 0.042
-      oval(base, shadow, side * x, -0.033 - R() * 0.017, 0.158 - x * x * 2.94, 0.0018)
-    }
-  }
-  const nostril = -0.0605 * nose[1]
-  for (const a of [-1, 1])
-    oval(base, shadow, a * 0.0095 * nose[0], nostril, 0.151 + 0.008 * nose[2], 0.0044, 0.002, 0.0042)
-  if (look?.elder) {
-    const crease = new T.Color(s).multiplyScalar(0.73)
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 2; j++)
+    if (!head.userData.street || !covered)
+      strand(
+        base,
+        hair,
+        [side * 0.125, 0.059, 0.081],
+        [side * 0.149, 0.013, 0.078],
+        [side * (0.138 + 0.008 * R()), -0.017 - 0.031 * R(), 0.068],
+        covered ? 0.007 : 0.011,
+      )
+    if (drawn && !curls && (!head.userData.street || id === 2)) {
+      const loose = id === 2
+      for (let j = 0; j < (loose ? 4 : 2); j++) {
+        const d = j * 0.014
         strand(
           base,
-          crease,
-          [side * 0.084, -0.017, 0.135],
-          [side * 0.097, -0.023 - j * 0.006, 0.129],
-          [side * 0.107, -0.023 - j * 0.009, 0.12],
-          0.0019,
+          j === 1 ? line : hair,
+          [side * (0.012 + d), 0.127 + d * 0.8, 0.138 - d * 0.35],
+          [side * (0.09 + d), (loose ? 0.046 : 0.08) + d, 0.18 - d],
+          [side * 0.14, 0.026 + d, 0.063 - d],
+          loose ? 0.024 : 0.014,
+        )
+      }
+      if (loose)
+        strand(
+          base,
+          hair,
+          [side * 0.13, 0.068, 0.068],
+          [side * 0.15, 0.017, 0.101],
+          [side * 0.135, -0.101, 0.062],
+          0.015,
         )
     }
   }
   if (look && id === 5 && [0, 2, 7, 8].includes(look.port) && variant % 2)
-    oval(base, metal, -0.0195 * nose[0], -0.05, 0.156 + 0.01 * nose[2], 0.0046)
-  const { mouth, articulate } = speech(head, s)
-  if (id === 0 || id === 3 || id === 6) {
-    let col = id === 3 ? '#a39c89' : new T.Color(hair).lerp(new T.Color(s), 0.15)
-    for (let a of [-1, 1]) {
+    oval(base, metal, -0.0195 * f.nose[0], -0.05 * f.nose[1], 0.154 + 0.016 * f.nose[2], 0.0046)
+
+  if (curls) {
+    for (let j = 0; j < 5; j++) {
+      const x = (j - 2) * 0.044,
+        z = 0.151 - x * x * 2.7
       strand(
         base,
-        col,
-        [a * 0.006, -0.074, 0.15],
-        [a * 0.03, -0.073, 0.148],
-        [a * 0.061, -0.104, 0.125],
-        0.011,
+        j % 2 ? line : hair,
+        [x, 0.124, z - 0.031],
+        [x + 0.022, 0.076, z + 0.034],
+        [x - 0.025, 0.085 + sin(j * 2.5) * 0.011, z - 0.015],
+        0.025,
       )
-      for (let j = 0; j < 8; j++)
-        strand(
-          base,
-          col,
-          [a * (0.116 - j * 0.013), -0.056 - j * 0.009, 0.09 + j * 0.007],
-          [a * (0.097 - j * 0.013), -0.142, 0.109 + j * 0.004],
-          [a * (0.081 - j * 0.012), -0.158 - j * 0.004, 0.097 + j * 0.004],
-          0.016,
-        )
     }
-  }
-  // Hair mass, overlapping swept locks, and contrasting edge strands.
-  const line = new T.Color(hair).lerp(new T.Color('#c87850'), 0.105)
-  const covered = look && ['veil', 'scarf', 'cap', 'brim', 'knot'].includes(look.head)
-  // Townspeople and Dewi comb their hair. Kit and Inês wear theirs loose.
-  const combed = !covered && (look || id === 1),
-    tied = combed && (id === 5 || id === 1)
-  if (covered) {
-    oval(base, hair, 0, 0.091, -0.038, 0.17, 0.147, 0.164)
-    oval(base, hair, 0, 0.01, -0.094, 0.153, 0.159, 0.107)
-  } else
-    scalp(base, hair, skull, {
-      edge: hairlines[tied ? 'drawn' : 'short'],
-      knot: tied ? [0, 0.12, -0.2] : [0.04, 0.24, -0.12],
-      thick: tied ? 0.013 : combed && look?.haircut !== 'curls' ? 0.02 : 0.026,
-      parted: tied,
-      wave: tied ? 0 : 0.7,
-    })
-  // A few short hairs that will not stay down.
-  if (tied && !head.userData.street)
-    for (const side of [-1, 1])
+  } else if (id === 0 || (look && id === 4 && !covered && !plait)) {
+    const windswept = id === 0
+    for (let j = 0; j < (windswept ? 8 : 4); j++) {
+      const x = windswept ? (j - 3.5) * 0.03 : j * 0.025 - 0.025
+      const tip = x - 0.038 + 0.019 * sin(2.76 * j)
       strand(
         base,
-        hair,
-        [side * 0.126, 0.052, 0.082],
-        [side * 0.151, 0.018, 0.077],
-        [side * (0.147 + 0.006 * R()), -0.036 - 0.02 * R(), 0.066],
-        0.0052,
-      )
-  if (!covered && !combed) {
-    for (let side of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        let z = -0.14 + i * 0.047
-        strand(
-          base,
-          i % 2 ? hair : line,
-          [side * 0.116, 0.13, z],
-          [side * (0.18 + R() * 0.024), 0.003, z - 0.008],
-          [side * (0.128 + R() * 0.055), -0.16 + R() * 0.1 + i * 0.008, z - 0.038],
-          0.034,
-        )
-      }
-    }
-    for (let i = 0; i < 10; i++) {
-      let x = (i - 4.4) * 0.029,
-        dir = id === 2 ? -1 : 1
-      strand(
-        base,
-        i % 4 === 0 ? line : hair,
-        [x * dir, 0.194, -0.026],
-        [x * dir + 0.055 * dir, 0.21 + R() * 0.065, 0.136],
-        [
-          (x - 0.042 + 0.024 * sin(i * 2.73)) * dir,
-          0.073 + R() * 0.044 - abs(x) * 0.25 + 0.014 * cos(i * 2.16),
-          0.169 - x * x * 2.9,
-        ],
-        0.038,
+        j % 4 === 0 ? line : hair,
+        [x + 0.014, 0.16 - x * x * 3, 0.091],
+        [x - 0.013, 0.078 + R() * 0.056, 0.18 - x * x * 3.3],
+        [tip, (windswept ? 0.046 : 0.074) + R() * 0.037, 0.158 - tip * tip * 3.2],
+        windswept ? 0.026 : 0.018,
       )
     }
   }
-  const headdress = group(head)
   if (tied) {
     coil(headdress, hair, 0, 0.135, -0.2, 0.082)
     if (id === 1)
@@ -234,7 +133,7 @@ function faceModel(parent, s, hair, id, R, variant, look) {
         b.scale.y = 1.04
       }
     else if (variant % 3 === 0) {
-      const b = ring(headdress, look.edge, 0, 0.119, -0.004, 0.153, 0.006)
+      const b = ring(headdress, look.edge, 0, 0.119, -0.004, curls ? 0.18 : 0.161, 0.006)
       b.rotation.x = PI / 2 - 0.16
       b.scale.y = 1.05
     }
@@ -248,29 +147,7 @@ function faceModel(parent, s, hair, id, R, variant, look) {
       rod(headdress, metal, [-0.12, 0.165, -0.196], [0.137, 0.226, -0.2], 0.003, 0.006)
       oval(headdress, '#ff9570', 0.137, 0.226, -0.2, 0.0125)
     }
-  } else if (look?.haircut === 'curls' && id > 3) {
-    if (!covered)
-      for (let j = 0; j < 30; j++) {
-        // Spread evenly over the top and back of the head.
-        const y = 0.1 + 0.112 * ((j + 0.5) / 30),
-          a = j * 2.4,
-          [, xr, zr, z0] = skull(Math.min(0.2, y))
-        oval(
-          headdress,
-          j % 3 ? hair : line,
-          xr * sin(a),
-          y + 0.008,
-          z0 + zr * cos(a) - 0.006,
-          0.034,
-          0.03,
-          0.034,
-        )
-      }
   } else if (id === 2) {
-    for (let j = 0; j < 12; j++) {
-      let a = (j * TAU) / 12
-      oval(headdress, hair, cos(a) * 0.134, 0.093 + sin(a) * 0.105, -0.155, 0.061, 0.081, 0.071)
-    }
     for (let j = -4; j <= 4; j++)
       oval(headdress, '#ebdfbd', j * 0.032, 0.206 - j * j * 0.0035, 0.116 - j * j * 0.002, 0.0125)
   } else if (id === 0) {
@@ -280,14 +157,12 @@ function faceModel(parent, s, hair, id, R, variant, look) {
       b.rotation.y = 0.08
       b.scale.y = 1.14
     }
-  } else if (look) {
-    if (covered) oval(headdress, hair, 0, 0.159, -0.022, 0.162, 0.099, 0.171)
-  } else if (id > 3) {
+  } else if (id > 3 && !look) {
     let cap = group(headdress, 0, 0.114, -0.016)
     cap.rotation.z = (R() - 0.5) * 0.46
     for (let j = 0; j < 5; j++)
       oval(cap, j === 1 ? '#914839' : cream, 0, j * 0.026, 0, 0.196 - j * 0.005, 0.052, 0.203 - j * 0.004)
-  } else {
+  } else if (id === 3 && look?.key !== '1-1') {
     oval(headdress, ink, 0, 0.197, -0.052, 0.183, 0.093, 0.185)
     cyl(headdress, ink, 0, 0.197, -0.052, 0.181, 0.183, 0.035, 24)
     oval(headdress, ink, 0, 0.291, -0.052, 0.015)
@@ -308,8 +183,13 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
     id >= 4 ? seed : 0,
     look,
   )
-  let shirt = group(spine)
-  let wide = id === 0 || id >= 3 ? 1 : 0.89
+  const shirt = group(spine)
+  // A bought jacket replaces these pieces. Keep the neck and the contents
+  // of the shoulder bag on the wearer even when the coat changes.
+  const changing = look ? look.kit.coat !== 'home' : id !== 3
+  const inner = changing ? group(spine) : shirt
+  const outer = changing ? [shirt] : []
+  const wide = id === 0 ? 1.045 : id === 1 ? 0.875 : id === 2 ? 0.908 : 1
   const clothLight = look?.shirt ?? (id === 2 ? '#f5d9b1' : id === 1 ? '#b63c2b' : '#e7d1aa')
   const leather = '#613125'
   sculpt(
@@ -317,33 +197,34 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
     id === 3
       ? coat
       : garment(
-          look || (id >= 4 && seed % 4 === 0)
+          look || id === 0 || (id >= 4 && seed % 4 === 0)
             ? 'canvas'
-            : id === 0 || id === 6
+            : id === 6
               ? 'ajrak'
               : id === 1 || id === 5
                 ? 'madder'
                 : 'canvas',
-          look || id === 2 || id === 4 || (id >= 4 && seed % 4 === 0) ? coat : '#ffeedb',
+          look || id === 0 || id === 2 || id === 4 || (id >= 4 && seed % 4 === 0) ? coat : '#ffeedb',
           2.1,
           1.88,
           'xy',
         ),
     [
-      [-0.132, 0.207, 0.139],
+      [-0.042, 0.163, 0.108],
       [0.05, 0.158, 0.117],
-      [0.169, 0.15, 0.108],
+      [0.15, 0.155, 0.112],
+      [0.195, 0.162, 0.121],
       [0.282, 0.194, 0.142],
       [0.382, 0.221, 0.12],
-      [0.432, 0.163, 0.099],
-      [0.454, 0.083, 0.069],
+      [0.432, 0.157, 0.093],
+      [0.442, 0.08, 0.067],
     ],
     24,
     0.94,
     0.038,
   )
   sculpt(
-    shirt,
+    inner,
     skin,
     [
       [0.4, 0.112, 0.082],
@@ -354,31 +235,19 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
     ],
     22,
   )
-  // Loose linen collar and the front opening.
-  if (!look)
-    for (let s of [-1, 1]) {
-      cloth(
-        shirt,
-        id === 3 ? cream : clothLight,
-        [
-          [0, 0.215, 0.14],
-          [s * 0.12, 0.416, 0.101],
-          [s * 0.041, 0.457, 0.097],
-          [0, 0.38, 0.134],
-        ],
-        [[0, 1, 2, 0, 2, 3]],
-      )
-      path(
-        shirt,
-        trim,
-        [
-          [s * 0.011, 0.19, 0.136],
-          [s * 0.108, 0.384, 0.118],
-          [s * 0.094, 0.44, 0.095],
-        ],
-        0.006,
-      )
-    }
+  if (!look) {
+    swathe(
+      shirt,
+      id === 3 ? cream : clothLight,
+      [
+        [0, 0.432, 0.091, 0.092, 0, 0],
+        [0, 0.375, 0.132, 0.082, 0, 0],
+        [0, 0.312, 0.15, 0.061, 0, 0],
+        [0, 0.247, 0.154, 0.022, 0, 0],
+      ],
+      { steps: 10, across: 8, pleats: 3 },
+    )
+  }
   if (look && look.kit.coat === 'home') {
     const facing = look.cut === 'cross' ? 0.134 : 0.013
     for (const side of [-1, 1]) {
@@ -409,59 +278,164 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
       oval(shirt, metal, facing * (1 - 0.05 * j), 0.126 + j * 0.048, 0.145 + 0.009 * j, 0.009)
   }
   if (!look) for (let j = 0; j < 4; j++) oval(shirt, metal, 0.019, 0.13 + j * 0.042, 0.13 + j * 0.006, 0.011)
-  // Silk waist wraps with a woven border.
-  for (let i = 0; i < 5; i++) {
-    let band = cyl(shirt, i === 1 ? metal : trim, 0, 0.017 + i * 0.019, 0, 0.181, 0.183, 0.024, 22)
-    band.scale.z = 0.776
-    band.rotation.z = 0.042 * sin(i * 2)
-  }
-  for (let j = 0; j < 14; j++) {
-    let a = (j * TAU) / 14
-    box(shirt, cream, 0.183 * sin(a), 0.064, 0.143 * cos(a), 0.011, 0.013, 0.007, a).rotation.z = 0.74
+  // The lower edge tucks under the upper one. A diagonal turn through the
+  // front keeps the selvedge visible when the waist bends.
+  const stitch = id === 3 ? '#675347' : (look?.band ?? (id === 2 ? '#ffcd79' : cream))
+  const tone = id === 3 ? '#392932' : trim
+  bands(
+    shirt,
+    [
+      [-0.02, 0.19, 0.148, leather],
+      [-0.01, 0.196, 0.153, tone],
+      [0.003, 0.2, 0.155, stitch],
+      [0.009, 0.197, 0.153, tone],
+      [0.028, 0.2, 0.159],
+      [0.036, 0.194, 0.15],
+      [0.051, 0.195, 0.154],
+      [0.069, 0.186, 0.146, stitch],
+      [0.075, 0.187, 0.147, tone],
+      [0.089, 0.182, 0.141],
+      [0.098, 0.151, 0.111],
+    ],
+    {
+      n: 30,
+      fold: (a, y) => 0.018 * sin(5 * a + y * 18),
+      fall: (a, y) => 0.015 * sin(a + id) + (y - 0.035) * 0.19 * cos(2 * a),
+    },
+  )
+  if (id < 3) {
+    const side = id === 1 ? 1 : -1
+    const knot = group(shirt, side * 0.113, 0.049, 0.133)
+    knot.rotation.y = side * 0.42
+    if (id === 0) {
+      box(knot, leather, 0, 0, 0, 0.079, 0.067, 0.013)
+      box(knot, metal, 0, 0, 0.008, 0.067, 0.048, 0.008)
+      box(knot, leather, 0, 0, 0.012, 0.048, 0.033, 0.006)
+      rod(knot, metal, [-0.032, 0, 0.02], [0.011, 0, 0.02], 0.004)
+    } else {
+      oval(knot, tone, 0, 0, 0, 0.047, 0.039, 0.034)
+      oval(knot, stitch, 0, 0, 0.032, 0.019, 0.026, 0.007)
+      oval(knot, coat, 0, 0, 0.04, 0.011, 0.018, 0.006)
+    }
   }
   let bag
   if (!look || ['papers', 'gourd', 'coil', 'vials'].includes(look.work)) {
-    path(
+    const strap = id === 0 ? 0.026 : id === 1 ? 0.021 : 0.017
+    swathe(
       shirt,
       leather,
       [
-        [-0.138, 0.417, 0.069],
-        [-0.058, 0.317, 0.14],
-        [0.08, 0.181, 0.116],
-        [0.17, 0.041, 0.068],
+        [0.161, 0.038, -0.081, 0.015, 0.014, 0.009],
+        [0.085, 0.135, -0.135, strap, strap, 0.009],
+        [-0.008, 0.247, -0.167, strap, strap, 0],
+        [-0.086, 0.357, -0.137, strap, 0.014, -0.009],
+        [-0.141, 0.431, -0.079, strap, 0.008, -0.006],
+        [-0.151, 0.463, 0, strap, 0.005, 0],
+        [-0.136, 0.427, 0.106, strap, 0.011, 0.011],
+        [-0.057, 0.323, 0.177, strap, strap, 0.004],
+        [0.019, 0.239, 0.166, strap, strap, 0],
+        [0.092, 0.157, 0.135, strap, 0.013, -0.014],
+        [0.168, 0.057, 0.092, 0.013, 0.013, -0.017],
+        [0.189, 0.027, 0.013, 0.001, 0.018, -0.01],
+        [0.184, 0.021, -0.052, -0.004, 0.017, -0.005],
       ],
-      0.026,
+      { steps: 26, across: 4, belly: 0.007, border: '#ab7040' },
     )
-    path(
-      shirt,
-      leather,
-      [
-        [-0.138, 0.417, 0.069],
-        [-0.12, 0.406, -0.12],
-        [0.009, 0.24, -0.147],
-        [0.169, 0.05, -0.045],
-      ],
-      0.025,
-    )
-    bag = group(shirt, 0.154, 0.017, -0.089)
+    if (id < 3) {
+      const clasp = group(shirt, -0.042, 0.304, 0.185)
+      clasp.rotation.z = 0.727
+      box(clasp, metal, 0, 0, 0, strap * 3.6, 0.045, 0.009)
+      box(clasp, leather, 0, 0, 0.006, strap * 2.7, 0.029, 0.006)
+      rod(clasp, metal, [0, 0.016, 0.01], [0, -0.006, 0.01], 0.004)
+    }
+    bag = group(inner, 0.164, 0.008, -0.11)
     bag.rotation.y = -0.86
-    box(bag, surface('teak', '#b99072', 1, 0.32), 0, 0, 0, 0.187, 0.16, 0.084)
-    box(bag, '#9b5631', 0, 0.036, -0.049, 0.184, 0.073, 0.026)
-    oval(bag, surface('brass', metal), 0, 0.011, -0.07, 0.016)
-  }
-  let collar = group(shirt, 0, 0.426, 0.006)
-  for (let j = 0; j < 3; j++) {
-    let b = ring(
-      collar,
-      look ? (j === 1 ? look.edge : look.band) : trim,
-      0,
-      (look ? 0.01 : 0.016) * j,
-      0,
-      look ? 0.105 : 0.122,
-      look ? 0.012 : 0.024,
+    sculpt(
+      bag,
+      '#74371f',
+      [
+        [-0.084, 0.062, 0.031],
+        [-0.067, 0.092, 0.047],
+        [0.013, 0.097, 0.055],
+        [0.079, 0.087, 0.041],
+      ],
+      12,
+      0.57,
     )
-    b.rotation.x = PI / 2 + 0.18
-    b.scale.set(1.22, 0.94, 1)
+    swathe(
+      bag,
+      '#9b5631',
+      [
+        [0, 0.059, 0.029, 0.085, 0, 0],
+        [0, 0.085, 0, 0.088, 0, 0],
+        [0, 0.069, -0.047, 0.091, 0, 0.002],
+        [0, 0.036, -0.062, 0.089, 0, 0.001],
+        [0, 0.008, -0.063, 0.069, 0, 0.002],
+      ],
+      { steps: 10, across: 5, belly: -0.005, border: leather },
+    )
+    box(bag, leather, 0, 0.013, -0.067, 0.036, 0.053, 0.008)
+    oval(bag, metal, 0, 0.011, -0.076, 0.013)
+  }
+  // Cloth falls to a point at the front of the neck. Keep the high side
+  // below the jaw, leaving room for talking and looking over a shoulder.
+  const collar = group(shirt, 0, 0.449, 0.002)
+  const loose = id < 3
+  const band = look?.band ?? trim
+  bands(
+    collar,
+    [
+      [-0.021, 0.155, 0.15, band],
+      [-0.009, 0.158, 0.154, loose ? stitch : (look?.edge ?? cream)],
+      [-0.003, 0.151, 0.152, band],
+      [0.006, 0.136, 0.139],
+      [0.015, 0.131, 0.11],
+      [0.023, 0.091, 0.087],
+      [0.021, 0.067, 0.061],
+    ],
+    {
+      n: 32,
+      fall: (a, y) => (loose ? -0.036 : -0.017) * Math.max(0, cos(a)) ** 4 + 0.01 * sin(2 * a + 23 * y),
+    },
+  )
+  if (id === 0 || id === 2) {
+    const lining = id === 0 ? '#19364e' : '#125059'
+    for (const s of [-1, 1]) {
+      swathe(
+        shirt,
+        lining,
+        [
+          [s * 0.134, 0.426, 0.022, 0.046, 0, 0],
+          [s * 0.132, 0.402, 0.093, 0.047, -s * 0.018, 0],
+          [s * 0.095, 0.326, 0.13, 0.033, -s * 0.018, -s * 0.015],
+          [s * 0.055, 0.245, 0.143, 0.024, -s * 0.016, -s * 0.008],
+          [s * 0.031, 0.156, 0.117, 0.012, -s * 0.01, -s * 0.003],
+        ],
+        { across: 5, steps: 10, belly: 0.011 },
+      )
+      path(
+        shirt,
+        id === 0 ? cord : stitch,
+        [
+          [s * 0.178, 0.398, 0.089],
+          [s * 0.125, 0.309, 0.122],
+          [s * 0.079, 0.229, 0.139],
+          [s * 0.043, 0.146, 0.116],
+        ],
+        0.004,
+      )
+      path(
+        shirt,
+        lining,
+        [
+          [s * 0.178, 0.399, -0.071],
+          [s * 0.125, 0.36, -0.108],
+          [s * 0.044, 0.331, -0.144],
+          [0, 0.317, -0.147],
+        ],
+        0.009,
+      )
+    }
   }
   if (id === 2) {
     for (let i = 0; i < 3; i++) {
@@ -471,7 +445,7 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
     }
   }
   if (id === 0 || id === 1)
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       let b = ring(shirt, cord, -0.1 + i * 0.016, 0.149, -0.144, 0.074, 0.009)
       b.scale.y = 1.32
       b.rotation.y = 0.43
@@ -480,28 +454,36 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
     rod(shirt, metal, [0, 0.19, 0.154], [0, 0.334, 0.154], 0.01)
     box(shirt, metal, 0, 0.287, 0.153, 0.094, 0.018, 0.021)
   }
+  if (changing) {
+    bake(inner)
+    inner.scale.x = wide
+  }
   bake(shirt)
   shirt.scale.x = wide
-  let ribbon = group(spine, -0.057, 0.454, -0.102),
-    tip = group(ribbon, 0, -0.21, 0)
+  let ribbon = group(spine, 0.084, 0.445, -0.142),
+    tip = group(ribbon, 0, -0.203, -0.027)
   ribbon.visible = !look
-  for (let [g, len] of [
-    [ribbon, 0.22],
-    [tip, 0.205],
-  ]) {
-    cloth(
-      g,
-      trim,
-      [
-        [-0.05, 0, 0],
-        [0.041, 0, 0],
-        [0.045, -len * 0.82, 0],
-        [-0.034, -len, -0.01],
-      ],
-      [[0, 1, 2, 0, 2, 3]],
-    )
-    rod(g, cream, [-0.032, 0, 0.002], [-0.02, -len * 0.96, -0.01], 0.003)
-    bake(g)
+  if (!look) {
+    for (const [g, len] of [
+      [ribbon, 0.21],
+      [tip, 0.153],
+    ]) {
+      const tail = g === tip
+      swathe(
+        g,
+        trim,
+        [
+          [0, 0, 0, tail ? 0.042 : 0.029, 0, 0],
+          [-0.005, -len * 0.29, tail ? 0 : -0.021, 0.045, 0, 0.004],
+          [0.002, -len * 0.64, tail ? 0.003 : -0.032, 0.044, 0, 0.008],
+          [0, -len, tail ? 0 : -0.027, 0.042, tail ? 0.024 : 0, 0],
+        ],
+        { steps: 8, across: 6, pleats: 2, belly: -0.007, border: stitch },
+      )
+      bake(g)
+    }
+    // Baking the upper section clears its original children.
+    ribbon.add(tip)
   }
   let legs = [],
     arms = []
@@ -519,8 +501,9 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
         [-0.443, 0.063, 0.069],
         [-0.372, 0.082, 0.097],
         [-0.241, 0.104, 0.102],
-        [-0.044, 0.105, 0.116],
-        [0.04, 0.085, 0.089],
+        [-0.13, 0.09, 0.099],
+        [-0.044, 0.072, 0.082],
+        [0.03, 0.065, 0.072],
       ],
       14,
       1,
@@ -546,10 +529,38 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
       boot.scale.y = 1 - shorten / 0.406
       boot.position.y = -shorten
       for (let j = 0; j < 2; j++) cyl(boot, j ? leather : cord, 0, -0.346 - j * 0.03, 0, 0.065, 0.063, 0.021)
-      for (let j = 0; j < 2; j++)
-        rod(foot, leather, [-0.067, -0.032, 0.11 * j], [0.067, -0.032, 0.11 * (1 - j)], 0.019)
-    } else
-      for (let j = 0; j < 2; j++) cyl(boot, j ? leather : cord, 0, -0.1 - j * 0.036, 0, 0.086, 0.084, 0.033)
+      for (const j of [-1, 1])
+        swathe(
+          foot,
+          leather,
+          [
+            [j * 0.072, -0.093, 0.037, 0, 0, 0.016],
+            [j * 0.077, -0.034, 0.063, 0, 0, 0.016],
+            [j * 0.044, 0.003, 0.088, j * 0.009, 0.002, 0.016],
+            [0, -0.006, 0.114, j * 0.009, -0.005, 0.012],
+            [-j * 0.05, -0.027, 0.136, 0, -0.004, 0.014],
+            [-j * 0.066, -0.09, 0.137, 0, 0, 0.015],
+          ],
+          { steps: 9, across: 3, belly: 0.002 },
+        )
+    } else {
+      const height = id === 0 ? -0.054 : id === 1 ? -0.153 : -0.094
+      bands(
+        boot,
+        [
+          [height - 0.071, 0.081, 0.089, leather],
+          [height - 0.06, 0.094, 0.096, cord],
+          [height - 0.052, 0.095, 0.096, leather],
+          [height, 0.099, 0.098, cord],
+          [height + 0.006, 0.099, 0.098, leather],
+          [height + 0.014, 0.086, 0.089],
+          [height, 0.064, 0.073],
+        ],
+        { n: 18, fall: (a) => s * 0.012 * sin(a) + 0.009 * cos(a) },
+      )
+      box(boot, metal, s * 0.061, height - 0.027, 0.078, 0.044, 0.032, 0.009, s * 0.65)
+      box(boot, leather, s * 0.065, height - 0.027, 0.082, 0.032, 0.022, 0.009, s * 0.65)
+    }
     bake(boot)
     sculpt(
       foot,
@@ -579,24 +590,39 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
       lower = group(upper, 0, -0.287, 0),
       hand = group(lower, 0, -0.246, 0)
     let sleeve = group(upper)
-    sculpt(
+    // Full linen above a close cuff, or a higher roll for working with
+    // bare forearms. The roll leans towards the elbow on the inside.
+    const broad = id === 2 || look?.cut === 'drape' || look?.cut === 'jacket'
+    const short = id === 1 || look?.cut === 'wrap'
+    const roll = short ? -0.159 : broad ? -0.251 : -0.216
+    const sleeveDye = look?.band ?? coat
+    const textile = id === 3 ? coat : garment('canvas', clothLight, 2, 2)
+    const puff = broad ? 0.111 : short ? 0.089 : 0.1
+    bands(
       sleeve,
-      id === 3 ? coat : garment('canvas', clothLight, 2, 2, 'xy'),
       [
-        [-0.301, 0.058, 0.061],
-        [-0.223, 0.091, 0.087],
-        [-0.13, 0.079, 0.095],
-        [-0.036, 0.094, 0.089],
-        [0.024, 0.077, 0.069],
-        [0.048, 0.05, 0.044],
+        [-0.301, 0.054, 0.06, short ? skin : textile],
+        [roll - 0.041, 0.062, 0.066, sleeveDye],
+        [roll - 0.035, 0.082, 0.084, trim],
+        [roll - 0.024, 0.083, 0.084, sleeveDye],
+        [roll, 0.083, 0.086, textile],
+        [roll + 0.015, puff, puff],
+        [roll + 0.04, puff, puff],
+        [roll + 0.055, puff - 0.011, puff - 0.009],
+        [-0.061, puff - 0.005, puff - 0.001],
+        [-0.005, puff - 0.01, puff - 0.011],
+        [0.036, 0.062, 0.059],
+        [0.052, 0.024, 0.024],
+        [0.055, 0, 0],
       ],
-      14,
-      1,
-      0.067,
+      {
+        n: 22,
+        fold: (a, y) => (y > roll ? 0.078 : 0.022) * sin(6 * a + y * 13) + 0.024 * sin(3 * a - y * 17),
+        fall: (a, y) => 0.011 * s * sin(a) * Math.max(0, 1 - 6 * Math.abs(y - roll)),
+      },
     )
-    cyl(sleeve, look?.band ?? coat, 0, -0.228, 0, 0.095, 0.091, 0.038, 24)
-    cyl(sleeve, trim, 0, -0.241, 0, 0.0955, 0.0935, 0.01, 24)
     bake(sleeve)
+    if (changing) outer.push(sleeve)
     let cuff = group(lower)
     sculpt(
       cuff,
@@ -609,7 +635,7 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
       ],
       12,
     )
-    if (!look || !['robe', 'cross'].includes(look.cut))
+    if (!look || !['robe', 'cross', 'cassock'].includes(look.cut))
       for (let i = 0; i < 3; i++)
         cyl(
           cuff,
@@ -623,10 +649,10 @@ function mannequin({ actor, hips, spine }, { h, id, seed, rival, R, skin, coat, 
           12,
         )
     bake(cuff)
-    const pose = glove(hand, s, skin, sculpt, actor.userData.street)
+    const pose = glove(hand, s, skin, sculpt, actor.userData.street && !look?.benchName)
     arms.push({ s, upper, lower, hand, pose })
   }
-  return { head, headdress, eyes, brows, mouth, articulate, pupils, arms, legs, ribbon, tip }
+  return { outer, coat, head, headdress, eyes, brows, mouth, articulate, pupils, arms, legs, ribbon, tip }
 }
 export function traveller(root, h, id = 0, seed = 0, rival = false) {
   const R = rng(8899 + id * 7851 + seed * 975)
@@ -856,7 +882,7 @@ export function traveller(root, h, id = 0, seed = 0, rival = false) {
     perform(t, dt, step, motion, run, jump, roll, sea)
     play(motion?.act, t, dt, run)
     if (player && motion?.game) stunt(motion.game, dt, sea)
-    rig.settle?.()
+    rig.settle?.(motion)
   }
   // Blend in joint space so a fast entry or a retreating wave never snaps the arms.
   const joints = [

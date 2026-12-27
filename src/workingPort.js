@@ -4,18 +4,19 @@ import { allPorts as ports, regionOf } from './coasts.js'
 import { tile, roofs } from './parkour.js'
 import { districtRoofs } from './roofline.js'
 import { stations, watchSeed, workBoat } from './quay.js'
+import { stevedores } from './stevedores.js'
 import { consignments, carried } from './consignments.js'
-import { handheld, group, box, rod, cyl, bake, cloth, surface } from './mesh.js'
-import { parcel, table, washLines, fittings } from './portGoods.js'
-import { reach } from './gesture.js'
+import { handheld, group, box, rod, cyl, lathe, bake, cloth, surface } from './mesh.js'
+import { benches, benchKey } from './bench.js'
+import { workbench } from './benchArt.js'
+import { parcel, washLines, fittings } from './portGoods.js'
 import { passer, passing } from './citizen.js'
 import { appearance } from './appearance.js'
-import { floatHull } from './vessels.js'
+import { dayPlan, localHour } from './daily.js'
 import { launch } from './boatArt.js'
 
 const { sin, cos, PI, hypot, min, max, abs } = Math
-const V = T.Vector3,
-  up = new V(0, 1, 0)
+const V = T.Vector3
 const dark = '#583226',
   rope = '#e2b473',
   pale = '#ffefc8',
@@ -23,12 +24,6 @@ const dark = '#583226',
 const timber = surface('teak', '#d59062', 0.68, 1, 'xz')
 const mix = (a, b, t) => a + (b - a) * t
 const ease = (t, a, b) => T.MathUtils.smoothstep(t, a, b)
-function tie(line, a, b) {
-  line.position.lerpVectors(a, b, 0.5)
-  line.scale.y = a.distanceTo(b)
-  line.quaternion.setFromUnitVectors(up, b.sub(a).normalize())
-}
-
 function clothes(g, lines, r, j) {
   const w = min(3.65, r.w - 0.31),
     side = j % 2 ? 1 : -1
@@ -118,77 +113,162 @@ function wayUp(g, c, lip, ground) {
 
 function shade(g, c, x, z, y) {
   const tent = group(g, x, y, z)
-  for (const v of [-1.32, 1.32]) {
-    for (const u of [-0.76, 0.77]) rod(tent, dark, [u, -0.28, v], [u, 2.55 - u * 0.29, v], 0.052, 0.039)
-    rod(tent, rope, [-0.96, 2.74, v], [0.99, 2.21, v], 0.046)
-    rod(tent, dark, [-0.77, 1.95, v], [-0.14, 2.52, v], 0.036)
-  }
-  const arch = [1, 3, 4, 5, 6, 11].includes(c.id)
-  const woven = [0, 6, 9, 10].includes(c.id)
-  if (arch) {
-    const plaster = [1, 3, 11].includes(c.id) ? '#f4d8a2' : '#e2bd96'
-    for (const v of [-1.28, 1.28]) {
-      box(tent, plaster, 0.8, 1.04, v, 0.17, 2.11, 0.185)
-      for (const h of [0.21, 1.83]) box(tent, c.dye, 0.8, h, v, 0.25, 0.15, 0.257)
-      // Short brackets, carved deeper near the head of the post.
-      for (let k = 0; k < 3; k++)
-        box(tent, plaster, 0.79, 1.83 + k * 0.116, v * (0.97 - 0.033 * k), 0.19, 0.111, 0.199 + 0.13 * k)
+  const { id, dye, trim } = c
+  const woven = [0, 6, 9, 10].includes(id)
+  const painted = [1, 3, 4, 5, 6, 11].includes(id)
+  const wood = surface('teak', '#d3a373', 0.7, 1)
+  // The desk is level with the pier. Its outer edge rests on piles.
+  for (const u of [-0.84, 0.84]) {
+    box(tent, dark, u, -0.124, 0, 0.17, 0.24, 3.15)
+    for (const v of [-1.32, 1.32]) {
+      cyl(tent, wood, u, -1.22, v, 0.117, 0.13, 2.28, 8)
+      rod(tent, dark, [u, -0.8, v], [u, -0.14, v * 0.53], 0.077)
     }
-    box(tent, c.dye, 0.79, 2.11, 0, 0.25, 0.138, 2.85)
-    for (let j = -6; j <= 6; j++)
-      box(tent, c.trim, 0.921, 2.112, j * 0.193, 0.018, 0.072, 0.074).rotation.x = 0.78
   }
-  for (let j = 0; j < 11; j++) {
-    const a = -1.43 + j * 0.26,
-      b = a + 0.258,
-      k = woven
-        ? surface('cane', j % 2 ? '#d89147' : '#f4cc85', 1, 0.76, 'xz')
-        : arch
-          ? j % 2
-            ? '#9b4831'
-            : '#b55c37'
-          : j % 2
-            ? c.dye
-            : pale
-    if (woven)
-      for (let n = 0; n < 3; n++)
-        rod(
-          tent,
-          n % 2 ? rope : '#ac6f31',
-          [0.98, 2.14, a + n * 0.082],
-          [1.03, 1.91 - 0.14 * sin(n * j), a + n * 0.082],
-          0.032,
-          0.012,
-          4,
-        )
+  for (let j = -5; j <= 5; j++) box(tent, j % 2 ? timber : wood, 0, 0.012, j * 0.294, 2.16, 0.094, 0.284)
+  for (const v of [-1.32, 1.32]) {
+    box(tent, wood, -0.38, 0.885, v, 0.96, 0.144, 0.14)
+    box(tent, dark, 0.06, 0.46, v, 0.105, 0.89, 0.109)
+  }
+  box(tent, wood, -0.84, 0.89, 0, 0.157, 0.16, 2.81)
+
+  // A steep ridge carries the matting. Cloth can hang in a single slope
+  // from a higher rear pole, with a stripe along its two free sides.
+  const peak = [9, 10].includes(id) ? 0.96 : woven ? 0.58 : id === 5 ? 0.12 : 0.36
+  const roof = (u) => 2.34 + (woven ? 0 : (1 - u) * 0.29) + peak * (1 - abs(u))
+  const end = (u, v) => [u, roof(u), v]
+  for (const v of [-1.32, 1.32]) {
+    for (const side of [-1, 1]) {
+      const u = side * 0.84,
+        h = roof(u)
+      if (painted) {
+        box(tent, '#e3be8c', u, h / 2, v, 0.165, h, 0.165)
+        for (const t of [0.19, h - 0.38]) {
+          box(tent, dye, u, t, v, 0.222, 0.162, 0.222)
+          box(tent, trim, u, t + 0.07, v, 0.228, 0.028, 0.228)
+        }
+      } else rod(tent, wood, [u, 0, v], [u, h + 0.026, v], 0.084, 0.063)
+      rod(tent, dark, [u, h - 0.51, v], end(side * 0.41, v), 0.047, 0.042)
+      rod(tent, wood, end(side * 1.12, v), end(0, v), 0.063, 0.057)
+      // Crossed ties enclose the pole and rafter.
+      for (const k of [-1, 1]) {
+        const r = painted ? 0.124 : 0.083
+        cyl(tent, k === 1 ? rope : pale, u, h - 0.145 + k * 0.023, v, r, r, 0.036, 8)
+        const w = v + Math.sign(v) * (painted ? 0.086 : 0.069)
+        rod(tent, rope, [u - k * 0.08, h - 0.19, w], [u + k * 0.09, h + 0.063, w], 0.015, 0.015, 4)
+      }
+    }
+    if (woven) rod(tent, wood, [-0.84, 2.34, v], [0.84, 2.34, v], 0.046)
+  }
+  for (const u of [-1, 0, 1]) rod(tent, dark, end(u, -1.63), end(u, 1.63), 0.049)
+  const cover = (u, v) => {
+    const sag = 1 - (v / 1.32) ** 2
+    const fold = (woven ? 0.012 : 0.024) * cos(v * 21 + u) - (woven ? 0.026 : 0.085) * sag
+    return [u, roof(u) + 0.075 + fold * sin(PI * abs(u)), v]
+  }
+  const panels = woven ? 12 : 9
+  for (let j = 0; j < panels; j++) {
+    const a = (j / panels - 0.5) * 3.1,
+      b = ((j + 1) / panels - 0.5) * 3.1,
+      color = woven ? (j % 2 ? '#fad694' : '#edba73') : j % 2 ? pale : dye,
+      mat = surface(woven ? 'cane' : 'canvas', color, 1.6, 1.2, 'xz')
+    const points = [],
+      faces = []
+    for (let i = -4; i <= 4; i++) {
+      const n = points.length
+      points.push(cover(i / 4, a), cover(i / 4, b))
+      if (i > -4) faces.push([n - 2, n - 1, n], [n - 1, n + 1, n])
+    }
+    cloth(tent, mat, points, faces)
+    const lip = (v, d) => [1.025 + 0.08 * d, roof(1) + 0.075 - d, v]
+    const drop = woven ? 0.14 : 0.218
     cloth(
       tent,
-      k,
-      [
-        [-0.98, 2.78, a],
-        [-0.98, 2.78, b],
-        [0.13, 2.31, a],
-        [0.13, 2.31, b],
-        [0.98, 2.21, a],
-        [0.98, 2.21, b],
-        [0.98, 2.04, a],
-        [0.98, 2.04, b],
-        [1, 1.94, (a + b) / 2],
-      ],
+      color,
+      [cover(1, a), cover(1, b), lip(a, drop), lip(b, drop), lip((a + b) / 2, drop + 0.076)],
       [
         [0, 1, 2],
         [1, 3, 2],
         [2, 3, 4],
-        [3, 5, 4],
-        [4, 5, 6],
-        [5, 7, 6],
-        [6, 7, 8],
       ],
     )
+    for (let n = 0; n < (woven ? 4 : 1); n++) {
+      const v = mix(a, b, (n + 0.5) / (woven ? 4 : 1))
+      rod(
+        tent,
+        woven ? rope : trim,
+        lip(v, drop),
+        lip(v, drop + 0.169 + 0.056 * cos(j + n * 4)),
+        0.018,
+        0.009,
+        4,
+      )
+    }
   }
-  // Deep fabric at the back catches light under the awning.
-  for (let j = -2; j <= 2; j++) box(tent, j % 2 ? c.trim : c.dye, -0.763, 1.6, j * 0.48, 0.041, 1.95, 0.47)
-  for (const h of [0.79, 2.37]) box(tent, pale, -0.739, h, 0, 0.021, 0.043, 2.39)
+  // Bound hems follow the roof's profile, visible from the head of the pier.
+  for (const v of [-1.55, 1.55]) {
+    for (const side of [-1, 1]) {
+      const a = cover(side, v),
+        b = cover(0, v)
+      const down = ([x, h, z], drop) => [x, h - drop, z]
+      cloth(
+        tent,
+        woven ? '#ad6a32' : dye,
+        [a, b, down(a, 0.14), down(b, 0.14)],
+        [
+          [0, 1, 2],
+          [1, 3, 2],
+        ],
+      )
+      rod(tent, trim, down(a, 0.128), down(b, 0.128), 0.023)
+    }
+  }
+  rod(tent, dark, [-0.84, roof(-1) - 0.05, -1.32], [-0.84, roof(-1) - 0.05, 1.32], 0.052)
+  const back = roof(-1) - 0.56
+  for (let j = -2; j <= 2; j++)
+    box(tent, j % 2 ? trim : dye, -0.84, 0.51 + back / 2, j * 0.49, 0.041, back, 0.492)
+  for (const h of [0.62, roof(-1) - 0.19]) box(tent, pale, -0.815, h, 0, 0.021, 0.043, 2.45)
+}
+
+// The stay runs to a bollard beside the landing, clear of the porter's load.
+function stay(g, i, y, mast) {
+  const p = ports[i],
+    home = i < 3,
+    stone = [3, 4, 7].includes(i)
+  const x = p.x - (home ? 1.57 : stone ? 2.44 : 1.94),
+    z = p.z + p.sign * (home ? 15.6 : stone ? 17.22 : 15.58)
+  // The home piers and stone stairs already have posts (land.js and portArt.js).
+  if (!home && !stone) {
+    lathe(
+      g,
+      surface('teak', '#cf9765', 1.5, 1),
+      x,
+      y,
+      z,
+      [
+        [0.172, -0.45],
+        [0.172, 0.15],
+        [0.132, 0.19],
+        [0.125, 0.57],
+        [0.167, 0.6],
+        [0.169, 0.68],
+        [0.137, 0.711],
+        [0, 0.711],
+      ],
+      10,
+    )
+    for (const h of [0.14, 0.586]) cyl(g, iron, x, y + h, z, 0.171, 0.17, 0.05, 10)
+  }
+  const r = stone ? 0.23 : 0.147
+  if (!home) {
+    const turns = []
+    for (let j = 0; j < 4; j++) {
+      const h = 0.296 + 0.044 * j
+      turns.push([r - 0.015, h - 0.024], [r + 0.017, h], [r + 0.012, h + 0.014])
+    }
+    lathe(g, rope, x, y, z, turns, 12)
+  }
+  rod(g, rope, mast, [x + r, y + (home ? 0.55 : 0.42), z], 0.024)
 }
 
 function make(scene, s, i, coast) {
@@ -258,46 +338,28 @@ function make(scene, s, i, coast) {
   wayUp(town, c, loc.lip, loc.climb.y)
   bake(town)
   const cloths = lines.finish()
-  // The ledger desk faces the central lane, set back from the boarding stop.
-  const rear = p.x - (i < 3 ? 2.26 : 1.97)
+  // Leave room behind the apothecary for Goa's stone wall.
+  const rear = p.x - (i === 0 || i === 2 ? 2.26 : 1.97)
   shade(fixed, c, rear, loc.clerk.z, y)
-  table(fixed, c, rear + 0.52, y, loc.clerk.z)
-  box(fixed, timber, rear, y - 0.158, loc.clerk.z, 2.16, 0.358, 3.25)
-  for (const v of [-1.38, 1.38])
-    for (const u of [-0.86, 0.86])
-      cyl(fixed, dark, rear + u, y - 1.22, loc.clerk.z + v, 0.104, 0.109, 2.26, 6)
+  const artisan = benches[i]
+  const bench = workbench(fixed, yard, c, rear - 0.038, y + 0.059, loc.clerk.z)
   const rackZ = p.z + dir * 14.76
   const tools = group(fixed, p.x + 1.114, y, rackZ - dir * 0.67)
   // Keep the spinner, jar rack and drying boards clear of the boardwalk.
   tools.scale.setScalar(0.88)
-  fittings(tools, c)
-  const hull = launch(yard, i === 8 ? 'surf' : [0, 2, 6, 9].includes(i) ? 'yawl' : 'lighter')
+  fittings(tools, c, yard)
+  const hull = launch(yard, i === 8 ? 'surf' : [0, 2, 6, 9].includes(i) ? 'yawl' : 'lighter', false, true)
   const { frame } = hull
   hull.blade.visible = hull.post.visible = hull.lineMesh.visible = false
   const { x: bx, z: bz } = workBoat(i)
   frame.position.set(bx, 0, bz)
-  const stow = group(frame)
-  for (let j = 0; j < 2; j++) parcel(stow, c, 0, 0.25, -1.9 + j * 0.69, 1.04)
-  bake(stow)
   const postX = p.x - (i < 3 ? 1.65 : 2.09),
     postZ = p.z + dir * 20.91
-  const endX = p.x - 1.02,
-    endZ = p.z + dir * 19.28
-  const ht = y + 3.62
-  const hub = new V(postX, ht, postZ)
-  const far = new V(bx, ht, bz),
-    near = new V(endX, ht, endZ)
-  // A stayed cargo yard and sheave above the lighter.
-  rod(fixed, timber, [postX, -0.74, postZ], [postX, ht + 1.74, postZ], 0.166, 0.094, 9)
-  for (const h of [y + 0.5, ht - 0.12, ht + 0.09, ht + 1.48])
-    for (let j = 0; j < 3; j++) cyl(fixed, rope, postX, h + 0.054 * j, postZ, 0.165, 0.165, 0.043)
-  for (const point of [near, far]) {
-    const extend = point.clone().lerp(hub, -0.085)
-    rod(fixed, dark, hub.toArray(), extend.toArray(), 0.131, 0.095)
-    rod(fixed, rope, [postX, ht + 1.52, postZ], point.toArray(), 0.026)
-    rod(fixed, dark, [postX, ht - 1.52, postZ], point.clone().lerp(hub, 0.57).toArray(), 0.074, 0.052)
-  }
-  rod(fixed, rope, [postX, ht + 1.58, postZ], [p.x - 1.51, y + 0.36, p.z + dir * 15.58], 0.024)
+  const rig = stevedores(yard, fixed, hull, c, p, y, postX, postZ, dayPlan(i).key)
+  const { load } = rig
+  passing.add(load)
+  const ht = rig.top - 1.74
+  stay(fixed, i, y, [postX, ht + 1.58, postZ])
   for (let j = 0; j < 4; j++)
     cloth(
       fixed,
@@ -310,124 +372,72 @@ function make(scene, s, i, coast) {
       [[0, 1, 2]],
     )
   bake(fixed)
-  const load = group(yard)
-  parcel(load, c, 0, 0, 0, 0.96)
-  bake(load)
-  passing.add(load)
-  const sling = group(yard)
-  for (const side of [-1, 1]) rod(sling, rope, [0, 0, side * 0.27], [0, 0.38, 0], 0.018)
-  cyl(sling, iron, 0, 0.35, 0, 0.065, 0.065, 0.14, 8)
-  bake(sling)
-  const fall = cyl(yard, rope, 0, 0, 0, 0.018, 0.018, 1, 5),
-    hawser = cyl(yard, rope, 0, 0, 0, 0.024, 0.024, 1, 5)
-  const pulley = group(yard)
-  for (const u of [-1, 1]) rod(pulley, iron, [u * 0.06, 0, 0], [u * 0.1, 0, 0], 0.126, 0.126)
-  cyl(pulley, rope, 0, 0, 0, 0.079, 0.079, 0.12)
-  bake(pulley)
   const hands = []
-  function person(parent, part, model) {
+  function person(parent, part, model, load = 'none') {
     const key = i + '-watch-' + part + '-' + s.seed
-    const npc = passer(parent, appearance({ key, port: i, model, load: 'none' }))
+    const npc = passer(parent, appearance({ key, port: i, model, load }))
     hands.push(npc)
     return npc
   }
-  const clerk = person(yard, 'ledger', i % 3 ? 5 : 3)
-  clerk.root.position.set(rear - 0.305, y, loc.clerk.z)
+  const clerk = person(yard, 'ledger', artisan.model)
+  clerk.look.craft = artisan.craft
+  clerk.look.benchName = artisan.name
+  clerk.root.position.copy(bench.moving.position)
   clerk.root.rotation.y = PI / 2
   const docker = person(yard, 'sling', 4),
-    sailor = person(frame, 'deck', 6)
-  sailor.root.position.set(0, 0.15, 0.77)
-  sailor.root.rotation.y = PI
+    sailor = person(frame, 'deck', 6),
+    winch = person(yard, 'windlass', 4)
+  // They stand side-on along the narrow pier. Keep the centre open
+  // and let a hard hit reach the slipping-line test at 44 cm.
+  docker.root.userData.contactRadius = winch.root.userData.contactRadius = 0.43
   const crew = [sorter, ...balconies].map((pt, j) => {
-    const npc = person(town, 'roof' + j, j % 2 ? 4 : 5)
+    // The load and grip belong to the walker so they also survive the
+    // change to the small rooftop silhouette. Inspect goods by the line.
+    const cloth = j ? (i + j) % 2 : c.form === 'bolt' || c.form === 'print'
+    const npc = person(town, 'roof' + j, j % 2 ? 4 : 5, cloth ? 'bolt' : 'basket')
     npc.root.position.set(pt.x, pt.y, pt.z)
     npc.root.rotation.y = pt.yaw
     return npc
   })
-  function pose(rig, bend, work, hands) {
-    const { spine, head, hips, arms } = rig
-    spine.rotation.x += bend
-    hips.position.y -= bend * 0.17
-    head.rotation.x += bend * 0.41 + 0.09 * sin(work)
-    for (const a of arms) reach(a, new V(a.s * 0.241, 0.115 + 0.065 * sin(work + a.s), 0.393), hands)
-  }
-  function tick(s, t, storm, wide, light, game) {
+  function tick(s, t, storm, wide, light, game, grip) {
     cloths.time.value = t
     const d = hypot(s.x - p.x, s.z - postZ)
     yard.visible = d < (light ? 26 : 94) || wide > 0.21
+    const hour = localHour(s)
     crew.forEach((npc, j) => {
       const dist = npc.root.position.distanceTo(new V(s.x, s.y, s.z))
       const near = wide < 0.33 && dist < (light ? 4.9 : 15)
-      npc.root.visible = wide < 0.56 && dist < (light ? 21 : 54) && (!light || j === 0 || dist < 14)
+      npc.root.visible =
+        hour >= 5.6 + j * 0.39 &&
+        hour < 19 - j * 0.32 &&
+        wide < 0.56 &&
+        dist < (light ? 21 : 54) &&
+        (!light || j === 0 || dist < 14)
       if (!npc.root.visible) return
-      const turn = t * 1.6 + j * 2.88,
-        bend = 0.17 + 0.41 * ease(sin(turn), -0.63, 0.94)
-      npc.move(t, j, 0, near, 0.15 * cos(turn), (r) => pose(r, bend, turn * 2, 0.93))
+      const turn = t * 1.26 + j * 2.88
+      npc.move(t, j, 0, near, 0.22 * cos(turn), (r) => {
+        const inspect = ease(sin(turn), -0.63, 0.94)
+        r.spine.rotation.y += 0.24 * cos(turn)
+        r.spine.rotation.x += 0.18 * inspect - 0.035
+        r.head.rotation.x += 0.15 + 0.41 * inspect
+      })
     })
     if (!yard.visible) return
-    floatHull(frame, t, dir === 1 ? 0 : PI, 0, storm, coast)
-    frame.position.y += 0.055
-    frame.updateMatrix()
     const full = wide < 0.29 && d < (light ? 6.35 : 22)
-    clerk.root.position.set(rear - 0.305, y, loc.clerk.z)
+    clerk.root.position.copy(bench.moving.position)
     clerk.root.rotation.y = PI / 2
-    if (game && crowdPose(game, 'quay-clerk', clerk.root)) clerk.move(t, t * 14, 0.88, true)
-    else
-      clerk.move(
-        t,
-        3,
-        0,
-        wide < 0.26 && hypot(s.x - rear, s.z - loc.clerk.z) < (light ? 5 : 17),
-        0.34 * sin(t),
-        (r) => pose(r, 0.21 + 0.14 * sin(t), t * 4, 0.76),
-      )
-    // One parcel makes the whole journey. The return half reverses the handoff.
-    const beat = (t + (roll & 256 ? 0 : 11)) % 22
-    const a = 11 - abs(11 - beat)
-    const lift = ease(a, 0.32, 2.3),
-      slide = ease(a, 2.19, 4.28),
-      lower = ease(a, 4.21, 5.73)
-    const walk = ease(a, 6, 10.35),
-      bend = ease(a, 10, 10.94)
-    const handover = ease(a, 5.14, 6.04) * (1 - bend)
-    const deck = new V(0, 0.32, 0).applyMatrix4(frame.matrix)
-    const hook =
-      slide < 0.69 ? far.clone().lerp(hub, slide / 0.69) : hub.clone().lerp(near, (slide - 0.69) / 0.31)
-    const top = hook.clone()
-    top.y -= 0.13
-    pulley.position.copy(top)
-    const carryY = y + 1.0
-    const rise = mix(mix(deck.y, ht - 1.48, lift), carryY, lower)
-    load.position.set(mix(deck.x, hook.x, lift), rise, mix(deck.z, hook.z, lift))
-    load.position.y -= 0.88 * bend
-    load.position.z -= dir * walk * 4.74
-    load.rotation.y = 0.085 * sin(t * 2.9) * lift * (1 - lower)
-    const loose = ease(a, 5.68, 6.91)
-    sling.position.set(hook.x, rise + 0.474 + loose * 0.96, hook.z)
-    tie(fall, top, sling.position.clone().addScaledVector(up, 0.38))
-    tie(hawser, new V(postX, y + 0.33, postZ), new V(0.53, 0.47, -1.21).applyMatrix4(frame.matrix))
-    sailor.move(t, 1, 0, full && (!light || hypot(s.x - bx, s.z - bz) < 5.1), 0.16 * sin(t * 1.4), (r) =>
-      pose(r, 0.06 + 0.67 * (1 - lift), t * 3, 0.4 + 0.6 * (1 - lift)),
-    )
-    const stride = 4.74 * walk
-    docker.root.position.set(endX, y, endZ - dir * (stride - 0.035) + dir * 0.433)
-    docker.root.rotation.y = dir > 0 ? PI : 0
-    if (game && crowdPose(game, 'quay-hand', docker.root)) {
-      load.position.y -= handover * 0.92
-      docker.move(t, t * 14, 0.88, true)
-      return
-    }
-    docker.move(t, 4.24 * stride, Math.sin(PI * walk) * 0.59, full, 0.34 * (1 - handover) * sin(t), (r) => {
-      pose(r, 0.065 + 0.82 * bend, t * 0.98, 0.39 + 0.61 * handover)
-      r.hips.position.y -= 0.25 * bend
-      for (const l of r.legs) {
-        l.thigh.rotation.x -= 0.79 * bend
-        l.shin.rotation.x += 1.14 * bend
-      }
-    })
+    const busy = !s.company?.crew.some((q) => q.key === benchKey(s, i))
+    const fleeing = busy && game && crowdPose(game, 'quay-clerk', clerk.root)
+    const close = !!game?.atBench || (wide < 0.26 && hypot(s.x - rear, s.z - loc.clerk.z) < (light ? 5 : 17))
+    bench.moving.visible = busy && !fleeing && !game?.fight && close
+    if (fleeing || game?.fight) clerk.move(t, t * 14, 0.88, true)
+    else if (busy)
+      clerk.move(t, 3, 0, close, 0, (r) => bench.pose(r, t, game?.atBench ? s.time - game.benchSince : -10))
+    rig.update(s, t, storm, coast, game, full, docker, sailor, winch, grip)
   }
   return {
     root,
+    bench,
     hands,
     roll,
     tick,
@@ -436,6 +446,7 @@ function make(scene, s, i, coast) {
     dispose() {
       hands.forEach((w) => w.dispose())
       passing.delete(load)
+      rig.dispose()
       root.traverse((m) => m.geometry?.dispose())
       cloths.dispose()
       root.removeFromParent()
@@ -474,8 +485,8 @@ export function workingPort(view, scene, s, t, storm, wide, light, hidden = fals
     view.working = work = make(scene, s, i, coast)
   }
   work.root.visible = true
-  work.tick(s, t, storm, wide, light, game)
-  for (let j = 0; j < 3; j++) work.hands[j].root.visible = true
+  work.tick(s, t, storm, wide, light, game, view.people?.[s.id]?.grip)
+  work.hands[0].root.visible = true
   for (const p of s.company?.crew ?? []) {
     const hand = work.hands.find((n) => n.look.key === p.key)
     if (hand) hand.root.visible = false

@@ -4,6 +4,21 @@ import { handheld } from './mesh.js'
 import { dissolve } from './finish.js'
 const damp = T.MathUtils.damp
 
+// In a fight between houses the view climbs until it has room behind you. reach(tilt)
+// is how far back the eye can go at that angle; was is the angle now, or null to cut.
+export function overWalls(reach, was, dt) {
+  let tilt = 0.43,
+    room = 0
+  for (const t of [0.43, 0.7, 0.95, 1.15]) {
+    const r = reach(t)
+    if (r > room + 0.4) {
+      room = r
+      tilt = t
+    }
+    if (room > 5.2) break
+  }
+  return was == null ? tilt : damp(was, tilt, 5, dt)
+}
 // Retain the user's aim as the control basis. Ease only the view around it.
 export class Chase {
   constructor() {

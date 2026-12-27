@@ -1,9 +1,14 @@
+import { hourOf } from './daylight.js'
+import { ownerKind } from './cargoMarks.js'
+import { tieLabel } from './parcelLabel.js'
+import { fieldView } from './farmLife.js'
 // The people and goods around a moment: the friend who calls you over, the bundle
 // on your shoulder, the bargain at the stall and the porters who clear the sale.
 import * as T from 'three'
 import { group, bake, cyl, oval, rod, swatch } from './mesh.js'
 import { passer } from './citizen.js'
-import { passerby } from './appearance.js'
+import { passerby, unladen } from './appearance.js'
+import { reach } from './gesture.js'
 import { parcel } from './portGoods.js'
 import { goodsForSale } from './trade.js'
 import { portPlan } from './portPlan.js'
@@ -12,6 +17,7 @@ import { sightsIn, idlers } from './landmarks.js'
 import { walkable } from './world.js'
 import { caller, manner } from './manners.js'
 import { stage, buyerActs, heroActs } from './haggle.js'
+import { streetTrades } from './streetTrades.js'
 import { talking } from './studio.js'
 const { sin, cos, PI, hypot, atan2, min, max, abs } = Math
 const V = T.Vector3
@@ -34,11 +40,46 @@ export function shapeOf(k) {
               : 'chest'
   return { form, dye: blue ? '#28406f' : ['#a5342a', '#1f6460', '#8a5a24'][k % 3], trim: '#f0c56b' }
 }
-function props(parent, c, size) {
+function props(parent, c, size, kind) {
   const g = group(parent)
   parcel(g, c, 0, 0, 0, size)
+  if (kind) tieLabel(g, kind, size)
   bake(g)
   return g
+}
+
+// Both versions of the porter take the same grip. Lift bundles clear of
+// the face before settling them overhead. Cradle jars against the chest
+// and keep goods below shoulder height when wearing a broad straw hat.
+export function porterPose({ man, load, form }, t, phase, go, up, near) {
+  const low = man.look.head === 'straw' || form === 'jar'
+  const over = low ? 0 : ease(up, 0.794, 1)
+  const y = 0.761 + (low ? 0.111 : 1.049) * up + 0.014 * cos(phase * 2) * go
+  const z = 0.47 - 0.46 * over
+  load.position.set(0, y, z).multiply(load.scale)
+  load.rotation.y = 0.04 * sin(phase)
+  const width = form === 'jar' ? 0.212 : form === 'sack' ? 0.25 : form === 'bolt' ? 0.302 : 0.286
+  const under = low ? 0 : ease(up, 0.24, 0.67)
+  const wrist = new V(
+    width * (1 - under) + 0.205 * under,
+    y + (form === 'jar' ? 0.252 : 0.124 - 0.178 * under),
+    z - 0.063 + 0.113 * over,
+  )
+  man.move(t, phase, go, near, 0, (rig) => support(rig, wrist, up), { wrist })
+}
+
+function support(rig, wrist, up) {
+  const down = 1 - ease(up, 0, 0.44)
+  rig.spine.rotation.x = 0.35 * down
+  rig.spine.rotation.z *= 0.23
+  rig.spine.rotation.y *= 0.25
+  rig.head.rotation.x = 0.09 * down
+  for (const arm of rig.arms) {
+    const target = wrist.clone()
+    target.x *= arm.s
+    reach(arm, rig.spine.worldToLocal(rig.body.localToWorld(target)), 1)
+    arm.hand.rotation.x = -0.24 + 0.51 * up
+  }
 }
 const clear = (o) => {
   if (!o) return
@@ -62,7 +103,8 @@ export function heroPlay(game) {
 // moves your hands, the merchant's and the goods.
 export const clockOf = (game) => game.s.time + (game.idle || 0)
 // Walking about freely, with the camera behind your own shoulder.
-export const strolling = (g) => !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room
+export const strolling = (g) =>
+  !g.atBench && !g.haggle && !g.counter && !g.view && !g.dialog && !g.fight && !g.s.room
 export const atStall = (game) => game.haggle || game.counter
 export const placeAt = (s) => {
   const q = stage(s.port).hero
@@ -71,12 +113,15 @@ export const placeAt = (s) => {
 export function trade(game, key, bought) {
   const c = game.counter
   if (!c) return
-  Object.assign(c, { deal: { key, bought }, at: c.clock })
+  const lot = bought && game.s.ship.trade.lots.at(-1)
+  const kind = lot && ownerKind(lot)
+  Object.assign(c, { deal: { key, bought, kind }, at: c.clock })
   if (!bought) return
   const now = clockOf(game)
   if (game.haul?.port !== game.s.port || !game.haul.out)
     game.haul = { port: game.s.port, keys: [], out: true, from: now + 0.9 }
   game.haul.keys.push(key)
+  ;(game.haul.marks ??= []).push(kind)
 }
 function counterActs(c, mine) {
   const t = c.deal ? c.clock - c.at : 9
@@ -88,7 +133,7 @@ function counterActs(c, mine) {
 // Bought goods go off toward the boats, on the side away from the page.
 function wayOut(i) {
   const q = stage(i),
-    free = i < 3 ? (x, z) => walkable(i, x, z, 1.3) : (x, z) => portPlan(i).free(x, z)
+    free = i < 3 ? (x, z) => walkable(i, x, z, 1.3) : (x, z) => portPlan(i).open(x, z)
   const line = (side) =>
     [
       [1.35, -0.45],
@@ -102,7 +147,7 @@ function wayOut(i) {
 // Porters step from the stall round to the store behind it.
 function wayBack(i, side) {
   const q = stage(i),
-    free = i < 3 ? (x, z) => walkable(i, x, z, 1.3) : (x, z) => portPlan(i).free(x, z)
+    free = i < 3 ? (x, z) => walkable(i, x, z, 1.3) : (x, z) => portPlan(i).open(x, z)
   const dir = q.back.z > q.mid.z ? 1 : -1
   const at = (k) => q.mid.x + side * k
   const open = [0.3, 0.6, 1].every((f) => free(at(q.back.side), q.mid.z + (q.back.z - q.mid.z) * f))
@@ -226,7 +271,9 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
       })
   }
 
-  loiter(a, scene, game, s, t, light, quiet || !!h || wide > 0.4)
+  const offStreet = quiet || !!h || !!game.atBench || !!game.counter || !!game.fight || wide > 0.4
+  streetTrades(a, scene, s, t, offStreet, light)
+  loiter(a, scene, game, s, t, light, offStreet || (light && a.work?.root.visible))
 
   // Porters clear what was sold once you step back from the scales.
   if (game.haul && (game.haul.port !== s.port || quiet)) game.haul = null
@@ -235,7 +282,11 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
   if (a.haul !== haul || (haul && a.count !== haul.keys.length)) {
     const joined = a.haul === haul && haul
     a.count = haul ? haul.keys.length : 0
-    if (joined) haul.keys.splice(0, max(0, haul.keys.length - (light ? 1 : 3)))
+    if (joined) {
+      const excess = max(0, haul.keys.length - (light ? 1 : 3))
+      haul.keys.splice(0, excess)
+      haul.marks?.splice(0, excess)
+    }
     if (haul) a.count = haul.keys.length
     for (const w of a.porters) {
       w.man.dispose()
@@ -248,12 +299,15 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
       const ways = haul.out ? [{ open: true, path: wayOut(s.port) }] : [1, -1].map((k) => wayBack(s.port, k))
       const good = ways.filter((w) => w.open)
       for (const [j, key] of haul.keys.slice(0, light ? 1 : 3).entries()) {
-        const man = passer(scene, { ...passerby(s.port, 80 + j, false, s.seed, true), work: 'none' })
+        const man = passer(scene, unladen(passerby(s.port, 80 + j, false, s.seed, true)))
         man.root.userData.porter = true
-        const load = props(man.root, shapeOf(key), 0.82)
+        const shape = shapeOf(key)
+        const load = props(man.root, shape, 0.82,haul.marks?.[j])
+        load.scale.fromArray(man.look.scale)
         a.porters.push({
           man,
           load,
+          form: shape.form,
           way: (good.length ? good : ways)[j % (good.length || ways.length)].path,
           wait: j * 1.05,
         })
@@ -277,14 +331,9 @@ export function townActs(view, scene, game, s, t, dt, { light, wide, hidden, her
     const go = f > 0 ? 0.58 : 0,
       phase = f * len * 4.1
     const up = ease(age, 0.05, 0.85)
-    const tall = w.man.look.scale[1]
-    w.load.position.set(0, (0.66 + 1.17 * up) * tall + 0.02 * abs(sin(phase)) * go, 0.44 * (1 - up) + 0.02)
-    w.load.rotation.y = 0.04 * sin(phase)
     // Goa's square already spends a phone's whole budget, so its porter stays plain.
     const full = light ? (s.port === 1 ? 0 : 10) : 20
-    w.man.move(t, phase, go, hypot(at.x - s.x, at.z - s.z) < full, 0, null, {
-      act: [{ name: up > 0.5 ? 'bale' : 'lift' }],
-    })
+    porterPose(w, t, phase, go, up, hypot(at.x - s.x, at.z - s.z) < full)
   }
   // A phone draws the others a little plainer while these are close.
   view.guests =
@@ -362,7 +411,8 @@ const talk = ['nod', 'beckon', 'ponder', 'keen', 'doubt', 'nod']
 function loiter(a, scene, game, s, t, light, off) {
   let near,
     d = light ? 24 : 46
-  if (!off)
+  const h = hourOf(s)
+  if (!off && h > 6.5 && h < 20.75)
     for (const q of sightsIn(s.port)) {
       const gap = hypot(q.point.x - s.x, q.point.z - s.z)
       if (gap < d && idlers(s.port, q)) {
@@ -375,16 +425,12 @@ function loiter(a, scene, game, s, t, light, off) {
     a.idleKey = near?.key
     a.idle = near
       ? [0, 1].map((n) =>
-          passer(scene, {
-            ...passerby(
-              s.port,
-              120 + n + 7 * near.key.length,
-              n === 1,
-              s.seed + near.key.charCodeAt(2),
-              true,
+          passer(
+            scene,
+            unladen(
+              passerby(s.port, 120 + n + 7 * near.key.length, n === 1, s.seed + near.key.charCodeAt(2), true),
             ),
-            work: 'none',
-          }),
+          ),
         )
       : []
   }
@@ -417,7 +463,7 @@ function handOver(a, scene, game, s, hero, buyer) {
   }
   if (a.givenAt !== c.at) {
     clear(a.given)
-    a.given = props(scene, shapeOf(d.key), 0.7)
+    a.given = props(scene, shapeOf(d.key), 0.7, d.kind)
     a.givenAt = c.at
   }
   const q = stage(s.port),
@@ -434,7 +480,7 @@ function handOver(a, scene, game, s, hero, buyer) {
     new V(q.mid.x - q.out * (d.bought ? 1 : -1) * 0.95, q.y + 0.02, q.mid.z - q.out * 0.5),
     drop,
   )
-  a.given.rotation.y = q.hero.yaw + PI / 2 + drop * 0.5
+  a.given.rotation.y = q.hero.yaw - PI / 2 + drop * 0.5
   a.given.visible = !d.bought || t < 1.75
 }
 export { manner, stage }
@@ -468,7 +514,38 @@ function counterView(view, cam, game, dt) {
   )
   cam.updateProjectionMatrix()
 }
-export function stageView(view, cam, game, dt) {
+export function stageView(view, cam, game, dt, rim, night) {
+  if (game.atBench?.field && !game.dialog && !game.yard) {
+    fieldView(cam, game)
+    view.people[game.s.id].actor.visible = false
+    view.wasMenu = true
+    return
+  }
+  if (game.atBench && view.working?.root.visible && !game.dialog && !game.yard) {
+    const pos = view.working.bench.moving.position
+    // Look past the tool hand. A side view keeps the scale and pestle
+    // from obscuring the face. Leave space below the goods for the caption.
+    const i = game.s.port
+    const side = [1, 10, 11].includes(i) ? 0.81 : -0.48
+    const size = Math.max(1, 0.95 / cam.aspect)
+    const sway = 0.135 * sin(game.s.time * 0.57)
+    cam.position.set(
+      pos.x + 0.35 + 1.68 * size,
+      pos.y + (i === 8 ? 1.81 : 1.52),
+      pos.z + (side + sway) * size,
+    )
+    cam.lookAt(pos.x + 0.26, pos.y + 1.155, pos.z)
+    cam.fov = 47
+    // The apothecary stands against masonry. Skip the city behind the wall.
+    if (i === 1) cam.far = 24
+    rim.position.set(4, 2.9, -2.4)
+    rim.color.set('#fff2dd')
+    rim.intensity = 1.59 - 0.93 * night
+    cam.updateProjectionMatrix()
+    view.people[game.s.id].actor.visible = false
+    view.wasMenu = true
+    return
+  }
   const h = game.haggle,
     c = game.counter
   if (!h && !c) {

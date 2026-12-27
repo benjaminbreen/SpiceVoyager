@@ -201,7 +201,7 @@ export const surf =
   swellField +
   panorama +
   `
-uniform vec2 track[8];
+uniform sampler2D wake;uniform vec4 wakeAt;
 uniform float time,grade,velocity,reflectOn,storm,cloudy,falling,dusk,darkness,mandovi;
 uniform vec2 mist;
 uniform vec3 blowing,paws[3];
@@ -212,7 +212,7 @@ uniform vec2 sizeHull;
 uniform vec3 sunDir;
 uniform float sediment,portBank;
 uniform vec4 sandbar;
-uniform vec4 hull,boxSea,swimmer,splashes[6],cetacean;
+uniform vec4 hull,boxSea,swimmer,cetacean;
 uniform vec4 squallCells[3];
 uniform vec2 squallDirs[3];
 varying vec3 wp,gradient;
@@ -342,35 +342,8 @@ void main(){
  float speed=smoothstep(.2,10.,velocity),shade=0.;
  float keel=length(vec2(side,aft*.315)/sizeHull);
  if(dot(rel,rel)<900.){
-   float offset=side,along=max(0.,aft);
-   if(speed>.001){
-     float d2=1e4;
-     for(int j=0;j<7;j++){
-       vec2 ab=track[j+1]-track[j],ap=p-track[j];
-       float u=clamp(dot(ap,ab)/max(dot(ab,ab),.01),0.,1.);
-       vec2 gap=ap-u*ab;
-       float d=dot(gap,gap);
-       if(d<d2){d2=d;along=(float(j)+u)*4.;}
-     }
-     offset=sqrt(d2);
-     // The bow throws a feathered V. Measure along the old track, so the
-     // water behind follows a turn and does not swing with the hull.
-     float reach=(1.-smoothstep(13.,28.,along))*(1.-smoothstep(23.,29.9,length(rel)));
-     float trail=smoothstep(.05,1.6,along)*reach*speed;
-     float arm=offset-.94*sizeHull.x-.31*along+torn*(.3+.05*along);
-     float wall=exp(-sq(arm/(.2+.035*along)));
-     float inner=exp(-sq((arm+.75+.11*along)/(.25+.05*along)));
-     vec2 out2=sign(dot(rel,vec2(hull.w,-hull.z)))*vec2(hull.w,-hull.z);
-     small+=trail*out2*(arm*wall*1.1-(arm+.75+.11*along)*inner*.45);
-     foam+=trail*wall*(.95-.045*along)+trail*inner*.34*(1.-smoothstep(3.,14.,along));
-     // Churned water straight behind, white at the rudder and thinning out.
-     float churn=(1.-smoothstep(.35,.75+.085*along,offset+torn*.5))*smoothstep(1.7,3.4,along);
-     foam+=trail*churn*(1.02*exp(-max(0.,along-3.)*.115)+.1);
-     milk+=trail*(1.-smoothstep(.3,1.5+.14*along,offset))*smoothstep(1.2,4.,along)*exp(-along*.055)*.95;
-     small*=1.-.5*trail*churn;
-   }
    float bow=1.-smoothstep(.02,.34,abs(keel-1.05+torn*.16));
-   foam+=bow*(.16+.95*speed*(1.-.75*smoothstep(.2,2.8,aft)))*mix(.6,1.,smoothstep(.3,1.,sizeHull.x));
+   foam+=bow*(.16+.5*speed*(1.-.75*smoothstep(.2,2.8,aft)))*mix(.6,1.,smoothstep(.3,1.,sizeHull.x));
    shade=(1.-smoothstep(.6,1.7,keel))*.62;
  }
  // Moorings disturb the surface even when the player is ashore.
@@ -384,11 +357,6 @@ void main(){
      float near=length(vec2(across/min(1.,beam),back*.366));
      shade=max(shade,(1.-smoothstep(.5,1.6,near))*.6);
      foam+=.42*(1.-smoothstep(.01,.2,abs(near-1.06+torn*.15+.05*sin(t*3.+back*2.))));
-     if(beam>1.4){
-       float wash=smoothstep(.12,2.,back)*(1.-smoothstep(6.,16.,back));
-       foam+=wash*(.85*exp(-sq((across-.75-back*.29+torn*.4)/.3))+.45*(1.-smoothstep(.2,1.5,across+torn*.4)));
-       milk+=wash*.5*(1.-smoothstep(.3,2.4,across));
-     }
    }
  }
  vec2 toWhale=p-cetacean.xy;
@@ -405,21 +373,33 @@ void main(){
  if(reach<12.&&swimmer.z>0.){
    float deepIn=smoothstep(0.,.36,swimmer.z);
    float rim=reach-mix(.2,.44,deepIn)+torn*.16;
-   foam+=deepIn*(1.-smoothstep(.01,.17,abs(rim)))*(.3+.5*smoothstep(0.,4.,swimmer.w));
-   // Slow rings spread from anyone standing or swimming in it.
-   float ring=reach*7.5-t*4.2;
-   small+=contact/max(reach,.05)*deepIn*cos(ring)*.13*exp(-reach*.85)*smoothstep(.2,.5,reach);
+   foam+=deepIn*(1.-smoothstep(.01,.17,abs(rim)))*.34;
    shade=max(shade,.3*deepIn*(1.-smoothstep(.15,.95,reach)));
-   for(int j=0;j<6;j++){
-     vec4 pulse=splashes[j];
-     float age=t-pulse.z;
-     if(pulse.w<=0.||age<0.||age>1.55)continue;
-     vec2 q=p-pulse.xy;
-     float r=length(q),spread=.075+age*(1.91-.47*age)*(.76+.36*pulse.w),gap=r-spread+.2*torn;
-     float force=pulse.w*(1.-smoothstep(0.,1.55,age)),arc=exp(-sq(gap/(.07+.08*age)));
-     small+=q/max(r,.01)*force*arc*(.4*sin(gap*24.)+.1);
-     foam+=force*(arc*.75+(1.-smoothstep(0.,.39,r))*(1.-smoothstep(0.,.5,age)));
-   }
+ }
+ // Water that a body or a hull has pushed about: see wake.js.
+ vec2 place=(p-wakeAt.xy)*wakeAt.z,inset=min(place,1.-place);
+ float pushed=0.,crease=0.,lacy=0.;
+ if(wakeAt.z>0.&&min(inset.x,inset.y)>0.){
+   // Two rings of four, at odd distances, so that the cells of the picture never show.
+   float dot3=exp2(patchSize),reach2=max(wakeAt.w,dot3),n1=.8*reach2*wakeAt.z,n2=1.45*reach2*wakeAt.z;
+   vec4 a1=texture2D(wake,place+n1),a2=texture2D(wake,place-n1),a3=texture2D(wake,place+vec2(n1,-n1)),a4=texture2D(wake,place+vec2(-n1,n1));
+   vec4 b1=texture2D(wake,place+vec2(n2,0.)),b2=texture2D(wake,place-vec2(n2,0.)),b3=texture2D(wake,place+vec2(0.,n2)),b4=texture2D(wake,place-vec2(0.,n2));
+   float seen=smoothstep(0.,.07,min(inset.x,inset.y))*(1.-smoothstep(3.,9.,dot3/wakeAt.w));
+   vec4 gx=.6*(a1+a3-a2-a4)/3.2+.4*(b1-b2)/2.9,gz=.6*(a1+a4-a2-a3)/3.2+.4*(b3-b4)/2.9;
+   vec4 near4=(a1+a2+a3+a4)*.25,all=(b1+b2+b3+b4)*.25;
+   // Faint rings are drawn stronger than they are, and steep ones are not.
+   float gain=.6/wakeAt.w,fold=(near4.r+near4.b-all.r-all.b)/reach2*gain*1.6;
+   vec2 lean=vec2(gx.r+gx.b,gz.r+gz.b)/reach2*gain;
+   lean*=seen/(1.+1.7*length(lean));
+   pushed=seen*(all.r+all.b);
+   crease=seen*fold/(1.+1.8*abs(fold));
+   lacy=seen*smoothstep(.02,.3,all.a)*mix(.8,.4,smoothstep(.1,.16,wakeAt.w));
+   // The chop is beaten flat where the wake runs through it.
+   small*=1.-.45*smoothstep(.03,.3,length(lean)+.5*all.a);
+   small+=lean;
+   // Old foam goes in patches.
+   foam+=seen*all.a*(1.-smoothstep(0.,.05,all.b)*.6)*mix(clamp(.45+1.1*broad+.5*torn,.2,1.),1.,smoothstep(.45,.85,all.a));
+   milk+=seen*.75*all.a;
  }
  // Breakers. The crest comes in on this phase; the water behind it has just
  // been broken and the lace on it drains and tears until the next one.
@@ -521,7 +501,7 @@ void main(){
  float thin=smoothstep(-.05,.62,level+.35*length(swell));
  vec3 glow=mix(${lit('#1fb3b4')},${lit('#7fae7c')},silt)*thin*(.05+.24*behind*(1.-.5*gold))*(1.-.7*night);
  // Slopes that face the light are paler. Those that lean away are deep.
- vec3 water=(deep*(.9+clamp(dot(tilt,-sunDir.xz)*1.5+level*.42,-.5,.8))+glow)*mood;
+ vec3 water=(deep*(.9+clamp(dot(tilt,-sunDir.xz)*1.5+(level+pushed)*.42+crease,-.5,.9))+glow)*mood;
  water=water*(1.-through)+bed*lightBelow*through;
  vec3 cream=mix(${lit('#4fd0c9')},${lit('#b8c49a')},silt)*mood*.72;
  water=mix(water,cream,min(.72,milk*(.42+.5*broad)));
@@ -592,6 +572,8 @@ void main(){
    vec2 scrap=turned(p-drift,vec2(.755,-.656));
    float rag=clamp(.4+2.1*(.55*look(froth,scrap*vec2(.052,.083)+.21,.066).b+.45*look(froth,scrap.yx*.171+.63,.171).b-.5),0.,1.);
    float net=mix(mix(torn1,f2.r,.38),rag,.2+.5*smoothstep(14.,60.,len)),soft=.1+.16*smoothstep(12.,90.,len);
+   // Round a swimmer the foam is made of small bubbles, not sheets.
+   if(lacy>0.)net=mix(net,.5*f2.r+.5*look(froth,turned(p-drift,vec2(.88,.475))*1.37+small*.1,1.37).r,lacy*(1.-smoothstep(16.,60.,len)));
    cover=smoothstep(.92-foam*.86-soft,.92-foam*.86+soft,net)*smoothstep(.03,.18,foam);
    cover=max(cover,smoothstep(.93,1.2,foam)*.96);
    float relief=clamp(.68+.44*f2.g+.5*(net-.5),.4,1.12);

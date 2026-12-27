@@ -2298,6 +2298,11 @@ body[data-hud='helm'] {
   }
 }
 
+/* What was said before a fight is out of date once it starts. */
+body[data-hud='helm']:has(#hud.fighting) .hxNotices {
+  display: none;
+}
+
 /* ── At sea: clear the stock cluster and give the picture its sky back ──── */
 body[data-hud='helm'].underSail {
   & #hud #status .bridge,

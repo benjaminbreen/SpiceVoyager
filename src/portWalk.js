@@ -1,22 +1,28 @@
 import { markFor } from './country.js'
 import { placeMark } from './landmarks.js'
 import { portPlan } from './portPlan.js'
-import { postAt } from './habitat.js'
+import { bankObstacle } from './habitat.js'
 
 // Walk a two-metre grid on the same surface used by collision detection.
 // Expand from the shop as needed, so a detour only extends an existing search.
 const { abs, round, hypot } = Math
 // Open-sided stores stand beside the lanes. Walk around their posts.
-const free = (plan, x, z) => plan.free(x, z) && !postAt(plan.i, !!plan.country, x, z)
-function clear(plan, a, b) {
+const free = (plan, x, z) => plan.open(x, z) && !bankObstacle(plan.i, !!plan.country, x, z)
+function clear(plan, a, b, starting = false, limit = Infinity) {
   const dx = b.x - a.x,
     dz = b.z - a.z
   const steps = Math.ceil(hypot(dx, dz) / 0.5)
-  for (let j = 1; j <= steps; j++)
+  // A tight turn beside a slender trunk can cross its edge and come
+  // back out within the first half metre. Check that stride more closely
+  // on the player's path, without slowing the district grid search.
+  if (starting && steps)
+    for (let j = 1; j < 4; j++)
+      if (!free(plan, a.x + (dx * j) / (4 * steps), a.z + (dz * j) / (4 * steps))) return false
+  for (let j = 1; j <= Math.min(steps, limit); j++)
     if (!free(plan, a.x + (dx * j) / steps, a.z + (dz * j) / steps)) return false
   return true
 }
-function nearest(plan, p) {
+function nearest(plan, p, starting = false) {
   const x = round(p.x / 2) * 2,
     z = round(p.z / 2) * 2
   let best,
@@ -24,7 +30,7 @@ function nearest(plan, p) {
   for (let u = x - 2; u <= x + 2; u += 2)
     for (let v = z - 2; v <= z + 2; v += 2) {
       const d = hypot(p.x - u, p.z - v)
-      if (d < score && clear(plan, p, { x: u, z: v })) {
+      if (d < score && clear(plan, p, { x: u, z: v }, starting)) {
         best = { x: u, z: v }
         score = d
       }
@@ -70,13 +76,16 @@ export function streetRoute(s) {
   if (
     active.last &&
     hypot(active.last.x - s.x, active.last.z - s.z) < 0.85 &&
-    (active.path.length === 1 || hypot(active.path[0].x - s.x, active.path[0].z - s.z) > 1)
+    (active.path.length === 1 || hypot(active.path[0].x - s.x, active.path[0].z - s.z) > 1) &&
+    // Momentum through a turn can carry us off the clear line before the
+    // next route update. Check the first metre before reusing the path.
+    clear(plan, s, active.path[0], true, 2)
   )
     return active.path
   active.last = { x: s.x, z: s.z }
-  if (clear(plan, s, goal)) return (active.path = [goal])
+  if (clear(plan, s, goal, true)) return (active.path = [goal])
   active.search ??= field(plan, goal)
-  const at = nearest(plan, s)
+  const at = nearest(plan, s, true)
   let cursor = at && active.search(at)
   if (!cursor) return (active.path = [goal])
   const path = []
@@ -86,7 +95,7 @@ export function streetRoute(s) {
   }
   // Aim at a visible bend in the street. Skip intermediate points on long straights.
   let n = 0
-  for (let j = 1; j < Math.min(path.length, 19); j++) if (clear(plan, s, path[j])) n = j
+  for (let j = 1; j < Math.min(path.length, 19); j++) if (clear(plan, s, path[j], true)) n = j
   path.splice(0, n)
   path.push(goal)
   return (active.path = path)

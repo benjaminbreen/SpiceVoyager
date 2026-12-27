@@ -6,7 +6,11 @@ import { falseShare } from './lots.js'
 import { glut, hear, lastWord, markup } from './market.js'
 import { fullHold } from './hold.js'
 import { dutyOn } from './customs.js'
+import { drawLot, quayDay } from './daily.js'
+import { backing, introduced } from './affiliations.js'
+import { exchange } from './exchange.js'
 const jobs = [1, 0, 7, 4, 6, 7, 5, 2, 9, 8, 11, 10]
+export const regularBuyer = (i) => jobs[i]
 export const defaultBuyer = (s, i) =>
   entries[s.destination] && s.destination !== i ? s.destination : jobs[i]
 export const merchant = (i) => foreign(i)?.contacts[0][0] ?? ['Ana', 'Rosa', 'Farid'][i]
@@ -14,13 +18,109 @@ export function freight(i, to) {
   const key = localKeys(i)[0]
   return { from: i, to, key, cost: 0, owed: 0, hire: jobs[i] === to ? 18 : 15, owner: merchant(i) }
 }
-export function loadFreight(s, to) {
-  const t = s.ship.trade
-  if (!entries[to] || s.port === to || s.port < 0 || fullHold(s) || t.lots.some((l) => l.hire)) return false
-  t.lots.push(freight(s.port, to))
+export const pledged = (l) => !!(l.hire || l.share || l.reserved)
+// Signed shop promises still sit in the seller's purse. Freight and fixed
+// bids are deducted when signed, so they need no second deduction here.
+export const freeCash = (p) => (p ? p.cash - (p.offer?.signed ? Math.max(0, p.offer.pay || 0) : 0) : 0)
+export const escrow = (l) => (l.share ? l.share.fee + l.share.stake : (l.hire || 0) + (l.advance || 0))
+// A quote can be displayed without changing the manifest, stock or anybody's purse.
+// The merchant has the goods already. Reserve the carriage fee from their cash.
+export function contract(s, to, kind = 'carry') {
+  const i = s.port,
+    t = s.ship.trade
+  if (!Number.isInteger(to) || !entries[to] || to === i || i < 0 || fullHold(s)) return null
+  const existing = t.lots.find((l) => l.hire || l.share)
+  const extra = kind === 'extra'
+  if (extra) {
+    if (
+      s.id !== 7 ||
+      !existing ||
+      existing.to !== to ||
+      existing.from !== i ||
+      existing.sailed ||
+      t.lots.some((l) => l.extra)
+    )
+      return null
+  } else if (existing) return null
+  const lot = freight(i, to),
+    q = quayDay(s)
+  const sender = s.bourse?.people[i + '-m']
+  if (sender && freeCash(sender) < lot.hire && !extra && kind === 'advance') return null
+  if (extra) {
+    lot.extra = true
+    lot.key = localKeys(i)[1]
+    lot.hire = 10
+  }
+  if (shelf(s, lot.key) <= 0) return null
+  const patron = !extra && backing(s, i, to)
+  // Regular orders travel even in a poor market. Elsewhere the house
+  // looks for an established outlet, a correspondent or a credible margin.
+  const info = goodInfo(lot.key)
+  if (
+    !extra &&
+    !patron &&
+    jobs[i] !== to &&
+    !info.outlets.includes(to) &&
+    !introduced(s, to) &&
+    !sender?.links?.some((k) => k.startsWith(to + '-')) &&
+    priceAt(s, lot.key, to, info.cost) < info.cost + lot.hire
+  )
+    return null
+  if (kind === 'share') {
+    if (!introduced(s, i) || sender?.trust < 0) return null
+    const base = info.cost
+    const price = q.key === lot.key ? q.price : base
+    lot.baseCost = base
+    lot.cost = Math.ceil(price / 2)
+    lot.share = { fee: Math.floor(lot.hire / 2), stake: price - lot.cost }
+    delete lot.hire
+  } else if (kind === 'advance') {
+    if (s.id !== 4) return null
+    // Leave enough due to meet the cost of even the longest direct
+    // passage in the network, in case the advance has been spent.
+    lot.advance = Math.min(6, lot.hire - 2 - 10)
+    lot.hire -= lot.advance + 2
+  } else if (kind !== 'carry' && !extra) return null
+  if (patron && lot.hire) {
+    lot.patron = patron.id
+    lot.sponsor = patron.name
+  }
+  if (sender && freeCash(sender) < escrow(lot)) return null
+  if (sender) lot.fundedBy = i + '-m'
+  return lot
+}
+export function loadFreight(s, to, kind = 'carry') {
+  exchange(s)
+  const t = s.ship.trade,
+    lot = contract(s, to, kind)
+  if (!lot || s.coins < lot.cost) return false
+  const sender = s.bourse?.people[lot.fundedBy]
+  if (sender) sender.cash -= escrow(lot)
+  s.coins += (lot.advance || 0) - lot.cost
+  takeStock(s, lot)
+  t.lots.push(stamp(s, lot))
+  if (s.course && s.course.to !== to) s.course = null
   s.destination = to
   s.goal = 'outward'
   return true
+}
+// The daily quay tally counts one major export. For the other local goods
+// the counter has a smaller shelf of its own. Keep only today's withdrawals.
+export function shelf(s, key) {
+  const q = quayDay(s)
+  if (!q) return 0
+  if (q.key === key) return q.stock
+  const stock = s.ship.trade.shelf
+  return 3 - (stock?.day === Math.floor(s.ship.day) ? stock.used[key] || 0 : 0)
+}
+export function takeStock(s, lot) {
+  if (lot.key === quayDay(s).key) return drawLot(s, lot)
+  const t = s.ship.trade,
+    day = Math.floor(s.ship.day)
+  if (t.shelf?.day !== day) t.shelf = { day, used: {} }
+  const u = t.shelf.used
+  u[lot.key] = (u[lot.key] || 0) + 1
+  lot.shelfDay = day
 }
 const marketKey = (k, i) => i + '-' + k
 export function supply(s, k, i, at = s.ship.day) {
@@ -79,11 +179,11 @@ export function reserve(s, l, to, amount = reservationPrice(s, l, to)) {
   const t = s.ship.trade
   if (
     !l ||
-    l.hire ||
+    pledged(l) ||
+    l.released ||
     l.from !== s.port ||
     l.wet ||
     l.sailed ||
-    l.reserved ||
     to === s.port ||
     !entries[to] ||
     !t.lots.includes(l) ||
@@ -92,14 +192,15 @@ export function reserve(s, l, to, amount = reservationPrice(s, l, to)) {
     amount > reservationPrice(s, l, to) + 4
   )
     return false
-  const buyer = s.bourse?.people?.[to + '-m']
-  if (buyer && buyer.cash < amount) return false
-  if (buyer) buyer.cash -= amount
-  l.reserved = { to, amount, name: merchant(to), funded: buyer ? to + '-m' : null }
+  const buyer = exchange(s).people[to + '-m']
+  if (freeCash(buyer) < amount) return false
+  buyer.cash -= amount
+  l.reserved = { to, amount, name: merchant(to), funded: to + '-m' }
   return true
 }
 export function quoteRow(s, l, to, n, old) {
   if (l.hire) return l.to === to ? l.hire : 0
+  if (l.share && l.to !== to) return 0
   if (l.reserved) return l.reserved.to === to ? l.reserved.amount : 0
   if (l.from === to) return 0
   // A voyage saved mid-passage by an older version carries the prices it was promised.
@@ -128,10 +229,15 @@ export function accounts(s, to, order, only = null) {
   for (const lot of t.lots) {
     if (typeof only === 'function' ? !only(lot) : only != null && only !== lot.id) continue
     const n = counts[lot.key] || 0
-    const amount = quoteRow(s, lot, to, n, locked)
-    if (!amount) continue
-    if (!lot.hire) counts[lot.key] = n + 1
-    rows.push({ lot, amount })
+    const gross = quoteRow(s, lot, to, n, locked)
+    if (!gross) continue
+    counts[lot.key] = n + 1
+    if (lot.share) {
+      const duty = dutyOn(s, gross, to)
+      const fee = lot.share.fee
+      const amount = Math.ceil((gross - duty) / 2) + fee
+      rows.push({ lot, amount, share: { gross, duty, fee } })
+    } else rows.push({ lot, amount: gross })
   }
   const sum = (fn) => rows.reduce((v, r) => v + fn(r), 0)
   const cost = sum((r) => r.lot.cost),
@@ -141,18 +247,18 @@ export function accounts(s, to, order, only = null) {
   const letter = letterGain(
     s,
     to,
-    sum((r) => (r.lot.hire || r.lot.reserved ? 0 : r.amount)),
+    sum((r) => (pledged(r.lot) ? 0 : r.amount)),
   )
   const premium =
     letter +
     (rows.length ? locked?.bonus || 0 : 0) +
-    (order?.signed && rows.some((r) => r.lot.key === order.key && !r.lot.hire && !r.lot.reserved)
-      ? order.bonus
-      : 0)
+    (order?.signed && rows.some((r) => r.lot.key === order.key && !pledged(r.lot)) ? order.bonus : 0)
   // Freight is its owner's to answer for at the customs house.
-  const taxed = sum((r) => (r.lot.hire ? 0 : r.amount)),
-    duty = sum((r) => (r.lot.hire ? 0 : dutyOn(s, r.amount, to)))
+  const taxed = sum((r) => (r.lot.hire ? 0 : (r.share?.gross ?? r.amount))),
+    duty = sum((r) => (r.lot.hire || r.share ? 0 : dutyOn(s, r.amount, to)))
   const cash = gross + premium - debt - fee - duty
+  const invested = sum(({ lot: l }) => (l.owed ? l.cost - (l.financed ?? l.baseCost ?? l.cost) : l.cost))
+  const advanced = sum((r) => r.lot.advance || 0)
   return {
     rows,
     count: rows.length,
@@ -166,22 +272,39 @@ export function accounts(s, to, order, only = null) {
     premium,
     letter,
     cash,
-    profit: cash - sum((r) => (r.lot.owed ? r.lot.cost - (r.lot.baseCost ?? r.lot.cost) : r.lot.cost)),
+    advanced,
+    invested,
+    profit: cash + advanced - invested,
   }
 }
 export function settle(s, v, order) {
   const t = s.ship.trade,
     i = s.port
-  if (!v.count || s.coins + v.cash < 0) return false
+  if (!v.count || s.coins + v.cash < 0 || v.rows.some((r) => !t.lots.includes(r.lot))) return false
   const { rows, ...receipt } = v
-  for (const { lot } of rows) {
-    if (!lot.hire) deliver(s, lot.key, i)
+  for (const { lot, share } of rows) {
+    const sender = s.bourse?.people[lot.fundedBy]
+    if (sender) {
+      if (share) sender.cash += Math.floor((share.gross - share.duty) / 2)
+      else {
+        const gross = priceAt(s, lot.key, i, goodInfo(lot.key).cost)
+        sender.cash += Math.max(0, gross - dutyOn(s, gross, i) - goodInfo(lot.key).cost)
+      }
+      sender.trust = Math.min(4, sender.trust + 1)
+    }
+    deliver(s, lot.key, i)
     if (lot.reserved?.funded) {
       const person = s.bourse?.people[lot.reserved.funded]
       if (person) person.trust = Math.min(4, person.trust + 1)
     }
-    if (!lot.hire && !lot.reserved && lot.key === order?.key && order.signed) t.introduction = null
-    if (lot.hire || lot.reserved) (t.friends ??= {})[i] = true
+    if (!pledged(lot) && lot.key === order?.key && order.signed) t.introduction = null
+    if (pledged(lot)) {
+      const clients = (t.friends ??= {})
+      clients[i] = clients[lot.from] = true
+      const refs = (t.references ??= {})
+      refs[lot.from] = { by: i, day: Math.floor(s.ship.day) }
+      refs[i] = { by: lot.from, day: Math.floor(s.ship.day) }
+    }
     t.lots.splice(t.lots.indexOf(lot), 1)
   }
   if (t.lock?.to === i) {
@@ -190,14 +313,21 @@ export function settle(s, v, order) {
   }
   if (v.letter) spendLetter(s)
   vouch(s, 'trade')
-  if (v.duty > 0) vouch(s, 'duty')
-  if (rows.some(({ lot }) => lot.hire)) vouch(s, 'freight')
+  if (v.duty > 0 || rows.some((r) => r.share?.duty > 0)) vouch(s, 'duty')
+  if (rows.some(({ lot }) => lot.hire || lot.share)) vouch(s, 'freight')
   s.coins += v.cash
   t.profit += v.profit
   earn(s, 6 + Math.max(0, Math.min(24, v.profit / 4)), 'Sale')
   const a = t.arrival,
     from = a?.from
   const direct = a?.to === i && v.origins.includes(from)
+  if (
+    a?.to === i &&
+    a.rival &&
+    !a.rival.sold &&
+    rows.some(({ lot }) => lot.key === a.rival.key && !lot.hire && !lot.reserved)
+  )
+    a.rival.beaten = true
   if (t.settledLeg !== t.legs) {
     t.settledLeg = t.legs
     t.legProfit = -(a?.expense || 0) + (a?.letterPay || 0) + (a?.carriage || 0)
@@ -221,7 +351,9 @@ export function settle(s, v, order) {
     ...receipt,
     back: t.legBack,
     legProfit: t.legProfit,
-    lines: rows.map(({ lot, amount }) => ({
+    lines: rows.map(({ lot, amount, share }) => ({
+      share,
+      advance: lot.advance,
       key: lot.key,
       amount,
       owner: lot.owner,

@@ -1,3 +1,4 @@
+import { treeShader, plantShader, bendPlane } from './plantMotion.js'
 import { stands } from './solids.js'
 import { ripples } from './surf.js'
 import { receiveSun } from './goaLight.js'
@@ -219,7 +220,11 @@ function terrain(scene, i) {
                 (external ? 1 : 1 - shade[(v - south) * stride + u - west]) *
                 (1 - 0.27 * smooth(0.8, 7, hollow)),
             )
-            colors.push(max(0, min(1, road * woodland * (1 - 0.91 * court))), stone, 1 - smooth(0.72, 1.8, h))
+            colors.push(
+              max(0, min(1, road * woodland * (1 - 0.91 * court))),
+              stone,
+              1 - smooth(0.72, 1.8, h),
+            )
             high = max(high, h)
             if (v > v0 && u > u0) {
               const a = n - 42,
@@ -292,7 +297,17 @@ function specimen(name, far = false) {
       }
     if (!pine && !far)
       for (let j = 0; j < 6; j++)
-        oval(crown, fan ? '#533022' : '#ac952d', sin(j) * 0.27, -0.21, cos(j) * 0.27, 0.163, 0.23, 0.16, true)
+        oval(
+          crown,
+          fan ? '#533022' : '#ac952d',
+          sin(j) * 0.27,
+          -0.21,
+          cos(j) * 0.27,
+          0.163,
+          0.23,
+          0.16,
+          true,
+        )
   } else {
     const mango = name === 'mango',
       h = mango ? 4.88 : 2.71
@@ -401,12 +416,14 @@ function woodland(scene, focus) {
     shader.uniforms.bluster = bluster
     shader.uniforms.leaf = { value: swatch('grass') }
     shader.vertexShader =
+      treeShader(shader) +
       'uniform float windTime,bluster;varying vec3 stem;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       stem=(instanceMatrix*vec4(position,1.)).xyz;
+      if(shakeCount>0) transformed+=localBend(shiver(instanceMatrix[3].xz,stem,smoothstep(.46,1.24,length(position.xz)),.1));
       transformed.x+=.043*bluster*sin(stem.x*2.+stem.y*3.+windTime*1.77)*smoothstep(1.,4.,position.y);
     `,
       )
@@ -483,6 +500,7 @@ function brush(scene, i) {
     shader.uniforms.bluster = bluster
     shader.uniforms.walker = walker
     shader.vertexShader =
+      plantShader(shader) +
       'uniform float wind,bluster;uniform vec2 walker;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -493,8 +511,9 @@ function brush(scene, i) {
       float k=clamp(dot(root-cameraPosition.xz,segment)/max(.01,dot(segment,segment)),0.,1.);
       float d=length(root-(cameraPosition.xz+k*segment));
       float clear=smoothstep(.37,1.34,d);
-      transformed.y*=.21+.79*clear;
-      transformed.x+=position.y*(.044*bluster*sin(wind*2.5+root.x+root.y*3.)+.25*(1.-clear));
+      transformed.x+=position.y*.044*bluster*sin(wind*2.5+root.x+root.y*3.);
+      ${bendPlane}
+      transformed.y*=.28+.72*mix(clear,1.,smoothstep(.72,.99,k));
     `,
       )
   }
@@ -503,9 +522,14 @@ function brush(scene, i) {
     obj = new T.Object3D()
   let n = 0
   const { rocks, blades } = scatter(i)
-  for (const { x, z, y, w, turn } of rocks)
+  // Give the far slopes their own bounds. The rocks above the terraces
+  // otherwise draw in full, even at the opposite end of the road on a phone.
+  const slopes = new Map()
+  for (const { x, z, y, w, turn } of rocks) {
+    const key = handheld ? Math.floor(dist({ x, z }, ports[i]) / 54) : 0
+    if (!slopes.has(key)) slopes.set(key, group(bundle))
     oval(
-      bundle,
+      slopes.get(key),
       surface('rock', i === 2 ? '#ffa967' : '#c7bb9f'),
       x,
       y - 0.22 * w,
@@ -515,12 +539,14 @@ function brush(scene, i) {
       w * 0.86,
       true,
     ).rotation.y = turn
+  }
   for (const b of blades) {
     const key = Math.floor(b.x / 28) * 1024 + Math.floor(b.z / 28)
     if (!buckets.has(key)) buckets.set(key, [])
     buckets.get(key).push(b)
   }
-  bake(bundle)
+  bundle.userData.slopes = slopes
+  for (const rock of slopes.values()) bake(rock)
   const patches = []
   for (const list of buckets.values()) {
     n = 0
@@ -560,26 +586,27 @@ function passage(scene, i) {
     for (let a of [-1, 1])
       cyl(roof, stone, j * 1.91, 3.96, a * (1.62 + 0.49 * cos(j)), 0.44, 0.027, 0.69 + 0.56 * cos(j * 7), 6)
   }
-  // Break up the tunnel mouth with rubble and pendant roots.
+  // Small stones and hanging roots are invisible from the waterfront.
+  const fringe = group(g)
   const random = rng(217 + i)
   for (const side of [-1, 1]) {
     for (let j = 0; j < 48; j++) {
       const l = 8.2 + random() * 2.7,
         a = side * (2.12 + random() * 2.71),
         w = 0.086 + random() ** 3 * 0.58
-      oval(roof, stone, -l, -0.09, a, w, w * 0.84, w * 0.91, true)
-      oval(roof, stone, l, -0.09, a, w, w * 0.84, w * 0.91, true)
+      oval(fringe, stone, -l, -0.09, a, w, w * 0.84, w * 0.91, true)
+      oval(fringe, stone, l, -0.09, a, w, w * 0.84, w * 0.91, true)
     }
     if (i === 1)
       for (let j = 0; j < 18; j++) {
         const x = -10.02 + random() * 0.32,
           z = side * (0.42 + random() * 2.25),
           length = 1.06 + random() * 2.84
-        rod(roof, '#674128', [x, 6.14, z], [x + 0.19, 6.14 - length, z], 0.022, 0.014)
+        rod(fringe, '#674128', [x, 6.14, z], [x + 0.19, 6.14 - length, z], 0.022, 0.014)
         for (let k = 0; k < length * 5; k++) {
           const a = k % 2 ? 1 : -1
           oval(
-            roof,
+            fringe,
             k % 3 ? '#336332' : '#73933c',
             x + (0.066 * k) / 5,
             6.14 - k * 0.2,
@@ -593,7 +620,8 @@ function passage(scene, i) {
       }
   }
   bake(roof)
-  return { roof, ...centre, i }
+  bake(fringe)
+  return { roof, fringe, ...centre, i }
 }
 
 function cataract(scene, u, v, noise) {
@@ -610,7 +638,12 @@ function cataract(scene, u, v, noise) {
   for (let j = 0; j < pos.count; j++) {
     const a = pos.getX(j),
       f = max(0, 0.5 - pos.getY(j) / h)
-    pos.setXYZ(j, a, h * (1 - f) - 0.08, -2.82 + 7.62 * Math.sqrt(f) + 0.44 * sin(a * 4) + 0.26 * sin(a * 10))
+    pos.setXYZ(
+      j,
+      a,
+      h * (1 - f) - 0.08,
+      -2.82 + 7.62 * Math.sqrt(f) + 0.44 * sin(a * 4) + 0.26 * sin(a * 10),
+    )
   }
   geo.computeVertexNormals()
   const uniforms = { time: breeze, noiseMap: { value: noise } }
@@ -741,7 +774,7 @@ export function landscape(scene) {
   const ground = ports.flatMap((_, i) => terrain(scene, i))
   const focus = { value: new T.Vector3() }
   const plants = woodland(scene, focus)
-  const cover = ports.map((_, i) => ({ m: brush(scene, i), ...site(i, 105, 0) }))
+  const cover = ports.map((_, i) => ({ m: brush(scene, i), origin: ports[i], ...site(i, 105, 0) }))
   const sprayNoise = ripples()
   const waters = falls.map(([u, v]) => cataract(scene, u, v, sprayNoise))
   const defiles = [passage(scene, 1), passage(scene, 2)]
@@ -751,8 +784,12 @@ export function landscape(scene) {
   })
   const falling = (s, t, light) => {
     for (const water of waters) water(s, t, light)
-    for (const c of defiles) c.roof.visible = dist(c, s) < 112
-    for (const m of mouths) m.g.visible = dist(m, s) < (light ? 90 : 150)
+    for (const c of defiles) {
+      const d = dist(c, s)
+      c.roof.visible = d < 112
+      c.fringe.visible = d < (light ? 36 : 82)
+    }
+    for (const m of mouths) m.g.visible = dist(m, s) < (light ? 76 : 150)
   }
   const seen = { x: Infinity, z: 0 }
   const ray = new T.Raycaster()
@@ -841,9 +878,15 @@ export function landscape(scene) {
       }
       for (const p of cover) {
         p.m.visible = wide <= (light ? 0.35 : 0.48) && dist(p, s) < (light ? 136 : 160)
-        if (p.m.visible)
+        if (p.m.visible) {
+          if (handheld) {
+            const r = dist(s, p.origin)
+            for (const [j, slope] of p.m.userData.slopes)
+              slope.visible = !light || Math.abs(r - (j + 0.5) * 54) < 89
+          }
           for (const tuft of p.m.userData.tufts)
             tuft.visible = dist(tuft.boundingSphere.center, s) < (light ? 33 : 68)
+        }
       }
       falling(s, t, light)
     },

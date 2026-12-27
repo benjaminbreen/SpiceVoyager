@@ -154,16 +154,16 @@ function sailGeometry(m, look, coarse) {
   geo.userData = { gore, n, place }
   return geo
 }
-// Plain cloth with two dyed widths, or the red sail and pale squares of a rival.
-function dress(geo, cloth, band, kite) {
+// Two narrow dyed widths for anonymous craft, a broad panel for a known master.
+function dress(geo, cloth, band, patch) {
   const { gore, n } = geo.userData,
     colour = geo.attributes.color,
     cut = geo.attributes.cut,
     c = new T.Color()
   for (let j = 0; j < gore.length; j++) {
     const k = gore[j],
-      dyed = kite
-        ? abs(k + 0.5 - n * 0.55) + abs(cut.getY(j) - 0.42) * n < n * 0.17
+      dyed = patch
+        ? abs(k + 0.5 - n * 0.54) + abs(cut.getY(j) - 0.44) * n * 0.55 < n * 0.25
         : n > 6 && (k === 2 || k === n - 3)
     c.set(dyed ? band : cloth)
     if (!dyed) c.multiplyScalar([1, 0.955, 1.02][k % 3])
@@ -1717,14 +1717,14 @@ export function buildShip(root, type, dressing = {}, coarse = false, gust = { va
     }
   function wear(next) {
     Object.assign(dressing, next)
-    const { paint = '#1b5550', cloth: plain = '#f6e7c8', band = '#a74829', kite } = dressing
+    const { paint = '#1b5550', cloth: plain = '#f6e7c8', band = '#a74829', patch } = dressing
     const c = new T.Color(paint)
     for (const m of coat.children) {
       const a = m.geometry.attributes.color
       for (let j = 0; j < a.count; j++) a.setXYZ(j, c.r, c.g, c.b)
       a.needsUpdate = true
     }
-    for (const q of cloths) dress(q.geo, q.mat ? '#c9a263' : plain, q.mat ? '#b28a4e' : band, kite)
+    for (const q of cloths) dress(q.geo, q.mat ? '#c9a263' : plain, q.mat && !patch ? '#b28a4e' : band, patch)
   }
   wear({})
   Object.assign(frame.userData, {

@@ -79,6 +79,13 @@ function stepIn(root) {
 }
 // `people` are the ones who keep a place here. Without them, nobody steps aside.
 export function clearView(cam, s, people) {
+  // Watch can follow a moving worker far from where the player is standing.
+  const focus = cam.userData.fieldFocus
+  if (focus) {
+    s = focus
+    people ??= []
+    cam.userData.fieldFocus = null
+  }
   const ex = cam.position.x,
     ez = cam.position.z,
     dx = s.x - ex,
@@ -87,7 +94,7 @@ export function clearView(cam, s, people) {
   const stand = new Set()
   if (people && len <= 14 && cam.position.y <= s.y + 9)
     for (const p of [...people, ...passing]) {
-      if (!p?.visible) continue
+      if (!p?.visible || p.userData.handsFull) continue
       const x = p.matrixWorld.elements[12] - ex,
         z = p.matrixWorld.elements[14] - ez,
         out = away.has(p)

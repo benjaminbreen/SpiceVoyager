@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { handheld, box, cyl, group, lathe, oval, rod, surface, swatch } from './mesh.js'
+import { clothBatch } from './harbourCloth.js'
+import { handheld, box, cyl, group, lathe, oval, rod, surface, swatch, cloth } from './mesh.js'
 
 const twine = '#e9c798',
   mango = '#79432d',
@@ -77,7 +78,7 @@ export function parcel(root, c, x, y, z, size = 1, open = false) {
     for (let j = 0; j < 3; j++) {
       const idx = j === 2 ? 0 : j ? 0.137 : -0.137,
         h = j === 2 ? 0.364 : 0.132
-      const material = surface(form === 'print' ? 'rosette' : 'pinstripe', [dye, paper, trim][j], 1, 2)
+      const material = surface(form === 'print' ? 'chintz' : 'pinstripe', [dye, paper, trim][j], 1, 2)
       roll(g, material, 0, h, idx, 0.132, 0.765)
       for (const d of [-1, 1]) {
         roll(g, j === 1 ? dye : paper, d * 0.317, h, idx, 0.136, 0.04)
@@ -149,35 +150,24 @@ export function parcel(root, c, x, y, z, size = 1, open = false) {
   if (!open && form !== 'jar') {
     const h = form === 'sack' || form === 'dates' ? 0.463 : 0.5
     for (const u of [-0.205, 0.205]) {
-      for (const d of [-1, 1]) rod(g, twine, [u, 0, d * 0.259], [u, h, d * 0.274], 0.022)
-      rod(g, twine, [u, h, -0.274], [u, h, 0.274], 0.023)
+      if (form === 'print' || form === 'bolt') {
+        // Follow the tangent from each lower bolt to the single top one.
+        for (const d of [-1, 1]) {
+          const a = [u, 0.203, d * 0.251],
+            b = [u, 0.435, d * 0.117]
+          rod(g, twine, [u, 0.018, d * 0.228], a, 0.016)
+          rod(g, twine, a, b, 0.016)
+          rod(g, twine, b, [u, 0.5, 0], 0.016)
+        }
+      } else {
+        for (const d of [-1, 1]) rod(g, twine, [u, 0, d * 0.259], [u, h, d * 0.274], 0.022)
+        rod(g, twine, [u, h, -0.274], [u, h, 0.274], 0.023)
+      }
     }
-    box(g, paper, 0, 0.24, 0.288, 0.16, 0.162, 0.021).rotation.z = 0.24
-    box(g, dye, 0, 0.24, 0.308, 0.074, 0.074, 0.02).rotation.z = 0.79
+    box(g, paper, 0, 0.174, 0.271, 0.16, 0.162, 0.021).rotation.z = 0.24
+    box(g, dye, 0, 0.174, 0.29, 0.074, 0.074, 0.02).rotation.z = 0.79
   }
   return g
-}
-
-export function table(g, c, x, y, z) {
-  const top = group(g, x, y, z)
-  for (const u of [-0.355, 0.355])
-    for (const v of [-0.72, 0.72]) box(top, mango, u, 0.39, v, 0.084, 0.78, 0.084)
-  box(top, mango, 0, 0.76, 0, 0.942, 0.101, 1.66)
-  box(top, c.dye, 0, 0.817, 0.24, 0.95, 0.021, 0.745)
-  box(top, c.dye, 0.466, 0.6, 0.24, 0.025, 0.445, 0.745)
-  for (const h of [0.435, 0.487]) box(top, c.trim, 0.483, h, 0.24, 0.008, 0.026, 0.745)
-  parcel(top, c, 0, 0.834, 0.34, 0.86, true)
-  // A pen, a tied folio, the beam and the two suspended pans.
-  box(top, paper, 0.12, 0.834, -0.27, 0.47, 0.04, 0.277, 0.19)
-  box(top, ink, 0.08, 0.86, -0.28, 0.34, 0.018, 0.016, 0.42)
-  cyl(top, mango, -0.11, 1.12, -0.574, 0.026, 0.046, 0.64, 6)
-  rod(top, twine, [-0.42, 1.39, -0.574], [0.2, 1.444, -0.574], 0.021)
-  for (const d of [-1, 1]) {
-    const u = -0.11 + d * 0.276
-    for (const v of [-1, 1])
-      rod(top, ink, [u, 1.416 + d * 0.023, -0.574], [u, 1.024 + d * 0.023, -0.574 + v * 0.107], 0.009)
-    cyl(top, '#dc9743', u, 1 + d * 0.023, -0.574, 0.134, 0.065, 0.063)
-  }
 }
 
 // One dynamic cloth mesh per neighbourhood. The top row is pinned to the
@@ -274,10 +264,10 @@ export function washLines(parent, c) {
 
 // The handler's tools at the top of the pier. Each station also has its
 // own roof profile. The forward face of the shaded table is local +X.
-export function fittings(g, c) {
+export function fittings(g, c, yard) {
   const { id, dye, trim } = c
   const cane = surface('cane', '#f4ca93', 1.1, 1.15)
-  const print = surface(id === 2 ? 'ajrak' : id === 8 ? 'rosette' : 'pinstripe', paper, 1, 1)
+  const print = surface(id === 2 ? 'ajrak' : id === 8 ? 'chintz' : 'pinstripe', paper, 1, 1)
   if (id === 0) {
     for (let j = 0; j < 3; j++) {
       cyl(g, cane, 0, 0.19 + j * 0.27, -0.6, 0.39, 0.28, 0.28, 10)
@@ -315,13 +305,41 @@ export function fittings(g, c) {
     }
     for (const v of [-0.79, 0.79]) box(g, mango, 0, 0.42, v, 0.61, 0.88, 0.07)
   } else if ([2, 3, 7, 8].includes(id)) {
-    for (const v of [-0.87, 0.87]) rod(g, mango, [0, 0, v], [0, 2.44, v], 0.049)
+    for (const v of [-0.87, 0.87]) {
+      rod(g, mango, [0, 0, v], [0, 2.44, v], 0.049)
+      box(g, mango, 0, 0.049, v, 0.78, 0.093, 0.117)
+      for (const s of [-1, 1]) {
+        rod(g, mango, [s * 0.35, 0.09, v], [0, 0.46, v], 0.027)
+        cyl(g, twine, 0, 2.29 + 0.076 * s, v, 0.068, 0.068, 0.041, 7)
+      }
+    }
     rod(g, twine, [0, 2.29, -1], [0, 2.29, 1], 0.054)
+    if (id !== 2) {
+      // The end piece faces an arriving boat. Keep its free edge out of the static batch.
+      rod(g, mango, [-0.54, 2.29, -0.977], [0.54, 2.29, -0.977], 0.047)
+      for (const u of [-0.39, 0.39]) box(g, twine, u, 2.26, -0.985, 0.041, 0.164, 0.132)
+      const stand = group(yard)
+      stand.position.copy(g.position)
+      stand.scale.copy(g.scale)
+      const cloth = clothBatch(stand)
+      cloth.panel(
+        id === 8 ? 'chintz' : 'canvas',
+        id === 3 ? dye : paper,
+        0,
+        2.313,
+        -1.03,
+        0.933,
+        1.24,
+        id,
+        -1,
+      )
+      cloth.finish()
+    }
     for (let k = 0; k < 3; k++) {
-      const cloth = k === 1 ? print : k === 2 ? dye : trim
+      const sample = k === 1 ? print : k === 2 ? dye : trim
       const x = k * 0.51 - 0.51,
         h = 0.89 + k * 0.093
-      box(g, cloth, 0, 2.28 - h * 0.5, x, 0.031, h, 0.49)
+      box(g, sample, 0, 2.28 - h * 0.5, x, 0.031, h, 0.49)
       for (const u of [0.09, 0.15]) box(g, paper, 0, 2.28 - h + u, x, 0.047, 0.023, 0.49)
     }
     if (id === 2) {
@@ -376,21 +394,55 @@ export function fittings(g, c) {
       const y = 0.37 + k * 0.435
       box(g, cane, 0, y, 0, 0.79, 0.056, 1.75)
       for (const x of [-0.36, 0.36]) box(g, mango, x, y + 0.032, 0, 0.051, 0.108, 1.78)
-      for (let j = 0; j < 22; j++) {
+      for (const z of [-0.845, 0.845]) box(g, mango, 0, y + 0.043, z, 0.763, 0.086, 0.036)
+      for (let j = 0; j < 26; j++) {
         const tint = (
-          id === 5 ? ['#9a9546', '#b8a773'] : id === 9 ? ['#bf814c', '#fae2a0'] : ['#d94220', '#ec921c']
+          id === 5 ? ['#98965b', '#b7b579'] : id === 9 ? ['#bf814c', '#fae2a0'] : ['#d94220', '#ec921c']
         )[j % 2]
-        box(
-          g,
-          tint,
-          0.25 * Math.sin(j * 4),
-          y + 0.069,
-          0.72 * Math.cos(j * 0.58),
-          0.087,
-          0.075,
-          id === 11 ? 0.22 : 0.108,
-          j,
-        )
+        const angle = 2.4 * j + k * 4.1,
+          r = Math.sqrt(j / 26),
+          x = 0.26 * r * Math.sin(angle),
+          z = 0.74 * r * Math.cos(angle)
+        if (id === 11) {
+          const blade = cloth(
+            g,
+            tint,
+            [
+              [-0.035, 0, 0],
+              [0, 0.044, -0.106],
+              [0.012, 0.031, 0],
+              [0, 0.016, 0.115],
+              [0.036, 0, 0],
+            ],
+            [
+              [0, 1, 2],
+              [2, 1, 4],
+              [0, 2, 3],
+              [2, 4, 3],
+            ],
+          )
+          blade.position.set(x, y + 0.028, z)
+          blade.rotation.y = j
+        } else {
+          // Low green beans on the reed tray, taller broken pieces of resin.
+          const bean = id === 5
+          const bit = lathe(
+            g,
+            tint,
+            x,
+            y + 0.028,
+            z,
+            [
+              [0.046, 0],
+              [0.066, 0.022],
+              [0.043, bean ? 0.047 : 0.091],
+              [0, bean ? 0.05 : 0.106],
+            ],
+            bean ? 6 : 4,
+          )
+          bit.scale.x = bean ? 0.63 : 0.88
+          bit.rotation.y = angle * 3
+        }
       }
     }
     if (id === 9) parcel(g, c, 0, 0.887, 0, 1.16, true)

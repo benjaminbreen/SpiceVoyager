@@ -1,6 +1,9 @@
+import { treeShader, plantShader } from './plantMotion.js'
+import { rustlingGrass } from './plantContact.js'
+import { plantStem } from './roots.js'
 import { breeze } from './ground.js'
 import * as T from 'three'
-import { habitat, species } from './habitat.js'
+import { habitat, species, reedClumps } from './habitat.js'
 import { botanicalAtlas } from './botanicalAtlas.js'
 import { rng } from './world.js'
 import { handheld } from './mesh.js'
@@ -16,6 +19,7 @@ const timber = '#9e704e',
 // ranges in the index so moving the camera never rebuilds the vertex data.
 function build(env, low) {
   const plantIds = []
+  const grass = []
   const pos = [],
     uv = [],
     col = [],
@@ -23,12 +27,20 @@ function build(env, low) {
     ind = [],
     spans = [],
     rounded = []
+  // A pair of signed shorts ties the vertices of each plant to its
+  // own root. The other geometry shares the batch but stays rigid.
+  let base
+  const offsets = []
   const color = new T.Color()
   const vertex = (tile, p, u, v, k, motion) => {
     pos.push(...p)
     uv.push(((tile % 4) + 0.025 + 0.95 * u) * 0.25, 1 - ((tile >> 2) + 0.975 - 0.95 * v) * 0.25)
     col.push(color.r * k, color.g * k, color.b * k)
     flex.push(motion)
+    offsets.push(
+      base ? Math.round((base.x - p[0]) * 2048) : 32767,
+      base ? Math.round((base.z - p[2]) * 2048) : 32767,
+    )
   }
   function quad(tile, tint, a, b, c, d, wind = 0, base = 1, v0 = 0, v1 = 1) {
     const n = pos.length / 3
@@ -72,6 +84,7 @@ function build(env, low) {
     )
   }
   function tuft(x, y, z, h, a, dry) {
+    if (!base && h > 0.29) grass.push([x, y, z, h])
     const c = dry ? '#ebbb82' : a < 3 ? '#bed568' : '#7bb87d'
     for (let j = 0; j < 2; j++) panel(5, c, x, y - 0.065, z, 1.9 * h, h, a + j * 1.44, 0.34, 0.17)
   }
@@ -83,10 +96,10 @@ function build(env, low) {
       thorn = type === 'acacia',
       fine = type === 'tamarisk'
     if (type === 'reed') {
-      for (let j = -1; j <= 1; j++) tuft(x + j * 0.71, y, z + sin(j * 2), k * (1 + R()), a, dry)
+      reedClumps(q, (u, v, h) => tuft(u, y, v, h, a, dry))
     } else if (salt || thorn || fine || type === 'neem') {
-      const h = k * (salt ? 1.84 : thorn ? 4.66 : fine ? 2.82 : 4.12)
-      pole(x, y - 0.24, z, x + 0.19 * k, y + h * 0.67, z, 0.19 * k, bark, 0.13 * k)
+      const { h, r } = plantStem(q)
+      pole(x, y - 0.24, z, x + 0.19 * k, y + h * 0.67, z, r, bark, 0.13 * k)
       const n = low ? 4 : 6
       const tint = thorn ? '#b4ba6d' : fine ? '#bdd39f' : salt ? '#86b98c' : '#8fbd5d'
       const tips = [{ p: [x + 0.19 * k, y + h * (thorn ? 1.06 : 1.16), z], r: k * (thorn ? 1.2 : 1.12) }]
@@ -125,11 +138,8 @@ function build(env, low) {
         fan = type === 'fan',
         banana = type === 'banana',
         date = type === 'date'
-      const h = k * (nipa ? 0.04 : banana ? 1.42 : date ? 4.24 : fan ? 5.3 : 5.67)
-      const dx = 0.078 * h * sin(a),
-        dz = 0.078 * h * cos(a)
+      const { h, r, dx, dz } = plantStem(q)
       if (!nipa) {
-        const r = k * (date ? 0.32 : fan ? 0.247 : banana ? 0.188 : 0.126)
         pole(
           x,
           y - 0.29,
@@ -165,13 +175,18 @@ function build(env, low) {
           u = cos(angle),
           v = sin(angle),
           f = j / n
-        const len = k * (0.66 + R() * 0.53) * (nipa ? 3.16 : banana ? 2.34 : date ? 3.15 : fan ? 2.07 : 2.46)
+        const len =
+          k * (0.66 + R() * 0.53) * (nipa ? 3.16 : banana ? 2.34 : date ? 3.15 : fan ? 2.07 : 2.46)
         const tilt = f * 1.3 + (nipa ? 0.05 : -0.45)
         const width = len * (fan ? 0.39 : banana ? 0.26 : 0.14)
         const edge = (t, side) => {
           const reach = t * len * cos(tilt),
             lift = t * len * (sin(tilt) + (1 - t) * (fan ? 0.21 : 1.23))
-          return [x + dx + u * reach - side * v * width, y + h + lift, z + dz + v * reach + side * u * width]
+          return [
+            x + dx + u * reach - side * v * width,
+            y + h + lift,
+            z + dz + v * reach + side * u * width,
+          ]
         }
         const c =
           f < 0.12
@@ -405,6 +420,7 @@ function build(env, low) {
   function batch(list, make, range) {
     for (const q of list) {
       const start = ind.length
+      base = make === plant ? q : null
       make(q)
       if (make === plant) plantIds.push({ q, from: ind[start], until: pos.length / 3 })
       spans.push({ x: q.x, z: q.z, start, end: ind.length, range })
@@ -414,6 +430,7 @@ function build(env, low) {
   batch(env.edges, plant, low ? 42 : 101)
   batch(env.gardens, plant, low ? 43 : 111)
   batch(env.understory, groundCover, low ? 32 : 66)
+  rustlingGrass(env, grass)
   batch(env.scatter, litter, low ? 18 : 31)
   const geo = new T.BufferGeometry()
   for (const [name, arr, size] of [
@@ -423,6 +440,7 @@ function build(env, low) {
     ['flex', flex, 1],
   ])
     geo.setAttribute(name, new T.Float32BufferAttribute(arr, size))
+  geo.setAttribute('toRoot', new T.Int16BufferAttribute(offsets, 2))
   geo.setIndex(ind)
   geo.computeVertexNormals()
   for (const [n, way] of rounded) for (let j = 0; j < 4; j++) geo.attributes.normal.setXYZ(n + j, ...way)
@@ -461,17 +479,21 @@ export function detailArt(root, i) {
     s.uniforms.gust = wind
     s.uniforms.foot = walker
     s.vertexShader =
-      'attribute float flex; uniform float gust; uniform vec3 foot; varying float leaf;\n' +
+      treeShader(s) +
+      plantShader(s) +
+      'attribute float flex; attribute vec2 toRoot; uniform float gust; uniform vec3 foot; varying float leaf;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       leaf=flex;
-      vec2 delta=position.xz-foot.xz;
-      float push=1.-smoothstep(.07,1.09,length(delta));
-      float give=abs(flex);
-      transformed.xz+=give*(.11*sin(gust*1.84+position.z*.7+position.x*.48)*vec2(1.,.46)+delta*push*.67);
-      transformed.y-=push*.32*give;
+      if(shakeCount>0 && toRoot.x<32766.)transformed+=shiver(position.xz+toRoot/2048.,position,min(1.,abs(flex)*1.55),.01);
+      if(flex!=0.){
+        float give=abs(flex);
+        vec3 bend=partLeaves(position,1.35);
+        transformed.xz+=give*(.11*sin(gust*1.84+position.z*.7+position.x*.48)*vec2(1.,.46)+bend.xz*1.39);
+        transformed.y+=bend.y*.69*give;
+      }
     `,
       )
     s.fragmentShader =

@@ -1,9 +1,11 @@
 import * as T from 'three'
-import { group, box, rod, cloth, surface, bake, oval, cyl } from './mesh.js'
+import { group, box, rod, cloth, surface, bake, oval, cyl, handheld } from './mesh.js'
+import { tenderRig, localGear } from './harborRig.js'
+import { tenderHand } from './tenderHand.js'
 import { floatHull } from './vessels.js'
 import { reach } from './gesture.js'
 import { passer } from './citizen.js'
-import { passerby } from './appearance.js'
+import { passerby, unladen } from './appearance.js'
 import { regionOf } from './coasts.js'
 import { tenderPapers, houses } from './shipping.js'
 import { hulls, moored, moorings } from './smallboats.js'
@@ -19,7 +21,7 @@ function line(mesh, from, to) {
   mesh.scale.y = from.distanceTo(to)
   mesh.quaternion.setFromUnitVectors(up, to.sub(from).normalize())
 }
-export function launch(scene, type, guard = false) {
+export function launch(scene, type, guard = false, working = false) {
   const shape = hulls[type],
     root = group(scene),
     frame = group(root),
@@ -29,7 +31,8 @@ export function launch(scene, type, guard = false) {
     B = beam * 0.5,
     trim = guard ? '#942221' : shape.trim
   const low = B < 0.55,
-    height = low ? 0.405 : 0.535
+    height = low ? 0.405 : 0.535,
+    segments = handheld ? 5 : 7
   const timber = surface('teak', '#ebb485', 0.38, 0.96, 'zy')
   const plank = surface('teak', '#ac7956', 0.54, 0.9, 'zy')
   frame.userData.gust = { value: 0 }
@@ -56,19 +59,60 @@ export function launch(scene, type, guard = false) {
     for (const [base, top, col] of strakes) {
       const pts = [],
         faces = []
-      for (let k = 0; k <= 14; k++) {
-        const f = k / 7 - 1,
+      for (let k = 0; k <= segments * 2; k++) {
+        const f = k / segments - 1,
           j = 2 * k
         pts.push(section(f, side, base), section(f, side, top))
         if (k) faces.push([j - 2, j - 1, j], [j, j - 1, j + 1])
       }
       cloth(body, col, pts, faces)
     }
-    for (let j = -7; j < 7; j++) {
-      const f = j / 7
-      rod(body, bone, section(f, side, 1), section(f + 1 / 7, side, 1), 0.029, 0.029, 5)
-      if (j % 2 === 0) rod(body, tar, section(f, side, 0.24, -0.05), section(f, side, 1, -0.04), 0.038)
-      if (sewn) rod(body, rope, section(f, side, 0.58, 0.02), section(f + 0.06, side, 0.82, 0.025), 0.023)
+    for (let j = -segments; j < segments; j++) {
+      const f = j / segments
+      if (handheld) {
+        const b = f + 1 / segments
+        cloth(
+          body,
+          bone,
+          [
+            section(f, side, 1, 0.019),
+            section(b, side, 1, 0.019),
+            section(f, side, 1, -0.043),
+            section(b, side, 1, -0.043),
+          ],
+          [
+            [0, 1, 2],
+            [1, 3, 2],
+          ],
+        )
+      } else rod(body, bone, section(f, side, 1), section(f + 1 / segments, side, 1), 0.029, 0.029, 5)
+      if (!sewn && j % 2 === 0)
+        rod(
+          body,
+          tar,
+          section(f, side, 0.24, -0.05),
+          section(f, side, 1, -0.04),
+          0.038,
+          0.038,
+          handheld ? 4 : 7,
+        )
+      if (sewn) {
+        // Coir crosses the caulked seam instead of timber ribs inside the hull.
+        const next = f + 1 / segments
+        rod(body, tar, section(f, side, 0.627, 0.012), section(next, side, 0.627, 0.012), 0.031, 0.031, 4)
+        for (const k of [0, 0.5]) {
+          const at = f + k / segments
+          rod(
+            body,
+            rope,
+            section(at, side, 0.51, 0.036),
+            section(at + 0.19 / segments, side, 0.76, 0.038),
+            0.016,
+            0.016,
+            3,
+          )
+        }
+      }
     }
   }
   for (let k = -8; k <= 8; k++) {
@@ -84,7 +128,7 @@ export function launch(scene, type, guard = false) {
       L * 0.096,
     )
   }
-  for (const f of [-0.65, -0.21, 0.47])
+  for (const f of working ? [-0.65, 0.61] : [-0.65, -0.21, 0.47])
     box(body, timber, 0, height - 0.054, L * f, 1.96 * section(f, 1, 0.94)[0], 0.073, 0.24)
   for (const side of [-1, 1]) {
     const p = section(side, 0, 1)
@@ -109,42 +153,12 @@ export function launch(scene, type, guard = false) {
     for (const end of [-1, 1])
       rod(body, trim, [x, 0.04, end * L * 0.74], [x, 0.25, end * L * 0.93], 0.14, 0.025)
   }
-  if (cargo)
-    for (const x of [-0.39, 0.39])
-      for (const z of [1.32, 1.99]) {
-        box(body, '#cc975f', x, 0.51, z, 0.67, 0.81, 0.61)
+  if (cargo && !working)
+    for (const x of [-0.313, 0.313])
+      for (const z of [1.19, 1.86]) {
+        box(body, '#cc975f', x, 0.51, z, 0.59, 0.81, 0.61)
         for (const u of [-0.23, 0.23]) box(body, tar, x + u, 0.52, z, 0.044, 0.834, 0.622)
       }
-  if (sail) {
-    const mast = L * 0.31
-    rod(body, plank, [0, 0.04, mast], [0, 3.59, mast - 0.14], 0.076, 0.038)
-    const a = [-0.22, 3.78, -1.57],
-      b = [0.15, 0.82, L * 0.83],
-      c = [1.55, 1.26, -0.81]
-    rod(body, timber, a, b, 0.044)
-    rod(body, rope, a, [0, 0.71, -L * 0.79], 0.013)
-    rod(body, rope, c, [B, 0.49, -0.18], 0.015)
-    const clothCut = surface('canvas', '#ffe6b8', 0.8, 0.8, 'zy')
-    const strip = (p, t) => p.map((v, j) => v + (c[j] - v) * t)
-    for (let j = 0; j < 7; j++) {
-      const f = j / 7,
-        g = (j + 1) / 7
-      const point = (p, t) => {
-        const v = strip(p, t)
-        v[0] += 0.38 * sin(t * PI)
-        return v
-      }
-      cloth(
-        body,
-        j === 0 || j === 5 ? trim : clothCut,
-        [point(a, f), point(b, f), point(a, g), point(b, g)],
-        [
-          [0, 1, 2],
-          [1, 2, 3],
-        ],
-      )
-    }
-  }
   if (guard) {
     rod(body, tar, [0, 0.1, -1.64], [0, 2.65, -1.64], 0.031)
     cloth(
@@ -236,7 +250,7 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
     frame.position.y += 0.055
     const close = !light || (view.overview < 0.3 && hypot(x - s.x, z - s.z) < 26)
     post.visible = lineMesh.visible = !aboard && !b.guard && close
-    blade.visible = close || aboard || b.guard
+    blade.visible = (!light && close) || aboard || b.guard
     if (!b.guard) {
       const data = tenderPapers(s, b)
       if (data.lost != null) {
@@ -245,8 +259,10 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
         frame.position.y -= age * age * 0.67
         lineMesh.visible = false
       }
-      const key = data.home + '-' + data.cloth + '-' + data.arm
+      const key = i + '-' + data.home + '-' + data.cloth + '-' + data.arm
       if (v.outfit?.name !== key) {
+        v.hand?.dispose()
+        v.hand = null
         if (v.outfit) {
           v.outfit.traverse((o) => o.geometry?.dispose())
           v.outfit.removeFromParent()
@@ -254,6 +270,8 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
         const outfit = (v.outfit = group(frame))
         outfit.name = key
         const [, band, mark] = houses[data.home]
+        if (hulls[b.type].sail) tenderRig(outfit, b.type, i, L, B, band)
+        localGear(outfit, b.type, i, L, B, houses[i][1])
         const z = -L * 0.78
         rod(outfit, tar, [0, 0.18, z], [0, 2.12, z], 0.033, 0.025, 4)
         for (let j = 0; j < 3; j++) {
@@ -287,7 +305,13 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
         }
         bake(outfit)
       }
-      v.outfit.visible = close || aboard
+      v.outfit.visible = close || aboard || !!hulls[b.type].sail
+      const tending = !aboard && b.id === i + '-0' && !s.tenders?.[b.id] && data.lost == null && close
+      if (tending) {
+        v.hand ??= tenderHand(frame, i, B, L, height, hulls[b.type].sail ? -1 : 1)
+        v.hand.update(t)
+      }
+      if (v.hand) v.hand.actor.visible = tending
     }
     if (aboard) {
       row(hero, v, active.phase || 0)
@@ -303,7 +327,7 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
     if (b.guard) {
       if (!v.crew || v.port !== i) {
         v.crew?.dispose()
-        v.crew = passer(frame, { ...passerby(i, 3), load: 'none' })
+        v.crew = passer(frame, unladen(passerby(i, 3)))
         v.port = i
       }
       v.crew.move(t, t * 3, 0, true, 0)

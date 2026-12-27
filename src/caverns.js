@@ -2,9 +2,13 @@
 // there, and what can be carried away. Smugglers keep goods in a cave because
 // no customs officer looks there. A few caves also hold something far older.
 // The shape of each cave is in caveShape.js and what is in it is in caves.js.
+import { furnishings, furnitureBlocks, wreckCase, camp } from './seaChest.js'
+import { brace, puff } from './contact.js'
+import { plantContact } from './plantContact.js'
 import { jumps, once } from './skills.js'
 import { entries } from './gazetteer.js'
 import { wildIslands, portCaveInfo, islandSchedule } from './islands.js'
+import { inCrag } from './crag.js'
 import { caveOf, relicFor } from './caves.js'
 import { isleHeight, isleOf } from './isle.js'
 import { clearance, floorAt, waterDepth } from './caveShape.js'
@@ -26,14 +30,14 @@ export function wildHeight(w, x, z) {
   return isleHeight(w, x, z)
 }
 
-export function wildPassable(w, x, z) {
-  if (!w) return false
+export function wildPassable(w, x, z, from) {
+  if (!w || furnitureBlocks(w, x, z, from)) return false
   if (w.mode === 'cave') {
     const c = caveOf(w)
-    if (z > c.shape.mouth.z || c.stands.some((q) => hypot(x - q.x, z - q.z) < q.r)) return false
+    if (z > c.shape.mouth.z) return false
     return clearance(c.shape, x, z) > 0.65
   }
-  return !isleOf(w).blocks(x, z)
+  return !isleOf(w).blocks(x, z, from)
 }
 
 export function wildSpots(w) {
@@ -69,7 +73,7 @@ export function wildSpots(w) {
       z: -17.5,
       label: 'Go into the ' + inline(caveOf({ key: 'isl-' + isl.id }).name),
     },
-    { id: 'east', kind: 'cache', x: 12.5, z: 2, label: 'Open a case from the wreck' },
+    { id: 'east', kind: 'cache', ...wreckCase, label: 'Open a case from the wreck' },
     {
       id: 'west',
       kind: 'cache',
@@ -275,7 +279,9 @@ export function wildAction(g) {
   const spots = wildSpots(w)
   const doneList = w.mode === 'cave' ? w.caveLooted : w.looted
   for (const spot of spots) {
-    const r = { art: 2.4, find: 1.8, exit: 3.8, descend: 3.8 }[spot.kind] ?? 2.9
+    const r =
+      { art: 2.4, find: 1.8, exit: 3.8, descend: 3.8, cache: spot.id === 'west' ? 2.9 : 1.5 }[spot.kind] ??
+      2.9
     if (hypot(s.x - spot.x, s.z - spot.z) > r) continue
     if (spot.kind === 'cache' && doneList.includes(spot.id)) continue
     if (spot.kind === 'stash' && w.stash) continue
@@ -283,7 +289,7 @@ export function wildAction(g) {
     if (spot.kind === 'art') return [spot.label, 'sight', caveOf(w).walls[spot.id]]
     return [spot.label, 'wild-' + spot.kind, spot.id]
   }
-  const guardPos = w.mode === 'cave' ? caveOf(w).at.guard : { x: 0, z: -4 }
+  const guardPos = w.mode === 'cave' ? caveOf(w).at.guard : camp
   const fought = w.mode === 'cave' ? w.caveFought : w.fought
   if (!fought && hypot(s.x - guardPos.x, s.z - guardPos.z) < 5.5) {
     return [w.mode === 'cave' ? 'Face the smugglers’ men' : 'Face the corsairs', 'wild-fight']
@@ -296,7 +302,7 @@ export function triggerWildFight(g) {
     w = s.wild
   if (!w || g.fight) return false
   const isCave = w.mode === 'cave'
-  const center = isCave ? caveOf(w).at.guard : { x: 0, z: -4 }
+  const center = isCave ? caveOf(w).at.guard : camp
   const waves = isCave ? [[0, 1], [2]] : [[0], [1, 0]]
   return startFight(g, {
     at: center,
@@ -341,9 +347,15 @@ export function actWild(g, what, id) {
   if (what === 'wild-descend') return descendCave(g)
   if (what === 'wild-fight') return triggerWildFight(g)
   if (what === 'wild-cache') {
+    if (!wildSpots(w).some((q) => q.kind === 'cache' && q.id === id)) return false
     const list = w.mode === 'cave' ? w.caveLooted : w.looted
     if (list.includes(id)) return false
     list.push(id)
+    const { box } = furnishings(w)
+    if (id === box.id) {
+      g.openCase = { box, at: s.time, silver: fullHold(s) || !goodsForSale[w.cargoKey] }
+      g.emit('unlatch')
+    }
     const gained = awardCargoOrSilver(s, w.cargoKey, 36)
     saveProgress(s)
     g.emit('silver')
@@ -428,7 +440,10 @@ export function wildPress(g, key, aim, beginSwing) {
     g.emit('roll')
     return
   }
-  if (key === 'f' && g.swing <= 0 && !g.roll) beginSwing(g, aim)
+  if (key === 'f' && g.swing <= 0 && !g.roll) {
+    if (aim?.prop) s.heading = aim.yaw
+    beginSwing(g, aim)
+  }
 }
 
 export function wildTick(g, dt, input) {
@@ -439,6 +454,11 @@ export function wildTick(g, dt, input) {
   for (const k of ['cool', 'swing', 'roll', 'dash', 'hit']) g[k] = max(0, (g[k] || 0) - dt)
   const { x = 0, z = 0, run = false, sprint = false, slow = false } = input ?? {}
   const mag = min(1, hypot(x, z))
+  const box = g.openCase?.box
+  if (box && s.time - g.openCase.at < 0.46 && mag < 0.05 && !g.attack && box === furnishings(w).box) {
+    const look = Math.atan2(box.x - s.x, s.z - box.z)
+    s.heading += wrap(look - s.heading) * min(1, dt * 14)
+  }
   // Water to the knee is slow going.
   const deep = w.mode === 'cave' ? waterDepth(caveOf(w).shape, s.x, s.z) : 0
   const drag = 1 - 0.42 * clamp((deep - 0.08) / 0.4, 0, 1)
@@ -447,20 +467,50 @@ export function wildTick(g, dt, input) {
     const moveYaw = mag > 0.05 ? s.yaw + Math.atan2(x, z) : s.heading
     if (mag > 0.05) s.heading += wrap(moveYaw - s.heading) * min(1, dt * 14)
     const step = top * (g.roll > 0 ? 1 : mag) * dt
+    const oldX = s.x,
+      oldZ = s.z
     const nx = s.x + sin(moveYaw) * step
     const nz = s.z - cos(moveYaw) * step
-    if (wildPassable(w, nx, nz)) {
+    if (wildPassable(w, nx, nz, s)) {
       s.x = nx
       s.z = nz
-    } else if (wildPassable(w, nx, s.z)) {
+    } else if (wildPassable(w, nx, s.z, s)) {
       s.x = nx
-    } else if (wildPassable(w, s.x, nz)) {
+    } else if (wildPassable(w, s.x, nz, s)) {
       s.z = nz
     }
-    g.speed = step / max(dt, 1e-4)
+    const stoppedBy = Math.hypot(s.x - nx, s.z - nz)
+    if (stoppedBy > 0.0001 && !g.jumpCount) {
+      const dx = (s.x - nx) / stoppedBy,
+        dz = (s.z - nz) / stoppedBy
+      const furniture = furnitureBlocks(w, nx, nz, s)
+      if (
+        furniture ||
+        (w.mode === 'cave' ? nz <= caveOf(w).shape.mouth.z : inCrag(isleOf(w).mouth, nx, nz))
+      ) {
+        const person = furniture && furnishings(w).men.some((p) => hypot(p.x - nx, p.z - nz) < 0.56)
+        const offset = furniture ? 0.3 : w.mode === 'cave' ? 0.65 : 0.36
+        const point = {
+          x: s.x - dx * offset,
+          y: s.y + (person ? 1.17 : furniture ? 0.53 : 0.84),
+          z: s.z - dz * offset,
+        }
+        brace(g, point, dx, dz, stoppedBy / dt, person ? 'cloth' : furniture ? 'wood' : 'stone')
+      }
+    }
+    if (w.mode === 'island') plantContact(g, oldX, oldZ, dt, nx, nz)
+    const moved = hypot(s.x - oldX, s.z - oldZ)
+    const stopped = moved < 0.38 * step && stoppedBy > 0
+    if (stopped && !g.wildBlocked && !g.jumpCount && g.speed > 4 && !g.hit) {
+      g.hit = 0.55
+      g.roll = g.dash = 0
+    }
+    g.wildBlocked = stopped
+    g.speed = moved / max(dt, 1e-4)
     g.stride = (g.stride || 0) + g.speed * dt * 2.5
   } else {
     g.speed = 0
+    g.wildBlocked = false
   }
   const floorY = wildHeight(w, s.x, s.z)
   if (g.jumpCount > 0 || s.y > floorY + 0.02) {
@@ -468,6 +518,7 @@ export function wildTick(g, dt, input) {
     s.y += g.vertical * dt
     if (s.y <= floorY) {
       s.y = floorY
+      if (g.vertical < -5) puff(g, s, deep > 0.06 ? 'water' : 'dust', 0, 0, -g.vertical / 11)
       g.vertical = 0
       g.jumpCount = 0
     }
@@ -475,7 +526,7 @@ export function wildTick(g, dt, input) {
     s.y = floorY
   }
   // Walk up to them and they come at you.
-  const guardPos = w.mode === 'cave' ? caveOf(w).at.guard : { x: 0, z: -4 }
+  const guardPos = w.mode === 'cave' ? caveOf(w).at.guard : camp
   const fought = w.mode === 'cave' ? w.caveFought : w.fought
   if (!fought && !slow && !(w.guardCool > s.time) && hypot(s.x - guardPos.x, s.z - guardPos.z) < 4.2) {
     triggerWildFight(g)

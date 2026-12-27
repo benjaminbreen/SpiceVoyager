@@ -185,6 +185,13 @@ export function passerby(port, slot, country = false, voyage = 1679, bearer = fa
   return appearance({ key, port, country, model, load })
 }
 
+// A person who steps aboard or comes to greet us leaves their goods
+// behind. Preserve the street appearance for the next time we meet.
+export function unladen(look) {
+  if (!['basket', 'bolt', 'bale'].includes(look.work)) return look
+  return { ...look, work: 'none', kit: { ...look.kit, item: 'none' } }
+}
+
 // Compare routes that share the same stretch of street. If silhouettes
 // repeat, pick another bolt and cut from the same wardrobe.
 export function streetCast(plan, seed) {

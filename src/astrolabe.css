@@ -304,7 +304,7 @@ body[data-hud='astrolabe'] {
       0 14px 34px rgba(2, 9, 14, 0.72),
       0 0 0 1.5px var(--as-brass);
   }
-  & #hud:is(.fighting, .indoors, .surveying, .readingCity) #compass {
+  & #hud:is(.fighting, .indoors, .surveying, .readingCity, .atBench) #compass {
     display: none !important;
   }
   & #hud:is(.surveying, .readingCity) .asHud {
@@ -324,6 +324,7 @@ body[data-hud='astrolabe'] {
     pointer-events: auto;
     font-family: inherit;
   }
+  & .asHud.inFight .asCartouche,
   & .asHud.inFight .asOrbit,
   & .asHud.inFight .asPrompt,
   & .asHud.inFight .asSeaDeck {

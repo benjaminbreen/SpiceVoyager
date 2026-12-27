@@ -1,5 +1,6 @@
 import { portPlan } from './portPlan.js'
 import { wrap, doors, ports, walkable } from './world.js'
+import { brace } from './contact.js'
 import { indoors, freeSpace, resident, address } from './households.js'
 
 export function welcome(g, id) {
@@ -80,10 +81,27 @@ export function stepInside(g, dt, { x, z }) {
   g.speed = Math.min(1, m) * 4.1
   if (!g.speed) return
   r.heading += wrap(a - r.heading) * (1 - Math.exp(-dt * 17))
+  const ox = r.x,
+    oz = r.z
   const nx = r.x + Math.sin(a) * g.speed * dt,
     nz = r.z - Math.cos(a) * g.speed * dt
   if (freeSpace(nx, r.z, r.side)) r.x = nx
   if (freeSpace(r.x, nz, r.side)) r.z = nz
+  const gap = Math.hypot(r.x - nx, r.z - nz)
+  if (gap > 0.0001) {
+    const dx = (r.x - nx) / gap,
+      dz = (r.z - nz) / gap
+    const wall = Math.abs(nx) > 4.45 || nz < -3.12 || nz > 3.72
+    brace(
+      g,
+      { x: r.x - 0.31 * dx, y: wall ? 1.16 : 0.86, z: r.z - 0.31 * dz },
+      dx,
+      dz,
+      gap / dt,
+      wall ? 'stone' : 'wood',
+    )
+  }
+  g.speed = Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, 0.0001)
   g.feet += g.speed * dt
   if (g.feet > 1.65) {
     g.feet = 0

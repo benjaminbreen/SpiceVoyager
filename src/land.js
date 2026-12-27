@@ -3,6 +3,7 @@ import { ground } from './ground.js'
 import { district, facade } from './districts.js'
 import {
   group,
+  handheld,
   surface,
   box,
   cyl,
@@ -19,6 +20,171 @@ import {
   rand,
 } from './mesh.js'
 import { ports, homes, TAU } from './world.js'
+function quad(g, c, ...points) {
+  cloth(g, c, points, [[0, 1, 2, 0, 2, 3]])
+}
+
+// Project the upper rooms, ventilated gables and blind niches onto the
+// existing house walls. Only the Goan gallery projects over the arcade.
+function frontage(h, i, y, w, d, id) {
+  const panel = (g, c, x, y, z, w, h) =>
+    quad(g, c, [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z])
+  const frame = ['#245349', '#8c4528', '#2d585e'][id % 3]
+  if (i === 1) {
+    const f = d / 2
+    if (handheld) {
+      // A continuous arched soffit instead of overlapping voussoir blocks.
+      const arc = group(h, 0, 0, f + 0.39)
+      for (let k = 0; k <= 3; k++) {
+        const x = w * (k / 3 - 0.5)
+        box(arc, '#ffe1b8', x, 1.12, 0, 0.247, 2.24, 0.29)
+        for (const y of [0.19, 2.17]) box(arc, '#bd8259', x, y, 0, 0.33, 0.18, 0.36)
+        panel(arc, '#ffe1b8', x, 2.21, 0.16, 0.254, 1)
+        if (k === 3) break
+        const r = w / 6,
+          span = r - 0.127
+        const pt = (j, z = 0.16) => [
+          x + r + span * Math.cos((j * Math.PI) / 10),
+          2.19 + 0.87 * Math.sin((j * Math.PI) / 10),
+          z,
+        ]
+        for (let j = 0; j < 10; j++) {
+          const a = pt(j),
+            b = pt(j + 1)
+          quad(arc, '#ffe1b8', a, b, [b[0], 3.21, 0.16], [a[0], 3.21, 0.16])
+          quad(arc, '#bd8259', a, b, pt(j + 1, -0.16), pt(j, -0.16))
+        }
+      }
+      box(arc, wood, 0, 3.21, 0, w + 0.36, 0.17, 0.96)
+      for (let j = 0; j < 32; j++) panel(arc, wood, (j / 31 - 0.5) * w, 3.24, 0.41, 0.078, 0.88)
+      for (const y of [3.42, 4.08]) box(arc, '#853721', 0, y, 0.41, w + 0.23, 0.128, 0.146)
+    }
+    for (let k = -1; k <= 1; k++) {
+      const x = (k * w) / 3,
+        span = w * 0.212
+      panel(h, cream, x, 3.24, f + 0.03, span + 0.23, 1.72)
+      panel(h, '#241c20', x, 3.27, f + 0.05, span, 1.56)
+      for (const s of [-1, 1]) {
+        const a = x + (s * span) / 2,
+          b = a - s * span * 0.46
+        const reach = (k + id) % 2 === 0 ? 0.33 : 0.076
+        const edge = reach > 0.15 ? a + s * span * 0.31 : b
+        const leaf = (c, lo, hi, out) =>
+          quad(
+            h,
+            c,
+            [a, lo, f + 0.08 + out],
+            [edge, lo, f + reach + out],
+            [edge, hi, f + reach + out],
+            [a, hi, f + 0.08 + out],
+          )
+        leaf(frame, 3.29, 4.78, 0)
+        for (let j = 0; j < 5; j++) leaf('#71a395', 4.03 + j * 0.14, 4.088 + j * 0.14, 0.014)
+      }
+      box(h, cream, x, 4.975, f + 0.115, span + 0.41, 0.125, 0.226)
+    }
+    for (let k = 0; k <= 3; k++) {
+      const x = w * (k / 3 - 0.5)
+      box(h, frame, x, 4.32, f + 0.726, 0.127, 1.97, 0.145)
+      for (const s of [-1, 1])
+        if (k + s >= 0 && k + s <= 3)
+          quad(
+            h,
+            frame,
+            [x, 4.46, f + 0.721],
+            [x + s * 0.51, 5.13, f + 0.721],
+            [x + s * 0.71, 5.13, f + 0.721],
+            [x, 4.29, f + 0.721],
+          )
+    }
+    box(h, frame, 0, 5.144, f + 0.702, w + 0.38, 0.18, 0.24)
+    box(h, cream, 0, 5.216, f + 0.702, w + 0.52, 0.079, 0.31)
+  }
+  for (const s of [-1, 1]) {
+    const g = group(h, (s * w) / 2, 0, 0)
+    g.rotation.y = (s * Math.PI) / 2
+    if (!i) {
+      panel(
+        g,
+        surface('thatch', id % 2 ? '#ecc078' : '#c99b6b', 0.31, 0.59, 'xy'),
+        0,
+        0.51,
+        0.027,
+        d - 0.08,
+        2.84,
+      )
+      for (const k of [-1, 1]) {
+        const z = k * d * 0.43
+        quad(g, wood, [z, 0.53, 0.12], [z + 0.13, 0.53, 0.12], [0.13, 3.28, 0.12], [0, 3.28, 0.12])
+        quad(g, wood, [z, y, 0.1], [z, y - 0.19, 0.1], [0, y + 1.16, 0.1], [0, y + 1.36, 0.1])
+      }
+      cloth(
+        g,
+        dark,
+        [
+          [-d * 0.4, y + 0.09, 0.057],
+          [d * 0.4, y + 0.09, 0.057],
+          [0, y + 1.35, 0.057],
+        ],
+        [[0, 1, 2]],
+      )
+      for (let k = 0; k < 6; k++)
+        panel(g, k % 2 ? '#a46432' : '#da9e52', 0, y + 0.14 + k * 0.18, 0.079, d * (0.754 - k * 0.108), 0.095)
+    } else if (i === 1) {
+      panel(g, cream, 0, 3.09, 0.067, d, 0.18)
+      for (const k of [-1, 1]) {
+        const x = k * d * 0.234
+        panel(g, cream, x, 3.47, 0.032, 1.41, 1.42)
+        panel(g, frame, x, 3.59, 0.051, 1.17, 1.17)
+        for (let j = 0; j < 5; j++) panel(g, '#312728', x, 3.663 + j * 0.216, 0.068, 1.115, 0.109)
+        box(g, cream, x, 3.43, 0.11, 1.5, 0.13, 0.27)
+      }
+    } else {
+      const tile = id % 2 ? '#2b6371' : '#3d7470'
+      panel(g, '#803831', 0, 3.28, 0.089, d, 0.34)
+      for (let j = -5; j <= 5; j++) {
+        const x = j * d * 0.086
+        quad(
+          g,
+          j % 2 ? tile : cream,
+          [x - 0.15, 3.45, 0.114],
+          [x, 3.59, 0.114],
+          [x + 0.15, 3.45, 0.114],
+          [x, 3.31, 0.114],
+        )
+      }
+      for (const k of [-1, 1]) {
+        const x = k * 0.9
+        for (const [col, t, r] of [
+          [cream, 0.107, 0.713],
+          ['#914628', 0.122, 0.59],
+          [dark, 0.14, 0.36],
+        ]) {
+          const top = 2.02
+          panel(g, col, x, 0.79, t, r * 2, top - 0.79)
+          cloth(
+            g,
+            col,
+            [
+              [x - r, top, t],
+              [x - r * 0.73, top + r * 0.62, t],
+              [x, top + r * 1.19, t],
+              [x + r * 0.73, top + r * 0.62, t],
+              [x + r, top, t],
+            ],
+            [[0, 1, 2, 0, 2, 3, 0, 3, 4]],
+          )
+        }
+        for (let j = -1; j <= 1; j++) panel(g, wood, x + j * 0.21, 0.81, 0.16, 0.049, 1.32)
+        const z = k * (d / 2 - 0.18)
+        box(g, '#bc7142', z, y + 0.45, 0, 0.53, 0.85, 0.52)
+        box(g, cream, z, y + 0.88, 0, 0.58, 0.083, 0.58)
+        box(g, tile, z, y + 0.731, 0, 0.54, 0.11, 0.54)
+      }
+    }
+  }
+}
+
 function house(g, i, [x, z, w, d, a], idx) {
   let h = group(g, x, 1.16, z)
   h.rotation.y = a
@@ -31,13 +197,14 @@ function house(g, i, [x, z, w, d, a], idx) {
   }
   if (i === 2) paint = ['#cd8956', '#da9e5d', '#ad6d43'][idx % 3]
   box(h, surface('masonry', '#ba957c', 2, 0.77), 0, -0.65, 0, w + 0.16, 1.44, d + 0.16)
-  facade(h, i, y, w, d)
+  if (i !== 1 || !handheld) facade(h, i, y, w, d)
+  frontage(h, i, y, w, d, idx)
   if (i !== 1) veranda(h, i, y, w, d, idx)
   box(
     h,
     surface(
       i === 2 ? 'masonry' : 'plaster',
-      i === 2 ? '#ecbf99' : i === 1 ? paint : ['#fff1dc', '#f1d09e', '#f9e1b4'][idx % 3],
+      i === 2 ? ['#edb17f', '#d68853', '#f9c88c'][idx % 3] : paint,
       1.2,
       1,
     ),
@@ -106,16 +273,21 @@ function house(g, i, [x, z, w, d, a], idx) {
         0.21,
         len,
       )
-      for (let j = -w / 2 - 0.5; j < w / 2 + 0.57; j += 0.28)
-        rod(
-          slope,
-          i === 0 ? (rand() > 0.44 ? '#b88142' : '#c99144') : rand() > 0.48 ? '#e07643' : '#cc562e',
-          [j, 0.121, -len / 2],
-          [j, 0.121, len / 2],
-          0.062,
-          0.069,
-          5,
-        )
+      for (let j = -w / 2 - 0.5; j < w / 2 + 0.57; j += 0.28) {
+        const c = !i ? (rand() > 0.44 ? '#b88142' : '#c99144') : rand() > 0.48 ? '#e07643' : '#cc562e'
+        // The Mannar thatch already covers the roof timbers. On a phone,
+        // draw the visible crest of each Goan tile without buried cylinders.
+        if (i && handheld)
+          quad(
+            slope,
+            c,
+            [j - 0.048, 0.114, -len / 2],
+            [j - 0.048, 0.114, len / 2],
+            [j + 0.048, 0.155, len / 2],
+            [j + 0.048, 0.155, -len / 2],
+          )
+        else if (i) rod(slope, c, [j, 0.121, -len / 2], [j, 0.121, len / 2], 0.062, 0.069, 5)
+      }
       if (!i)
         for (let j = 0; j < 9; j++)
           box(
@@ -128,7 +300,8 @@ function house(g, i, [x, z, w, d, a], idx) {
             0.16,
             len / 9 + 0.069,
           ).rotation.x = s * 0.22
-      for (let side of [-1, 1]) box(slope, cream, side * (w / 2 + 0.62), 0, 0, 0.13, 0.26, len + 0.06)
+      for (let side of [-1, 1])
+        box(slope, i ? cream : wood, side * (w / 2 + 0.62), 0, 0, 0.13, 0.26, len + 0.06)
     }
     for (let s of [-1, 1])
       cloth(
@@ -164,7 +337,29 @@ function canopy(g, x, z, i) {
         1.69,
       )
       roof.rotation.x = a * 0.46
-      oval(h, col, j * 0.44, 2.56, a * 1.47, 0.226, 0.211, 0.055)
+      const x = j * 0.44,
+        z = a * 1.493
+      const drop = i === 2 ? 2.34 : i === 1 ? 2.43 : 2.39 + 0.045 * Math.cos(j)
+      quad(h, col, [x - 0.22, 2.686, z], [x + 0.22, 2.686, z], [x + 0.213, drop, z], [x - 0.213, drop, z])
+      if (i)
+        cloth(
+          h,
+          col,
+          [
+            [x - 0.213, drop, z],
+            [x + 0.213, drop, z],
+            [x, drop - (i === 1 ? 0.2 : 0.09), z],
+          ],
+          [[0, 1, 2]],
+        )
+      quad(
+        h,
+        j % 2 ? cream : wood,
+        [x - 0.218, drop + 0.061, z + a * 0.005],
+        [x + 0.218, drop + 0.061, z + a * 0.005],
+        [x + 0.218, drop + 0.095, z + a * 0.005],
+        [x - 0.218, drop + 0.095, z + a * 0.005],
+      )
     }
   }
   box(h, surface('teak', '#c39e8b', 2, 0.65), 0, 0.45, 0, 4, 0.87, 1.62)
@@ -203,17 +398,10 @@ export function makeLand(scene) {
       let x = rand() * 28 - 14,
         z = rand() * 28 - 14
       if (x * x + z * z > 175 || (i === 1 && Math.abs(x) < 2)) continue
-      oval(
-        g,
-        j % 2 ? '#c69554' : '#efd495',
-        x,
-        1.247,
-        z,
-        0.036 + rand() * 0.079,
-        0.015 + rand() * 0.027,
-        0.056,
-        true,
-      )
+      const rx = 0.036 + rand() * 0.079,
+        ry = 0.015 + rand() * 0.027
+      if (handheld && j % 3) continue
+      oval(g, j % 2 ? '#c69554' : '#efd495', x, 1.247, z, rx, ry, 0.056, true)
     }
     for (let j = 0; j < 20; j++)
       box(
@@ -314,12 +502,24 @@ function veranda(h, port, y, w, d, id) {
     }
   }
   if (!delta) {
-    // Palm battens and a woven screen in the open gable.
-    for (let j = 0; j < 7; j++) {
-      const half = w * (0.446 - 0.058 * j)
-      box(h, j % 2 ? '#905236' : '#bd8752', 0, y + 0.149 + j * 0.17, f + 0.05, half * 2, 0.102, 0.083)
+    // Let the thatch hang below the eave, leaving an irregular cut.
+    const n = Math.ceil(w / (handheld ? 0.26 : 0.113))
+    for (const side of [-1, 1]) {
+      const a = side * (f + 0.674)
+      for (let j = 0; j < n; j++) {
+        const x = (w + 1.16) * (j / n - 0.5),
+          span = (w + 1.16) / n
+        const end = y - 0.27 + 0.12 * Math.cos(j * 2) + 0.13 * Math.sin(j * 0.7 + id)
+        quad(
+          h,
+          j % 3 ? '#b17737' : '#dea455',
+          [x, y + 0.15, a],
+          [x + span, y + 0.15, a],
+          [x + 0.89 * span, end, a + side * 0.04],
+          [x, end + 0.08, a + side * 0.052],
+        )
+      }
     }
-    box(h, wood, 0, y + 0.72, f + 0.14, 0.115, 1.51, 0.14)
   } else {
     box(h, clothTone, 0, 3.48, f + 0.07, w, 0.32, 0.152)
     for (let j = -7; j <= 7; j++) {

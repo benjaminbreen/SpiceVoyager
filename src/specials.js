@@ -7,10 +7,12 @@ import { mastered } from './skills.js'
 import { bearing, clamp, dist, floor, wrap } from './world.js'
 import { breakCargo, burst, scare } from './action.js'
 import { cue, nearest, runOff, shift, stance, throwOver, wound } from './combat.js'
-import { loose, shapes, shatter } from './looseCargo.js'
+import { loose, shatter } from './looseCargo.js'
+import { shapes } from './rigid.js'
 import { nearby } from './wildlife.js'
 import { bed } from './swimming.js'
 import { surfaceHeight } from './habitat.js'
+import { spend } from './pouch.js'
 const { sin, cos, abs, min, max, hypot, PI } = Math
 
 export const FIRST = 0.4
@@ -76,8 +78,9 @@ const spook = (g, p, health = p.health) => {
   g.herd[p.key] = { health, when: g.s.time, dx: (p.x - g.s.x) / d, dz: (p.z - g.s.z) / d }
   if (!p.pig) g.emit('goat')
 }
-function daze(g, w, seconds, hp = 0) {
-  w.hp -= hp
+// A watchman still on his way. The harm is kept until he gets here and fights.
+function daze(g, w, seconds, harm = 0) {
+  w.hurt = (w.hurt ?? 0) + harm
   w.mode = 'stagger'
   w.timer = seconds
   burst(g, { ...w, y: w.y + 1 }, 'spark')
@@ -853,16 +856,8 @@ export const specials = {
       ],
     ],
     step(g) {
-      if (g.fight) {
-        const e = g.fight.target
-        if (e) g.s.heading += wrap(bearing(g.s, e) - g.s.heading) * 0.12
-        return
-      }
-      const w = watchman(g, 2.3, 1)
-      if (w && w.mode === 'wind') {
-        begin(g, 'heave')
-        daze(g, w, 3, 4)
-      }
+      const e = g.fight?.target
+      if (e) g.s.heading += wrap(bearing(g.s, e) - g.s.heading) * 0.12
     },
   },
   // What bracing turns into when somebody comes.
@@ -872,6 +867,32 @@ export const specials = {
     safe: 1,
     live: [],
     beats: [[0.06, (g) => g.emit('clash', 2)]],
+  },
+  // What is in the pouch, eaten, scattered or thrown. Nothing guards you meanwhile.
+  bite: {
+    name: 'Eat',
+    time: 1.05,
+    safe: 0,
+    live: [],
+    beats: [
+      [0.14, (g) => g.emit('cloth')],
+      [0.5, spend],
+    ],
+  },
+  strew: { name: 'Scatter', time: 0.85, safe: 0, live: [], beats: [[0.36, spend]] },
+  toss: {
+    name: 'Throw',
+    time: 0.95,
+    safe: 0,
+    live: [],
+    beats: [
+      [0.16, (g) => g.emit('pluck', 1)],
+      [0.44, spend],
+    ],
+    // A step back from a man too close to throw it at.
+    step(g, a, dt) {
+      if (a.phase < 0.36 && a.target && dist(g.s, a.target) < 3.4) glide(g, -6.5, dt)
+    },
   },
 }
 
@@ -1016,7 +1037,7 @@ export function thrownStep(g, dt) {
     s.wild ? s.y : s.port < 3 ? floor(s.port, x, z) : surfaceHeight(s.port, x, z, s.country)
   const land = (x, z) => {
     if (c) {
-      const d = max(1, hypot(x - c.center.x, z - c.center.z) / 5)
+      const d = max(1, hypot(x - c.center.x, z - c.center.z) / (c.size - 0.65))
       x = c.center.x + (x - c.center.x) / d
       z = c.center.z + (z - c.center.z) / d
     }

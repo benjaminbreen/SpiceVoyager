@@ -83,7 +83,9 @@ function jar(m, x, y, z, h, r, color, style, edge = bone, n = handheld ? 8 : 12)
 
 export function planter(m, x, z, size = 1, arid = false) {
   const at = (a, r, h) => [x + size * r * cos(a), 1.34 + size * h, z + size * r * sin(a)]
+  m.mount(x, 1.34, z, 'pot')
   vessel(m, x, 1.34, z, 0.59 * size, 0.325 * size, '#b9532e', 'jar', '#d78a4a', 8)
+  m.mount(x, 1.34, z, 'leaf')
   for (let j = 0; j < 14; j++) {
     const a = j * 2.4 + x,
       length = 0.33 + 0.24 * cos(j * 9),
@@ -97,6 +99,7 @@ export function planter(m, x, z, size = 1, arid = false) {
       m.face(c[(j + (s > 0 ? 1 : 0)) % 3], base, brim, tip, mid)
     }
   }
+  m.mount()
 }
 function festoon(m, x, z, dye, print, y) {
   const { face, box, drum } = m
@@ -260,7 +263,7 @@ export function stall(m, p, q, j) {
   box('#965b3c', x, 1.34, z + 3.17, 5.15, 0.816, 1.31, 'teak')
   box(wood, x, 2.155, z + 3.17, 5.31, 0.127, 1.409, 'teak')
   for (let n = -3; n <= 3; n++) box(wood, x + n * 0.72, 1.36, z + 2.497, 0.046, 0.795, 0.05, 'teak')
-  box(bronze, x, 2.14, z + 2.446, 5.26, 0.029, 0.048)
+  box(bronze, x, 2.14, z + 2.446, 5.26, 0.029, 0.048, 'brass')
   const a = x - 1.94,
     b = x + 0.35
   face(
@@ -282,6 +285,7 @@ export function stall(m, p, q, j) {
       v = z + 2.93,
       y = 2.282
     if (k === 4 || k === 5) continue
+    m.mount(u, y, v, 'ware')
     if (cloth || kind === 'book') {
       for (let n = 0; n < 2 + (k % 3); n++)
         box(n % 2 ? colors[k % 4] : bone, u, y + n * 0.114, v, 0.618, 0.112, 0.681, n % 2 ? 'canvas' : print)
@@ -318,6 +322,7 @@ export function stall(m, p, q, j) {
       vessel(m, u + 0.153, y, v + 0.365, 0.317, 0.123, bone, 'jar', wood)
     }
   }
+  m.mount()
   // Scale beam, two hanging brass pans and their cords.
   const pole = x + 1.47
   drum(wood, pole, 2.282, z + 2.975, 0.12, 0.089, 0.08, 10)
@@ -325,6 +330,7 @@ export function stall(m, p, q, j) {
   box(brown, pole, 2.919, z + 2.975, 1.04, 0.049, 0.056)
   for (const s of [-1, 1]) {
     const dx = pole + s * 0.43
+    m.mount(dx, 2.95, z + 2.96, 'hang')
     for (const t of [-1, 1])
       face(
         brown,
@@ -339,6 +345,7 @@ export function stall(m, p, q, j) {
       const u = x + s * (1.91 + n * 0.211),
         v = z + 2.21
       const l = 0.57 + 0.185 * sin(n * 13.4 + s)
+      m.mount(u, 4.32, v, 'hang')
       box(bone, u, 4.04 - l, v, 0.018, l + 0.28, 0.02)
       if (kind === 'rope') {
         for (let k = 0; k < 9; k++) {
@@ -364,7 +371,6 @@ export function stall(m, p, q, j) {
       }
     }
   }
+  m.mount()
   planter(m, x - 2.32, z + 1.96, 1.22, sea)
-  vessel(m, x + 2.33, 1.342, z + 1.947, 0.786, 0.372, '#b4572e', 'jar', bone)
-  vessel(m, x + 1.83, 1.342, z + 1.96, 0.47, 0.239, '#327972', 'jar', bronze)
 }

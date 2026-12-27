@@ -3,6 +3,8 @@ import { foreign } from './gazetteer.js'
 import { acrossTable, closeup, talking, talkView } from './studio.js'
 import { buyerActs } from './haggle.js'
 import { syncCargo, contact } from './cargo.js'
+import { bracePose } from './contact.js'
+import { drawContacts } from './contactArt.js'
 import * as T from 'three'
 import {
   group,
@@ -910,7 +912,7 @@ export function drawInside(view, game, t, dt) {
     room.draw(t, r, game.dialog, game.haggle)
     a.actor.position.set(r.x, 0.041, r.z)
     a.actor.rotation.set(0, Math.PI - r.heading, 0, 'YXZ')
-    a.animate(t, view.phase, game.speed / 5, false, 0, 0, true, game.street)
+    a.animate(t, view.phase, game.speed / 5, false, 0, 0, true, { ...game.street, push: bracePose(game) })
     const k = cam.aspect < 1 ? 7.9 : 7.23
     const focus = new V(r.x * (cam.aspect < 1 ? 0.92 : 0.52), 1.05, r.z * 0.59 - 0.48)
     cam.position.copy(focus).add(new V(-Math.sin(r.yaw) * k, 3.61, Math.cos(r.yaw) * k))
@@ -925,6 +927,7 @@ export function drawInside(view, game, t, dt) {
     }
   }
   cam.updateProjectionMatrix()
+  drawContacts(room.scene, game, cam)
   view.paint(room.scene, cam, 0.69)
   view.scene.add(a.actor)
   view.wasMenu = true

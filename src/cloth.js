@@ -29,12 +29,14 @@ function closeSeam(geo, n, rows) {
 }
 // Rows run from the bottom up: [height, half width, half depth, forward, aside].
 // `fold` swells the cloth by a share of its width at an angle and a height; the
-// front is 0. `lip` is how thick the edges look, and `ends` which are turned in.
+// front is 0. `fall` raises the cloth at a tuck or pinned corner.
+// `lip` is how thick the edges look, and `ends` which are turned in.
 export function shell(parent, stuff, rows, o = {}) {
   // A phone gets every other row of a long garment.
-  if (handheld && rows.length > 8) rows = rows.filter((_, i) => i % 2 === 0 || i === rows.length - 1)
-  const { from = -PI, to = PI, power = 0.93, fold = null, lip = 0.009, ends = 'low' } = o
-  const n = Math.max(8, Math.round((o.n ?? 48) * (handheld ? 0.4 : 1)))
+  if (handheld && rows.length > 8 && o.n !== 2)
+    rows = rows.filter((_, i) => i % 2 === 0 || i === rows.length - 1)
+  const { from = -PI, to = PI, power = 0.93, fold, fall, lip = 0.009, ends = 'low' } = o
+  const n = Math.max(2, Math.round((o.n ?? 48) * (handheld ? 0.4 : 1)))
   const list = rows.map((r) => [r[0], r[1], r[2], r[3] ?? 0, r[4] ?? 0, 0])
   const inner = ([y, a, b, z, x], up) => [y + up, a - lip, b - lip, z, x, 1]
   if (ends === 'low' || ends === 'both')
@@ -50,16 +52,18 @@ export function shell(parent, stuff, rows, o = {}) {
     uv = [],
     tri = []
   const p = (v) => sign(v) * abs(v) ** power
+  // Keep the warp straight. Recomputing the repeat at each radius makes
+  // checks and stripes fan out diagonally across the whole back of a coat.
+  const width = rows.reduce((sum, r) => sum + r[1] + r[2], 0) / (2 * rows.length)
+  const step = width * abs((to - from) / n)
   let up = 0
   list.forEach(([y, a, b, z = 0, x = 0], j) => {
     if (j) up += hypot(y - list[j - 1][0], (a - list[j - 1][1]) * 0.8)
-    let round = 0
     for (let i = 0; i <= n; i++) {
       const t = from + ((to - from) * i) / n,
         k = 1 + (fold ? fold(t, y) : 0)
-      points.push([x + a * k * p(sin(t)), y, z + b * k * p(cos(t))])
-      if (i) round += ((a + b) / 2) * abs((to - from) / n)
-      uv.push(round, up)
+      points.push([x + a * k * p(sin(t)), y + (fall ? fall(t, y) : 0), z + b * k * p(cos(t))])
+      uv.push(i * step, up)
       const q = j * (n + 1) + i
       if (i && j) tri.push([q - n - 2, q - n - 1, q, q - n - 2, q, q - 1])
     }
@@ -69,13 +73,49 @@ export function shell(parent, stuff, rows, o = {}) {
   if (abs(to - from - 2 * PI) < 1e-6) closeSeam(m.geometry, n, list.length)
   return m
 }
+// Each change of yarn begins at the marked row. Neighbouring sections
+// share the same cut, so a narrow binding always follows the folds.
+export function bands(g, rows, shape = {}) {
+  let start = 0
+  for (let i = 1; i < rows.length; i++) {
+    if (!rows[i][3] && i < rows.length - 1) continue
+    const section = rows.slice(start, i + 1).map((r) => r.slice(0, 3))
+    shell(g, rows[start][3], section, { ends: '', ...shape })
+    start = i
+  }
+}
+// A valley in a fold receives less light from the sky. Estimate it once in
+// the rest pose from the two neighbouring stitches, before cloth starts to move.
+export function shadeFolds(g) {
+  const point = new V(),
+    normal = new V(),
+    a = new V(),
+    b = new V()
+  for (const o of g.children) {
+    const { position: p, normal: n, color: c } = o.geometry.attributes
+    for (let i = 1; i < p.count - 1; i++) {
+      point.fromBufferAttribute(p, i)
+      normal.fromBufferAttribute(n, i)
+      a.fromBufferAttribute(p, i - 1)
+        .sub(point)
+        .normalize()
+      b.fromBufferAttribute(p, i + 1)
+        .sub(point)
+        .normalize()
+      // Skip the jump from the end of one row to the start of the next.
+      if (a.dot(b) > -0.24) continue
+      const k = 1 - clamp(a.add(b).dot(normal) * 0.46, 0, 0.3)
+      c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k)
+    }
+  }
+}
 // A length of cloth laid over the body. Every point is [x, y, z] with half its
 // width as another arrow, and the cloth bellies out between its edges.
 export function swathe(
   parent,
   stuff,
   points,
-  { pleats = 0, deep = 0.006, belly = 0.01, steps = 28, across = 14 } = {},
+  { pleats = 0, deep = 0.006, belly = 0.01, steps = 28, across = 14, border } = {},
 ) {
   const line = new T.CatmullRomCurve3(
     points.map((p) => new V(p[0], p[1], p[2])),
@@ -89,7 +129,9 @@ export function swathe(
   )
   const n = handheld ? Math.round(steps * 0.45) : steps,
     m = handheld ? Math.round(across * 0.45) : across
-  const out = [],
+  const trim = [],
+    edge = [],
+    out = [],
     uv = [],
     tri = []
   let along = 0,
@@ -106,12 +148,19 @@ export function swathe(
       const lift =
         belly * (1 - v * v) + (pleats ? deep * (abs(sin(pleats * v * PI * 0.5 + 0.7 * sin(5 * f))) - 0.4) : 0)
       out.push(c.clone().addScaledVector(w, v).addScaledVector(face, lift).toArray())
+      if (border && (i === 0 || i === m)) {
+        const at = new V(...out.at(-1))
+        trim.push(at.toArray(), at.addScaledVector(w, 0.105 * v).toArray())
+        const a = trim.length - 2
+        if (j) edge.push([a - 4, a - 3, a, a - 3, a + 1, a])
+      }
       uv.push(v * w.length(), along)
       const q = j * (m + 1) + i
       if (i && j) tri.push([q - m - 2, q - m - 1, q, q - m - 2, q, q - 1])
     }
   }
   const o = cloth(parent, stuff, out, tri)
+  if (border) cloth(parent, border, trim, edge)
   o.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return o
 }
@@ -170,6 +219,7 @@ export function draped(rig, build, { long, legs = false, open = 0 } = {}) {
   const g = group(rig.hips)
   build(g)
   const parts = movable(g)
+  shadeFolds(g)
   const lag = { x: 0, z: 0, vx: 0, vz: 0, clock: null, at: new V() }
   let was = ''
   lately(g, () => {

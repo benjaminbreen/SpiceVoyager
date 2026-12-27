@@ -1,7 +1,7 @@
 // What is drawn round the special moves: the streak behind the weapon, dust and
 // sand, pepper, powder smoke, coins, and whatever has left somebody's hand.
 import * as T from 'three'
-import { handheld, group } from './mesh.js'
+import { cyl, group, handheld, lathe, oval, rod } from './mesh.js'
 import { dustTint, softPuffs } from './dustArt.js'
 import { holding } from './heldArt.js'
 import { ground } from './combat.js'
@@ -14,7 +14,9 @@ const V = T.Vector3
 const white = new T.Color('#f3ecdc'),
   spray = new T.Color('#dff3f4'),
   pepper = new T.Color('#7d6650'),
-  speck = new T.Color('#3d3029')
+  speck = new T.Color('#3d3029'),
+  soot = new T.Color('#5d544d'),
+  clay = new T.Color('#b0653d')
 const some = (n) => (handheld ? Math.ceil(n * 0.42) : n)
 
 // A star of light with four thin points, turned to the eye.
@@ -223,6 +225,51 @@ function scatter(scene, geo, mat, limit) {
   }
 }
 
+// What comes out of the pouch, drawn large enough to be seen from behind.
+const made = {
+  dates(g) {
+    oval(g, '#6b3a22', 0, 0, 0, 0.034, 0.055, 0.034).rotation.z = 0.5
+    oval(g, '#7d4527', 0.045, 0.02, 0.01, 0.031, 0.051, 0.031).rotation.z = -0.4
+  },
+  betel(g) {
+    // A leaf folded to a point round the nut and pinned with a clove.
+    const leaf = cyl(g, '#3f8a45', 0, 0, 0, 0.066, 0.004, 0.13, 4)
+    leaf.rotation.set(0.5, 0.6, 0.2)
+    oval(g, '#2f6d38', 0, 0.055, 0.03, 0.06, 0.018, 0.05)
+    oval(g, '#4a2a1c', 0, 0.02, 0.062, 0.012)
+  },
+  opium(g) {
+    oval(g, '#2b1811', 0, 0, 0, 0.044, 0.04, 0.044)
+    oval(g, '#8d6a4a', 0.012, 0.026, 0.01, 0.034, 0.014, 0.034)
+  },
+  pepper(g) {
+    oval(g, '#d8c3a0', 0, 0, 0, 0.07, 0.06, 0.07)
+    oval(g, '#4a3a30', 0, 0.034, 0, 0.056, 0.034, 0.056)
+  },
+  silver(g) {
+    for (const [x, y, z, r] of [
+      [0, 0, 0, 0.1],
+      [0.03, 0.022, 0.01, 0.5],
+      [-0.02, 0.043, 0.018, -0.3],
+    ])
+      cyl(g, '#e6e4dc', x, y, z, 0.05, 0.05, 0.014, 12).rotation.x = r
+  },
+  pot(g) {
+    lathe(g, '#b0653d', 0, -0.1, 0, [
+      [0, 0],
+      [0.07, 0.004],
+      [0.118, 0.06],
+      [0.124, 0.115],
+      [0.086, 0.17],
+      [0.05, 0.19],
+      [0.062, 0.212],
+      [0, 0.214],
+    ])
+    oval(g, '#e4d3ac', 0, 0.112, 0, 0.058, 0.016, 0.058)
+    rod(g, '#5c4a35', [0.02, 0.11, 0], [0.075, 0.19, 0.02], 0.011, 0.009)
+  },
+}
+
 export function specialArt(scene) {
   const R = rng(9173)
   const puffs = softPuffs(scene, 'Moves', handheld ? 90 : 230)
@@ -236,11 +283,12 @@ export function specialArt(scene) {
     scene,
     new T.CylinderGeometry(1, 1, 0.22, 10),
     new T.MeshLambertMaterial({ emissive: '#6b675c' }),
-    14,
+    handheld ? 24 : 44,
   )
   const ribbon = streak(scene),
     flash = star(scene),
     glint = star(scene),
+    ember = star(scene),
     shot = line(scene),
     cut = line(scene)
   const silver = new T.Color('#e9e6da')
@@ -461,6 +509,64 @@ export function specialArt(scene) {
         })
       }
     },
+    // Silver goes in a fan over the ground, and is gone as they gather it up.
+    strewn(s, q) {
+      const n = handheld ? 14 : 26
+      for (let i = 0; i < n; i++) {
+        const yaw = q.yaw + between(-0.62, 0.62)
+        coins.add({
+          t: s.time + 0.05 * R(),
+          life: between(1.8, 3.1),
+          x: q.x + sin(q.yaw) * 0.6,
+          y: q.y + 1.32,
+          z: q.z - cos(q.yaw) * 0.6,
+          vx: sin(yaw) * between(1.6, 5.6),
+          vz: -cos(yaw) * between(1.6, 5.6),
+          vy: between(0.8, 3),
+          floor: ground(s, q.x, q.z) + 0.025,
+          size: 0.052,
+          spin: between(-1, 1) || 0.5,
+          c: silver,
+        })
+      }
+    },
+    // Fire first, then black smoke and bits of the pot, and dust along the ground.
+    blast(s, q) {
+      const hot = [new T.Color('#fff0b0'), new T.Color('#ffb443'), new T.Color('#f0672a')]
+      for (let i = 0; i < some(34); i++)
+        dust(s, q.x, q.z, between(1.5, 7.5), R() * PI * 2, {
+          y: q.y + between(0.15, 0.7),
+          size: between(0.5, 0.95),
+          life: 0.42,
+          lift: between(0.8, 4),
+          thick: 1,
+          c: hot[i % 3],
+        })
+      for (let i = 0; i < some(38); i++)
+        dust(s, q.x, q.z, between(0.6, 3.6), R() * PI * 2, {
+          y: q.y + between(0.2, 1),
+          size: between(0.7, 1.2),
+          life: 1.9,
+          lift: between(0.7, 2.6),
+          thick: 0.75,
+          c: i % 3 ? soot : white,
+        })
+      for (let i = 0; i < some(26); i++) {
+        const yaw = (i / some(26)) * PI * 2
+        dust(s, q.x + sin(yaw) * 0.4, q.z - cos(yaw) * 0.4, between(7, 10), yaw, {
+          size: 0.85,
+          life: 0.9,
+          lift: 0.3,
+          thick: 0.9,
+        })
+      }
+      for (let i = 0; i < some(48); i++)
+        grain(s, q.x, q.y + 0.25, q.z, R() * PI * 2, between(2, 8), between(2, 7), {
+          c: i % 4 ? clay : hot[1],
+          size: i % 4 ? 0.036 : 0.02,
+          life: 1.3,
+        })
+    },
     wind() {},
     ball() {},
     cut() {},
@@ -519,9 +625,55 @@ export function specialArt(scene) {
     spear.position.set(q.x, q.y, q.z).add(tail)
   }
 
+  // In the hand until it goes, and the pot again in the air.
+  const things = {}
+  const thing = (kind) => {
+    if (!things[kind]) made[kind]((things[kind] = group(scene)))
+    return things[kind]
+  }
+  function belongings(g, s, now, cam) {
+    for (const k in things) things[k].visible = false
+    ember.visible = false
+    const a = g.attack,
+      q = g.lob
+    let at = null
+    if (a?.item && !a.spent && a.phase > 0.12 && g.offHand) {
+      const o = thing(a.item)
+      o.visible = true
+      o.position.set(...g.offHand)
+      o.rotation.set(0, PI - s.heading, 0)
+      if (a.item === 'pot') at = o
+    } else if (q) {
+      const f = clamp((now - q.t) / q.time, 0, 1),
+        base = ground(s, q.to.x, q.to.z) + 0.1
+      const o = (at = thing('pot'))
+      o.visible = f < 1
+      o.position.set(
+        q.from.x + (q.to.x - q.from.x) * f,
+        q.from.y + (base - q.from.y) * f + 4 * q.high * f * (1 - f),
+        q.from.z + (q.to.z - q.from.z) * f,
+      )
+      o.rotation.set(f * 11, PI - s.heading, f * 3)
+      // Its match leaves a line of smoke.
+      if (o.visible && now - (q.last ?? 0) > 0.02) {
+        q.last = now
+        const { x, y, z } = o.position
+        dust(s, x, z, 0.2, R() * PI * 2, { y, size: 0.22, life: 0.7, lift: 0.2, thick: 0.7, c: white })
+      }
+    }
+    if (at?.visible && cam) {
+      ember.visible = true
+      ember.position.set(0.08, 0.2, 0.02).applyEuler(at.rotation).add(at.position)
+      ember.quaternion.copy(cam.quaternion)
+      ember.rotateZ(now * 9)
+      ember.scale.setScalar(0.17 + 0.05 * sin(now * 47))
+    }
+  }
+
   return (g, cam, weapons) => {
     const s = g.s,
       now = s.time
+    belongings(g, s, now, cam)
     if (g.attack?.special) {
       trail = g.attack.trail
       tint = toolOf(s).tilt ? '#eef4ff' : '#fff0cf'
@@ -546,6 +698,12 @@ export function specialArt(scene) {
         flash.quaternion.copy(cam.quaternion)
         flash.rotateZ(q.t * 7)
         flash.scale.setScalar(1.25 * (1 - age / 0.12))
+      } else if (q.kind === 'blast' && age < 0.17) {
+        flash.visible = true
+        flash.position.set(q.x, q.y + 0.7, q.z)
+        flash.quaternion.copy(cam.quaternion)
+        flash.rotateZ(q.t * 5 + age * 3)
+        flash.scale.setScalar(3.4 * (1 - age / 0.17) ** 0.7)
       } else if (q.kind === 'ball' && age < 0.11) {
         shot.m.visible = true
         shot.m.material.color.set('#fff3c4')

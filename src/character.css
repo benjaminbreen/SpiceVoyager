@@ -1134,3 +1134,196 @@ body[data-hud] #overlay .binnacle .point.you.ready .face {
     opacity: 1;
   }
 }
+
+/* ── The pouch ── */
+.charPage .pouch {
+  padding: 20px 0 14px;
+  border-bottom: 1px solid var(--rule);
+  & h3 {
+    font: var(--head-wt, 700) 20px/1.1 var(--title);
+    color: var(--head-ink, var(--deep));
+  }
+  & > p {
+    margin: 5px 0 11px;
+    font: 500 15px/1.35 var(--ui);
+    color: var(--fade);
+  }
+}
+body[data-hud] .charPage .garment.pouched {
+  display: flex;
+  align-items: center;
+  & > button:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+  & .toolMark {
+    width: 36px;
+    height: 36px;
+    color: var(--wax);
+  }
+  & em {
+    max-width: 92px;
+  }
+  & .refill {
+    flex: 0 0 auto;
+    width: 118px;
+    min-height: 44px;
+    margin: 0 6px;
+    padding: 6px 8px;
+    font: 650 13px/1.2 var(--ui);
+    text-align: center;
+  }
+  & button.refill {
+    border: 1px solid color-mix(in srgb, var(--wax) 60%, transparent);
+    border-radius: 3px;
+  }
+  & span.refill {
+    display: grid;
+    place-items: center;
+    color: var(--fade);
+  }
+}
+@media (max-width: 620px) {
+  body[data-hud] .charPage .garment.pouched {
+    display: block;
+    & .refill {
+      width: auto;
+      min-width: 128px;
+      margin: 0 6px 11px 57px;
+    }
+    & span.refill {
+      display: block;
+      min-height: 0;
+      margin-top: -7px;
+      padding-left: 0;
+      text-align: left;
+    }
+  }
+}
+
+/* The same affiliation appears on the two title screens and on the traveler's papers. */
+#start .startTie {
+  display: block;
+  margin: 0.35em 0;
+  font: 620 14px/1.25 var(--ui);
+  color: var(--deep);
+}
+body[data-hud='astrolabe'] #start .startTie {
+  color: inherit;
+  font-family: var(--as-ui);
+  font-size: 0.86rem;
+}
+@media (min-aspect-ratio: 11/10) and (min-width: 960px) and (max-height: 900px),
+  (min-width: 800px) and (max-height: 480px) {
+  body[data-hud='helm'] #start .hxCast {
+    grid-template-columns: repeat(9, auto);
+    gap: 2px;
+    --face-size: clamp(36px, 4.5vw - 10px, 48px);
+  }
+  body[data-hud='helm'] #start .hxTitle {
+    gap: min(2.8vh, 24px);
+  }
+}
+@media (max-width: 350px) {
+  body[data-hud='helm'] #start .hxCast {
+    --face-size: 41px;
+    column-gap: 5px;
+  }
+  body[data-hud='astrolabe'] #start .asDock .asHeroBtn .face {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  body[data-hud='helm'] #start .hxWho :is(.toolBars, .toolMoves) {
+    display: none;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) and (orientation: portrait) {
+  body[data-hud='helm'] #start .hxWho .abilities {
+    display: none;
+  }
+}
+body[data-hud] [data-panel='kit'] .charPage .charTabs {
+  gap: clamp(12px, 2.25vw, 26px);
+}
+body[data-hud] #overlay .charPage .patrons {
+  display: grid;
+  gap: 12px;
+  padding: 20px 0 8px;
+  font: 450 16px/1.45 var(--ui);
+  & section, & details {
+    display: grid;
+    gap: 10px;
+    padding: 16px 0 4px;
+    border-top: 1px solid var(--rule);
+  }
+  & .tieHead {
+    grid-template-columns: minmax(68px, 20%) 1fr;
+    gap: 20px;
+    padding-top: 0;
+    border: 0;
+    align-items: center;
+  }
+  & .tieHead svg {
+    width: 100%;
+    height: auto;
+    color: var(--wax);
+  }
+  & .tieHead small {
+    color: var(--wax);
+    font: 700 12px/1.3 var(--ui);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  & h3 {
+    font: var(--head-wt, 680) clamp(23px, 2.3vw, 34px)/1.1 var(--title);
+    margin: 6px 0 4px;
+  }
+  & p {
+    font: inherit;
+    color: var(--fade);
+    margin: 0;
+  }
+  & b {
+    color: var(--deep);
+    font-size: 15px;
+  }
+  & strong {
+    font: var(--head-wt, 680) 21px/1.2 var(--title);
+  }
+  & .tieSign {
+    display: grid;
+    gap: 10px;
+    padding: 2px 0 2px 16px;
+    border-left: 3px solid var(--wax);
+  }
+  & .tieNews {
+    font-weight: 650;
+    color: var(--wax);
+  }
+  & details {
+    padding: 0;
+  }
+  & details p {
+    margin: 0 0 12px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 920px), (max-height: 560px) {
+  body[data-hud] [data-panel='kit'] .charPage .charTabs {
+    justify-content: space-between;
+    gap: 6px;
+    & button {
+      font-size: 14px;
+    }
+  }
+  body[data-hud] #overlay .charPage .patrons {
+    gap: 8px;
+    padding-top: 12px;
+    font-size: 15px;
+    & .tieHead {
+      gap: 12px;
+    }
+  }
+}

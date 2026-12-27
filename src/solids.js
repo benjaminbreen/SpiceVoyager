@@ -64,21 +64,86 @@ export class Solids {
           dz = z - near.z,
           d = sqrt(dx * dx + dy * dy + dz * dz)
         if (d >= girth) continue
-        // Behind the face by a little: the way out is through it.
+        // Boards, rails and shutters have two usable sides. Only a closed
+        // rock has consistent outward winding and can recover a trapped foot.
         const side = dx * t[k + 9] + dy * t[k + 10] + dz * t[k + 11]
         const flat = hypot(t[k + 9], t[k + 11])
         let ux = dx,
           uz = dz,
           l = hypot(dx, dz),
           deep = girth - d
-        if (l < 0.02 || side < 0) {
+        const buried = side < 0 && this.tags[id] === ROCK
+        if (l < 1e-6 || buried) {
           ux = t[k + 9]
           uz = t[k + 11]
           l = flat
-          if (side < 0) deep = girth + d
+          if (buried) deep = girth + d
         }
         if (l < 0.02) continue
-        if (!best || deep > best.deep) best = { deep, x: ux / l, z: uz / l, id, tag: this.tags[id] }
+        if (!best || deep > best.deep)
+          best = {
+            deep,
+            x: ux / l,
+            z: uz / l,
+            id,
+            tag: this.tags[id],
+            point: { x: near.x, y: near.y, z: near.z },
+          }
+      }
+    }
+    return best
+  }
+  // Probe the actual tool shaft against the same faces as the walker,
+  // including the tops of counters and the undersides of beams. Clip
+  // against each face's plane before testing its boundary. Cell lists
+  // overlap by 40 cm, so only visit each traversed cell once.
+  strike(x, y, z, dx, dy, dz, length, r = 0.055) {
+    const t = this.tri,
+      steps = Math.ceil(length / 0.26)
+    let best = null,
+      last,
+      limit = length
+    for (let i = 0; i <= steps; i++) {
+      const u = (i * length) / steps
+      if (u > limit + 0.4) break
+      const key = floor((x + dx * u) / CELL) * 65536 + floor((z + dz * u) / CELL)
+      if (key === last) continue
+      last = key
+      const list = this.cells.get(key)
+      if (!list) continue
+      for (const id of list) {
+        const k = id * 12
+        const ny = t[k + 10],
+          nx = t[k + 9],
+          nz = t[k + 11]
+        const a = (x - t[k]) * nx + (y - t[k + 1]) * ny + (z - t[k + 2]) * nz
+        const b = dx * nx + dy * ny + dz * nz
+        if ((a > r && a + b * limit > r) || (a < -r && a + b * limit < -r)) continue
+        const dir = b > 0 ? -1 : 1
+        const lo = Math.abs(b) > 0.00001 ? max(0, (dir * r - a) / b) : 0
+        const hi = Math.abs(b) > 0.00001 ? min(limit, (-dir * r - a) / b) : limit
+        const count = max(1, Math.ceil((hi - lo) / (0.95 * r)))
+        for (let j = 0; j <= count; j++) {
+          const d = lo + ((hi - lo) * j) / count
+          const px = x + d * dx,
+            py = y + d * dy,
+            pz = z + d * dz
+          nearest(t, k, px, py, pz)
+          if ((px - near.x) ** 2 + (py - near.y) ** 2 + (pz - near.z) ** 2 > r * r + 1e-8) continue
+          limit = d
+          const sign = a < 0 ? -1 : 1
+          best = {
+            x: near.x,
+            y: near.y,
+            z: near.z,
+            nx: sign * nx,
+            ny: sign * ny,
+            nz: sign * nz,
+            tag: this.tags[id],
+            distance: d,
+          }
+          break
+        }
       }
     }
     return best
@@ -128,6 +193,19 @@ export class Solids {
   // Move a body from one place to the next and slide it along what it meets.
   // Someone already caught inside a rock can always move out, never deeper.
   slide(x0, z0, x, z, y) {
+    // A fast roll can cross both sides of a narrow rail in one long frame.
+    const steps = Math.ceil(hypot(x - x0, z - z0) / 0.22)
+    if (steps > 1 && steps <= 12) {
+      let result = { x: x0, z: z0 },
+        hit
+      for (let j = 0; j < steps; j++) {
+        const dx = (x - x0) / steps,
+          dz = (z - z0) / steps
+        result = this.slide(result.x, result.z, result.x + dx, result.z + dz, y)
+        if (result.hit) hit = result.hit
+      }
+      return { ...result, hit: hit ?? null }
+    }
     const was = this.touch(x0, y, z0)
     let hit = null
     for (let n = 0; n < 4; n++) {
@@ -221,6 +299,9 @@ export const stands = (root) => {
   return root
 }
 const yielding = /ajrak|linen|madder|cane|leaves|grass/
+export function substance(tag) {
+  return typeof tag === 'string' ? tag : 'stone'
+}
 const REACH = 46
 const PER_FRAME = 5000
 export const ROCK = 1
@@ -249,6 +330,12 @@ export function surveyor() {
         job.flip = job.m.determinant() < 0
       }
       for (; job.at < count; job.at += 3) {
+        const grove = mesh.userData.groves?.[job.grove ?? 0]
+        if (grove?.from === job.at) {
+          job.at = grove.end - 3
+          job.grove = (job.grove ?? 0) + 1
+          continue
+        }
         if (budget-- <= 0) return 0
         const i = job.at
         const at = (v, k) => v.fromBufferAttribute(pos, g.index ? g.index.getX(k) : k).applyMatrix4(job.m)
@@ -258,8 +345,10 @@ export function surveyor() {
         // Mouldings, pegs and carving are too small to stop anyone.
         const wide = max(a.distanceToSquared(b), b.distanceToSquared(c), c.distanceToSquared(a))
         if (wide < 0.03) continue
-        if (job.flip) solids.face(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z, job.tag)
-        else solids.face(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, job.tag)
+        const tag = mesh.userData.faceTags?.get(g.index.getX(i) & ~3) ?? job.tag
+        if (tag === 'soft') continue
+        if (job.flip) solids.face(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z, tag)
+        else solids.face(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, tag)
       }
       job.at = 0
       job.copy++
@@ -288,7 +377,7 @@ export function surveyor() {
           const m = mesh.material
           if (m.transparent || m.alphaTest || m.isMeshBasicMaterial || m.isShaderMaterial)
             return known.add(mesh)
-          const map = m.map?.image?.src ?? ''
+          const map = mesh.userData.finish || m.userData.cut?.name || m.map?.image?.src || ''
           if (yielding.test(map)) return known.add(mesh)
           // An instanced mesh finds its own bounds; the others share their shape's.
           if (mesh.isInstancedMesh && !mesh.boundingSphere) mesh.computeBoundingSphere()
@@ -302,7 +391,15 @@ export function surveyor() {
           queue.push({
             mesh,
             d: hypot(ball.center.x - s.x, ball.center.z - s.z),
-            tag: /rock/.test(map) ? ROCK : 0,
+            tag: /rock|crag/.test(map)
+              ? ROCK
+              : /teak|timber|wood|lattice|panels|blinds/.test(map)
+                ? 'wood'
+                : map === 'brass'
+                  ? 'metal'
+                  : map === 'glaze'
+                    ? 'jar'
+                    : 0,
             copies: mesh.isInstancedMesh ? mesh.count : 1,
             copy: 0,
             at: 0,

@@ -116,6 +116,7 @@ export function footSpray(scene) {
 }
 
 // Stretch a thin crown into pointed lobes. Its upper edge fragments into the spray above.
+// A foot or a falling body throws one up. A swimmer's hand slides in without it.
 function makeSheet(scene) {
   const N = 32,
     geo = new T.BufferGeometry()
@@ -147,7 +148,7 @@ function makeSheet(scene) {
     for (const e of events) {
       const t = s.time - e.t
       const k = Math.sqrt(e.power)
-      if (e.port !== s.port || t < 0 || t > 0.4 * k || e.power < 0.26) continue
+      if (e.port !== s.port || t < 0 || t > 0.4 * k || e.power < 0.26 || e.kind === 'stroke') continue
       const h = t * (3.32 * k * (e.tall ?? 1) - 8.3 * t)
       // A big entry breaks up into froth, so its sheet stays thin.
       const opacity = Math.min(1, h * 14) * (e.kind === 'plunge' ? 0.26 * Math.max(0, 1 - t / 0.3) : 1)

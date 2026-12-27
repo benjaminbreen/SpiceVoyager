@@ -1,6 +1,9 @@
 // Draws whatever wild place the player is in: a cave (caveView.js) or an empty
 // island (islandView.js), with the traveler and the camera.
+import { drawContacts } from './contactArt.js'
 import * as T from 'three'
+import { searchPose } from './seaChestArt.js'
+import { furnishings } from './seaChest.js'
 import { handheld } from './mesh.js'
 import { buildCave, caveEye, wallEye } from './caveView.js'
 import { buildIsland } from './islandView.js'
@@ -30,11 +33,13 @@ export function leaveWild(view) {
   if (!view.wildScene) return
   const actors = view.people ? Object.values(view.people).map((p) => p.actor) : []
   const { scene, dispose } = view.wildScene
-  dispose ? dispose(actors) : disposeScene(scene, actors)
+  dispose?.(actors)
+  disposeScene(scene, actors)
   for (const actor of actors) if (actor && view.scene && actor.parent !== view.scene) view.scene.add(actor)
   view.wildScene = null
 }
-const facing = new T.Vector3()
+const facing = new T.Vector3(),
+  framing = new T.Vector3()
 export function drawWild(view, game, t, dt) {
   const s = game.s,
     w = s.wild,
@@ -53,6 +58,7 @@ export function drawWild(view, game, t, dt) {
   hero.actor.position.set(s.x, s.y + 0.03, s.z)
   hero.actor.rotation.set(0, PI - s.heading, 0, 'YXZ')
   view.phase += dt * (game.speed || 0) * 2.15
+  const b = furnishings(w).box
   hero.animate(
     t,
     view.phase,
@@ -61,7 +67,7 @@ export function drawWild(view, game, t, dt) {
     game.swing || 0,
     game.roll || 0,
     false,
-    { game },
+    { game, search: searchPose(game, b) },
   )
   const art = inCave && game.view?.wide ? game.view : null
   if (inCave) {
@@ -74,18 +80,28 @@ export function drawWild(view, game, t, dt) {
   } else ws.update(game, t, dt)
 
   // Look past the traveler's shoulder at anything within reach.
+  const dx = b.x - s.x,
+    dz = b.z - s.z
+  const distance = Math.hypot(dx, dz)
+  const ahead = (dx * sin(s.yaw) - dz * cos(s.yaw)) / Math.max(0.01, distance)
+  const focus =
+    game.fight || art || game.jumpCount
+      ? 0
+      : clamp((2.62 - distance) / 1.21, 0, 1) * clamp((ahead - 0.32) / 0.43, 0, 1)
+  ws.focus = T.MathUtils.damp(ws.focus ?? focus, focus, 6, dt)
+  const k = ws.focus
   const what = game.action?.[1]
   const close = what === 'wild-find' || what === 'wild-cache' || what === 'wild-stash'
   ws.past = clamp((ws.past ?? 0) + (close ? dt : -dt) * 1.6, 0, 1)
-  const turn = s.yaw + 0.55 * ws.past * ws.past * (3 - 2 * ws.past),
+  const turn = s.yaw + 0.55 * ws.past * ws.past * (3 - 2 * ws.past) * (1 - k) + 1.04 * k,
     fx = sin(turn),
     fz = -cos(turn)
-  const pitch = clamp(view.pitch ?? 0.22, -0.05, 0.88)
+  const pitch = clamp((view.pitch ?? 0.22) + 0.6 * k, -0.05, 0.88)
   const duel = game.fight
   cam.fov = (cam.aspect < 1 ? 66 : 56) + (game.dash ? game.dash * 10 : 0) - 6.5 * (duel?.finishZoom || 0)
   if (inCave) {
     const c = ws.cave.shape
-    cam.position.copy(caveEye(c, s, fx, fz, pitch, 3.9 * (view.zoom || 1)))
+    cam.position.copy(caveEye(c, s, fx, fz, pitch, (3.9 - 1.94 * k) * (view.zoom || 1)))
     facing.set(s.x + fx * 1.8, s.y + 1.5 - pitch * 0.5, s.z + fz * 1.8)
   } else {
     const { mouth, plants } = isleOf(w),
@@ -93,7 +109,7 @@ export function drawWild(view, game, t, dt) {
     const eye = (arm) => cam.position.set(s.x - fx * arm, s.y + 1.85 + pitch * arm * 0.78, s.z - fz * arm)
     // Draw in rather than look out from inside the rock or under the sand.
     let arm = 1
-    while (arm < 6.2 * (view.zoom || 1)) {
+    while (arm < (6.2 - 4.66 * k) * (view.zoom || 1)) {
       const p = eye(arm + 0.25),
         [u, v] = intoCrag(mouth, p.x, p.z)
       if (rock.air(u, p.y - mouth.y, v) < 0.45) break
@@ -112,6 +128,9 @@ export function drawWild(view, game, t, dt) {
     eye(ws.arm)
     cam.position.y = Math.max(cam.position.y, isleHeight(w, cam.position.x, cam.position.z) + 0.4)
     facing.set(s.x + fx * 1.4, s.y + 1.35 - pitch * 0.4, s.z + fz * 1.4)
+  }
+  if (k > 0.001) {
+    facing.lerp(framing.set(s.x + 0.64 * dx, s.y + 0.92 + (b.y - s.y) * 0.64, s.z + 0.64 * dz), k)
   }
   // Step up to a picture on the wall, with room beside it for the card.
   ws.near = clamp((ws.near ?? 0) + (art ? dt : -dt) * 1.7, 0, 1)
@@ -134,6 +153,7 @@ export function drawWild(view, game, t, dt) {
     cam.updateMatrixWorld()
     ws.rock.lake.reflect(view.r, ws.scene, cam, true)
   }
+  drawContacts(ws.scene, game, cam)
   view.paint(ws.scene, cam, game.dialog && !art ? 0.64 : 1)
   view.scene.add(hero.actor)
 }

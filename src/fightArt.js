@@ -6,7 +6,8 @@ import { ground } from './combat.js'
 import { contact } from './cargo.js'
 import { reach } from './gesture.js'
 import { specialArt } from './specialArt.js'
-import { fists } from './tools.js'
+import { fists, tools } from './tools.js'
+import { appearance } from './appearance.js'
 
 const dyes = ['#ad3626', '#157066', '#68233d']
 const bright = ['#ffba72', '#a5ecbf', '#f9977e']
@@ -28,10 +29,47 @@ function onTrail(o, s, e, angle, size) {
   o.frustumCulled = false
   o.position.set(e.x, e.y, e.z)
 }
-function rival(parent, type) {
-  const r = traveller(parent, people[0], 4 + type, 75 + type, true)
-  const { head, hips, spine, arms } = r.rig
+// The watch wear what people of the town wear, with one sash and one shield among
+// them, and carry spears. Their captain has a sword.
+const arms = ['spear', 'spear', 'sabre']
+function rival(parent, type, watch, port) {
+  const r = traveller(
+    parent,
+    watch
+      ? {
+          ...appearance({ port, key: port + '-harbour-watch' + (type || ''), model: 6, load: 'none' }),
+          tool: arms[type],
+        }
+      : people[0],
+    4 + type,
+    75 + type,
+    true,
+  )
   r.actor.scale.setScalar([0.96, 1.12, 1.055][type])
+  if (watch) livery(r.rig, type)
+  else robber(r.rig, type)
+  if (type === 1) shield(r.rig)
+  return { r, ...marks(parent, r.rig) }
+}
+function livery({ spine }, type) {
+  const belt = group(spine)
+  box(belt, surface('madder', '#d8613f', 1, 1), 0, 0.23, 0.16, 0.1, 0.565, 0.057).rotation.z = 0.76
+  oval(belt, '#b23a25', 0, 0.045, 0, 0.243, 0.075, 0.206)
+  if (type === 2) for (let j = 0; j < 3; j++) oval(belt, '#ecb562', -0.09 + 0.085 * j, 0.051, 0.2, 0.029)
+  bake(belt)
+}
+function shield({ arms }) {
+  const shield = group(arms[0].lower, 0, -0.166, 0.068)
+  shield.rotation.x = 1.38
+  cyl(shield, '#492a25', 0, 0, 0, 0.405, 0.396, 0.084, 24)
+  ring(shield, '#c88d4b', 0, 0.04, 0, 0.388, 0.024).rotation.x = 1.57
+  ring(shield, '#e2a761', 0, 0.049, 0, 0.288, 0.011).rotation.x = 1.57
+  oval(shield, '#b67d44', 0, 0.052, 0, 0.109, 0.07, 0.109)
+  for (let j = 0; j < 8; j++)
+    oval(shield, '#f4c98c', Math.sin(j * 0.785) * 0.209, 0.054, Math.cos(j * 0.785) * 0.209, 0.025)
+  bake(shield)
+}
+function robber({ head, spine }, type) {
   const wrap = group(head)
   for (let j = 0; j < 4; j++) {
     const band = oval(
@@ -60,17 +98,9 @@ function rival(parent, type) {
     ring(belt, '#70412a', 0, 0.477, -0.245, 0.082, 0.018).rotation.x = Math.PI / 2
   }
   bake(belt)
-  if (type === 1) {
-    const shield = group(arms[0].lower, 0, -0.166, 0.068)
-    shield.rotation.x = 1.38
-    cyl(shield, '#492a25', 0, 0, 0, 0.405, 0.396, 0.084, 24)
-    ring(shield, '#c88d4b', 0, 0.04, 0, 0.388, 0.024).rotation.x = 1.57
-    ring(shield, '#e2a761', 0, 0.049, 0, 0.288, 0.011).rotation.x = 1.57
-    oval(shield, '#b67d44', 0, 0.052, 0, 0.109, 0.07, 0.109)
-    for (let j = 0; j < 8; j++)
-      oval(shield, '#f4c98c', Math.sin(j * 0.785) * 0.209, 0.054, Math.cos(j * 0.785) * 0.209, 0.025)
-    bake(shield)
-  }
+}
+// What shows under him and at his hand: whose turn it is, and when the blow comes.
+function marks(parent, { arms }) {
   const shade = contact(parent, 0.82)
   const glint = new T.Mesh(
     new T.RingGeometry(0.67, 0.717, 48),
@@ -119,7 +149,7 @@ function rival(parent, type) {
   parryStar.add(core)
   parryStar.visible = false
   const proxy = { s: {}, sprint: 0, roll: 0, vertical: 0, hitSide: 1, landing: 0 }
-  return { r, shade, glint, guide, parryStar, starMat, proxy }
+  return { shade, glint, guide, parryStar, starMat, proxy }
 }
 
 // How far over he is, in radians about the ankles, and how high off the ground.
@@ -157,6 +187,27 @@ function groping(r, e, clock) {
   spine.rotation.x += 0.75 * jerk
   head.rotation.x += 0.35 * jerk
 }
+// Bent double, gathering coins with both hands.
+const floorAt = new T.Vector3()
+function stooping(r, f, clock) {
+  const { arms, hips, spine, head, legs } = r.rig,
+    k = clamp(f * 7, 0, 1) * clamp((1 - f) * 6, 0, 1)
+  hips.position.y -= 0.34 * k
+  hips.position.z -= 0.1 * k
+  spine.rotation.x += 1.12 * k
+  head.rotation.x -= 0.25 * k
+  for (const { thigh, shin, foot } of legs) {
+    thigh.rotation.x -= 1.05 * k
+    shin.rotation.x += 1.5 * k
+    foot.rotation.x -= 0.45 * k
+  }
+  for (const [j, arm] of arms.entries()) {
+    const grab = 0.5 + 0.5 * Math.sin(clock * 9 + j * PI)
+    // Down to the ground, then in to the chest.
+    reach(arm, floorAt.set((j ? 1 : -1) * 0.13, 0.12 + 0.2 * grab, 0.52 - 0.26 * grab), k)
+  }
+  r.rig.pole.visible &&= k < 0.5
+}
 const { PI } = Math
 
 export function fightArt(scene) {
@@ -164,23 +215,27 @@ export function fightArt(scene) {
     cast = new Map()
   // The caves have no other drawing of blows, so they get it from here.
   let moves = scene.userData.moves,
-    eye = null
+    eye = null,
+    who = ''
   if (!moves) {
     moves = specialArt(scene)
     scene.onBeforeRender = (renderer, of, camera) => (eye = camera)
   } else moves = null
-  scene.userData.weapons = (type) => cast.get(type)?.r.rig.pole.clone()
+  scene.userData.weapons = (type) => cast.get(who + type)?.r.rig.pole.clone()
   return (g, t) => {
     moves?.(g, eye, scene.userData.weapons)
     const c = g.fight
     root.visible = !!c
     if (!c) return
+    const watch = c.kind === 'watch'
+    who = watch ? 'watch' + g.s.port + '-' : ''
     for (const { r, shade, glint, guide, parryStar } of cast.values())
       r.actor.visible = shade.visible = glint.visible = guide.visible = parryStar.visible = false
     for (const e of c.foes) {
       if (!e.hp && !e.timer) continue
-      if (!cast.has(e.type)) cast.set(e.type, rival(root, e.type))
-      const { r, shade, glint, guide, parryStar, starMat, proxy } = cast.get(e.type)
+      const id = who + e.type
+      if (!cast.has(id)) cast.set(id, rival(root, e.type, watch, g.s.port))
+      const { r, shade, glint, guide, parryStar, starMat, proxy } = cast.get(id)
       const down = e.mode === 'down' ? 1 - e.timer / e.duration : 0
       const f = 1 - e.timer / e.duration,
         away = e.mode === 'flee' ? clamp(e.timer * 3, 0, 1) : 1
@@ -222,6 +277,7 @@ export function fightArt(scene) {
                 phase: flail < 0.68 ? 0.3 * flail : 0.2 + (flail - 0.68) * 2.5,
               }
             : null
+      if (proxy.attack && watch) proxy.attack.tool = tools[arms[e.type]]
       if (proxy.attack && e.unarmed) proxy.attack.tool = fists
       proxy.swing = proxy.attack ? 0.4 : 0
       proxy.duel = {
@@ -244,6 +300,7 @@ export function fightArt(scene) {
         game: proxy,
       })
       if (flail) groping(r, e, g.s.time)
+      if (e.mode === 'stoop') stooping(r, f, g.s.time)
       if (e.unarmed) r.rig.pole.visible = false
       glint.visible = !!(c.lock && c.target === e && e.hp)
       if (glint.visible) onTrail(glint, g.s, e, 0, 1)

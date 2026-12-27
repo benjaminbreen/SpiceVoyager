@@ -1,16 +1,19 @@
-import { postAt, surfaceHeight } from './habitat.js'
+import { causeOf, claimPenalty, playerCause } from './causes.js'
+import { board, bankObstacle, surfaceHeight } from './habitat.js'
 import { dist, walkable, bearing, inline } from './world.js'
 import { quayObstacle } from './quay.js'
 import { portPlan } from './portPlan.js'
 import { walkPosition } from './country.js'
 import { credit, standing } from './shipping.js'
-import { harm } from './survival.js'
 import { cutting, intersects, burst } from './action.js'
+import { cue, startFight } from './combat.js'
 import { goodsForSale } from './trade.js'
+import { surfaceAt } from './parkour.js'
+import { allPorts } from './coasts.js'
 
 const { sin, cos, max, min, abs, PI } = Math
 function pass(s, x, z) {
-  if (postAt(s.port, s.country, x, z) || quayObstacle(s, x, z)) return false
+  if (bankObstacle(s.port, s.country, x, z) || quayObstacle(s, x, z)) return false
   return s.port >= 3 ? portPlan(s.port, s.country).free(x, z) : walkable(s.port, x, z, 2.4)
 }
 function move(s, q, yaw, step) {
@@ -28,6 +31,47 @@ function move(s, q, yaw, step) {
   }
   return false
 }
+// A pier or a bridge has rails, and is too narrow to fight on.
+const boards = (s, x, z) =>
+  s.port < 3
+    ? abs(x - allPorts[s.port].x) < 1.95 && (z - allPorts[s.port].z) * allPorts[s.port].sign > 13.5
+    : board(portPlan(s.port, s.country), x, z)
+const open = (s, x, z) =>
+  pass(s, x, z) &&
+  (s.port < 3 || portPlan(s.port, s.country).open(x, z)) &&
+  !boards(s, x, z) &&
+  !surfaceAt(s.port, x, z, s.country)
+// Level ground to fight on, as near as may be to where they met: its middle, and
+// how far it is clear of walls, water, stalls and planking.
+export function openGround(s, p) {
+  let best = null
+  for (const out of [0, 1.4, 2.8, 4.2, 5.6, 7, 9, 11, 14, 17, 20, 23, 26]) {
+    // Far enough: nothing further off could be better.
+    if (best && best.score > 5.65 - out * 0.2) break
+    for (let j = 0; j < (out ? 10 : 1); j++) {
+      const a = (j * PI) / 5 + out,
+        x = p.x + out * sin(a),
+        z = p.z - out * cos(a)
+      if (!open(s, x, z)) continue
+      const y = surfaceHeight(s.port, x, z, s.country)
+      let size = 0
+      for (const r of [1.6, 2.6, 3.6, 4.4, 5.2]) {
+        let clear = true
+        for (let k = 0; k < 14 && clear; k++) {
+          const u = x + r * sin((k * PI) / 7),
+            v = z - r * cos((k * PI) / 7)
+          clear = open(s, u, v) && abs(surfaceHeight(s.port, u, v, s.country) - y) < 0.7
+        }
+        if (!clear) break
+        size = r
+      }
+      // Room to move comes first, then the shortest way there.
+      const score = size - out * 0.2 - (size < 3.6 ? 4 : 0)
+      if (!best || score > best.score) best = { x, z, y, size: size + 0.45, score }
+    }
+  }
+  return best && { ...best, size: max(3.9, best.size) }
+}
 // The renderers register the final positions after avoidance. Hit detection
 // uses a copy so the interpolated pose never writes to the save.
 export function crowdPose(g, id, actor) {
@@ -36,6 +80,21 @@ export function crowdPose(g, id, actor) {
   const table = (g.civilians ??= new Map())
   const n = g.fleeing?.[id]
   const p = actor.position
+  // People stand back from a fight in the street, and watch it.
+  const c = g.fight
+  if (c) {
+    const d = dist(c.center, p),
+      edge = c.size + 0.95
+    if (d < edge) {
+      const a = bearing(c.center, p),
+        k = min(1, c.clock / 0.9)
+      p.x += sin(a) * (edge - d) * k
+      p.z -= cos(a) * (edge - d) * k
+      p.y = surfaceHeight(s.port, p.x, p.z, s.country)
+      actor.rotation.y = PI - bearing(p, c.center)
+    }
+    return
+  }
   if (n && n.port === s.port && n.country === !!s.country) {
     const blend = min(1, n.left / 1.35)
     p.x += (n.x - p.x) * blend
@@ -44,7 +103,35 @@ export function crowdPose(g, id, actor) {
     actor.rotation.y = PI - n.heading
     actor.rotation.z = n.shock * 0.23
     actor.rotation.x = n.shock * -0.43
-  } else actor.rotation.x = actor.rotation.z = 0
+  } else {
+    actor.rotation.x = actor.rotation.z = 0
+    let a = s.spill
+    if (s.topple && (!a || s.topple.at > a.at)) a = s.topple
+    const e = s.strays
+    if (e && e.age < 2.5 && (!a || s.time - e.age > a.at))
+      a = { port: e.i, country: e.country, at: s.time - e.age, origin: e }
+    if (a && id !== a.lane && a.port === s.port && a.country === !!s.country && s.time - a.at < 3.45) {
+      const d = dist(p, a.origin)
+      if (d < 5.9) {
+        const t = s.time - a.at - d * 0.072
+        const look = max(0, min(1, t * 4, (3.45 - t - d * 0.072) * 1.36))
+        const recoil = max(0, min(1, t * 5, (1.8 - t) * 1.45))
+        const dir = PI - bearing(p, a.origin)
+        const da = dir - actor.rotation.y
+        actor.rotation.y += Math.atan2(sin(da), cos(da)) * look
+        actor.rotation.x = -0.14 * recoil + 0.082 * look
+        const away = recoil * max(0, 0.53 - d * 0.165)
+        const x = p.x - away * sin(dir),
+          z = p.z - away * cos(dir)
+        if (away > 0 && pass(s, x, z)) {
+          p.x = x
+          p.z = z
+          p.y = surfaceHeight(s.port, x, z, s.country)
+        }
+      }
+    }
+  }
+  actor.userData.crowd = id
   table.set(id, { x: p.x, y: p.y, z: p.z, port: s.port, country: !!s.country, time: s.time })
   return n
 }
@@ -80,7 +167,6 @@ export function callWatch(g, where, { fee, notice, loss = 2, seize = false } = {
     port: s.port,
     country: !!s.country,
     heading: 0,
-    hp: 4,
     until: s.time + 28,
     called: s.time + 1.65,
     clock: 0,
@@ -94,7 +180,8 @@ export function callWatch(g, where, { fee, notice, loss = 2, seize = false } = {
   g.emit('save')
   return true
 }
-export const reportAssault = (g, where) => callWatch(g, where)
+export const reportAssault = (g, where, cause) =>
+  callWatch(g, where, { loss: !cause || claimPenalty(g.s, cause) ? 2 : 0 })
 function caught(g) {
   const s = g.s,
     w = s.alarm,
@@ -105,16 +192,15 @@ function caught(g) {
     g.emit('silver')
     g.notice('Caught · fine of ' + w.fee + ' silver paid')
   } else {
-    const lot = t.lots.filter((l) => !l.hire).sort((a, b) => b.cost - a.cost)[0]
-    if (lot) {
-      if (lot.reserved?.funded && s.bourse?.people?.[lot.reserved.funded])
-        s.bourse.people[lot.reserved.funded].cash += lot.reserved.amount
-      t.lots.splice(t.lots.indexOf(lot), 1)
-    }
+    const lot = t.lots.filter((l) => !l.hire && !l.share && !l.reserved).sort((a, b) => b.cost - a.cost)[0]
+    if (lot) t.lots.splice(t.lots.indexOf(lot), 1)
+    else if (w.seize && s.customs?.port === s.port) s.customs.inspected = true
     g.notice(
       lot
         ? 'Caught · the ' + inline(goodsForSale[lot.key][0]) + ' is seized'
-        : 'Caught · they find nothing to take',
+        : w.seize && s.customs?.inspected
+          ? 'Caught · the officer lists your cargo for duty'
+          : 'Caught · they find nothing to take',
     )
   }
   g.emit('save')
@@ -154,29 +240,81 @@ function strike(g, id, p) {
   g.emit('thud', 3)
   return true
 }
+// Swords out. What has already been done to him counts against him here.
+export function fightWatch(g) {
+  const s = g.s,
+    w = s.alarm
+  const near = { x: (s.x + w.x) / 2, z: (s.z + w.z) / 2 },
+    at = openGround(s, near) ?? { ...near, size: 3.9 },
+    far = dist(s, at) > 7
+  // One man has seen you. A port that knows you for trouble sends three together.
+  const waves = standing(s, s.port) > -4 ? [[0], [1, 0]] : [[0, 1], [2]]
+  const fine = 'the fine of ' + w.fee + ' silver',
+    able = s.coins >= w.fee
+  const begun = startFight(g, {
+    at,
+    size: at.size,
+    facing: bearing(s, dist(s, at) > 2.4 ? at : w),
+    waves,
+    kind: 'watch',
+    stay: true,
+    cut: far,
+    title: 'The watch',
+    sub: allPorts[s.port].name,
+    words: {
+      wants: 'They want ' + fine + '.',
+      yields: able ? 'Pay ' + w.fee + ' silver' : 'Give yourself up',
+      won: 'The watch falls back. This town thinks less of you, and your standing falls by 2.',
+      lost: able
+        ? 'They hold you until you pay ' + fine + '.'
+        : 'You cannot pay ' + fine + ', so they take goods from your cargo.',
+      clear: 'They fall back',
+    },
+    onWin() {
+      s.alarm = null
+      credit(s, s.port, -2)
+    },
+    onLose: caught,
+  })
+  if (!begun) return false
+  w.until = s.time + 60
+  if (far) cue(g.fight, 'He walks you to open ground')
+  // In the older ports the people in the street are solid, and stand still meanwhile.
+  for (const { body } of g.local?.port === s.port ? g.local.walkers : []) {
+    const a = bearing(at, body.position)
+    if (dist(at, body.position) >= at.size + 0.9) continue
+    body.position.x = at.x + sin(a) * (at.size + 0.9)
+    body.position.z = at.z - cos(a) * (at.size + 0.9)
+  }
+  const first = g.fight.foes[0]
+  first.hp = max(1, first.hp - (w.hurt ?? 0))
+  return true
+}
 function scareAt(g, id, p) {
   if (!strike(g, id, p)) return
   flee(g, id, p)
 }
-function flee(g, id, p) {
+function flee(g, id, p, source) {
   const s = g.s
   ;(g.fleeing ??= {})[id] = {
     ...p,
     left: 5.2,
     port: s.port,
     country: !!s.country,
-    heading: bearing(s, p),
+    heading: bearing(source ?? s, p),
     shock: 1,
   }
-  reportAssault(g, p)
+  const cause = source ? causeOf(s, source) : playerCause(g)
+  if (cause?.player) reportAssault(g, p, cause)
 }
 export function watchTick(g, dt) {
   const s = g.s
+  if (g.fight) return
   if (s.alarm && (s.port !== s.alarm.port || !!s.country !== s.alarm.country || s.time > s.alarm.until)) {
     s.alarm = null
     if (!s.life.wreck) g.notice('You lost the watch · the port remembers')
   }
-  if (s.port < 0 || s.room || s.wild || g.fight || s.life.wreck || s.life.over) return
+  if (s.port < 0 || s.room || s.wild || s.life.wreck || s.life.over) return
   if (g.attack) {
     if (s.port >= 3) {
       const plan = portPlan(s.port, s.country)
@@ -223,53 +361,30 @@ export function watchTick(g, dt) {
     return
   }
   if (strike(g, w, w)) {
-    w.hp -= g.attack.strong ? 2 : 1
-    if (w.hp <= 0) {
-      s.alarm = null
-      credit(s, w.port, -2)
-      g.notice('Guard driven off · standing −2')
-      g.emit('save')
-      return
-    }
-    w.mode = 'stagger'
-    w.timer = g.attack.strong ? 0.92 : 0.47
-    move(s, w, bearing(s, w), 0.6)
+    w.hurt = (w.hurt ?? 0) + (g.attack.strong ? 2 : 1)
+    fightWatch(g)
     return
   }
-  if (w.mode === 'wind') {
-    if (w.timer > 0) return
-    const front = cos(w.heading - bearing(w, s)) > 0.46
-    if (front && d < 2.28 && abs(s.y - w.y) < 1.16 && !g.roll && !g.swimming) {
-      if (g.parry > s.time) {
-        w.mode = 'stagger'
-        w.timer = 1.28
-        g.emit('parry')
-        burst(g, s, 'deflect')
-        g.notice('Parried · strike now')
-        return
-      }
-      harm(g, 26, 'Killed by the harbour watch')
-      g.vx += sin(w.heading) * 6
-      g.vz -= cos(w.heading) * 6
-    }
-    w.mode = 'swing'
-    w.timer = 0.81
-    return
-  }
-  if (w.timer > 0) return
+  if (w.mode === 'stagger' && w.timer > 0) return
   const a = bearing(w, s)
   w.heading = a
-  if (d < 1.81 && abs(w.y - s.y) < 1.3 && !g.swimming) {
+  const level = abs(w.y - s.y) < 1.3 && !g.swimming
+  // He stops and says what he wants. Pay it, run, or fight him.
+  if (w.mode === 'halt' && d < 3.6 && level) {
+    if (!w.timer) fightWatch(g)
+    return
+  }
+  if (d < 1.95 && level) {
     if (w.seize) return caught(g)
-    w.mode = 'wind'
-    w.timer = 0.61
-    g.emit('swing')
-  } else {
-    w.mode = 'pursue'
-    if (d > 1.1 && move(s, w, a, 4.65 * dt)) {
-      w.speed = 0.8
-      w.step += dt * 14
-    }
+    w.mode = 'halt'
+    w.timer = 2.4
+    g.emit('tell', 0)
+    return
+  }
+  w.mode = 'pursue'
+  if (d > 1.1 && move(s, w, a, 4.65 * dt)) {
+    w.speed = 0.8
+    w.step += dt * 14
   }
 }
 
@@ -294,9 +409,12 @@ export function rollingImpact(g, o) {
       p.country === !!s.country &&
       s.time - p.time < 0.3 &&
       !g.fleeing?.[id] &&
+      // Let the smaller, swept carrier contact decide the spill first.
+      !(p.basket && (!s.spill || s.spill.lane === id)) &&
+      !(s.dockFall && !s.dockFall.result && s.dockFall.id === id) &&
       near(p)
     ) {
-      flee(g, id, p)
+      flee(g, id, p, o)
       o.vx *= 0.49
       o.vz *= 0.49
       g.emit('thud', 3)
@@ -315,7 +433,7 @@ export function rollingImpact(g, o) {
         continue
       const p = walkPosition(q, s.time)
       if (!near({ ...p, y: 1.36 })) continue
-      flee(g, id, { ...p, y: 1.36 })
+      flee(g, id, { ...p, y: 1.36 }, o)
       o.vx *= 0.49
       o.vz *= 0.49
       g.emit('thud', 3)

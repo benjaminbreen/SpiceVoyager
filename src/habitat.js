@@ -1,3 +1,7 @@
+import { deliveryRoute } from './farmRoutes.js'
+import { fieldJobs } from './countryWork.js'
+import { moorings } from './smallboats.js'
+import { plantedRoots } from './roots.js'
 import { allPorts, site, bank, trail } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { intoCrag } from './crag.js'
@@ -94,9 +98,10 @@ export function habitat(i, country = false) {
     edges = [],
     scatter = []
   const depth = (x, z) => (p ? p.distance(x, z) : bank(i, x, z))
-  const free = (x, z) => (p ? p.free(x, z) : walkable(i, x, z, Infinity) && !stoneAt(i, x, z, 0.25))
+  const free = (x, z) => (p ? p.open(x, z) : walkable(i, x, z, Infinity) && !stoneAt(i, x, z, 0.25))
   const open = (x, z, r) => {
     if (depth(x, z) < r + 0.6 || !free(x, z)) return false
+    if (country && p?.landings?.some((q) => hypot(x - q.x, z - q.z) < 9.5 + r)) return false
     if (!country && (!p || z <= 6) && abs(x - port.x) < 5 + r && abs(z - port.z) < 26 + r) return false
     if (
       p &&
@@ -146,6 +151,7 @@ export function habitat(i, country = false) {
     if (sheds.length >= (p ? (country ? 6 : 10) : 5)) break
     if (country && abs(x) < 7 && z < 27) continue
     if (!open(x, z, 4.35) || sheds.some((b) => hypot(x - b.x, z - b.z) < 31)) continue
+    if (country && p.plots.some((q) => abs(q.x - x) < q.w / 2 + 5 && abs(q.z - z) < q.d / 2 + 5)) continue
     if (p && p.roads.some((l) => l.some(([a, b]) => hypot(x - a, z - b) < 5.2))) continue
     const y = surfaceHeight(i, x, z, country)
     if (
@@ -276,16 +282,60 @@ export function habitat(i, country = false) {
       if (depth(x, z) > 0.94 && !board(p, x, z)) put(understory, x, z, 'grass', 0.8 + rand() * 0.78)
     }
   }
-  const data = { i, country, understory, tree, bankTree, color, litter, work, sheds, edges, gardens, scatter }
+  // Preserve the planting seed but leave the working paths and the
+  // approaches to small boats clear of trunks and dense plants.
+  const boats = country ? [] : moorings(i)
+  const legs = fieldJobs(i)
+    .slice(0, 2)
+    .flatMap((q) => {
+      const lane = deliveryRoute(q)
+      return (country ? lane.field : lane.town)?.legs ?? []
+    })
+  const busy = (q) => {
+    if (boats.some(({ beach }) => abs(q.x - beach.x) < 4.4 && abs(q.z - beach.z) < 3.7)) return true
+    return legs.some((leg) => {
+      const x = q.x - leg.x,
+        z = q.z - leg.z
+      const t = clamp(x * leg.dx + z * leg.dz, 0, leg.end - leg.start)
+      return (x - leg.dx * t) ** 2 + (z - leg.dz * t) ** 2 < 1.35 ** 2
+    })
+  }
+  for (const list of [edges, gardens])
+    for (let j = list.length - 1; j >= 0; j--) if (busy(list[j])) list.splice(j, 1)
+  const data = {
+    i,
+    country,
+    understory,
+    tree,
+    bankTree,
+    color,
+    litter,
+    work,
+    sheds,
+    edges,
+    gardens,
+    scatter,
+  }
+  data.roots = plantedRoots([...edges, ...gardens])
   cached.set(key, data)
   return data
 }
-export function postAt(i, country, x, z) {
-  for (const b of habitat(i, country).sheds) {
+export function bankObstacle(i, country, x, z, from) {
+  const env = habitat(i, country)
+  return env.roots.blocks(x, z, from) || postAt(i, country, x, z, env)
+}
+export function postAt(i, country, x, z, env = habitat(i, country)) {
+  for (const b of env.sheds) {
     const u = abs(x - b.x),
       v = (z - b.z) * b.turn
     if ((abs(u - 2.46) < 0.37 && abs(abs(v) - 1.55) < 0.37) || (u < 2.43 && v < -0.65 && v > -1.96))
       return true
   }
   return false
+}
+
+// Each reed bed has three separate clumps, one on either side of the seed.
+export function reedClumps(q, visit) {
+  const draw = rng(Math.floor(9101 * q.rot))
+  for (let j = -1; j <= 1; j++) visit(q.x + j * 0.71, q.z + sin(j * 2), q.scale * (1 + draw()))
 }

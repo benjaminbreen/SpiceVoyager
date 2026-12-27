@@ -25,7 +25,7 @@ export const tools = {
     harm: 1,
     guard: 1,
     choke: 0.23,
-    use: 'Hooks people and goods out of the sea from twice as far.',
+    use: 'Catches a slipping line from farther down the pier. Doubles the reach for salvage at sea.',
     hook: 2,
   },
   paddle: {
@@ -52,7 +52,7 @@ export const tools = {
     guard: 1.2,
     choke: 0,
     tilt: 1.75,
-    use: 'Every blow that lands makes the other man stagger.',
+    use: 'Compare drug samples at the counter. A blow in a fight staggers your opponent.',
     stagger: true,
   },
   telescope: {

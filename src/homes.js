@@ -104,7 +104,11 @@ const lotRow =
     return (
       row(
         b.name,
-        b.bought ? 'Sold for today. Come back another day.' : 'One lot today. ' + b.price + ' at the market.',
+        b.bought
+          ? 'Sold for today. Come back another day.'
+          : b.market == null
+            ? 'One lot today. The market has sold out.'
+            : 'One lot today. ' + b.market + ' at the market.',
         b.bought
           ? ''
           : b.canBuy

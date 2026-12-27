@@ -144,13 +144,31 @@ try {
   await shot('06-bids')
   assert.ok(!race.sold && race.rival - race.elapsed >= 5, 'Leave time to find the scales after landing')
   await press('unload')
-  // 7 at the scales, less the shahbandar's 6 in duty on the cloth.
-  assert.equal(await p.evaluate(() => preview.game.s.ship.trade.cleared.legProfit), 1)
+  assert.deepEqual(await p.evaluate(() => preview.game.s.ship.trade.lots.map((l) => l.id)), [1])
+  await press('book-sell-1')
+  // Both sales, the cargo, duty, passage and landing boats must reconcile.
+  const landed = await p.evaluate(() => ({
+    silver: preview.game.s.coins,
+    profit: preview.game.s.ship.trade.cleared.legProfit,
+  }))
+  assert.equal(landed.profit, landed.silver - 96)
+  assert.ok(landed.profit > 0)
   await press('load-22')
   await press('book-rub-4')
   await shot('07-resin')
   await press('book-witness-4')
-  await press('book-carry-8')
+  // The outgoing delivery opens a share in Nur's pepper. Play the two
+  // return arrangements through the same buttons as the player.
+  assert.ok(await p.locator('[data-a="book-share-8"]').count())
+  await press(phone ? 'book-share-8' : 'book-carry-8')
+  if (phone) {
+    assert.equal(await p.evaluate(() => preview.game.s.ship.trade.lots.at(-1).owner), 'Nur')
+    const short = await p.evaluate(
+      async () => !(await import('/src/trade.js')).schedule(preview.game.s, 8, false).ok,
+    )
+    if (short) await press('provision')
+    await shot('07a-parcel')
+  }
   await press('depart')
   await press('ocean-go')
   await play('launch')
@@ -161,7 +179,10 @@ try {
   await key('e')
   await play('market')
   await key('e')
-  await press('unload')
+  await press('book-sell-5')
+  const split = await p.evaluate(() => preview.game.s.ship.trade.cleared.lines[0].share)
+  assert.equal(!!split, phone)
+  await press('book-sell-4')
   await shot('08-return')
   assert.equal(await p.evaluate(() => preview.game.s.ship.trade.lifetime), 1)
   // Trying a fitting shows it on the ship and costs nothing until it is bought.

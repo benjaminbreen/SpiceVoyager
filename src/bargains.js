@@ -1,5 +1,5 @@
 import { entries } from './gazetteer.js'
-import { merchant, defaultBuyer, inspect, reservationPrice, reserve } from './commerce.js'
+import { merchant, defaultBuyer, inspect, reservationPrice, reserve, freeCash } from './commerce.js'
 import { actors, dayOf } from './factors.js'
 import { fullHold } from './hold.js'
 import { loadNightBoat } from './landfall.js'
@@ -31,7 +31,7 @@ export function freightTerms(s, id) {
   }
   const signed = t.lots.some((l) => l.reserved)
   for (const l of t.lots) {
-    if (l.hire || l.reserved) continue
+    if (l.hire || l.share || l.reserved) continue
     const subject = goodsForSale[l.key][0]
     if (id === '9-1' && l.resin?.rub && !l.resin.witness)
       list.push({
@@ -49,11 +49,11 @@ export function freightTerms(s, id) {
         minimum: 0,
         maximum: 0,
       })
-    if (id === s.port + '-m' && !signed && l.from === s.port && !l.sailed && !l.wet) {
+    if (id === s.port + '-m' && !l.released && !signed && l.from === s.port && !l.sailed && !l.wet) {
       const price = reservationPrice(s, l, to),
         max = Math.min(
           price + Math.min(4, Math.max(0, 2 + p.trust + Number(!!t.friends?.[to]))),
-          s.bourse.people[to + '-m'].cash,
+          freeCash(s.bourse.people[to + '-m']),
         )
       if (max >= price - 2)
         list.push({
