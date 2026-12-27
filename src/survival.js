@@ -4,7 +4,8 @@ import { allPorts, regionOf, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { floor, walkable, bearing, dist, clamp, wrap, seaState } from './world.js'
 import { waveHeight } from './tide.js'
-import { immersion, resetWater, swimSpeed } from './swimming.js'
+import { setFoot } from './anchor.js'
+import { immersion, intoHull, resetWater, swimSpeed } from './swimming.js'
 
 export function vitality(s) {
   return (s.life ??= { health: 100, breath: 100, losses: 0, records: {}, ammo: 9 })
@@ -186,7 +187,8 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
     l.breath = strength
   }
   if (skiff) {
-    ;(s.sunk ??= {})[skiff.id] = true
+    if (skiff.own) s.moor.boat = null
+    else (s.sunk ??= {})[skiff.id] = true
     s.skiff = null
   } else {
     h.hull = 0
@@ -207,7 +209,8 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
   Object.assign(s, {
     port,
     foreignSea: null,
-    moor: null,
+    // The ship lies at anchor until the swimmer is ashore.
+    moor: skiff ? (s.moor ?? null) : null,
     country: false,
     goal: 'survive',
     y: -0.89,
@@ -219,6 +222,8 @@ export function wreck(g, cause, port = regionOf(g.s), more) {
   g.eased = false
   g.over = null
   resetWater(g)
+  // In the water at once, even in the trough of a wave.
+  s.y = Math.min(s.y, waveHeight(s.x, s.z, s.time, seaState(s)) - 0.72)
   immersion(g, 1 / 60, -4)
   g.emit('swimMode')
   g.notice(
@@ -252,11 +257,19 @@ export function swimWreck(g, dt, input) {
       h.mode = 0
     }
     l.wreck = null
+    // Her boat is gone. After a mere swim she stays where she is.
+    const round = !!s.moor && !w.dive
+    if (round) {
+      setFoot(g, s.port)
+      s.moor = null
+    }
     resetWater(g)
     g.emit('swimMode')
     g.notice(
       w.small
-        ? 'Back on shore'
+        ? round
+          ? 'Back on shore · the crew bring your ship round to the landing'
+          : 'Back on shore'
         : w.capsized
           ? 'Ashore · cargo and stores lost · the wreck is towed to the landing · 20 hull'
           : 'Ashore · ship salvaged at the landing · 36 hull',
@@ -264,8 +277,7 @@ export function swimWreck(g, dt, input) {
     g.emit('save')
     return
   }
-  s.x = x
-  s.z = z
+  if (!w.small || !intoHull(s, x, z)) Object.assign(s, { x, z })
   immersion(g, dt, -4)
   breath(g, dt)
 }

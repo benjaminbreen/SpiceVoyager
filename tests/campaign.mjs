@@ -173,8 +173,37 @@ try {
   await p.evaluate(() => window.advance(20))
   await click('market')
   const coins = await state(() => window.preview.game.s.coins)
-  await click('land-unseen')
+  await click('close')
+  // Back to sea, and down the coast to a beach the officer cannot see so well.
+  await state(async () => {
+    const { anchorage } = await import('/src/anchor.js')
+    const { waterline } = await import('/src/smallboats.js')
+    const g = window.preview.game,
+      s = g.s
+    let z = 40
+    while (waterline(9, 88, z) > -3.4) z -= 0.5
+    Object.assign(s, { port: -1, foreignSea: 9, y: 0, x: 88, z, heading: 0, yaw: 0 })
+    for (let n = 0; n < 60 && !anchorage(s); n++) s.z -= 1
+    g.press('e')
+  })
+  await p.waitForTimeout(300)
+  assert.equal(await state(() => window.preview.panel), 'anchor')
+  assert.match(await text(), /paces from the customs house/)
+  await shot('04c-anchor')
+  await click('anchor-cargo')
+  await p.evaluate(() => window.advance(30))
+  await shot('04d-boat')
+  await state(() => {
+    const g = window.preview.game,
+      s = g.s
+    for (let f = 0; f < 1800 && g.action?.[1] !== 'beachTender'; f++) {
+      s.heading = Math.atan2(s.skiff.beach.x - s.x, s.z - s.skiff.beach.z)
+      g.tick(1 / 60, { x: 0, z: 0.55 })
+    }
+    g.press('e')
+  })
   await p.evaluate(() => window.advance(4))
+  await shot('04e-ashore')
   const landed = await state(() => ({
     customs: !!window.preview.game.s.customs,
     alarm: !!window.preview.game.s.alarm,
@@ -188,6 +217,10 @@ try {
     assert.ok((await state(() => window.preview.game.s.coins)) < coins)
     await shot('05-fined')
   }
+  await state(async () => {
+    const { allPorts } = await import('/src/coasts.js')
+    Object.assign(window.preview.game.s, allPorts[9].market, { y: 1.36 })
+  })
   await click('market')
   assert.match(await text(), /came ashore unseen/)
   await click('unload')

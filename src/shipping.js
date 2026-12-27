@@ -112,6 +112,8 @@ function papers(s, i, slot, home, arm, skill, hp) {
 }
 export function tenderPapers(s, b) {
   const w = register(s, b.port)
+  if (b.own)
+    return (w.notes[b.id] ??= papers(s, b.port, 9, s.moor?.port ?? b.port, b.arm ?? 'hook', 'oarsmen', 40))
   if (!w.notes[b.id]) {
     const j = Number(b.id.split('-')[1])
     const home = j % 2 === 0 ? b.port : ((s.seed >>> 0) + j * 13 + 5 + b.port) % 12
@@ -532,12 +534,12 @@ export function fireGun(g) {
   shoot(g, s, b, arm, 'you')
   g.heel += 0.115 * sin(bearing(s, b) - s.heading)
 }
-export function damagePlayer(g, amount, cause) {
+export function damagePlayer(g, amount, cause, quiet = false) {
   const s = g.s,
     h = s.skiff ?? s.ship
   h.hull = max(0, h.hull - amount)
   g.hit = 1
-  g.emit('thud', 4)
+  if (!quiet) g.emit('thud', 4)
   if (h.hull <= 0) wreck(g, cause)
 }
 export function shoreRescue(s) {

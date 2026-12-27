@@ -73,7 +73,7 @@ export function benchAt(game) {
     s.country ||
     s.wild ||
     s.skiff ||
-    (s.moor && Math.hypot(s.x - s.moor.beach.x, s.z - s.moor.beach.z) < 3.6) ||
+    (s.moor?.beach && Math.hypot(s.x - s.moor.beach.x, s.z - s.moor.beach.z) < 3.6) ||
     s.holding ||
     game.local?.held ||
     game.jumpCount ||

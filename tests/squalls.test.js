@@ -17,7 +17,7 @@ import {
 import { Game } from '../src/game.js'
 import { duties, giveOrder, orderList, orderOn } from '../src/orders.js'
 import { heelLoad, STIFF } from '../src/passage.js'
-import { swimStrength, effort } from '../src/survival.js'
+import { swimStrength, effort, wreck } from '../src/survival.js'
 import { underSquall } from './squall-helper.js'
 
 const at = (s, c, ahead, side = 0) =>
@@ -278,4 +278,12 @@ test('A swimmer from a capsized ship lasts by health and stores, and the game en
   assert.ok(s.life.over)
   assert.match(s.life.over.cause, /^Capsized in a squall/)
   assert.ok(time > 60 && time < 130)
+})
+test('a capsized master is swimming at once, whatever the wave', () => {
+  for (let k = 0; k < 60; k++) {
+    const g = new Game(newRun(0, 5))
+    Object.assign(g.s, { port: -1, y: 0, x: -72.8, z: 233.3, heading: 2.73, time: 431 + k * 0.17 })
+    wreck(g, 'Capsized in the squall', 0, { capsized: -1, gale: false, spar: true })
+    assert.ok(g.swimming, 'at ' + g.s.time)
+  }
 })

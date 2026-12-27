@@ -199,7 +199,14 @@ export function target(s) {
   }
   const led = placeMark(s)
   if (led) return led
-  if (s.skiff) return { ...s.skiff.home, goal: 'mooring', label: 'Return to the landing' }
+  if (s.skiff) {
+    const { own, home } = s.skiff,
+      label = !own ? 'Return to the landing' : s.moor?.landed ? 'Your ship' : 'The beach'
+    return { x: home.x, z: home.z, goal: 'mooring', label }
+  }
+  // A ship that is dragging her anchor cannot wait for any other errand.
+  if (s.moor?.dragging && s.moor.beach && s.port === s.moor.port && !s.country && !s.wild)
+    return { x: s.moor.beach.x, z: s.moor.beach.z, goal: 'outward', label: 'Row out to your ship' }
   if (s.port >= 3 || (s.port < 0 && s.foreignSea >= 3)) return navigation(s)
   const local = s.port < 0 && s.goal?.startsWith('stall-') && regionOf(s) === Number(s.goal.split('-')[1])
   const route = navigation(local ? { ...s, goal: 'market' } : s)

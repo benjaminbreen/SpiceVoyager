@@ -47,7 +47,7 @@ import { showSample } from './trade.js'
 import { advanceStores } from './commerce.js'
 import { castLead, lighterOffer, quayWatch } from './landfall.js'
 import { officerOf } from './cast.js'
-import { boardFor, ensureTrade, landed, offshore, roadstead, traffic, outposts } from './trade.js'
+import { boardFor, ensureTrade, landed, offshore, roadstead, traffic } from './trade.js'
 import {
   bed,
   inBay,
@@ -79,10 +79,19 @@ import {
   surfaceAt,
 } from './parkour.js'
 import { bank, pushToSea, regionOf, site, camp } from './coasts.js'
+import { atLanding, fetchUp, seawardOf } from './aground.js'
+import {
+  adoptBoat,
+  anchorAction,
+  anchorTick,
+  cargoToLand,
+  climbAboard,
+  dropAnchor,
+  sendForShip,
+} from './anchor.js'
 import { mouthOf } from './mouths.js'
 import { portCaveInfo } from './islands.js'
 import { wildAction, actWild, wildPress, wildTick, enterPortCave } from './caverns.js'
-import { landing } from './field.js'
 import { Street } from './physics.js'
 import { welcome, roomAction, indoorPress, stepInside } from './work.js'
 import { inline, nearestDoor, surfing, seaState } from './world.js'
@@ -122,6 +131,8 @@ export class Game {
         Object.assign(save, { x: p.x, z: p.z, y: floor(save.port, p.x, p.z) })
       }
     }
+    // Before the ship's boat was kept, a ship off a beach had no boat of her own.
+    if (save.moor?.beach && !save.moor.boat && save.port >= 0 && !save.life?.wreck) adoptBoat(save)
     if (save.skiff && save.skiff.hull == null) {
       const { home, arm, skill, hp, max } = tenderPapers(save, save.skiff)
       Object.assign(save.skiff, { flag: home, arm, skill, hull: hp, maxHull: max })
@@ -206,7 +217,11 @@ export class Game {
     settleSpill(this)
   }
   get action() {
-    if (this.s.life.over || this.s.life.wreck) return null
+    if (this.s.life.over) return null
+    // Swimming out to a ship at anchor.
+    const swims = this.swimming || this.s.life.wreck?.dive
+    if (swims && this.s.moor && nearBoat(this.s) < 1.75) return ['Climb aboard', 'boardShip']
+    if (this.s.life.wreck) return null
     if (this.fight || this.motion || this.over) return null
     if (this.s.wild) return wildAction(this)
     const watch = guardPrompt(this.s)
@@ -226,7 +241,8 @@ export class Game {
         : s.foreignSea >= 3
           ? Math.hypot(s.x, s.z + 22) < 15
           : bank(regionOf(s), s.x, s.z) > -5.1
-      const ship = !landing && nearestShip(s, 16)
+      // Where she could anchor, a ship has to be close by to be hailed.
+      const ship = !landing && nearestShip(s, !s.skiff && anchorAction(this) ? 9 : 16)
       if (ship) return ['Hail ' + ship.name, 'hailShip']
     }
     if (this.s.port >= 0 && !this.atBench && !this.local?.held) {
@@ -247,7 +263,7 @@ export class Game {
       (this.s.port >= 3 || dist(this.s, site(this.s.port, 174, 11)) > 1.95) &&
       dist(this.s, load[2]) < 1.18 &&
       // Beside a beached boat, boarding comes before a stone underfoot.
-      !(this.s.moor && dist(this.s, this.s.moor.beach) < 1.6) &&
+      !(this.s.moor?.beach && dist(this.s, this.s.moor.beach) < 1.6) &&
       Math.cos(bearing(this.s, load[2]) - this.s.heading) > 0.6
     )
       return load
@@ -271,7 +287,7 @@ export class Game {
       if (i < 0) {
         if (offshore(s) && !s.ship.trade.approach) return ['Plot an ocean passage', 'passages']
         if (Math.hypot(s.x, s.z + 22) < 15 && !crewSteer(this)) return ['Land at ' + p.name, 'arrival']
-        return null
+        return anchorAction(this)
       }
       if (s.room) return roomAction(s)
       if (this.jumpCount) return null
@@ -288,7 +304,10 @@ export class Game {
         const view = nearSight(s)
         return view ? ['Look over ' + landmark(view.name), 'sight', view] : (load ?? null)
       }
-      if (q.n === 4) return [boardFor(s, i === 8 ? 'Take the surf boat' : 'Board your boat'), 'launch']
+      if (q.n === 4)
+        return s.moor
+          ? ['Send for your ship', 'sendShip']
+          : [boardFor(s, i === 8 ? 'Take the surf boat' : 'Board your boat'), 'launch']
       if (q.n === 3) return ['See ' + officerOf(i).name + ', the ' + officerOf(i).craft, 'portVisit']
       if (q.n === 0) return s.alarm?.port === s.port ? null : [q.label + ' · trade', 'market']
       return ['Speak with ' + p.contacts[q.n][0], 'factor', q.n]
@@ -304,13 +323,9 @@ export class Game {
         if (offshore(s)) return ['Plot an ocean passage', 'passages']
         if (area < 2 && dist(s, traffic(area, s.time)) < 10) return ['Hail the supply boat', 'hail']
       }
-      let land = bank(area, s.x, s.z) > -5.1 && !crewSteer(this) ? area : -1
-      if (land >= 0 && s.ship.trade.approach && dist(s, ports[area]) > 32) land = -1
-      if (land >= 0) {
-        const q = dist(s, ports[land]) < 34 ? null : outposts[land].find((q) => dist(s, q) < 87)
-        return ['Land at ' + (q?.name ?? ports[land].name), 'land', land]
-      }
-      return null
+      if (bank(area, s.x, s.z) > -5.1 && !crewSteer(this) && dist(s, ports[area]) < 34)
+        return ['Land at ' + ports[area].name, 'land', area]
+      return anchorAction(this)
     }
     if (dist(s, site(i, 174, 11)) < 1.95 && s.ship.water < capacity(s.ship))
       return ['Fill the jars at the well', 'well']
@@ -318,8 +333,8 @@ export class Game {
     if (camp[i] && campReady(s, i) && dist(s, site(i, camp[i][0], camp[i][1])) < 5.5)
       return ['Challenge the hill bandits', 'bandit-camp']
     let p = ports[i]
-    if (s.moor && dist(s, s.moor.beach) < 3.6) return ['Board from the beach', 'sail']
-    if (dist(s, p.dock) < 7.7) return [boardFor(s, 'Set sail'), 'sail']
+    if (dist(s, p.dock) < 7.7)
+      return s.moor ? ['Send for your ship', 'sendShip'] : [boardFor(s, 'Set sail'), 'sail']
     if (i === 1 && dist(s, priest) < 3.6) return ['Speak with Bento', 'talk']
     if (dist(s, p.market) < 3.8 && s.alarm?.port !== s.port) return ['Visit the market', 'market']
     const other = call || this.street?.prompt(this) || load
@@ -341,6 +356,9 @@ export class Game {
     if (what === 'port-cave') return enterPortCave(this, s.port)
     if (what === 'bandit-camp') return challengeBandits(this)
     if (what === 'sandbar') return this.emit('sandbar')
+    if (what === 'anchor') return cargoToLand(s) ? this.emit('anchor') : dropAnchor(this)
+    if (what === 'boardShip') return climbAboard(this)
+    if (what === 'sendShip') return sendForShip(this)
     if (what === 'rescueLine') return castRescueLine(this)
     if (what === 'brace') return brace(this, a)
     if (what === 'right-stall') return rightStand(this)
@@ -467,23 +485,12 @@ export class Game {
         s.ship.from = s.port
         this.rudder = this.heel = this.helm = 0
         let p = ports[s.port]
-        const offBeach = !!s.moor
-        if (s.moor && (boarding || dist(s, s.moor.beach) < 3.6)) {
-          Object.assign(s, {
-            x: s.moor.x,
-            z: s.moor.z,
-            y: 0,
-            port: -1,
-            heading: s.moor.beach.heading + Math.PI,
-          })
-        } else
-          Object.assign(s, p.dock, {
-            x: p.dock.x + (boarding ? berth(s) : 0),
-            y: 0,
-            port: -1,
-            heading: p.sign > 0 ? Math.PI : 0,
-          })
-        s.moor = null
+        Object.assign(s, p.dock, {
+          x: p.dock.x + (boarding ? berth(s) : 0),
+          y: 0,
+          port: -1,
+          heading: p.sign > 0 ? Math.PI : 0,
+        })
         s.yaw = s.heading
         this.speed = 1
         if (s.course || s.goal === 'returnPier') s.goal = s.course ? 'outward' : 'market'
@@ -492,17 +499,11 @@ export class Game {
       }
       case 'land': {
         let p = ports[i]
-        const beach = landing(s, i)
-        if (!beach && dist(s, p) >= 34) return this.notice('Find a sandy landing')
-        if (beach) {
-          s.moor = { x: s.x, z: s.z, beach }
-          Object.assign(s, beach, { port: i })
-        } else
-          Object.assign(s, pt(p.x, p.z + p.sign * (p.r + 1)), {
-            port: i,
-            heading: p.sign > 0 ? 0 : Math.PI,
-            y: 1.24,
-          })
+        Object.assign(s, pt(p.x, p.z + p.sign * (p.r + 1)), {
+          port: i,
+          heading: p.sign > 0 ? 0 : Math.PI,
+          y: 1.24,
+        })
         s.yaw = s.heading
         if (!s.visited.includes(i)) s.visited.push(i)
         this.emit('travel', p.name)
@@ -560,6 +561,7 @@ export class Game {
     this.sitting = null
     if (this.s.life.wreck) {
       if (key === ' ' || key === 'shift') kickOff(this)
+      if (key === 'e' && this.action) this.act()
       return
     }
     if (this.fight) return fightPress(this, key, aim)
@@ -737,6 +739,7 @@ export class Game {
       roadTick(this)
     }
     restTick(this, dt, input)
+    anchorTick(this, dt)
     // The day goes on ashore, and quickly while you sit and watch it.
     if (s.port >= 0) {
       const incident = unloading || s.strays || s.spill || s.topple || (s.dockFall && !s.dockFall.result)
@@ -870,10 +873,14 @@ export class Game {
         s.x = beforeX - Math.sign(beforeX - boat.x) * step * along
         s.z = beforeZ + direction * step * Math.sqrt(1 - along * along)
       }
+      const vx = (s.x - beforeX) / dt,
+        vz = (s.z - beforeZ) / dt
       if (s.foreignSea >= 3) {
         const p = portPlan(s.foreignSea)
         s.x = clamp(s.x, -300, 300)
-        s.z = clamp(s.z, -293, Math.min(-17, p.edge(s.x) - 3.6))
+        const shoal = Math.min(-17, p.edge(s.x) - 3.6)
+        const touching = s.z > shoal || p.distance(s.x, s.z) > -3
+        s.z = clamp(s.z, -293, shoal)
         if (p.distance(s.x, s.z) > -3) {
           if (p.distance(beforeX, s.z) <= -3) s.x = beforeX
           else if (p.distance(s.x, beforeZ) <= -3) s.z = beforeZ
@@ -882,11 +889,16 @@ export class Game {
             s.z = beforeZ
           }
         }
-        roadstead(this, dt)
+        if (touching)
+          fetchUp(this, 'sand', ...seawardOf(s.foreignSea, s.x, s.z), vx, vz, dt, atLanding(s, s.foreignSea))
+        if (!s.life.wreck) roadstead(this, dt, vx, vz)
         return
       }
-      pushToSea(s)
-      roadstead(this, dt)
+      const off = pushToSea(s)
+      if (off) fetchUp(this, 'sand', ...off, vx, vz, dt, atLanding(s, port))
+      if (s.life.wreck) return
+      roadstead(this, dt, vx, vz)
+      if (s.life.wreck) return
       currents.forEach((p, i) => {
         if (dist(p, s) < 2.7 && !s.gusts.includes(i)) {
           s.gusts.push(i)

@@ -1,4 +1,5 @@
-import { handheld, group, cloth } from './mesh.js'
+import * as T from 'three'
+import { handheld, group, cloth, rod } from './mesh.js'
 import { buildShip } from './shipModel.js'
 import { shape } from './hulls.js'
 import { waveHeight } from './ocean.js'
@@ -65,6 +66,21 @@ export function playerShip(scene, built) {
     Object.assign(ship.userData, kept[type].userData, { model: kept[type], hull: shape(type) })
   }
   ship.userData.fit('standard')
+  // The anchor cable, leading away from her bow into the water.
+  const cable = rod(ship, '#6d5638', [0, 0, 0], [0, -1, 0], 0.045, 0.045, 5)
+  cable.name = 'Anchor cable'
+  ship.userData.cable = (out) => {
+    cable.visible = out
+    const { hull } = ship.userData
+    if (!out || cable.userData.of === hull) return
+    cable.userData.of = hull
+    const z = hull.stemAt(hull.rail) - 0.7,
+      from = new T.Vector3(hull.half(z, hull.rail), hull.railY(z) - 0.1, z),
+      to = new T.Vector3(from.x + 0.25, -1.6, z + 6.5)
+    cable.position.copy(from).lerp(to, 0.5)
+    cable.scale.set(1, from.distanceTo(to), 1)
+    cable.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), to.sub(from).normalize())
+  }
   return ship
 }
 // Whoever steers stands by the tiller.

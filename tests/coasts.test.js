@@ -6,6 +6,21 @@ import { Game } from '../src/game.js'
 import { site, ports, inland, bank, trail, camp, cave, heights } from '../src/coasts.js'
 import { vegetation, location, lookout, trunk } from '../src/field.js'
 import { newRun, walkable, dist, clearOfBuildings, doors, homes } from '../src/world.js'
+// A pace towards deeper water.
+const seaward = (i, q) =>
+  Array.from({ length: 16 }, (_, k) => ({
+    x: q.x + Math.sin((k * Math.PI) / 8),
+    z: q.z - Math.cos((k * Math.PI) / 8),
+  })).sort((a, b) => bank(i, a.x, a.z) - bank(i, b.x, b.z))[0]
+// Row straight for a place until something can be done there.
+function row(g, what, to) {
+  for (let f = 0; f < 1800 && g.action?.[1] !== what; f++) {
+    const q = to()
+    g.s.heading = Math.atan2(q.x - g.s.x, g.s.z - q.z)
+    g.tick(1 / 60, { x: 0, z: 0.55 })
+  }
+  assert.equal(g.action?.[1], what)
+}
 for (const [i, port] of ports.entries()) {
   const open = (uv) => new Game({ ...newRun(0, 42), port: i, goal: 'hike' + i, ...location(i, uv) })
   test(port.name + ' keeps roofs and cargo clear of neighbouring buildings', () => {
@@ -43,6 +58,7 @@ for (const [i, port] of ports.entries()) {
   test(port.name + ' remote landing and embarkation', () => {
     const g = open([19, 0]),
       s = g.s
+    let tried = 0
     for (let u = 50; u < 193; u += 17) {
       // Goa's old southern beaches are now streets. Probe the river bank instead.
       const direction = i === 1 ? -1 : 1
@@ -54,13 +70,27 @@ for (const [i, port] of ports.entries()) {
       }
       const p = site(i, u, v)
       Object.assign(s, p, { port: -1, y: 0 })
-      assert.equal(g.action?.[1], 'land')
+      // The probe stops in the shallows. The ship anchors a little farther out.
+      for (let r = 0; r < 60 && g.action?.[1] !== 'anchor'; r++) Object.assign(s, seaward(i, s))
+      // Too close to a ship at anchor to lie here.
+      if (g.action?.[1] === 'hailShip') continue
+      tried++
+      assert.equal(g.action?.[1], 'anchor', 'expected a beach near ' + [u, v])
+      const at = { x: s.x, z: s.z }
       g.press('e')
-      assert.ok(s.moor, 'expected a beach at ' + [u, v])
+      assert.ok(s.skiff?.own && s.moor)
+      row(g, 'beachTender', () => s.skiff.beach)
+      g.press('e')
+      assert.equal(s.port, i)
       assert.ok(walkable(i, s.x, s.z, s.y))
+      assert.equal(g.action?.[1], 'takeTender')
+      g.press('e')
+      row(g, 'boardShip', () => s.moor)
       g.press('e')
       assert.equal(s.port, -1)
-      assert.equal(dist(s, p), 0)
+      assert.equal(s.moor, null)
+      assert.equal(dist(s, at), 0)
     }
+    assert.ok(tried >= 7, tried + ' beaches')
   })
 }

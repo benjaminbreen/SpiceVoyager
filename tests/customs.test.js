@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { start } from './script.js'
 import { officerOf } from '../src/cast.js'
 import { allPorts } from '../src/coasts.js'
-import { rate, dutyOn, fineFor, landUnseen, landedUnseen, seenLanding } from '../src/customs.js'
-import { invoice, sellLots, buy } from '../src/trade.js'
+import { rate, chanceSeen, dutyOn, fineFor, landUnseen, landedUnseen, seenLanding } from '../src/customs.js'
+import { dutiable, invoice, sellLots, buy } from '../src/trade.js'
 import { localKeys } from '../src/gazetteer.js'
 import { houseDeal, ownSale } from '../src/house.js'
-import { dutiable, merchantPage } from '../src/merchantBook.js'
+import { merchantPage } from '../src/merchantBook.js'
 import { callWatch } from '../src/watch.js'
 import { standing } from '../src/shipping.js'
 
@@ -23,6 +23,9 @@ function landed(from, to) {
   Object.assign(s, allPorts[to].market)
   return g
 }
+
+// Places on the shore, so many paces from the customs house.
+const along = (paces, i = 9) => ({ x: allPorts[i].dock.x + paces, z: allPorts[i].dock.z })
 
 test('every port has an officer who takes between 4 and 6 in the hundred', () => {
   for (let i = 0; i < 12; i++) {
@@ -77,13 +80,13 @@ test('a cargo landed unseen pays no duty on that call, and pays again on the nex
   const value = dutiable(s)
   assert.ok(value > 0)
   const due = invoice(s, 9).duty
-  const fine = landUnseen(s, value)
-  assert.equal(fine, seenLanding(s) ? fineFor(s, value) : 0)
+  const fine = landUnseen(s, value, along(90))
+  assert.equal(fine, seenLanding(s, 9, along(90)) ? fineFor(s, value) : 0)
   assert.ok(landedUnseen(s))
   assert.equal(invoice(s, 9).duty, 0)
   assert.equal(invoice(s, 9).cash, invoice(s, 9).gross + invoice(s, 9).premium - invoice(s, 9).fee)
   // It cannot be done twice in a call.
-  assert.equal(landUnseen(s, value), null)
+  assert.equal(landUnseen(s, value, along(90)), null)
   // The next landing here is a new call.
   s.ship.trade.legs += 2
   assert.ok(!landedUnseen(s))
@@ -94,12 +97,21 @@ test('the fine is twice the duty and never less than an ordinary fine', () => {
   assert.equal(fineFor(s, 50), 12)
   assert.equal(fineFor(s, 1000), 2 * Math.round((1000 * rate(9)) / 100))
 })
+test('a boat is less likely to be seen the farther from the town it lands, and after dark', () => {
+  const { s } = landed(8, 9)
+  s.ship.day = 5.2
+  const day = [10, 60, 120, 190, 300].map((d) => chanceSeen(s, 9, along(d)))
+  for (const [k, v] of day.entries()) assert.ok(v > 0 && v < 1 && (!k || v <= day[k - 1]))
+  assert.ok(day[0] > 0.9 && day[4] < 0.1)
+  s.ship.day = 5.7
+  assert.ok(chanceSeen(s, 9, along(60)) < day[1] * 0.6)
+})
 test('the officer’s men see some boats and miss others', () => {
   const { s } = landed(8, 9)
   const seen = new Set()
   for (let legs = 0; legs < 40; legs++) {
     s.ship.trade.legs = legs
-    seen.add(seenLanding(s))
+    seen.add(seenLanding(s, 9, along(90)))
   }
   assert.deepEqual([...seen].sort(), [false, true])
 })
@@ -127,16 +139,16 @@ test('a boat that is seen brings the watch, who fine a merchant they catch or se
   assert.equal(poor.s.ship.trade.lots.length, lots - 1)
   assert.equal(poor.s.life.health, health)
 })
-test('the merchant’s screen names the officer and the share, and offers the other way', () => {
+test('the merchant’s screen names the officer and the share, and mentions the other way', () => {
   const { s } = landed(8, 9)
   const [, , body] = merchantPage(s)
   const o = officerOf(9)
   assert.ok(body.includes(o.name + ', the ' + o.craft + ', takes ' + rate(9) + ' in every hundred as duty'))
-  assert.ok(body.includes('data-a="land-unseen"'))
-  landUnseen(s, dutiable(s))
+  assert.ok(body.includes('anchors down the coast'))
+  landUnseen(s, dutiable(s), along(190))
   const after = merchantPage(s)[2]
   assert.ok(after.includes('came ashore unseen'))
-  assert.ok(!after.includes('data-a="land-unseen"'))
+  assert.ok(!after.includes('anchors down the coast'))
 })
 test('paying duty raises standing, and a cargo landed unseen earns only the sale', () => {
   const paid = landed(8, 9).s
@@ -145,8 +157,8 @@ test('paying duty raises standing, and a cargo landed unseen earns only the sale
   assert.equal(standing(paid, 9), before + 2)
 
   const unseen = landed(8, 9).s
-  while (seenLanding(unseen)) unseen.ship.trade.legs++
-  assert.equal(landUnseen(unseen, dutiable(unseen)), 0)
+  while (seenLanding(unseen, 9, along(190))) unseen.ship.trade.legs++
+  assert.equal(landUnseen(unseen, dutiable(unseen), along(190)), 0)
   assert.ok(sellLots(unseen))
   assert.equal(standing(unseen, 9), before + 1)
 })

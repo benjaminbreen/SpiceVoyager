@@ -134,7 +134,7 @@ export function fitGear(gear, h) {
 }
 // Every foot she draws puts some of the white bottom under water.
 export const sunk = (feet, hull) => Math.max(0, feet - 2) * hull.boot * 0.085
-export function rigging(scene, ship) {
+export function rigging(scene, ship, finish) {
   const tender = launch(scene)
   const lightBoat = launch(scene, true)
   const lighters = [lightBoat, ...Array.from({ length: 4 }, () => lightBoat.clone())]
@@ -169,6 +169,7 @@ export function rigging(scene, ship) {
       }
       return g
     })
+    for (const o of Object.values(gear).flat()) if (o?.isObject3D) finish(o)
     return (sets[type] = gear)
   }
   let dyed

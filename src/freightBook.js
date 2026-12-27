@@ -5,6 +5,10 @@ import { button } from './parts.js'
 import { cargoCut } from './prints.js'
 import { entries } from './gazetteer.js'
 import { draft } from './hold.js'
+import { anchorage, exposure, holding } from './anchor.js'
+import { allPorts, regionOf } from './coasts.js'
+import { chanceSeen, rate } from './customs.js'
+import { officerOf } from './cast.js'
 import { goodsForSale } from './trade.js'
 import { reservationPrice, priceAt, freeCash } from './commerce.js'
 import {
@@ -167,6 +171,51 @@ export function barReport(s, q) {
         ' for your first lot.'
   }
   return message
+}
+// Asked only when there is a cargo the officer would take a share of.
+export function anchorPage(s) {
+  const i = regionOf(s),
+    beach = anchorage(s),
+    o = officerOf(i)
+  if (!beach || !o) return ['Anchorage', allPorts[i].name, button('close', 'Resume')]
+  const seen = chanceSeen(s, i, beach),
+    hold = holding(exposure(s, i, s.x, s.z)),
+    { dock } = allPorts[i],
+    paces = Math.round(Math.hypot(beach.x - dock.x, beach.z - dock.z) / 5) * 5
+  return [
+    'Anchor off the shore',
+    allPorts[i].name + ' · ' + paces + ' paces from the customs house',
+    note(
+      {
+        safe: 'The wind is off the land here. She should lie quietly.',
+        open: 'The wind blows on to this shore. If it rises, the anchor may drag and put her aground.',
+        poor: 'It is blowing hard on to this shore. The anchor will not hold for long.',
+      }[hold],
+    ) +
+      note(
+        o.name +
+          ', the ' +
+          o.craft +
+          ', takes ' +
+          rate(i) +
+          ' in every hundred of what you sell here. A cargo rowed in along the shore pays nothing, if his men do not see it. ' +
+          (seen > 0.66
+            ? 'They would probably see it here.'
+            : seen > 0.4
+              ? 'They might well see it here.'
+              : seen > 0.2
+                ? 'They might see it here.'
+                : 'They are not likely to see it here.'),
+      ) +
+      note(
+        'If they do, the watch comes for you. Lose them, or pay twice the duty, or a lot of cargo if you cannot.',
+      ) +
+      '<div class="flex">' +
+      button('anchor-cargo', 'Row in with the cargo', true) +
+      button('anchor-empty', 'Row in without it') +
+      button('close', 'Stay aboard') +
+      '</div>',
+  ]
 }
 export function sandbarPage(s) {
   const a = s.ship.trade.approach,

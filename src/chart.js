@@ -1,4 +1,4 @@
-import { apart, portChart } from './portBook.js'
+import { apart, portChart, shipMark } from './portBook.js'
 import { housesOf } from './neighbours.js'
 import { merchantOf } from './cast.js'
 import { lots, precincts, cloisters, customs } from './velha.js'
@@ -491,7 +491,8 @@ function drawSurface(canvas, s, large, localScale) {
         disc(...map(q), 7, q === p.market ? '#f68c74' : '#fffad6', '#193b3a')
     }
   }
-  if (s.moor) disc(...map(s.moor.beach), 6, '#80ffff', '#18382d')
+  if (s.moor?.beach) disc(...map(s.moor.beach), 6, '#80ffff', '#18382d')
+  if (s.moor) shipMark(c, map(s.moor), s.moor)
   if (!large) {
     c.restore()
     return

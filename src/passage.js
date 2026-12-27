@@ -1,4 +1,5 @@
 import { hullWear } from './skills.js'
+import { recovered, rocked } from './aground.js'
 import { occupied } from './hold.js'
 import { wreck, die } from './survival.js'
 import { hands } from './company.js'
@@ -275,6 +276,7 @@ export function sailing(g, dt, x, z, ease = false) {
     return false
   }
   ;[x, z] = steerCourse(g, x, z)
+  z *= recovered(g)
   const s = g.s,
     h = s.ship,
     air = weather(s),
@@ -335,7 +337,7 @@ export function sailing(g, dt, x, z, ease = false) {
   squallWatch(g, dt, a, rain, front, reef, press)
   s.x += (Math.sin(s.heading) * g.speed + Math.cos(s.heading) * drift) * dt
   s.z += (-Math.cos(s.heading) * g.speed + Math.sin(s.heading) * drift) * dt
-  g.heel = clamp(drift * 0.13 - g.rudder * 0.048, -0.24, 0.24) + (g.leanSide || 0) * g.lean * 0.62
+  g.heel = clamp(drift * 0.13 - g.rudder * 0.048, -0.24, 0.24) + (g.leanSide || 0) * g.lean * 0.62 + rocked(g)
   h.food = clamp(
     h.food + dt * (reef && h.gear.net && g.speed > 2 ? 2.7 : -1.14 * usage * (orderOn(g, 'cook') ? 0.5 : 1)),
     0,

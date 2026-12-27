@@ -12,7 +12,16 @@ import { priceTag } from './silver.js'
 import { regionOf } from './coasts.js'
 import { carried, quoteDeck, rate } from './consignments.js'
 import { occupied, capacityOf, fullHold } from './hold.js'
-import { goodsForSale, invoice, schedule, requestFor, bid, companyBid, releaseTerms } from './trade.js'
+import {
+  dutiable,
+  goodsForSale,
+  invoice,
+  schedule,
+  requestFor,
+  bid,
+  companyBid,
+  releaseTerms,
+} from './trade.js'
 import {
   defaultBuyer,
   regularBuyer,
@@ -31,7 +40,7 @@ import { termsStrip, manifestLine, forecastLot } from './termsStrip.js'
 import { ledger } from './deals.js'
 import { houseLot, sealFee, ownSale } from './house.js'
 import { officerOf } from './cast.js'
-import { rate as dutyRate, dutyOn, attempted, landedUnseen, fineFor } from './customs.js'
+import { rate as dutyRate, dutyOn, attempted, landedUnseen } from './customs.js'
 import { mayPlease, patient, patientLetter, physicFee, pleased, presentCost, presentShare } from './gifts.js'
 import { face } from './portraits.js'
 import { barReport, resin, noteOfSale, fort, ort, shore, label, port, plus } from './freightBook.js'
@@ -92,11 +101,8 @@ function harbourRivals(s, i) {
 }
 const buyer = (i) => merchantOf(i).name
 
-// What the player could sell here that the harbour officer takes a share of.
-export const dutiable = (s, i = s.port, local = invoice(s, i)) =>
-  local.taxed + (carried(s) && s.quay.lot.id !== i ? quoteDeck(s, i) : 0)
 // The officer's share of what is sold here, and the way round it.
-// The duty on this cargo in a line, and the offer to land it at night.
+// The duty on this cargo in a line, and a present to lower it.
 function customs(s, i, local) {
   const o = officerOf(i)
   const value = dutiable(s, i, local)
@@ -112,9 +118,10 @@ function customs(s, i, local) {
         ', takes ' +
         dutyRate(i) +
         ' in every hundred as duty. The prices here are what you keep.' +
-        (pleased(s, i) ? ' He has had your present, and asks for a quarter of it.' : ''),
+        (pleased(s, i) ? ' He has had your present, and asks for a quarter of it.' : '') +
+        ' A ship that anchors down the coast can send her cargo in by boat, out of his sight.',
     ),
-    (mayPlease(s) && dutyOn(s, value, i) - eased > presentCost
+    mayPlease(s) && dutyOn(s, value, i) - eased > presentCost
       ? row(
           'A present for ' + o.name,
           'He would then ask ' + eased + ' silver in duty here and not ' + dutyOn(s, value, i) + '.',
@@ -123,17 +130,7 @@ function customs(s, i, local) {
             : '<small>Costs ' + presentCost + '</small>',
           face(o),
         )
-      : '') +
-      fold(
-        'Land the cargo unseen',
-        note(
-          'The boatmen will bring it ashore after dark, away from the customs house, and you pay no duty on this call. If ' +
-            o.name +
-            '’s men see the boat, the watch comes for you. Lose them and you keep the duty. If they catch you, the fine is ' +
-            fineFor(s, value, i) +
-            ' silver, or a lot of your cargo if you cannot pay.',
-        ) + button('land-unseen', 'Land it unseen'),
-      ),
+      : '',
   ]
 }
 
@@ -230,8 +227,8 @@ function selling(s, i, local, brief) {
       button('house-sell', priceTag('Sell', ownSale(s, i).cash)),
     )
   if (!rows) return ''
-  const [duty, unseen] = customs(s, i, local)
-  if (!brief) rows = duty + unseen + rows
+  const [duty, present] = customs(s, i, local)
+  if (!brief) rows = duty + present + rows
   const o = requestFor(s, i)
   if (o?.aboard)
     rows += o.signed
@@ -273,7 +270,7 @@ function selling(s, i, local, brief) {
   const small = duty + (rule && note(rule))
   return group(
     'Sell',
-    rows + (small && fold(duty ? 'Duty and prices' : 'About these prices', small)) + unseen,
+    rows + (small && fold(duty ? 'Duty and prices' : 'About these prices', small)) + present,
   )
 }
 

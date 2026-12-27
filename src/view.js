@@ -26,10 +26,11 @@ import { building as oldBuilding } from './velha.js'
 import { lifeArt } from './roadsteadArt.js'
 import { crowdPose } from './watch.js'
 import { workingPort } from './workingPort.js'
-import { shoreBoats } from './boatArt.js'
+import { modelKey, shoreBoats } from './boatArt.js'
 import { regionOf } from './coasts.js'
 import { coastArt } from './coastalArt.js'
 import { footSpray } from './splash.js'
+import { boatForm, hurtLine, shipForm } from './strikeArt.js'
 import { fallView } from './fallView.js'
 import { beachTime } from './landscape.js'
 import { fightArt } from './fightArt.js'
@@ -65,7 +66,8 @@ import { group, rod, oval, ring, path, cloth, cream, bake, toon, V } from './mes
 import { ports, people, priest, whale, clamp, TAU, dist, floor, homes, wrap, target } from './world.js'
 import { makeLand } from './land.js'
 import { floatHull, playerShip, shipping, takeHelm } from './vessels.js'
-import { berth, hullOf } from './hulls.js'
+import { hullOf } from './hulls.js'
+import { lying } from './anchor.js'
 import { ocean, waveHeight } from './ocean.js'
 function wildlife(scene) {
   const fish = group(scene)
@@ -221,6 +223,7 @@ export class View {
     this.sky = ocean(scene)
     this.coastArt = coastArt(scene)
     this.sprayContacts = footSpray(scene)
+    this.hurtLine = hurtLine()
     this.rain = makeRain(scene)
     this.wind = makeWindRibbons(scene)
     this.dolphins = dolphinArt(scene)
@@ -251,7 +254,7 @@ export class View {
     this.chase = new Chase()
     for (const port of this.bases) this.chase.screen(port)
     this.ship = playerShip(scene, (hull) => this.chase.screen(hull))
-    this.rigging = rigging(scene, this.ship)
+    this.rigging = rigging(scene, this.ship, (gear) => this.chase.screen(gear))
     this.crewView = aboardView(this.ship)
     this.torch = new T.PointLight(0xffac46, 0, 9, 1.35)
     scene.add(this.torch)
@@ -646,14 +649,16 @@ export class View {
     if (!sea) lay(sh, s.x, ground(s) + 0.052, s.z, (a, b) => ground(s, a, b))
     // A capsized ship lies on her side where she went over and settles.
     const lost = s.life?.wreck?.capsized ? s.life.wreck : null
-    let b = this.ship,
-      d = lost ?? (sea && !s.skiff ? s : (s.moor ?? ports[region].dock))
-    b.visible = !s.life?.wreck || s.life.wreck.dive || !!lost
+    let b = this.ship
+    const sailing = sea && !s.skiff,
+      rides = lost ?? (sailing ? s : lying(s, region))
+    b.visible = !s.life?.wreck || s.life.wreck.dive || !!lost || !!s.moor
+    b.userData.cable(!!s.moor && !lost && !sailing && !game.yard)
     const yardAz = ports[region].sign > 0 ? 0.46 : 2.68
     const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
-    const berthed = !lost && (!sea || s.skiff) && !s.moor && !game.yard
     b.userData.fit(hullOf(shown).type)
-    b.position.set(d.x + (berthed ? berth(s, region) : 0), 0, d.z)
+    // The ship page shows her clear of the pier.
+    b.position.set(game.yard && rides !== s && !s.moor ? ports[region].dock.x : rides.x, 0, rides.z)
     floatHull(
       b,
       waterClock,
@@ -661,14 +666,16 @@ export class View {
         ? yardAz + game.yard.turn
         : lost
           ? Math.PI - lost.heading
-          : sea && !s.skiff
+          : sailing
             ? Math.PI - s.heading
-            : berthed
-              ? ports[region].sign < 0
-                ? Math.PI
-                : 0
-              : Math.PI * 0.42,
-      lost ? lost.capsized * 1.66 : sea && !s.skiff && !game.yard ? (s.renderHeel ?? game.heel ?? 0) : 0,
+            : rides.yaw,
+      lost
+        ? lost.capsized * 1.66
+        : sailing && !game.yard
+          ? (s.renderHeel ?? game.heel ?? 0)
+          : s.moor?.aground
+            ? 0.17
+            : 0,
       storm,
     )
     if (lost) b.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
@@ -693,6 +700,13 @@ export class View {
       light,
       undefined,
       menu || watching,
+    )
+    const small = launch && this.tenderModels.get(modelKey(s.skiff))
+    this.hurtLine(
+      game,
+      sea ? (launch ?? b.userData.model) : null,
+      small ? boatForm(s.skiff.type, small.B, small.L, small.height) : shipForm(b.userData.type),
+      this.r,
     )
     workingPort(
       this,

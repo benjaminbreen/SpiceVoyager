@@ -117,7 +117,7 @@ export function manual(k) {
       'At sea',
       guide +
         trade +
-        '<p class="caption">On a passage you may be called up to take a star, stop a leak, haul in a fish or fill the water cask. Now and then there is something rarer, for better or worse. In a storm or among breakers, steer with A and D. Most of it can be left to the crew. Near a coast, R casts the lead. If the ship sinks, face land with Q and swim. Face another ship and press E to hail her or C to fire.</p>',
+        '<p class="caption">On a passage you may be called up to take a star, stop a leak, haul in a fish or fill the water cask. Now and then there is something rarer, for better or worse. In a storm or among breakers, steer with A and D. Most of it can be left to the crew. Near a coast, R casts the lead. Close to a beach, E drops anchor and takes you in by boat. The anchor can drag if the wind blows on to that shore, and running aground hurts the ship. If the ship sinks, face land with Q and swim. Face another ship and press E to hail her or C to fire.</p>',
     ) +
     fold(
       'Climbing, swimming and small boats',

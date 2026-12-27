@@ -25,7 +25,8 @@ import { strangers, advanceFleet } from './company.js'
 import { marketAction } from './trade.js'
 import { defaultBuyer } from './commerce.js'
 import { castLead, crossBar } from './landfall.js'
-import { sandbarPage, pilotCall } from './freightBook.js'
+import { anchorPage, sandbarPage, pilotCall } from './freightBook.js'
+import { dropAnchor } from './anchor.js'
 import { dangerHUD, dangerPage } from './dangerUI.js'
 import { trusted, takeLetter } from './goodname.js'
 import {
@@ -47,8 +48,6 @@ import { dealAtSea, recoverCrew, seaTraffic, attitude, arms, homeFlag, houses } 
 import { consignments } from './consignments.js'
 import { goodInfo } from './goods.js'
 import { houseDeal } from './house.js'
-import { landUnseen } from './customs.js'
-import { callWatch } from './watch.js'
 import { officerOf, merchantOf } from './cast.js'
 import { buyFromMaker, makerLot } from './makers.js'
 import { shopDeal, shopSample, shopWait } from './shopRows.js'
@@ -74,7 +73,7 @@ import { lightning, reading } from './squalls.js'
 import { startParley, parleyLink } from './parley.js'
 import { ledger as openDeals } from './deals.js'
 import { button } from './parts.js'
-import { merchantPage, dutiable } from './merchantBook.js'
+import { merchantPage } from './merchantBook.js'
 import { holdPage, connectHold, pinHold, holdAct, openHold } from './holdPage.js'
 import { closeStage } from './pieceStage.js'
 import { dealsPage } from './dealsBook.js'
@@ -432,7 +431,9 @@ function felt(k, v) {
     const force = typeof v === 'number' ? v : (v?.force ?? 2) / (1 + 0.45 * (v?.distance ?? 0))
     if (s.port < 0 && !s.skiff) jolt(0.28 + 0.16 * force, { hold: force >= 2 ? 0.035 + 0.012 * force : 0 })
     else jolt(0.09 * force, { rumble: 0.1 * force, hold: v?.strike ? 0.033 : 0 })
-  } else if (k === 'land' && game.landing > 0.45)
+  } else if (k === 'aground')
+    jolt(0.25 + 1.1 * v.force, { hold: 0.05 * v.force, punch: 1, rumble: v.kind === 'sand' ? 0.9 : 0.5 })
+  else if (k === 'land' && game.landing > 0.45)
     jolt(0.55 * game.landing, { hold: game.landing > 0.8 ? 0.03 : 0 })
   else if (k === 'crest') jolt(0.14 + 0.035 * Math.min(v || 1, 8), { punch: 0.72, rumble: 0.28 })
   else if (k === 'gust') jolt(0.14, { punch: 0.48, rumble: 0.16 })
@@ -470,7 +471,7 @@ function event(k, v) {
   }
   if (k === 'portVisit') return open(k)
 
-  if (['hail', 'passages', 'crossing', 'sandbar'].includes(k)) return open(k)
+  if (['hail', 'passages', 'crossing', 'sandbar', 'anchor'].includes(k)) return open(k)
   if (k === 'swimMode') return touch(true)
   if (k === 'road') {
     mouse.cancel()
@@ -849,6 +850,8 @@ function open(k, said = '') {
     ;[name, sub, body] = beginnings(id, firstPort, !!save, richUI())
   } else if (k === 'sandbar') {
     ;[name, sub, body] = sandbarPage(s)
+  } else if (k === 'anchor') {
+    ;[name, sub, body] = anchorPage(s)
   } else if (['passages', 'crossing', 'hail'].includes(k)) {
     ;[name, sub, body] = routePage(game, k, richUI())
   } else if (k === 'fightPause' || k === 'fightResult') {
@@ -1146,23 +1149,6 @@ function click(a) {
     flash(p.name + ' is on the mend · +' + fee + ' silver')
     return open('market')
   }
-  if (panel === 'market' && a === 'land-unseen') {
-    const fine = landUnseen(s, dutiable(s))
-    if (fine == null) return
-    saveGame()
-    if (!fine) {
-      flash('The cargo came ashore unseen')
-      return open('market')
-    }
-    close()
-    callWatch(game, s, {
-      fee: fine,
-      loss: 1,
-      seize: true,
-      notice: officerOf(s.port).name + '’s men saw the boat · lose the watch or be fined ' + fine + ' silver',
-    })
-    return
-  }
   if (panel === 'market' && a.startsWith('house-')) {
     const message = houseDeal(s, a.slice(6))
     if (message) {
@@ -1290,6 +1276,11 @@ function click(a) {
       if (t.lots.length > before.length) trade(game, t.lots.at(-1).key, true)
     } else flash('The terms have changed')
     return open('market')
+  }
+  if (panel === 'anchor' && a.startsWith('anchor-')) {
+    close()
+    dropAnchor(game, a === 'anchor-cargo')
+    return
   }
   if (panel === 'sandbar' && a.startsWith('bar-')) {
     if (crossBar(game, a.slice(4))) {
@@ -2014,7 +2005,7 @@ function touch(keepStick = false) {
               ['f', 'Pivot'],
               ['c', 'Fire'],
               ['e', 'Land'],
-              ['r', 'Tow'],
+              ...(game.s.skiff.own ? [] : [['r', 'Tow']]),
             ]
           : game.s.port < 0
             ? [
@@ -2071,6 +2062,7 @@ function padInput(e) {
         'spill',
         'hailShip',
         'sandbar',
+        'anchor',
         'flotsam',
         'hail',
         'passages',
@@ -2648,9 +2640,11 @@ function hud(pose = game.s) {
         ? '<span>' + Math.ceil(boat.remaining) + ' s · ' + tools + '</span>'
         : stroke
           ? '<span>' + tools + '</span>'
-          : handheld
-            ? '<span><kbd>Q</kbd> Face shore</span>'
-            : '<span><kbd>Q</kbd> Face shore · <kbd>R</kbd> Tow</span>'
+          : boat.own
+            ? '<span><kbd>Q</kbd> Face ' + (s.moor?.landed ? 'your ship' : 'the beach') + '</span>'
+            : handheld
+              ? '<span><kbd>Q</kbd> Face shore</span>'
+              : '<span><kbd>Q</kbd> Face shore · <kbd>R</kbd> Tow</span>'
   }
   if (['hailShip', 'flotsam', 'rescueLine', 'pickLoad', 'fine'].includes(a?.[1]))
     prompt = '<span><kbd>E</kbd> ' + a[0] + '</span>'
@@ -2664,7 +2658,8 @@ function hud(pose = game.s) {
   document.body.classList.toggle('underSail', sea)
   if (boat)
     tool =
-      '<span><kbd>W S</kbd> Row</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Stroke</span><span><kbd>F</kbd> Pivot</span><span><kbd>R</kbd> Tow</span>'
+      '<span><kbd>W S</kbd> Row</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Stroke</span><span><kbd>F</kbd> Pivot</span>' +
+      (boat.own ? '' : '<span><kbd>R</kbd> Tow</span>')
   else if (sea) {
     const air = reading(s)
     tool =

@@ -1,8 +1,9 @@
 import { toolOf } from './tools.js'
 import { slowSky } from './squalls.js'
-import { credit, tenderPapers, damagePlayer } from './shipping.js'
+import { credit, tenderPapers } from './shipping.js'
+import { strike, rocked } from './aground.js'
+import { besideShip, boatAshore, climbAboard, rowOut } from './anchor.js'
 import { hitsLighter } from './quay.js'
-import { berth, hullOf } from './hulls.js'
 import { allPorts, bank } from './coasts.js'
 import { portPlan } from './portPlan.js'
 import { bearing, dist, walkable, floor, clamp, wrap } from './world.js'
@@ -113,18 +114,12 @@ export function waterline(i, x, z) {
   return i < 3 ? bank(i, x, z) : portPlan(i).distance(x, z)
 }
 const reef = (i, x, z) => reefs[i].some((q) => hypot(x - q.x, z - q.z) < q.r + 0.81)
-function nearShip(s, i, x, z) {
-  const q =
-    i >= 3
-      ? { x: berth(s, i), z: i === 8 ? -36 : -27.2 }
-      : (s.moor ?? { x: allPorts[i].dock.x + berth(s, i), z: allPorts[i].dock.z })
-  const yaw = i < 3 && s.moor ? PI * 0.42 : 0
-  const side = (x - q.x) * cos(yaw) - (z - q.z) * sin(yaw),
-    fore = (x - q.x) * sin(yaw) + (z - q.z) * cos(yaw)
-  const h = hullOf(s)
-  return hypot(side / (h.beam + 0.9), fore / (h.length * 0.5 + 1)) < 1
+// A boat may always pull away from the ship's side, even as she swings.
+const nearShip = (s, i, x, z, from) => {
+  const d = besideShip(s, i, x, z, 0.9)
+  return d < 1 && (!from || d < besideShip(s, i, from.x, from.z, 0.9))
 }
-function landing(i, x, z) {
+export function beachAt(i, x, z) {
   if (i >= 3 ? !portPlan(i).free(x, z) : !walkable(i, x, z, Infinity)) return
   const y = floor(i, x, z)
   if (y > 0.17 && y < 2.4) return { x, z, y }
@@ -143,8 +138,8 @@ export function moorings(i) {
       let z = p.z + dir * 70
       while ((z - p.z) * dir > -15 && waterline(i, x, z) < -0.05) z -= dir * 0.32
       if (waterline(i, x, z) < -0.1) continue
-      const beach = landing(i, x, z - dir * 1.77)
-      if (!beach || !landing(i, x, z - dir * 3.5)) continue
+      const beach = beachAt(i, x, z - dir * 1.77)
+      if (!beach || !beachAt(i, x, z - dir * 3.5)) continue
       z += dir * (2.39 + hulls[type].length * 0.16)
       if (
         waterline(i, x, z) > -1.58 ||
@@ -182,15 +177,16 @@ export function moorings(i) {
   return out
 }
 export function moored(s, i) {
-  return moorings(i)
+  const boats = moorings(i)
     .map((b) => s.tenders?.[b.id] ?? b)
     .filter((b) => !s.sunk?.[b.id])
+  return s.moor?.port === i && s.moor.boat ? [s.moor.boat, ...boats] : boats
 }
 export function besideBoat(i) {
   const b = moorings(i)[0]
   const yaw = bearing(b.beach, b)
   const x = b.beach.x + 1.87
-  const q = landing(i, x, b.beach.z)
+  const q = beachAt(i, x, b.beach.z)
   return q ? { ...q, yaw: yaw - 0.1, heading: bearing(q, b) } : { ...b.beach, yaw, heading: yaw }
 }
 function shore(s) {
@@ -200,22 +196,29 @@ function shore(s) {
   for (let r = 2.6; r < 6; r += 0.91)
     for (let j = 0; j < 18; j++) {
       const a = (j * PI) / 9
-      const q = landing(b.port, s.x + r * sin(a), s.z - r * cos(a))
+      const q = beachAt(b.port, s.x + r * sin(a), s.z - r * cos(a))
       if (q) return q
     }
 }
 export function tenderAction(s) {
   if (s.skiff) {
-    const q = shore(s)
+    const q = shore(s),
+      ship = s.moor && besideShip(s, s.skiff.port, s.x, s.z, 1.9) < 1
+    // On the way in the beach comes first, and on the way out the ship.
+    if (ship && (s.moor.landed || !q)) return ['Climb aboard', 'boardShip']
     return q ? ['Step ashore', 'beachTender', q] : null
   }
   if (s.port < 0 || s.room || s.country || s.y > 2.75) return
   for (const b of moored(s, s.port)) {
     if (dist(s, b.beach) < 2.72 || dist(s, b) < 2.26)
-      return [(b.taken ? 'Board ' : 'Steal ') + hulls[b.type].name, 'takeTender', b]
+      return [
+        b.own ? 'Row out to your ship' : (b.taken ? 'Board ' : 'Steal ') + hulls[b.type].name,
+        'takeTender',
+        b,
+      ]
   }
 }
-function transfer(g) {
+export function transfer(g) {
   g.speed =
     g.vx =
     g.vz =
@@ -246,6 +249,7 @@ function patrol(i, b) {
   }
 }
 export function takeTender(g, b) {
+  if (b.own) return rowOut(g)
   const s = g.s,
     i = s.port
   const watch = b.taken ? null : patrol(i, b)
@@ -283,6 +287,7 @@ function leave(g, q, reason) {
   const s = g.s,
     b = s.skiff
   const yaw = dist(s, q) < 0.1 ? s.heading + PI : bearing(s, q)
+  if (b.own) return boatAshore(g, q, yaw)
   let notice
   tenderPapers(s, b).hp = b.hull
   if (reason) {
@@ -311,6 +316,7 @@ export function tenderPress(g, key) {
   const s = g.s,
     b = s.skiff
   if (key === 'e') {
+    if (tenderAction(s)?.[1] === 'boardShip') return climbAboard(g)
     const q = shore(s)
     return q ? leave(g, q) : g.notice('Come alongside a beach · Q points back to the landing')
   }
@@ -319,6 +325,7 @@ export function tenderPress(g, key) {
     return
   }
   if (key === 'r') {
+    if (b.own) return
     if (b.watch) return g.notice('Lose the guard boat first')
     if (b.confirm > s.time) return leave(g, b.home, 'tow')
     b.confirm = s.time + 3
@@ -349,7 +356,7 @@ export function driveTender(g, dt, input) {
   g.rudder +=
     (input.x * h.turn * (pivot ? 1.87 : b.skill === 'pilot' ? 1.14 : 1) - g.rudder) * (1 - Math.exp(-dt * 10))
   s.heading += g.rudder * dt
-  g.heel += (clamp(-g.rudder * 0.05, -0.19, 0.19) - g.heel) * (1 - Math.exp(-dt * 7))
+  g.heel += (clamp(-g.rudder * 0.05, -0.19, 0.19) - g.heel) * (1 - Math.exp(-dt * 7)) + rocked(g) * dt * 9
   const wind = h.sail ? 1 + 0.23 * cos(s.heading - (s.wind ?? 0)) : 1
   const pace =
     h.pace * (toolOf(s).row ?? 1) * wind * (s.waters?.snared > 0 ? 0.45 : 1) * (b.hull < 14 ? 0.74 : 1)
@@ -360,9 +367,10 @@ export function driveTender(g, dt, input) {
   const p = allPorts[i],
     x = s.x + sin(s.heading) * g.speed * dt,
     z = s.z - cos(s.heading) * g.speed * dt
-  const distance = hypot(x - p.x, z - p.z),
-    old = hypot(s.x - p.x, s.z - p.z)
-  const edge = distance > 203 && distance >= old
+  // A boat keeps within reach of the town, or of the ship she belongs to.
+  const from = b.own ? s.moor : p,
+    distance = dist(from, { x, z })
+  const edge = distance > (b.own ? 120 : 203) && distance >= dist(from, s)
   const pier = abs(x - p.x) < 2.6 && (z - p.z) * p.sign < 24 && (z - p.z) * p.sign > 0
   const jam = moored(s, i).some(
     (q) => q.id !== b.id && dist(q, { x, z }) < 1.96 && dist(q, { x, z }) < dist(q, s),
@@ -373,12 +381,12 @@ export function driveTender(g, dt, input) {
     jam ||
     hitsLighter(i, x, z, s.x, s.z) ||
     reef(i, x, z) ||
-    nearShip(s, i, x, z) ||
+    nearShip(s, i, x, z, s) ||
     waterline(i, x, z) > -1.35
   ) {
-    if (abs(g.speed) > 4) g.emit('thud', 2)
-    if (!edge && abs(g.speed) > 7) {
-      damagePlayer(g, Math.ceil(abs(g.speed) * 0.92), 'Smashed against the shore')
+    if (!edge) {
+      const [nx, nz] = [-sin(s.heading), cos(s.heading)].map((n) => n * Math.sign(g.speed || 1))
+      strike(g, reef(i, x, z) ? 'rock' : 'sand', nx, nz, abs(g.speed))
       if (!s.skiff) return
     }
     if (edge && !(b.warn > s.time)) {

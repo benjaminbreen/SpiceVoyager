@@ -1,5 +1,6 @@
 import { restoreLot, quayDay } from './daily.js'
-import { daysSaved, hullWear } from './skills.js'
+import { daysSaved } from './skills.js'
+import { fetchUp } from './aground.js'
 import { hasTie } from './affiliations.js'
 import { exchange } from './exchange.js'
 import { toolOf } from './tools.js'
@@ -30,7 +31,7 @@ import {
   onDecision,
   loadNightBoat,
 } from './landfall.js'
-import { carried } from './consignments.js'
+import { carried, quoteDeck } from './consignments.js'
 import { markFor } from './country.js'
 import { portPlan } from './portPlan.js'
 import { lane } from './seaLanes.js'
@@ -193,10 +194,7 @@ export function ensureTrade(s) {
     } else {
       const dz = [0, 1000, -1000][s.port]
       s.z += dz
-      if (s.moor) {
-        s.moor.z += dz
-        s.moor.beach.z += dz
-      }
+      s.moor = null
     }
     s.atlas = 2
   }
@@ -395,6 +393,9 @@ export function marketAction(s, op, id, to) {
 export function invoice(s, to, only = null) {
   return accounts(s, to, requestFor(s, to), only)
 }
+// What the player could sell at a port that the harbour officer takes a share of.
+export const dutiable = (s, i = s.port, local = invoice(s, i)) =>
+  local.taxed + (carried(s) && s.quay.lot.id !== i ? quoteDeck(s, i) : 0)
 export function sellLots(s, only = null) {
   if (!station(s)) return false
   return settle(s, invoice(s, s.port, only), requestFor(s, s.port))
@@ -602,7 +603,7 @@ export function landed(g) {
   present(s)
   if (t.arrival?.won) vouch(s, 'sea')
 }
-export function roadstead(g, dt) {
+export function roadstead(g, dt, vx, vz) {
   const s = g.s,
     h = s.ship,
     t = h.trade,
@@ -611,20 +612,14 @@ export function roadstead(g, dt) {
   if (h.run) return
   const a = t.approach
   portWatch(g, i, dt)
-  t.rockWait = max(0, (t.rockWait || 0) - dt)
   for (const rock of reefs[i]) {
     const d = distance(s, rock)
     if (d > rock.r + 1) continue
     const angle = Math.atan2(s.x - rock.x, s.z - rock.z)
     s.x = rock.x + sin(angle) * (rock.r + 1)
     s.z = rock.z + cos(angle) * (rock.r + 1)
-    if (!t.rockWait && g.speed > 3) {
-      h.hull = max(0, h.hull - (h.gear.ribs ? 3 : 7) * hullWear(s))
-      g.speed *= 0.21
-      t.rockWait = 1.2
-      g.emit('thud', 2)
-      g.notice('Reef strike · hull ' + Math.ceil(h.hull))
-    }
+    fetchUp(g, 'rock', sin(angle), cos(angle), vx, vz, dt)
+    if (s.life.wreck) return
   }
   const open = offshore(s)
   if (!open) t.declined = false
@@ -649,6 +644,8 @@ export function navigation(s) {
         goal: 'landing',
       }
     }
+    if (!s.country && s.moor && (s.goal === 'outward' || s.goal === 'returnPier'))
+      return { ...s.moor.beach, label: 'Row out to your ship', goal: 'outward' }
     if (!s.country && (s.goal === 'outward' || s.goal === 'returnPier'))
       return {
         x: 0,
@@ -660,12 +657,16 @@ export function navigation(s) {
     return { ...spot, label: spot.label ?? p.contacts[0][2], goal: s.goal }
   }
   if (s.port >= 0) {
-    if (s.goal === 'market' && !s.moor)
+    if (s.goal === 'market' && (!s.moor || s.moor.linked))
       return { ...p.market, label: 'Trade at the striped stall', goal: s.goal }
     if (s.goal === 'market' && s.moor)
-      return { ...s.moor.beach, label: 'Board for the market', goal: 'market' }
+      return { ...s.moor.beach, label: 'Row out to your ship', goal: 'market' }
     if (s.goal === 'outward')
-      return { ...(s.moor?.beach ?? p.dock), label: boardFor(s, 'Board for open water'), goal: s.goal }
+      return {
+        ...(s.moor?.beach ?? p.dock),
+        label: s.moor ? 'Row out to your ship' : boardFor(s, 'Board for open water'),
+        goal: s.goal,
+      }
     if (s.goal === 'returnPier') return { ...p.market, label: 'Trade at the striped stall', goal: 'market' }
     return
   }

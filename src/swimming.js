@@ -1,8 +1,8 @@
 import { seaState } from './world.js'
-import { bank, ports, smooth, seaBounds } from './coasts.js'
+import { bank, smooth, seaBounds } from './coasts.js'
 import { waveHeight } from './tide.js'
 import { clamp, floor } from './world.js'
-import { berth, hullOf } from './hulls.js'
+import { besideShip } from './anchor.js'
 
 const { sin, cos, PI, hypot } = Math
 // Use still depth to decide when the feet leave the ground. A single passing
@@ -12,16 +12,10 @@ export function bed(s, x = s.x, z = s.z) {
   return h < 0 ? Math.max(h, 0.24 * bank(s.port, x, z)) : h
 }
 export function nearBoat(s, x = s.x, z = s.z) {
-  const p = ports[s.port],
-    b = s.moor ?? p.dock
-  const dx = x - b.x - (s.moor ? 0 : berth(s)),
-    dz = z - b.z
-  const a = s.moor ? PI * 0.42 : 0
-  const side = dx * cos(a) - dz * sin(a),
-    fore = dx * sin(a) + dz * cos(a)
-  const h = hullOf(s)
-  return hypot(side / h.beam, fore / (h.length * 0.45))
+  return besideShip(s, s.port, x, z)
 }
+// Whether a step would take a swimmer farther into the ship's side.
+export const intoHull = (s, x, z) => nearBoat(s, x, z) < 1 && nearBoat(s, x, z) < nearBoat(s)
 export function inBay(s, x, z) {
   if (x < seaBounds[0] || x > seaBounds[1] || z < seaBounds[2] || z > seaBounds[3]) return false
   if (bank(s.port, x, z) < -18) return false
@@ -31,8 +25,7 @@ export function inBay(s, x, z) {
 export function waterStep(g, x, z) {
   const s = g.s
   if (g.local?.held || bed(s, x, z) >= 0.16 || !inBay(s, x, z)) return false
-  if (nearBoat(s, x, z) < 1 && nearBoat(s, x, z) < nearBoat(s)) return false
-  return true
+  return !intoHull(s, x, z)
 }
 export function resetWater(g) {
   g.swimming = false

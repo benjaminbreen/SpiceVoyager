@@ -168,6 +168,23 @@ export class Foley {
       if (kind === 'crate') hit.tone(0.021, 419, 0.103, 0.067)
     }
   }
+  // A keel on rock cracks and splinters. On sand it grinds, and the timbers groan.
+  aground({ kind, force, pan = 0 }) {
+    const hit = new Gesture(this, Math.max(-0.7, Math.min(0.7, pan)), 0.5 + 0.8 * force)
+    hit.tone(0, 74, 0.52, 0.42, 38, 0.004)
+    hit.rustle(0, 300, 0.4, 0.4, 96, 0.004, 0.7)
+    if (kind === 'rock') {
+      for (const delay of [0, 0.06, between(0.13, 0.19)]) {
+        hit.rustle(delay, between(1500, 2400), 0.09, 0.42 - delay, 520, 0.001, 1.2)
+        hit.tone(delay, between(300, 420), 0.13, 0.2 - 0.5 * delay, 140)
+      }
+      hit.rustle(0.2, 720, 0.6, 0.16, 210, 0.05, 2.4)
+    } else {
+      hit.rustle(0.02, 1050, 0.9, 0.3, 260, 0.09, 0.6)
+      hit.rustle(0.05, 3200, 0.7, 0.09, 1500, 0.12, 0.6)
+    }
+    hit.tone(0.16, between(118, 134), 0.62, 0.07 + 0.05 * force, 86, 0.12)
+  }
   splash({ kind, power, side }) {
     const deep = kind === 'plunge',
       stroke = kind === 'stroke'
@@ -338,6 +355,8 @@ export class Foley {
         hinge.tone(0.19 + j * 0.047, 331 - j * 28, 0.098, 0.036, 273 - j * 22, 0.012)
       hinge.tone(0.713, 190, 0.158, 0.16, 97)
       hinge.rustle(0.72, 948, 0.121, 0.16, 322)
+    } else if (kind === 'aground') {
+      this.aground(value)
     } else if (kind === 'thud' || kind === 'clatter') {
       this.impact(kind === 'clatter', value && typeof value === 'object' ? value : { force: value })
     } else if (kind === 'skid') {

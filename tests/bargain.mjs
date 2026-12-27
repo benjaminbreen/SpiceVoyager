@@ -153,7 +153,10 @@ try {
       place({ x: mid.x, z: mid.z + out * 2 }, y)
       advance(200)
     })
-    await p.keyboard.press('t')
+    // Nobody sits down while a load is being picked up beside them.
+    assert.ok(await p.evaluate(() => until(() => !preview.game.s.spill, 2400)))
+    // Someone who has stood still for ten seconds is already sitting, and T would get them up.
+    if (!(await p.evaluate(() => !!preview.game.sitting))) await p.keyboard.press('t')
     await p.evaluate(() => advance(60))
     assert.ok(await p.evaluate(() => preview.game.sitting?.t > 0.5))
     seen.push(await within(slug, 'rest'))

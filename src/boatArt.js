@@ -218,6 +218,8 @@ function row(hero, v, phase) {
     arm.pose(0, 1, 0, 1 / 60)
   }
 }
+// The ship's own boat has a model of her own, beside any of her kind on the beach.
+export const modelKey = (b) => (b.guard ? 'watch' : b.own ? 'own-' + b.type : b.type)
 export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden = false) {
   const cache = (view.tenderModels ??= new Map())
   for (const v of cache.values()) v.root.visible = false
@@ -229,6 +231,8 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
   let result,
     n = 0
   const idle = moored(s, i)
+  // The ship's own boat is on the water before she has ever lain on a beach.
+  if (active?.own && !idle.some((b) => b.id === active.id)) idle.push(active)
   for (const b of moorings(i)) {
     const lost = s.waters?.notes[b.id]?.lost
     if (lost != null && s.sunk?.[b.id] && s.time - lost < 3) idle.push(s.tenders?.[b.id] ?? b)
@@ -238,7 +242,7 @@ export function shoreBoats(view, scene, hero, s, t, storm, light, coast, hidden 
     const aboard = b.id === active?.id && !!active && !b.guard
     const { x, z, heading } = aboard ? s : b
     if (!aboard && hypot(x - s.x, z - s.z) > (light ? 46 : 113)) continue
-    const key = b.guard ? 'watch' : b.type
+    const key = modelKey(b)
     if (!cache.has(key)) cache.set(key, launch(scene, b.type, b.guard))
     const v = cache.get(key)
     const { root, frame, post, lineMesh, blade, B, L, height } = v

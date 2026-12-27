@@ -258,13 +258,14 @@ test('The watch lists joint cargo for duty when the player has no silver or priv
   cross(g, 9)
   const gross = invoice(s, 9).rows[0].share.gross
   s.coins = 0
-  landUnseen(s, gross)
+  const beach = allPorts[9].dock
+  landUnseen(s, gross, beach)
   assert.ok(landedUnseen(s))
   assert.ok(callWatch(g, s, { fee: 20, loss: 1, seize: true }))
   for (let i = 0; i < 600 && s.alarm; i++) g.tick(1 / 60, { x: 0, z: 0 })
   assert.ok(!s.alarm)
   assert.ok(!landedUnseen(s))
-  assert.equal(landUnseen(s, gross), null)
+  assert.equal(landUnseen(s, gross, beach), null)
   assert.ok(invoice(s, 9).rows[0].share.duty > 0)
 })
 

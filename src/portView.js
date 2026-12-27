@@ -33,7 +33,8 @@ import { air as districtAir } from './streetArt.js'
 import { portArt, disposePort } from './portArt.js'
 import { localId } from './gazetteer.js'
 import { floatHull, takeHelm } from './vessels.js'
-import { berth, hullOf } from './hulls.js'
+import { hullOf } from './hulls.js'
+import { lying } from './anchor.js'
 import { contact } from './cargo.js'
 import { besideSheet, closeup, faceLight, talking, talkView } from './studio.js'
 import { studyShip } from './shipyard.js'
@@ -252,22 +253,31 @@ export function drawPort(view, game, s, settings, t, dt) {
   ship.visible = !s.country && (!s.life?.wreck || s.life.wreck.dive || !!lost)
   const sailing = sea && !s.skiff
   view.chase.spy(s, !game.yard && !game.dialog)
-  const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s
+  const shown = game.yard?.trial ? asFitted(s, ...game.yard.trial) : s,
+    rides = lost ?? (sailing ? s : lying(s, i)),
+    anchored = !!s.moor && !lost && !sailing && !game.yard
   ship.userData.fit(hullOf(shown).type)
   ship.position.set(
     // The ship page brings her out clear of the pier, so she can turn.
-    lost ? lost.x : sailing ? s.x : berth(s, i) + (game.yard ? ship.userData.length / 2 : 0),
+    rides.x + (game.yard ? ship.userData.length / 2 : 0),
     0,
-    lost ? lost.z : sailing ? s.z : i === 8 ? -36 : -27.2,
+    rides.z,
   )
   floatHull(
     ship,
     time,
-    game.yard ? YARD + game.yard.turn : lost ? PI - lost.heading : sailing ? PI - s.heading : PI,
-    lost ? lost.capsized * 1.66 : sailing && !game.yard ? (s.renderHeel ?? game.heel ?? 0) : 0,
+    game.yard ? YARD + game.yard.turn : lost ? PI - lost.heading : sailing ? PI - s.heading : rides.yaw,
+    lost
+      ? lost.capsized * 1.66
+      : sailing && !game.yard
+        ? (s.renderHeel ?? game.heel ?? 0)
+        : s.moor?.aground
+          ? 0.17
+          : 0,
     storm,
     plan.distance,
   )
+  ship.userData.cable(anchored)
   if (lost) ship.position.y -= Math.min(4.6, 0.3 + 0.085 * (s.time - lost.at))
   if (sailing) ship.userData.gust.value += game.luff || 0
   view.rigging(shown, time, sailing && !game.yard ? speed : 0, game.yard?.tab)

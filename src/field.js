@@ -8,7 +8,7 @@ import {
   defile,
   track,
   height,
-  inland,
+  
   site,
   trail,
   ports,
@@ -275,18 +275,6 @@ export function groveRoots(i) {
 }
 export function trunk(i, x, z) {
   return groveRoots(i).blocks(x, z)
-}
-export function landing(s, i) {
-  if (dist(s, ports[i]) < 34) return
-  // Seek dry sand along the nearest reachable shoreline, including concave bays.
-  for (let r = 2; r < 17; r += 0.45)
-    for (let j = 0; j < 32; j++) {
-      const a = s.heading + (j * Math.PI) / 16,
-        x = s.x + r * Math.sin(a),
-        z = s.z - r * Math.cos(a)
-      const y = height(i, ...inland(i, x, z))
-      if (y > 0.33 && y < 1.22 && !trunk(i, x, z)) return { x, y, z, heading: a }
-    }
 }
 
 const cover = []

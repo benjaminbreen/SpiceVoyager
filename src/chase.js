@@ -54,9 +54,10 @@ export class Chase {
     return this.yaw
   }
 
-  // Where the traveller stands, and whether anything may be opened to show them.
+  // Where the traveller stands, and how wide a gap may be opened to show them. A
+  // boat needs a wider one, to be seen past the ship she has just left.
   spy(s, open) {
-    this.sight.value.set(s.x, s.y + 1.06, s.z, open && s.port >= 0 && s.y < 4.9 ? 1 : 0)
+    this.sight.value.set(s.x, s.y + 1.06, s.z, !open ? 0 : s.skiff ? 3 : s.port >= 0 && s.y < 4.9 ? 1 : 0)
   }
   // A near obstruction can occupy the space between the camera and the
   // traveller. Open just that sightline, without popping a whole building.
@@ -85,9 +86,10 @@ export class Chase {
               if(depth<.973){
                 vec3 gap=delta-target*depth;
                 float radius=length(gap*vec3(1.,.69,1.));
-                float aperture=smoothstep(.77,1.47,radius)*smoothstep(1.05,2.22,length(delta));
+                float wide=sightTarget.w;
+                float aperture=smoothstep(.77*wide,1.47*wide,radius)*smoothstep(1.05*wide,2.22*wide,length(delta));
                 // The ground underfoot is never in the way. Leave it whole.
-                float high=(inverse(viewMatrix)*vec4(-vViewPosition,1.)).y-sightTarget.y+1.06;
+                float high=(inverse(viewMatrix)*vec4(-vViewPosition,1.)).y-sightTarget.y+(wide>1.?3.:1.06);
                 aperture=mix(1.,aperture,smoothstep(.16,.62,high));
                 ${dissolve('aperture')}
               }

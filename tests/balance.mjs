@@ -16,12 +16,23 @@ import {
   landed,
   gate,
 } from '../src/trade.js'
+import { exchange } from '../src/exchange.js'
 import { lighterOffer, crossBar } from '../src/landfall.js'
 import { stock } from '../src/passage.js'
 import { changeFit } from '../src/hold.js'
 
 const start = (port, seed) => new Game({ ...newRun(0, seed), port, ...allPorts[port].market, coins: 96 })
+// Trying a cargo must not use up the stock or silver of the real voyage.
+const trial = (s) => ({
+  ...s,
+  ship: { ...s.ship, trade: structuredClone(s.ship.trade) },
+  bourse: s.bourse && {
+    ...s.bourse,
+    people: Object.fromEntries(Object.entries(s.bourse.people).map(([id, p]) => [id, { ...p }])),
+  },
+})
 function options(s, hire) {
+  exchange(s)
   const t = s.ship.trade,
     old = s.coins,
     [a, b] = localKeys(s.port)
@@ -33,15 +44,14 @@ function options(s, hire) {
     for (let y = 0; y <= cap - x; y++) {
       if (!x && !y && !hire) continue
       const keys = [...Array(x).fill(a), ...Array(y).fill(b)]
-      const draftState = { ...s, ship: { ...s.ship, trade: { ...t, lots: [], batch, serial } } }
+      const draftState = trial(s)
+      Object.assign(draftState.ship.trade, { lots: [], batch, serial })
       if (!keys.every((k) => buy(draftState, k)) || draftState.ship.trade.lots.some((l) => l.owed)) continue
       for (const { id } of entries) {
         if (id === s.port) continue
-        const q = {
-          ...draftState,
-          ship: { ...s.ship, trade: { ...draftState.ship.trade, lots: [...draftState.ship.trade.lots] } },
-        }
-        if (hire) assert.ok(commissionLot(q, id))
+        const q = trial(draftState)
+        // A house can run short of goods or silver once the player has bought from it.
+        if (hire && !commissionLot(q, id)) continue
         const r = schedule(q, id, false)
         if (!r.ok && !hire && !t.legs) continue
         const restock = r.ok ? 0 : 12
@@ -89,16 +99,20 @@ for (const [name, rank] of Object.entries(policy)) {
       let bought = false
       for (let n = 0; n < 10; n++) {
         const routes = options(s, true)
-        if (name !== 'safe') routes.push(...options(s, false))
-        const r = routes.sort((a, b) => rank(b) - rank(a))[0]
+        // A house pays carriage from its own silver. When it has none to spare,
+        // even a cautious trader has to buy.
+        const freight = routes.some((r) => policy.safe(r) > -Infinity)
+        if (name !== 'safe' || !freight) routes.push(...options(s, false))
+        const by = name === 'safe' && !freight ? policy.turnover : rank
+        const r = routes.sort((a, b) => by(b) - by(a))[0]
         const from = s.port
         used.add(from + '-' + r.to)
         if (r.restock) {
           s.coins -= 12
           stock(s.ship)
         }
-        if (r.hire) assert.ok(commissionLot(s, r.to))
         for (const k of r.keys) assert.ok(buy(s, k))
+        if (r.hire) assert.ok(commissionLot(s, r.to))
         Object.assign(s, gate(from), { port: -1, foreignSea: from >= 3 ? from : null })
         assert.ok(castOff(g, r.to, false))
         assert.ok(advancePassage(g))

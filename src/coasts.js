@@ -370,7 +370,10 @@ export const seaBounds = [-600, 600, -1530, 1380]
 export function regionOf(s) {
   return s.port >= 0 ? s.port : (s.foreignSea ?? (s.z > 500 ? 1 : s.z < -500 ? 2 : 0))
 }
+// Keeps a ship off the land. Returns the way she was pushed, or nothing.
 export function pushToSea(s) {
+  const x = s.x,
+    z = s.z
   for (let i = 0; i < 3; i++) {
     const [u, v] = inland(i, s.x, s.z)
     if (abs(u) > 512 || abs(v) > 384) continue
@@ -384,9 +387,12 @@ export function pushToSea(s) {
       s.z -= (dz * h) / len
     }
   }
+  const n = hypot(s.x - x, s.z - z),
+    off = n > 1e-5 ? [(s.x - x) / n, (s.z - z) / n] : null
   const p = ports[regionOf(s)]
   s.x = max(p.x - 511, min(p.x + 511, s.x))
   s.z = max(p.z - 380, min(p.z + 380, s.z))
+  return off
 }
 export function coastMask() {
   const [x, X, z, Z] = seaBounds,

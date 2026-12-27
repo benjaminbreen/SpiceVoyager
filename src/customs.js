@@ -1,7 +1,9 @@
 // Customs. Each port's harbour officer takes a share of what a visiting
 // merchant sells there. Freight is its owner's to answer for. A merchant can
-// have a cargo landed unseen instead, and then may have the harbour watch to
-// deal with.
+// anchor down the coast instead and bring the cargo in by boat, and then may
+// have the harbour watch to deal with.
+import { allPorts } from './coasts.js'
+import { daylight, hourOf } from './daylight.js'
 import { dutyShare } from './skills.js'
 import { officerOf } from './cast.js'
 import { watchSeed } from './quay.js'
@@ -20,15 +22,24 @@ export const dutyOn = (s, value, port = s.port) =>
     : 0
 // The watch wants twice the duty, and never less than an ordinary fine.
 export const fineFor = (s, value, port = s.port) => Math.max(12, 2 * Math.round((value * rate(port)) / 100))
-// The officer's men see two boats in three. The roll is fixed for the call.
-export const seenLanding = (s, port = s.port) => (watchSeed(s, port) >>> 7) % 3 > 0
+// How likely the officer's men are to see a boat come in at a place: nearly sure
+// beside the town by day, and unlikely two hundred paces off or after dark.
+export function chanceSeen(s, port, at) {
+  const { dock } = allPorts[port],
+    far = Math.hypot(at.x - dock.x, at.z - dock.z)
+  const day = Math.min(0.95, Math.max(0.08, 1.12 - far / 185))
+  return day * (1 - 0.55 * daylight(hourOf(s)).night)
+}
+// The roll is fixed for the call. A better place or hour can still save it.
+export const seenLanding = (s, port, at) =>
+  ((watchSeed(s, port) >>> 7) % 1000) / 1000 < chanceSeen(s, port, at)
 
-// Land this call's cargo without the officer's list. `value` is what it would
-// sell for here. Nothing sold on this call pays duty. Returns the fine the
+// Land this call's cargo at `at` without the officer's list. `value` is what it
+// would sell for here. Nothing sold on this call pays duty. Returns the fine the
 // watch will ask if the boat was seen, and 0 if it was not.
-export function landUnseen(s, value) {
+export function landUnseen(s, value, at) {
   if (s.port < 0 || s.room || s.country || s.alarm || !(value > 0) || attempted(s)) return null
-  const fine = seenLanding(s) ? fineFor(s, value) : 0
+  const fine = seenLanding(s, s.port, at) ? fineFor(s, value) : 0
   s.customs = { port: s.port, visit: watchSeed(s) }
   return fine
 }

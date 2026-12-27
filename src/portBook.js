@@ -200,6 +200,29 @@ const districtSheet = mapSheet((ctx, plan, west, north, width, depth, dots) => {
 }, 3)
 // The large chart fits the town to the canvas, sea at the foot, and returns where
 // each stop is so that the page can put a button there.
+// Where the ship lies at anchor: a disc with a hull and mast on it, red while she drags.
+export function shipMark(c, [x, y], { dragging }) {
+  c.save()
+  c.translate(x, y)
+  c.beginPath()
+  c.arc(0, 0, 10, 0, Math.PI * 2)
+  c.fillStyle = dragging ? '#b52d24' : '#173b42'
+  c.fill()
+  c.strokeStyle = '#fff1c4'
+  c.lineWidth = 2
+  c.stroke()
+  c.beginPath()
+  c.moveTo(-6, 2)
+  c.quadraticCurveTo(0, 8, 6, 2)
+  c.closePath()
+  c.moveTo(0.5, -6.5)
+  c.lineTo(5, 0)
+  c.lineTo(0.5, 0)
+  c.closePath()
+  c.fillStyle = '#fff1c4'
+  c.fill()
+  c.restore()
+}
 export function portChart(canvas, s, large, localScale) {
   const i = localId(s),
     plan = portPlan(i, s.country),
@@ -266,8 +289,13 @@ export function portChart(canvas, s, large, localScale) {
       c.fillStyle = stopColour[q.kind] ?? '#702919'
       c.fill()
     }
+    if (s.moor) shipMark(c, pos(s.moor), s.moor)
     c.restore()
     return
+  }
+  if (s.moor && !s.country) {
+    const [u, v] = pos(s.moor)
+    shipMark(c, [u, Math.min(h - 13, v)], s.moor)
   }
   const [x, y] = pos(s)
   c.translate(x, Math.min(h - 11, y))
