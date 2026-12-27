@@ -2,7 +2,7 @@
 // one from the start, and one from the third level, reached by holding on to a
 // second mark. One table for all eighteen. The poses are in specialPose.js, what
 // is drawn round them in specialArt.js.
-import { movesOf, toolOf } from './tools.js'
+import { inHand, movesOf, toolOf } from './tools.js'
 import { mastered } from './skills.js'
 import { bearing, clamp, dist, floor, wrap } from './world.js'
 import { breakCargo, burst, scare } from './action.js'
@@ -22,8 +22,9 @@ export const COST = [0.6, 0.8]
 
 // ── Who and what is near ──
 const front = (s, p) => abs(wrap(bearing(s, p) - s.heading))
+// Nobody, outside a fight. The moves can be made there too.
 const foes = (g, range, half = PI) =>
-  g.fight.foes
+  (g.fight?.foes ?? [])
     .filter((e) => e.hp && e.mode !== 'aloft' && dist(g.s, e) < range && front(g.s, e) < half)
     .sort((a, b) => dist(a, g.s) - dist(b, g.s))
 const facing = (g, range, half) => {
@@ -980,6 +981,7 @@ export function begin(g, key) {
   g.nextChain = 0
   g.attack = {
     special: key,
+    tool: inHand(g),
     n: 1,
     hit: new Set(),
     length: spec.time,

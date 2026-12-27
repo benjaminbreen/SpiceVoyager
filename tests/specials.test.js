@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Game } from '../src/game.js'
 import { bearing, dist, newRun, people } from '../src/world.js'
 import { startFight } from '../src/combat.js'
+import { allPorts } from '../src/coasts.js'
 import { movesOf, toolLine, tools } from '../src/tools.js'
 import { FIRST, SECOND, specials } from '../src/specials.js'
 import { poses } from '../src/specialPose.js'
@@ -89,6 +90,24 @@ const outcome = {
   sample: (e) => e.cut && e.hp < 7,
   cast: (e) => e.hp === 6,
 }
+test('Every move can be made in a port or on the road, with nobody to fight', () => {
+  for (const id of people.keys())
+    for (const [port, country] of [
+      [0, false],
+      [3, false],
+      [9, false],
+      [9, true],
+    ])
+      for (const seconds of [short, long]) {
+        const g = new Game({ ...newRun(id, 5), port, ...allPorts[port].market, country })
+        g.s.craft = { xp: taught, got: [], once: [] }
+        for (let i = 0; i < 20; i++) g.tick(1 / 60, still)
+        const key = movesOf(g.s)[seconds === short ? 0 : 1]
+        hold(g, seconds)
+        if (!specials[key].fight && key !== 'look') assert.ok(g.attack, people[id].name + ' ' + key)
+        finish(g)
+      }
+})
 test('Each move does what its page says to one man', () => {
   for (const p of people)
     for (const [n, key] of tools[p.tool].moves.entries()) {

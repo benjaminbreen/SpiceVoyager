@@ -39,7 +39,7 @@ function farm(g, i, u, v, w, side) {
   const h = (i ? 2.97 : 2.33) + 0.28 * sin(u),
     r = w * 0.5 + 0.64
   const plaster = i ? ['#fff1cd', '#ecbb86', '#f6d392'] : ['#daa656', '#ebc783', '#c48956']
-  box(home, plaster[(u + v + 21) % 3], 0, h * 0.5, 0, w, h, 4)
+  box(home, plaster[((Math.round(u + v) % 3) + 3) % 3], 0, h * 0.5, 0, w, h, 4)
   box(home, plinth, 0, 0.24, 0, w + 0.07, 0.48, 4.11)
   box(home, shade, 0, 0.96, 2.03, 1.05, 1.94, 0.09)
   const roof = surface(i ? 'tile' : 'thatch', i ? '#fbbe9c' : '#eac378', 0.55, 0.5, 'xz')
